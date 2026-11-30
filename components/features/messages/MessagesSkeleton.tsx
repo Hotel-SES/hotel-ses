@@ -43,34 +43,42 @@ export function MessagesSkeleton({ thread }: { thread: boolean }) {
 
       <div className={cn("min-h-0 flex-col md:flex", thread ? "flex" : "hidden")} aria-hidden>
         {thread ? (
-          <>
-            <div className="flex h-16 items-center gap-3 bg-surface-raised px-4">
-              <Bone className="size-10 shrink-0 rounded-full" />
-              <div className="flex flex-col gap-1.5">
-                <Bone className="h-3.5 w-32" />
-                <Bone className="h-3 w-24" />
-              </div>
-            </div>
-            <div className="flex flex-1 flex-col justify-end gap-3 bg-bg px-4 py-4 md:px-[5%]">
-              {[
-                ["start", "w-2/3", "h-14"],
-                ["end", "w-1/2", "h-10"],
-                ["start", "w-1/2", "h-10"],
-                ["end", "w-3/5", "h-16"],
-                ["start", "w-2/5", "h-10"],
-              ].map(([side, w, h], i) => (
-                <Bone key={i} className={cn("rounded-2xl", w, h, side === "end" ? "self-end" : "self-start")} />
-              ))}
-            </div>
-            <div className="border-t border-border bg-surface px-4 py-2">
-              <Bone className="h-12 w-full rounded-xl" />
-            </div>
-          </>
+          <ThreadSkeleton />
         ) : (
           <div className="grid flex-1 place-items-center bg-surface-raised">
             <Bone className="size-20 rounded-full" />
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** A conversation while it loads, inside the messenger (switching keeps the list). */
+export function ThreadSkeleton() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" aria-live="polite">
+      <span className="sr-only">Chargement de la discussion…</span>
+      <div className="flex h-16 shrink-0 items-center gap-3 bg-surface-raised px-4" aria-hidden>
+        <Bone className="size-10 shrink-0 rounded-full" />
+        <div className="flex flex-col gap-1.5">
+          <Bone className="h-3.5 w-32" />
+          <Bone className="h-3 w-24" />
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col justify-end gap-3 bg-bg px-4 py-4 md:px-[5%]" aria-hidden>
+        {[
+          ["start", "w-2/3", "h-14"],
+          ["end", "w-1/2", "h-10"],
+          ["start", "w-1/2", "h-10"],
+          ["end", "w-3/5", "h-16"],
+          ["start", "w-2/5", "h-10"],
+        ].map(([side, w, h], i) => (
+          <Bone key={i} className={cn("rounded-2xl", w, h, side === "end" ? "self-end" : "self-start")} />
+        ))}
+      </div>
+      <div className="border-t border-border bg-surface px-4 py-2" aria-hidden>
+        <Bone className="h-12 w-full rounded-xl" />
       </div>
     </div>
   );

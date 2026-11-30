@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Ban,
@@ -99,39 +99,57 @@ const matchesFilter = (c: ConversationSummary, filter: Filter) =>
 
 const ICON_BUTTON = "focus-ring grid size-10 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50 [&>svg]:size-5";
 
+/** Who is signed in, and every sender's username: shared by the list and the open conversation. */
+const MessengerContext = createContext<{ me: Me; usernames: Map<number, string | null> } | null>(null);
+const useMessenger = () => {
+  const value = useContext(MessengerContext);
+  if (!value) throw new Error("useMessenger needs <MessengerShell>");
+  return value;
+};
+
+/** The conversation open in the address (/messages/<id>), or null. */
+const conversationInPath = (pathname: string) => {
+  const m = pathname.match(/^\/messages\/(\d+)/);
+  return m ? Number(m[1]) : null;
+};
+
 /**
  * Messaging, laid out like a messenger and on the whole screen (the app's menu and
- * bars step aside for it, AppShell): a rail of sections, the conversations, and the
- * open one; on a phone, one screen at a time. Messages arrive live: the database
- * sends each person only the messages of their own conversations.
+ * bars step aside for it, AppShell). This is the part that stays (the messages
+ * layout renders it once): the rail of sections and the conversations. The open
+ * one is `children` (its own page), the only part that changes from one
+ * conversation to the next; on a phone, one screen at a time. Messages arrive live:
+ * the database sends each person only the messages of their own conversations.
  */
-export function MessagesView({
+export function MessengerShell({
   me,
   conversations,
-  thread,
   people,
   openChannels,
   departments,
   canCreateChannels,
   backHref,
+  children,
 }: {
   me: Me;
   conversations: ConversationSummary[];
-  thread: Thread | null;
   people: ChatPerson[];
   openChannels: { id: number; name: string }[];
   departments: { value: string; label: string }[];
   canCreateChannels: boolean;
   /** Where the back arrow leads: the role's home page. */
   backHref: string;
+  /** The open conversation (or the welcome pane). */
+  children: ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [section, setSection] = useState<Section>("chats");
   const [newChat, setNewChat] = useState<NewChatStep | null>(null);
   const [newChannel, setNewChannel] = useState(false);
-  const activeId = thread?.conversation.id ?? null;
+  const activeId = conversationInPath(pathname);
   const [opening, startOpening] = useTransition();
   const [openingId, setOpeningId] = useState<number | null>(null);
   /** Opens a conversation, keeping the current screen until it is ready. */
@@ -142,6 +160,7 @@ export function MessagesView({
   const pendingId = opening ? openingId : null;
   // every sender's username, members or not (someone who left still wrote what they wrote)
   const usernames = useMemo(() => new Map(people.map((p) => [p.id, p.username])), [people]);
+  const context = useMemo(() => ({ me, usernames }), [me, usernames]);
 
   // Live: any new or changed message of mine refreshes what is on screen.
   useEffect(() => {
@@ -311,32 +330,8 @@ export function MessagesView({
       </aside>
 
       {/* the open conversation: on a phone, in place of the list */}
-      <section
-        className={cn("relative min-h-0 flex-col", activeId === null ? "hidden md:flex" : "flex")}
-        aria-label={thread ? conversationTitle(thread.conversation) : "Discussion"}
-        aria-busy={pendingId !== null}
-      >
-        {/* another conversation is on its way: a bar runs along the top, the current one dims */}
-        {pendingId !== null && (
-          <span className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-surface-hover" aria-hidden>
-            <span className="block h-full w-1/3 animate-[loading-bar_1s_ease-in-out_infinite] bg-brand" />
-          </span>
-        )}
-        {thread ? (
-          <div className={cn("flex min-h-0 flex-1 flex-col transition-opacity", pendingId !== null && "opacity-50")}>
-            <ThreadPane key={thread.conversation.id} me={me} thread={thread} usernames={usernames} />
-          </div>
-        ) : (
-          <div className="grid flex-1 place-items-center bg-surface-raised p-6">
-            <div className="max-w-md text-center">
-              <span className="mx-auto grid size-20 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-9">
-                <MessageSquareText aria-hidden />
-              </span>
-              <p className="mt-6 text-2xl font-light text-fg">Messagerie de l’hôtel</p>
-              <p className="mt-3 text-sm text-fg-muted">Écrivez à un collègue, à un groupe ou à tout un service. Seuls les membres d’une discussion peuvent la lire.</p>
-            </div>
-          </div>
-        )}
+      <section className={cn("relative min-h-0 flex-col", activeId === null ? "hidden md:flex" : "flex")} aria-label="Discussion ouverte">
+        <MessengerContext.Provider value={context}>{children}</MessengerContext.Provider>
       </section>
     </div>
   );
@@ -487,6 +482,27 @@ function headerLine(thread: Thread, me: Me): string {
 }
 
 /* ───────────── the open conversation ───────────── */
+
+/** The open conversation (the page /messages/<id>, inside the shell). */
+export function ThreadView({ thread }: { thread: Thread }) {
+  const { me, usernames } = useMessenger();
+  return <ThreadPane key={thread.conversation.id} me={me} thread={thread} usernames={usernames} />;
+}
+
+/** No conversation open (/messages): an invitation, on a computer only. */
+export function NoConversation() {
+  return (
+    <div className="grid flex-1 place-items-center bg-surface-raised p-6">
+      <div className="max-w-md text-center">
+        <span className="mx-auto grid size-20 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-9">
+          <MessageSquareText aria-hidden />
+        </span>
+        <p className="mt-6 text-2xl font-light text-fg">Messagerie de l’hôtel</p>
+        <p className="mt-3 text-sm text-fg-muted">Écrivez à un collègue, à un groupe ou à tout un service. Seuls les membres d’une discussion peuvent la lire.</p>
+      </div>
+    </div>
+  );
+}
 
 function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernames: Map<number, string | null> }) {
   const router = useRouter();
