@@ -54,6 +54,22 @@ export function defaultAccessRole(department: string): "reception" | "maintenanc
   return "staff";
 }
 
+/** A temporary password not used to sign in within this many days stops working. */
+export const TEMPORARY_PASSWORD_DAYS = 7;
+
+/** Deadline of a temporary password given at `from`. */
+export const temporaryPasswordExpiry = (from: Date = new Date()) => new Date(from.getTime() + TEMPORARY_PASSWORD_DAYS * 864e5).toISOString();
+
+/**
+ * True when a temporary password's deadline has passed. A password with no deadline
+ * (given before the rule existed) is not treated as expired.
+ */
+export function temporaryPasswordExpired(expiresAt: unknown, now: number = Date.now()): boolean {
+  if (typeof expiresAt !== "string") return false;
+  const deadline = Date.parse(expiresAt);
+  return Number.isFinite(deadline) && deadline <= now;
+}
+
 /** Internal sign-in address of a username. */
 export const authEmail = (username: string) => `${normalizeUsername(username)}@${AUTH_EMAIL_DOMAIN}`;
 

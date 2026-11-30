@@ -19,6 +19,8 @@ export interface Account {
   is_supervisor: boolean;
   is_active: boolean;
   must_change_password: boolean;
+  /** Deadline of the temporary password, while there is one. */
+  password_expires_at: string | null;
   last_sign_in_at: string | null;
 }
 
@@ -38,7 +40,7 @@ export interface AccountRow {
   is_supervisor: boolean;
 }
 
-export function toAccount(row: AccountRow, lastSignIn: string | null): Account {
+export function toAccount(row: AccountRow, lastSignIn: string | null, passwordExpiresAt: string | null = null): Account {
   return {
     id: row.user_id,
     staff_id: row.id,
@@ -51,6 +53,7 @@ export function toAccount(row: AccountRow, lastSignIn: string | null): Account {
     is_supervisor: row.is_supervisor === true,
     is_active: row.is_active,
     must_change_password: row.must_change_password,
+    password_expires_at: row.must_change_password ? passwordExpiresAt : null,
     last_sign_in_at: lastSignIn,
   };
 }
@@ -68,6 +71,10 @@ export async function loadAccounts(): Promise<Account[]> {
   ]);
   if (error) throw new Error(`Could not load accounts: ${error.message}`);
   if (usersError) throw new Error(`Could not load sign-in history: ${usersError.message}`);
-  const lastSignIn = new Map(users.users.map((u) => [u.id, u.last_sign_in_at ?? null]));
-  return ((rows ?? []) as AccountRow[]).map((row) => toAccount(row, lastSignIn.get(row.user_id) ?? null));
+  const byId = new Map(users.users.map((u) => [u.id, u]));
+  return ((rows ?? []) as AccountRow[]).map((row) => {
+    const user = byId.get(row.user_id);
+    const expiresAt = user?.app_metadata?.temporary_password_expires_at;
+    return toAccount(row, user?.last_sign_in_at ?? null, typeof expiresAt === "string" ? expiresAt : null);
+  });
 }

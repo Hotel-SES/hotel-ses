@@ -73,6 +73,10 @@ export function adminClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+/** Same rule as lib/accounts.ts: a temporary password lapses after TEMPORARY_PASSWORD_DAYS. */
+export const TEMPORARY_PASSWORD_DAYS = 7;
+export const temporaryPasswordExpiry = (from = new Date()) => new Date(from.getTime() + TEMPORARY_PASSWORD_DAYS * 864e5).toISOString();
+
 /** 12 characters, letters and digits, nothing ambiguous to read aloud. */
 export function temporaryPassword() {
   for (;;) {
@@ -118,7 +122,7 @@ export async function giveSignIn(admin, { staffId, username, role, displayName, 
     email: authEmail(username),
     password,
     email_confirm: true,
-    app_metadata: { role, username, must_change_password: true },
+    app_metadata: { role, username, must_change_password: true, temporary_password_expires_at: temporaryPasswordExpiry() },
     user_metadata: { display_name: displayName },
   });
   if (error) return { created: false, reason: error.message };

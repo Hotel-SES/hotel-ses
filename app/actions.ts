@@ -456,7 +456,7 @@ export async function createStaffMember(data: {
   await notify(await staffWithRole("it"), { kind: "account.created", title: "Nouvelle personne ajoutée", body: `${created.row.full_name} (${created.row.username})`, link: "/admin/accounts" });
   await record("staff.create", created.row.id, { full_name: created.row.full_name, department: data.department, role: data.role, username: created.row.username, access_role: role });
   revalidateApp();
-  return ok({ id: created.row.id, username: created.row.username, temporaryPassword: created.temporaryPassword });
+  return ok({ id: created.row.id, fullName: created.row.full_name, username: created.row.username, temporaryPassword: created.temporaryPassword, expiresAt: created.expiresAt });
 }
 
 export async function updateStaffMember(

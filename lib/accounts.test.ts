@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authEmail, defaultAccessRole, isValidUsername, normalizeUsername, passwordProblem, proposeUsername } from "./accounts";
+import { authEmail, defaultAccessRole, isValidUsername, normalizeUsername, passwordProblem, proposeUsername, TEMPORARY_PASSWORD_DAYS, temporaryPasswordExpired, temporaryPasswordExpiry } from "./accounts";
 import { AVATAR_SEED_PATTERN, avatarSrc, initials } from "./avatar";
 
 describe("proposeUsername", () => {
@@ -26,6 +26,22 @@ describe("proposeUsername", () => {
   it("proposes nothing for a name without letters", () => {
     expect(proposeUsername("")).toBe("");
     expect(proposeUsername(" - ")).toBe("");
+  });
+});
+
+describe("temporary passwords", () => {
+  it("lapse after the set number of days", () => {
+    const given = new Date("2026-11-30T10:00:00Z");
+    const deadline = temporaryPasswordExpiry(given);
+    expect(Date.parse(deadline) - given.getTime()).toBe(TEMPORARY_PASSWORD_DAYS * 864e5);
+    expect(temporaryPasswordExpired(deadline, Date.parse(deadline) - 1)).toBe(false);
+    expect(temporaryPasswordExpired(deadline, Date.parse(deadline))).toBe(true);
+  });
+
+  it("never lapse without a deadline or with an unreadable one", () => {
+    expect(temporaryPasswordExpired(undefined)).toBe(false);
+    expect(temporaryPasswordExpired(null)).toBe(false);
+    expect(temporaryPasswordExpired("not a date")).toBe(false);
   });
 });
 

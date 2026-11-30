@@ -322,3 +322,20 @@ body:has([data-fab]) #main {
     padding-bottom: 7rem;
   }
 }
+
+/* Sign-in slip (components/features/admin/TemporaryPasswordSheet.tsx): hidden on
+   screen; while it exists, printing shows it alone, black on white, whatever the theme. */
+.print-slip { display: none; }
+@media print {
+  body:has(> .print-slip) > :not(.print-slip) { display: none !important; }
+  body:has(> .print-slip) { background: #fff !important; }
+  .print-slip { display: block; color: #000; background: #fff; font-size: 12pt; line-height: 1.5; max-width: 16cm; margin: 1.5cm auto; }
+  .print-slip h1 { font-size: 18pt; font-weight: 700; margin: 0.2cm 0 0.6cm; }
+  .print-slip__hotel { font-size: 10pt; color: #444; }
+  .print-slip dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2cm 0.6cm; margin: 0.6cm 0; padding: 0.5cm; border: 1px solid #000; border-radius: 4px; }
+  .print-slip dt { color: #444; }
+  .print-slip__mono { font-family: ui-monospace, monospace; font-size: 14pt; font-weight: 700; letter-spacing: 0.05em; }
+  .print-slip ol { list-style: decimal; padding-left: 0.6cm; }
+  .print-slip li { margin-bottom: 0.2cm; }
+  .print-slip__note { margin-top: 0.6cm; font-size: 10pt; color: #444; }
+}

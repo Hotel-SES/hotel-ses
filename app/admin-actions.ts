@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { authEmail, isValidUsername, normalizeUsername } from "@/lib/accounts";
+import { authEmail, isValidUsername, normalizeUsername, temporaryPasswordExpiry } from "@/lib/accounts";
 import { isRole, type Role } from "@/lib/roles";
 import { db, failed, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { deny, getSession } from "@/lib/server/session";
@@ -70,7 +70,7 @@ export async function createAccount(input: NewAccountInput) {
 
   await record("account.create", created.row.id, { username: created.row.username, role: input.role, full_name: created.row.full_name });
   revalidateApp();
-  return ok({ account: toAccount(created.row, null), temporaryPassword: created.temporaryPassword });
+  return ok({ account: toAccount(created.row, null, created.expiresAt), temporaryPassword: created.temporaryPassword, expiresAt: created.expiresAt });
 }
 
 /**
@@ -120,7 +120,7 @@ export async function updateAccount(id: string, input: { role: Role; username?: 
   return ok({ username, isSupervisor });
 }
 
-/** New temporary password (shown once); the person must change it at next sign-in. */
+/** New temporary password (shown once, valid TEMPORARY_PASSWORD_DAYS); the person must change it at next sign-in. */
 export async function resetAccountPassword(id: string) {
   const denied = await deny("accounts.manage");
   if (denied) return denied;
@@ -130,13 +130,14 @@ export async function resetAccountPassword(id: string) {
   if (!current) return refuse("Compte introuvable.");
   if (current.app_role === "admin" && session?.role !== "admin") return refuse(ADMIN_ONLY);
   const password = temporaryPassword();
+  const expiresAt = temporaryPasswordExpiry();
   const { error } = await admin.auth.admin.updateUserById(id, { password });
   if (error) return failed("reset password", error);
-  const metaError = await setAppMetadata(admin, id, { must_change_password: true });
+  const metaError = await setAppMetadata(admin, id, { must_change_password: true, temporary_password_expires_at: expiresAt });
   if (metaError) return failed("flag password change", metaError);
   await admin.from("staff").update({ must_change_password: true }).eq("user_id", id);
   await record("account.reset_password", current.id, { username: current.username });
-  return ok({ temporaryPassword: password });
+  return ok({ temporaryPassword: password, expiresAt });
 }
 
 /** Disables (sign-in refused) or re-enables an account. Never yourself, never the last admin. */

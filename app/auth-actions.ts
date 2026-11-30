@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { authEmail, normalizeUsername, passwordProblem } from "@/lib/accounts";
+import { authEmail, normalizeUsername, passwordProblem, temporaryPasswordExpired } from "@/lib/accounts";
 import { isRole } from "@/lib/roles";
 import { homeFor, PASSWORD_PATH } from "@/lib/routes";
 import { db, record } from "@/lib/server/actions-kit";
@@ -34,6 +34,10 @@ export async function signInWithForm(_prev: FormState, formData: FormData): Prom
   if (!isRole(app.role)) {
     await supabase.auth.signOut();
     return { error: "Ce compte n’a accès à aucun espace. Contactez l’administrateur." };
+  }
+  if (app.must_change_password === true && temporaryPasswordExpired(app.temporary_password_expires_at)) {
+    await supabase.auth.signOut();
+    return { error: "Ce mot de passe temporaire a expiré. Demandez-en un nouveau au responsable informatique." };
   }
   revalidatePath("/", "layout");
   redirect(app.must_change_password === true ? PASSWORD_PATH : homeFor(app.role));
@@ -81,7 +85,7 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
     const admin = createAdminClient();
     const { data: user, error: readError } = await admin.auth.admin.getUserById(session.userId);
     if (readError || !user.user) return { error: "Mot de passe changé, mais le compte n’a pas pu être mis à jour." };
-    await admin.auth.admin.updateUserById(session.userId, { app_metadata: { ...user.user.app_metadata, must_change_password: false } });
+    await admin.auth.admin.updateUserById(session.userId, { app_metadata: { ...user.user.app_metadata, must_change_password: false, temporary_password_expires_at: null } });
     await admin.from("staff").update({ must_change_password: false }).eq("user_id", session.userId);
     await supabase.auth.refreshSession();
   }

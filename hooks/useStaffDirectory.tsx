@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Staff } from "@/utils/roomsData";
 import { StaffFormSheet } from "@/components/features/hr/StaffFormSheet";
-import { TemporaryPasswordSheet } from "@/components/features/admin/TemporaryPasswordSheet";
+import { TemporaryPasswordSheet, type HandOver } from "@/components/features/admin/TemporaryPasswordSheet";
 import type { NewStaffInput } from "@/components/features/hr/staff";
 import {
   anonymizeStaffRecord,
@@ -115,7 +115,8 @@ export function useStaffDirectory(
 
   /* ───────────── add / edit (one form) + anonymise ───────────── */
   const [form, setForm] = useState<{ open: boolean; member: Staff | null }>({ open: false, member: null });
-  const [credentials, setCredentials] = useState<{ username: string; password: string } | null>(null);
+  const [credentials, setCredentials] = useState<HandOver | null>(null);
+  const takenUsernames = useMemo(() => staff.flatMap((s) => (s.username ? [s.username] : [])), [staff]);
   const openCreate = useCallback(() => setForm({ open: true, member: null }), []);
   const openEdit = useCallback((member: Staff) => setForm({ open: true, member }), []);
   const setFormOpen = useCallback((open: boolean) => setForm((f) => ({ ...f, open })), []);
@@ -160,7 +161,7 @@ export function useStaffDirectory(
       if (res.success) {
         setFormOpen(false);
         // the person's account exists already: its sign-in is shown once, to hand over
-        setCredentials({ username: res.data.username, password: res.data.temporaryPassword });
+        setCredentials({ fullName: res.data.fullName, username: res.data.username, password: res.data.temporaryPassword, expiresAt: res.data.expiresAt });
       } else flash("danger", res.error || "Impossible d’ajouter l’employé.");
       return Boolean(res.success);
     });
@@ -173,6 +174,7 @@ export function useStaffDirectory(
         onOpenChange={setFormOpen}
         member={form.member}
         departments={departmentOptions}
+        takenUsernames={takenUsernames}
         pending={isPending}
         onSubmit={save}
         onAnonymize={askAnonymize}

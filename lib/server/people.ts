@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { authEmail, isValidUsername, normalizeUsername, passwordProblem, proposeUsername } from "@/lib/accounts";
+import { authEmail, isValidUsername, normalizeUsername, passwordProblem, proposeUsername, temporaryPasswordExpiry } from "@/lib/accounts";
 import type { Role } from "@/lib/roles";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { ACCOUNT_COLUMNS, type AccountRow } from "./accounts";
@@ -38,11 +38,11 @@ export interface NewPerson {
   onShift?: boolean;
 }
 
-export type CreatedPerson = { ok: true; row: AccountRow; temporaryPassword: string } | { ok: false; error: string; message?: string };
+export type CreatedPerson = { ok: true; row: AccountRow; temporaryPassword: string; expiresAt: string } | { ok: false; error: string; message?: string };
 
 /**
  * Adds a person: the employee record and its sign-in, with a temporary password
- * (shown once, changed at first sign-in). Nothing half-made is left behind when a
+ * (shown once, changed at first sign-in, refused after TEMPORARY_PASSWORD_DAYS). Nothing half-made is left behind when a
  * step fails.
  */
 export async function createPerson(admin: Admin, person: NewPerson): Promise<CreatedPerson> {
@@ -74,11 +74,12 @@ export async function createPerson(admin: Admin, person: NewPerson): Promise<Cre
   if (staffError || !staff) return { ok: false, error: "Impossible d’ajouter la personne.", message: staffError?.message };
 
   const password = temporaryPassword();
+  const expiresAt = temporaryPasswordExpiry();
   const { data: created, error: userError } = await admin.auth.admin.createUser({
     email: authEmail(username),
     password,
     email_confirm: true,
-    app_metadata: { role: person.role, username, must_change_password: true },
+    app_metadata: { role: person.role, username, must_change_password: true, temporary_password_expires_at: expiresAt },
     user_metadata: { display_name: fullName },
   });
   if (userError || !created.user) {
@@ -97,7 +98,7 @@ export async function createPerson(admin: Admin, person: NewPerson): Promise<Cre
     await admin.from("staff").delete().eq("id", staff.id);
     return { ok: false, error: "Impossible de créer le compte.", message: linkError?.message };
   }
-  return { ok: true, row: row as AccountRow, temporaryPassword: password };
+  return { ok: true, row: row as AccountRow, temporaryPassword: password, expiresAt };
 }
 
 /** Active admins other than the account `exceptUserId`: an admin must always remain. */

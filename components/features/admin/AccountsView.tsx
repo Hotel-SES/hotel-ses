@@ -12,6 +12,7 @@ import { EmptyState, Panel } from "@/components/features/Panel";
 import { ToneBadge } from "@/components/features/StatusBadges";
 import { formatDateTime } from "@/lib/datetime";
 import { avatarSrc } from "@/lib/avatar";
+import { temporaryPasswordExpired } from "@/lib/accounts";
 import { departmentLabel, plural } from "@/lib/format";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import type { Tone } from "@/lib/rooms";
@@ -24,6 +25,7 @@ const ROLE_FILTER = [{ value: "ALL", label: "Tous les rôles" }, ...ROLES.map((r
 
 function status(a: Account): { label: string; tone: Tone } {
   if (!a.is_active) return { label: "Désactivé", tone: "danger" };
+  if (a.must_change_password && temporaryPasswordExpired(a.password_expires_at)) return { label: "Mot de passe expiré", tone: "danger" };
   if (a.must_change_password) return { label: "Mot de passe à définir", tone: "warning" };
   return { label: "Actif", tone: "success" };
 }

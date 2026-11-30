@@ -2,7 +2,9 @@
 
 import { INPUT_ICON } from "@/lib/styles";
 import { useId, useState } from "react";
-import { EyeOff, Phone, Save, UserPlus } from "lucide-react";
+import { defaultAccessRole, proposeUsername } from "@/lib/accounts";
+import { ROLE_LABEL } from "@/lib/roles";
+import { EyeOff, KeyRound, Phone, Save, UserPlus } from "lucide-react";
 import type { Staff } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
@@ -11,6 +13,8 @@ import { ROLE_OPTIONS, staffDepartment, type NewStaffInput } from "./staff";
 
 /**
  * Create or edit an employee record: one form for both. Pass `member` to edit it.
+ * Creating one also creates the person's account: the form shows the username and
+ * access it will get before anything is saved.
  * Owns its form state (typing never re-renders the portal); render it with
  * `key={member?.id ?? "new"}` so each record opens with its own values.
  */
@@ -19,6 +23,7 @@ export function StaffFormSheet({
   onOpenChange,
   member,
   departments,
+  takenUsernames = [],
   pending,
   onSubmit,
   onAnonymize,
@@ -28,6 +33,8 @@ export function StaffFormSheet({
   /** The employee being edited; null or omitted to create one. */
   member?: Staff | null;
   departments: { value: string; label: string }[];
+  /** Usernames in use, to preview the one a new person gets (the server decides). */
+  takenUsernames?: readonly string[];
   pending: boolean;
   onSubmit: (input: NewStaffInput) => Promise<boolean>;
   /** Edit mode: anonymise the record (asks for confirmation). */
@@ -39,6 +46,7 @@ export function StaffFormSheet({
   const [role, setRole] = useState(member?.role ?? "receptionist");
   const [department, setDepartment] = useState(member ? staffDepartment(member) : "RECEPTION");
   const [phone, setPhone] = useState(member?.phone_number ?? "");
+  const username = editing ? "" : proposeUsername(fullName, takenUsernames);
 
   return (
     <ResponsiveSheet
@@ -46,7 +54,7 @@ export function StaffFormSheet({
       onOpenChange={onOpenChange}
       title={editing ? "Modifier la fiche" : "Ajouter un employé"}
       description={
-        editing ? `Mettez à jour les informations de ${member?.full_name}.` : "Créez la fiche de l’employé. Les nouveaux employés commencent en service."
+        editing ? `Mettez à jour les informations de ${member?.full_name}.` : "La fiche et le compte de connexion de la personne sont créés ensemble. Elle commence en service."
       }
       footer={
         <SheetActions onCancel={() => onOpenChange(false)}>
@@ -59,7 +67,7 @@ export function StaffFormSheet({
             leftIcon={editing ? <Save className="size-4" aria-hidden /> : <UserPlus className="size-4" aria-hidden />}
             className="justify-center"
           >
-            {editing ? "Enregistrer" : "Créer la fiche"}
+            {editing ? "Enregistrer" : "Ajouter l’employé"}
           </Button>
         </SheetActions>
       }
@@ -95,6 +103,21 @@ export function StaffFormSheet({
             <TextInput id={`${id}-phone`} type="tel" placeholder="+216 20 123 456" value={phone} onChange={(e) => setPhone(e.target.value)} className="pl-9" />
           </div>
         </Field>
+        {!editing && (
+          <div className="flex gap-3 rounded-lg border border-border bg-surface-raised p-3.5" aria-live="polite">
+            <KeyRound className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden />
+            <div className="min-w-0 text-sm">
+              <p className="font-medium text-fg">Compte de connexion</p>
+              <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                <dt className="text-fg-muted">Identifiant</dt>
+                <dd className="truncate font-mono text-fg">{username || "d’après le nom"}</dd>
+                <dt className="text-fg-muted">Accès</dt>
+                <dd className="text-fg">{ROLE_LABEL[defaultAccessRole(department)]}</dd>
+              </dl>
+              <p className="mt-2 text-xs text-fg-muted">Un mot de passe temporaire s’affiche ensuite, à remettre à la personne. Le responsable informatique peut modifier l’accès.</p>
+            </div>
+          </div>
+        )}
         {member && onAnonymize && (
           <div className="mt-2 flex flex-col gap-3 rounded-lg border border-border p-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">

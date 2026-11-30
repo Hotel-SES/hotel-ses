@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Account } from "@/lib/server/accounts";
 import { AccountFormSheet, type AccountFormInput } from "@/components/features/admin/AccountFormSheet";
-import { TemporaryPasswordSheet } from "@/components/features/admin/TemporaryPasswordSheet";
+import { TemporaryPasswordSheet, type HandOver } from "@/components/features/admin/TemporaryPasswordSheet";
 import { createAccount, resetAccountPassword, setAccountActive, updateAccount } from "@/app/admin-actions";
 import { useSyncedState } from "./useActions";
 import type { ConfirmRequest, PortalRunner } from "./useConfirm";
@@ -24,7 +24,7 @@ export function useAccounts(
   const { run, runForResult, flash, isPending } = p;
   const [accounts, setAccounts] = useSyncedState<Account[]>(accountList);
   const [form, setForm] = useState<{ open: boolean; account: Account | null }>({ open: false, account: null });
-  const [credentials, setCredentials] = useState<{ username: string; password: string } | null>(null);
+  const [credentials, setCredentials] = useState<HandOver | null>(null);
   const takenUsernames = useMemo(() => accounts.map((a) => a.username), [accounts]);
 
   const openCreate = useCallback(() => setForm({ open: true, account: null }), []);
@@ -54,7 +54,7 @@ export function useAccounts(
       if (res.success) {
         setAccounts((prev) => [...prev, res.data.account]);
         setFormOpen(false);
-        setCredentials({ username: res.data.account.username, password: res.data.temporaryPassword });
+        setCredentials({ fullName: res.data.account.display_name, username: res.data.account.username, password: res.data.temporaryPassword, expiresAt: res.data.expiresAt });
       } else flash("danger", res.error || "Impossible d’ajouter la personne.");
       return Boolean(res.success);
     });
@@ -69,8 +69,8 @@ export function useAccounts(
         action: async () => {
           const res = await resetAccountPassword(a.id);
           if (res.success) {
-            patch(a.id, { must_change_password: true });
-            setCredentials({ username: a.username, password: res.data.temporaryPassword });
+            patch(a.id, { must_change_password: true, password_expires_at: res.data.expiresAt });
+            setCredentials({ fullName: a.display_name, username: a.username, password: res.data.temporaryPassword, expiresAt: res.data.expiresAt });
           } else flash("danger", res.error || "Impossible de réinitialiser le mot de passe.");
         },
       }),
