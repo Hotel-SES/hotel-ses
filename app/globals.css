@@ -369,3 +369,9 @@ body:has([data-fab]) #main {
   scrollbar-width: thin;
   scrollbar-color: var(--border-hover) transparent;
 }
+
+/* A thin bar running along the top of an area while it loads. */
+@keyframes loading-bar {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}

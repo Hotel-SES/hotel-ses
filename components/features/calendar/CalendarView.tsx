@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Clock, UserCheck } from "lucide-react";
 import type { CalendarPerson, CalendarScope } from "@/lib/server/calendar";
@@ -88,6 +88,7 @@ export function CalendarView({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { run, flash, isPending } = useActions();
+  const [loading, startLoading] = useTransition();
   const [editing, setEditing] = useState<{ person: CalendarPerson; date: string } | null>(null);
   const index = useMemo(() => indexCalendar(data), [data]);
 
@@ -96,7 +97,7 @@ export function CalendarView({
     const next = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries(change)) next.set(key, value);
     if (next.get("service") === "ALL") next.delete("service");
-    router.push(`${pathname}?${next.toString()}`, { scroll: false });
+    startLoading(() => router.push(`${pathname}?${next.toString()}`, { scroll: false }));
   };
   const step = (direction: 1 | -1) => go({ date: view === "day" ? addDays(date, direction) : view === "week" ? addDays(date, 7 * direction) : addMonths(date, direction) });
 
@@ -158,6 +159,14 @@ export function CalendarView({
           )}
         </div>
 
+        {/* another period or view on its way: a bar along the top, the current one dims */}
+        <div className="relative" aria-busy={loading}>
+          {loading && (
+            <span className="pointer-events-none absolute inset-x-0 -top-2 z-10 h-0.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden>
+              <span className="block h-full w-1/3 animate-[loading-bar_1s_ease-in-out_infinite] bg-brand" />
+            </span>
+          )}
+          <div className={cn("transition-opacity", loading && "pointer-events-none opacity-50")}>
         {shown.length === 0 ? (
           <EmptyState icon={<CalendarDays />} title="Personne à afficher" description={scope === "own" ? "Votre compte n’a pas encore de fiche d’employé." : "Aucun employé dans ce service."} />
         ) : view === "day" ? (
@@ -167,6 +176,8 @@ export function CalendarView({
         ) : (
           <MonthView people={shown} index={index} dates={dates} date={date} today={today} single={shown.length === 1} onPick={(day) => go({ view: "day", date: day })} />
         )}
+          </div>
+        </div>
       </Panel>
 
       {editing && (

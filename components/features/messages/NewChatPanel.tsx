@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, Search, UsersRound } from "lucide-react";
+import { ArrowLeft, Check, LoaderCircle, Search, UsersRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, Segmented, Select, TextInput } from "@/components/features/Forms";
@@ -32,7 +32,10 @@ const letterOf = (name: string) => name.normalize("NFD").replace(/\p{Diacritic}/
 /** Runs a create/open action and opens the conversation it returns. */
 function useOpener(onOpened: (conversationId: number) => void, reset: () => void) {
   const { run, flash, isPending } = useActions();
-  const go = (action: () => Promise<Outcome>, fallback: string) =>
+  // which row or button started it, to spin there
+  const [busy, setBusy] = useState<string | null>(null);
+  const go = (action: () => Promise<Outcome>, fallback: string, key = "form") => {
+    setBusy(key);
     run(async () => {
       const res = await action();
       if (res.success && res.data) {
@@ -40,7 +43,8 @@ function useOpener(onOpened: (conversationId: number) => void, reset: () => void
         onOpened(res.data.id);
       } else flash("danger", res.error || fallback);
     });
-  return { go, isPending };
+  };
+  return { go, isPending, busy: isPending ? busy : null };
 }
 
 /**
@@ -66,7 +70,7 @@ export function NewChatPanel({
   const [search, setSearch] = useState("");
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<number[]>([]);
-  const { go, isPending } = useOpener(onOpened, () => {
+  const { go, isPending, busy } = useOpener(onOpened, () => {
     setName("");
     setChosen([]);
     setSearch("");
@@ -117,10 +121,12 @@ export function NewChatPanel({
                 <button
                   type="button"
                   disabled={isPending}
-                  onClick={() => go(() => openDirectConversation(p.id), "Impossible d’ouvrir la discussion.")}
-                  className="focus-ring flex h-[4.5rem] w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"
+                  aria-busy={busy === `p${p.id}` || undefined}
+                  onClick={() => go(() => openDirectConversation(p.id), "Impossible d’ouvrir la discussion.", `p${p.id}`)}
+                  className={cn("focus-ring flex h-[4.5rem] w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-surface-hover disabled:opacity-60", busy === `p${p.id}` && "bg-surface-hover disabled:opacity-100")}
                 >
                   <PersonLine person={p} />
+                  {busy === `p${p.id}` && <LoaderCircle className="size-5 shrink-0 animate-spin text-fg-muted" aria-label="Ouverture…" />}
                 </button>
               )}
             </PeopleAZ>
@@ -159,7 +165,7 @@ export function NewChatPanel({
 
       {step === "group" && (
         <div className="shrink-0 border-t border-border px-4 py-3">
-          <GreenButton disabled={isPending || !name.trim() || chosen.length === 0} onClick={() => go(() => createGroup(name, chosen), "Impossible de créer le groupe.")}>
+          <GreenButton loading={busy === "form"} disabled={isPending || !name.trim() || chosen.length === 0} onClick={() => go(() => createGroup(name, chosen), "Impossible de créer le groupe.")}>
             {chosen.length ? `Créer le groupe (${chosen.length + 1} personnes)` : "Choisissez au moins une personne"}
           </GreenButton>
         </div>
@@ -189,7 +195,7 @@ export function ChannelsDirectory({
   const [channelFor, setChannelFor] = useState<ChannelFor>("everyone");
   const [role, setRole] = useState<string>(ROLE_OPTIONS[0].value);
   const [department, setDepartment] = useState(departments[0]?.value ?? "");
-  const { go, isPending } = useOpener(onOpened, () => setName(""));
+  const { go, isPending, busy } = useOpener(onOpened, () => setName(""));
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-2">
@@ -204,14 +210,17 @@ export function ChannelsDirectory({
                 <button
                   type="button"
                   disabled={isPending}
-                  onClick={() => go(() => joinChannel(c.id), "Impossible de rejoindre le canal.")}
+                  onClick={() => go(() => joinChannel(c.id), "Impossible de rejoindre le canal.", `c${c.id}`)}
                   className="focus-ring flex h-16 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"
                 >
                   <span className="grid size-12 shrink-0 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-5">
                     <ChannelIcon aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[15px] text-fg">{c.name}</span>
-                  <span className={buttonClasses({ variant: "outline", size: "sm", className: "shrink-0" })}>Rejoindre</span>
+                  <span className={buttonClasses({ variant: "outline", size: "sm", className: "shrink-0" })}>
+                    {busy === `c${c.id}` ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : null}
+                    {busy === `c${c.id}` ? "Ouverture…" : "Rejoindre"}
+                  </span>
                 </button>
               </li>
             ))}
@@ -237,6 +246,7 @@ export function ChannelsDirectory({
           )}
           {channelFor === "everyone" && <p className="text-sm text-fg-muted">Tout le personnel peut le voir et le rejoindre.</p>}
           <GreenButton
+            loading={busy === "form"}
             disabled={isPending || !name.trim()}
             onClick={() => go(() => createChannel(name, channelFor === "role" ? { role } : channelFor === "department" ? { department } : {}), "Impossible de créer le canal.")}
           >
@@ -294,9 +304,9 @@ function PersonLine({ person }: { person: ChatPerson }) {
   );
 }
 
-function GreenButton({ disabled, onClick, children }: { disabled: boolean; onClick: () => void; children: ReactNode }) {
+function GreenButton({ disabled, loading = false, onClick, children }: { disabled: boolean; loading?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <Button type="button" variant="primary" fullWidth disabled={disabled} onClick={onClick}>
+    <Button type="button" variant="primary" fullWidth disabled={disabled} isLoading={loading} loadingText="Création…" onClick={onClick}>
       {children}
     </Button>
   );

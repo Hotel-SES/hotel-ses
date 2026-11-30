@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
@@ -49,6 +49,7 @@ export function AgendaView({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { run, flash, isPending } = useActions();
+  const [loading, startLoading] = useTransition();
   const [form, setForm] = useState<{ reminder: Reminder | null; at: string } | null>(null);
   const me = agenda.staffId;
   const byDay = useMemo(() => {
@@ -60,7 +61,7 @@ export function AgendaView({
   const go = (change: { view?: AgendaViewId; date?: string }) => {
     const next = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries(change)) next.set(key, value);
-    router.push(`${pathname}?${next.toString()}`, { scroll: false });
+    startLoading(() => router.push(`${pathname}?${next.toString()}`, { scroll: false }));
   };
   const step = (direction: 1 | -1) => go({ date: view === "week" ? addDays(date, 7 * direction) : addMonths(date, direction) });
   const title = view === "week" ? `Semaine du ${formatDay(dates[0])} au ${formatDay(dates[6])}` : `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
@@ -107,6 +108,14 @@ export function AgendaView({
           <Segmented label="Vue" hideLabel value={view} onChange={(v) => go({ view: v })} options={VIEW_OPTIONS} />
         </div>
 
+        {/* another period or view on its way: a bar along the top, the current one dims */}
+        <div className="relative" aria-busy={loading}>
+          {loading && (
+            <span className="pointer-events-none absolute inset-x-0 -top-2 z-10 h-0.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden>
+              <span className="block h-full w-1/3 animate-[loading-bar_1s_ease-in-out_infinite] bg-brand" />
+            </span>
+          )}
+          <div className={cn("transition-opacity", loading && "pointer-events-none opacity-50")}>
         {view === "week" ? (
           <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
             {dates.map((day) => {
@@ -145,6 +154,8 @@ export function AgendaView({
         ) : (
           <MonthGrid dates={dates} month={date.slice(0, 7)} today={today} remindersOf={(day) => byDay.get(day) ?? []} onPick={(day) => go({ view: "week", date: day })} />
         )}
+          </div>
+        </div>
       </Panel>
 
       {form && (

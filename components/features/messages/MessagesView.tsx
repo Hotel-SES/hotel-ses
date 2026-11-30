@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,15 +10,16 @@ import {
   BellRing,
   CalendarDays,
   CalendarPlus,
+  CircleAlert,
+  Clock,
   Check,
   ChevronDown,
   Copy,
   CornerUpLeft,
-  Forward,
-  Info,
   EllipsisVertical,
   FileText,
   ImageIcon,
+  LoaderCircle,
   LogOut,
   MessageSquarePlus,
   MessageSquareText,
@@ -26,13 +27,12 @@ import {
   Paperclip,
   Pencil,
   Phone,
-  Pin,
   Plus,
+  RotateCw,
   Search,
   SendHorizontal,
   Smile,
   SmilePlus,
-  Star,
   Trash2,
   UsersRound,
   Video,
@@ -131,6 +131,14 @@ export function MessagesView({
   const [section, setSection] = useState<Section>("chats");
   const [newChat, setNewChat] = useState<NewChatStep | null>(null);
   const activeId = thread?.conversation.id ?? null;
+  const [opening, startOpening] = useTransition();
+  const [openingId, setOpeningId] = useState<number | null>(null);
+  /** Opens a conversation, keeping the current screen until it is ready. */
+  const openConversation = (id: number) => {
+    setOpeningId(id);
+    startOpening(() => router.push(`/messages/${id}`));
+  };
+  const pendingId = opening ? openingId : null;
   // every sender's username, members or not (someone who left still wrote what they wrote)
   const usernames = useMemo(() => new Map(people.map((p) => [p.id, p.username])), [people]);
 
@@ -195,7 +203,7 @@ export function MessagesView({
             people={people}
             onOpened={(conversationId) => {
               setNewChat(null);
-              router.push(`/messages/${conversationId}`);
+              openConversation(conversationId);
             }}
           />
         ) : (
@@ -240,7 +248,7 @@ export function MessagesView({
                   )}
                   {shown.map((c) => (
                     <li key={c.id}>
-                      <ConversationRow conversation={c} active={c.id === activeId} myName={me.name} />
+                      <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
                     </li>
                   ))}
                 </ul>
@@ -254,7 +262,7 @@ export function MessagesView({
                   <ul className="px-2">
                     {myChannels.map((c) => (
                       <li key={c.id}>
-                        <ConversationRow conversation={c} active={c.id === activeId} myName={me.name} />
+                        <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
                       </li>
                     ))}
                   </ul>
@@ -263,7 +271,7 @@ export function MessagesView({
                   openChannels={openChannels}
                   departments={departments}
                   canCreateChannels={canCreateChannels}
-                  onOpened={(conversationId) => router.push(`/messages/${conversationId}`)}
+                  onOpened={openConversation}
                 />
               </div>
             ) : (
@@ -292,9 +300,21 @@ export function MessagesView({
       </aside>
 
       {/* the open conversation: on a phone, in place of the list */}
-      <section className={cn("min-h-0 flex-col", activeId === null ? "hidden md:flex" : "flex")} aria-label={thread ? conversationTitle(thread.conversation) : "Discussion"}>
+      <section
+        className={cn("relative min-h-0 flex-col", activeId === null ? "hidden md:flex" : "flex")}
+        aria-label={thread ? conversationTitle(thread.conversation) : "Discussion"}
+        aria-busy={pendingId !== null}
+      >
+        {/* another conversation is on its way: a bar runs along the top, the current one dims */}
+        {pendingId !== null && (
+          <span className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-surface-hover" aria-hidden>
+            <span className="block h-full w-1/3 animate-[loading-bar_1s_ease-in-out_infinite] bg-brand" />
+          </span>
+        )}
         {thread ? (
-          <ThreadPane key={thread.conversation.id} me={me} thread={thread} usernames={usernames} />
+          <div className={cn("flex min-h-0 flex-1 flex-col transition-opacity", pendingId !== null && "opacity-50")}>
+            <ThreadPane key={thread.conversation.id} me={me} thread={thread} usernames={usernames} />
+          </div>
         ) : (
           <div className="grid flex-1 place-items-center bg-surface-raised p-6">
             <div className="max-w-md text-center">
@@ -331,15 +351,43 @@ function RailButton({ label, active, onClick, badge, children }: { label: string
   );
 }
 
-function ConversationRow({ conversation: c, active, myName }: { conversation: ConversationSummary; active: boolean; myName: string }) {
+function ConversationRow({
+  conversation: c,
+  active,
+  opening,
+  onOpen,
+  myName,
+}: {
+  conversation: ConversationSummary;
+  active: boolean;
+  /** This conversation is on its way. */
+  opening: boolean;
+  onOpen: (id: number) => void;
+  myName: string;
+}) {
   const unread = c.unread > 0;
   return (
     <Link
       href={`/messages/${c.id}`}
+      onClick={(e) => {
+        // a plain click opens it here, keeping the screen until it is ready; ctrl/middle click opens a tab
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        if (!active) onOpen(c.id);
+      }}
       aria-current={active ? "page" : undefined}
-      className={cn("focus-ring flex h-[4.5rem] items-center gap-3 rounded-xl px-3 transition-colors", active ? "bg-surface-hover" : "hover:bg-surface-hover/60")}
+      aria-busy={opening || undefined}
+      className={cn("focus-ring flex h-[4.5rem] items-center gap-3 rounded-xl px-3 transition-colors", active || opening ? "bg-surface-hover" : "hover:bg-surface-hover/60")}
     >
-      <ConversationAvatar conversation={c} size="lg" />
+      <span className="relative shrink-0">
+        <ConversationAvatar conversation={c} size="lg" />
+        {opening && (
+          <span className="absolute inset-0 grid place-items-center rounded-full bg-surface/70">
+            <LoaderCircle className="size-5 animate-spin text-fg" aria-hidden />
+            <span className="sr-only">Ouverture…</span>
+          </span>
+        )}
+      </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate text-base text-fg">{conversationTitle(c)}</span>
@@ -431,24 +479,54 @@ function headerLine(thread: Thread, me: Me): string {
 
 function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernames: Map<number, string | null> }) {
   const router = useRouter();
-  const { run, flash, isPending } = useActions();
+  const { run, flash } = useActions();
   const { conversation, messages } = thread;
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [files, setFiles] = useState<File[]>([]);
-  const [sending, setSending] = useState(false);
+  // what I sent and the server has not shown yet, shown at once as « Envoi… »
+  const [outbox, setOutbox] = useState<Outgoing[]>([]);
+  const outboxRef = useRef(outbox);
+  outboxRef.current = outbox;
+  // changes shown before the server confirms them, undone if it refuses
+  const [edits, setEdits] = useState<ReadonlyMap<number, string>>(new Map());
+  const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set());
+  const [mutedNow, setMutedNow] = useState(conversation.muted);
+  const [leaving, setLeaving] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
-  const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  // the server's messages, with my unconfirmed edits and deletions on top
+  const shown = useMemo(
+    () =>
+      messages.map((m) =>
+        removed.has(m.id) && !m.deleted_at ? { ...m, deleted_at: new Date(0).toISOString() } : edits.has(m.id) && m.body !== edits.get(m.id) ? { ...m, body: edits.get(m.id)!, edited_at: m.edited_at ?? new Date(0).toISOString() } : m
+      ),
+    [messages, edits, removed]
+  );
+  const byId = useMemo(() => new Map(shown.map((m) => [m.id, m])), [shown]);
+
+  // once the server shows them, the sent messages leave the outbox and the overrides go
+  useEffect(() => {
+    const ids = new Set(messages.map((m) => m.id));
+    setOutbox((o) => (o.some((e) => e.sentId && ids.has(e.sentId)) ? o.filter((e) => !(e.sentId && ids.has(e.sentId))) : o));
+    setEdits((m) => (m.size ? new Map([...m].filter(([id, body]) => messages.find((x) => x.id === id)?.body !== body)) : m));
+    setRemoved((r) => (r.size ? new Set([...r].filter((id) => !messages.find((x) => x.id === id)?.deleted_at)) : r));
+  }, [messages]);
+  useEffect(() => setMutedNow(conversation.muted), [conversation.muted]);
   const lastId = messages.at(-1)?.id ?? 0;
   const canLeave = conversation.kind === "group" || (conversation.kind === "channel" && conversation.is_public);
   const isGroup = conversation.kind !== "direct";
   const somethingToSend = Boolean(text.trim()) || files.length > 0;
+  const outboxSize = outbox.length;
 
-  // Newest message in view, and the conversation marked read, each time one arrives.
+  // Newest message in view (mine too, the moment I send it), and the conversation
+  // marked read, each time one arrives.
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "end" });
+  }, [outboxSize]);
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
     if (conversation.unread > 0 || lastId) void markConversationRead(conversation.id).then(() => conversation.unread > 0 && router.refresh());
@@ -476,38 +554,83 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
     });
   };
 
-  const submit = async () => {
-    const body = text.trim();
-    if (sending || (!body && files.length === 0)) return;
-    setSending(true);
+  const patchOutgoing = (key: string, change: (e: Outgoing) => Partial<Outgoing>) => setOutbox((o) => o.map((e) => (e.key === key ? { ...e, ...change(e) } : e)));
+  const setFileState = (key: string, index: number, file: Partial<OutgoingFile>) =>
+    patchOutgoing(key, (e) => ({ files: e.files.map((f, i) => (i === index ? { ...f, ...file } : f)) }));
+
+  /**
+   * Uploads the files of an outgoing message (each straight to storage with a
+   * short-lived link; one already sent is not sent again on a retry), then the
+   * message. Its bubble shows each step; a failure stays on it, with « Réessayer ».
+   */
+  const deliver = async (key: string) => {
+    const entry = outboxRef.current.find((e) => e.key === key);
+    if (!entry) return;
+    patchOutgoing(key, () => ({ state: "sending", error: undefined }));
+    if (!navigator.onLine) return patchOutgoing(key, () => ({ state: "failed", error: "Pas de connexion." }));
     try {
-      if (editing) {
-        const res = await editMessage(editing.id, body);
-        if (!res.success) return flash("danger", res.error || "Impossible de modifier le message.");
-      } else {
-        // each file goes straight to storage with a short-lived link, then the message names them
-        const attachments: AttachmentInput[] = [];
-        const supabase = createClient();
-        for (const file of files) {
-          const ticket = await prepareAttachment(conversation.id, { name: file.name, mimeType: file.type, size: file.size });
-          if (!ticket.success) return flash("danger", ticket.error || `Impossible d’envoyer ${file.name}.`);
-          const { error } = await supabase.storage.from("messages").uploadToSignedUrl(ticket.data.path, ticket.data.token, file, { contentType: file.type });
-          if (error) return flash("danger", `Impossible d’envoyer ${file.name}.`);
-          attachments.push({ path: ticket.data.path, name: ticket.data.name, mimeType: file.type, size: file.size });
+      const attachments: AttachmentInput[] = [];
+      const supabase = createClient();
+      for (const [i, f] of entry.files.entries()) {
+        if (f.uploaded) {
+          attachments.push(f.uploaded);
+          continue;
         }
-        const res = await sendMessage(conversation.id, { body, replyToId: replyTo?.id ?? null, attachments });
-        if (!res.success) return flash("danger", res.error || "Impossible d’envoyer le message.");
+        setFileState(key, i, { state: "uploading" });
+        const ticket = await prepareAttachment(conversation.id, { name: f.file.name, mimeType: f.file.type, size: f.file.size });
+        if (!ticket.success) {
+          setFileState(key, i, { state: "failed" });
+          throw new Error(ticket.error || `Impossible d’envoyer ${f.file.name}.`);
+        }
+        const { error } = await supabase.storage.from("messages").uploadToSignedUrl(ticket.data.path, ticket.data.token, f.file, { contentType: f.file.type });
+        if (error) {
+          setFileState(key, i, { state: "failed" });
+          throw new Error(`Impossible d’envoyer ${f.file.name}.`);
+        }
+        const uploaded = { path: ticket.data.path, name: ticket.data.name, mimeType: f.file.type, size: f.file.size };
+        setFileState(key, i, { state: "sent", uploaded });
+        attachments.push(uploaded);
       }
-      setText("");
-      setFiles([]);
-      setReplyTo(null);
-      setEditing(null);
+      const res = await sendMessage(conversation.id, { body: entry.body, replyToId: entry.replyToId, attachments });
+      if (!res.success) throw new Error(res.error || "Impossible d’envoyer le message.");
+      patchOutgoing(key, () => ({ sentId: res.data.id }));
       router.refresh();
-      input.current?.focus();
-    } finally {
-      setSending(false);
+    } catch (err) {
+      patchOutgoing(key, () => ({ state: "failed", error: err instanceof Error && err.message ? err.message : "Impossible d’envoyer le message." }));
     }
   };
+
+  const submit = async () => {
+    const body = text.trim();
+    if (!body && files.length === 0) return;
+    if (editing) {
+      // the new text shows at once; the old one comes back if the server refuses
+      const target = editing;
+      setEdits((m) => new Map(m).set(target.id, body));
+      setText("");
+      setEditing(null);
+      input.current?.focus();
+      const res = await editMessage(target.id, body).catch(() => null);
+      if (res?.success) router.refresh();
+      else {
+        setEdits((m) => new Map([...m].filter(([id]) => id !== target.id)));
+        flash("danger", res?.error || "Impossible de modifier le message.");
+      }
+      return;
+    }
+    // the message shows at once as « Envoi… »; the composer is free for the next one
+    const key = `out-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const entry: Outgoing = { key, body, replyToId: replyTo?.id ?? null, files: files.map((file) => ({ file, state: "waiting" })), state: "sending" };
+    outboxRef.current = [...outboxRef.current, entry];
+    setOutbox(outboxRef.current);
+    setText("");
+    setFiles([]);
+    setReplyTo(null);
+    input.current?.focus();
+    await deliver(key);
+  };
+
+  const discard = (key: string) => setOutbox((o) => o.filter((e) => e.key !== key));
 
   const openAttachment = (attachment: Attachment) =>
     run(async () => {
@@ -516,12 +639,40 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
       else flash("danger", res.error || "Impossible d’ouvrir le fichier.");
     });
 
-  const remove = (message: Message) =>
-    run(async () => {
-      const res = await deleteMessage(message.id);
-      if (res.success) router.refresh();
-      else flash("danger", res.error || "Impossible de supprimer le message.");
-    });
+  const remove = async (message: Message) => {
+    setRemoved((r) => new Set(r).add(message.id));
+    const res = await deleteMessage(message.id).catch(() => null);
+    if (res?.success) router.refresh();
+    else {
+      setRemoved((r) => new Set([...r].filter((id) => id !== message.id)));
+      flash("danger", res?.error || "Impossible de supprimer le message.");
+    }
+  };
+
+  const toggleMute = async () => {
+    const next = !mutedNow;
+    setMutedNow(next);
+    const res = await setConversationMuted(conversation.id, next).catch(() => null);
+    if (res?.success) {
+      flash("success", next ? "Discussion en sourdine : pas d’alerte sur le téléphone." : "Alertes réactivées pour cette discussion.");
+      router.refresh();
+    } else {
+      setMutedNow(!next);
+      flash("danger", res?.error || "Impossible de changer le réglage.");
+    }
+  };
+
+  const leave = async () => {
+    setLeaving(true);
+    const res = await leaveConversation(conversation.id).catch(() => null);
+    if (res?.success) {
+      flash("success", `Vous avez quitté « ${conversationTitle(conversation)} ».`);
+      router.push("/messages");
+    } else {
+      setLeaving(false);
+      flash("danger", res?.error || "Impossible de quitter la discussion.");
+    }
+  };
 
   const reply = (message: Message) => {
     setEditing(null);
@@ -559,37 +710,25 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
         <SoonButton label="Rechercher dans la discussion" soon="La recherche dans les messages arrive bientôt." className="hidden sm:grid">
           <Search aria-hidden />
         </SoonButton>
-        <ThreadMenu
-          muted={conversation.muted}
-          canLeave={canLeave}
-          disabled={isPending}
-          onToggleMute={() =>
-            run(async () => {
-              const res = await setConversationMuted(conversation.id, !conversation.muted);
-              if (res.success) router.refresh();
-              else flash("danger", res.error || "Impossible de changer le réglage.");
-            })
-          }
-          onLeave={() =>
-            run(async () => {
-              const res = await leaveConversation(conversation.id);
-              if (res.success) router.push("/messages");
-              else flash("danger", res.error || "Impossible de quitter la discussion.");
-            })
-          }
-        />
+        <ThreadMenu muted={mutedNow} canLeave={canLeave} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} />
       </header>
+      {leaving && (
+        <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border bg-surface-raised py-2 text-sm text-fg-secondary" role="status">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden />
+          Vous quittez la discussion…
+        </p>
+      )}
 
       <div className="chat-scroll min-h-0 flex-1 overflow-y-auto bg-bg" role="log" aria-live="polite">
         <div className="flex flex-col px-3 py-3 md:px-[5%]">
-          {messages.length === 0 && (
+          {shown.length === 0 && outbox.length === 0 && (
             <p className="mx-auto mt-8 rounded-lg bg-surface px-4 py-2 text-center text-sm text-fg-muted shadow-sm">Aucun message pour l’instant. Écrivez le premier.</p>
           )}
-          {messages.map((message, i) => {
+          {shown.map((message, i) => {
             const day = formatDate(message.created_at);
             const newDay = day !== previousDay;
             previousDay = day;
-            const prev = messages[i - 1];
+            const prev = shown[i - 1];
             const firstOfRun = newDay || !prev || prev.sender_staff_id !== message.sender_staff_id;
             return (
               <div key={message.id} className="flex flex-col">
@@ -604,11 +743,14 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
                   onOpenAttachment={openAttachment}
                   onReply={reply}
                   onEdit={edit}
-                  onDelete={remove}
+                  onDelete={(m) => void remove(m)}
                 />
               </div>
             );
           })}
+          {outbox.map((e) => (
+            <OutgoingBubble key={e.key} entry={e} quoted={e.replyToId ? byId.get(e.replyToId) : undefined} onRetry={() => void deliver(e.key)} onDiscard={() => discard(e.key)} />
+          ))}
           <div ref={bottom} />
         </div>
       </div>
@@ -668,7 +810,7 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              disabled={sending || files.length >= ATTACHMENTS_PER_MESSAGE}
+              disabled={files.length >= ATTACHMENTS_PER_MESSAGE}
               aria-label="Joindre un fichier"
               title="Joindre un fichier (10 Mo au plus)"
               className="focus-ring my-0.5 grid size-11 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:text-fg disabled:opacity-40 [&>svg]:size-[22px]"
@@ -699,12 +841,12 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
           {somethingToSend || editing ? (
             <button
               type="submit"
-              disabled={sending || !somethingToSend}
+              disabled={!somethingToSend}
               aria-label={editing ? "Enregistrer la modification" : "Envoyer"}
               title={editing ? "Enregistrer" : "Envoyer"}
               className="focus-ring my-0.5 grid size-11 shrink-0 place-items-center rounded-full text-brand transition-opacity disabled:opacity-40 [&>svg]:size-6"
             >
-              {editing ? <Check aria-hidden /> : <SendHorizontal aria-hidden className={cn(sending && "animate-pulse")} />}
+              {editing ? <Check aria-hidden /> : <SendHorizontal aria-hidden />}
             </button>
           ) : (
             <SoonButton label="Message vocal" soon="Les messages vocaux arrivent bientôt." className="my-0.5 size-11 [&>svg]:size-[22px]">
@@ -802,6 +944,78 @@ function SoonButton({ label, soon, className, children }: { label: string; soon:
   );
 }
 
+/* ───────────── a message on its way ───────────── */
+
+type OutgoingFile = { file: File; state: "waiting" | "uploading" | "sent" | "failed"; uploaded?: AttachmentInput };
+interface Outgoing {
+  key: string;
+  body: string;
+  replyToId: number | null;
+  files: OutgoingFile[];
+  state: "sending" | "failed";
+  error?: string;
+  /** The message's number once the server saved it; the bubble goes when the list shows it. */
+  sentId?: number;
+}
+
+const FILE_STATE: Record<OutgoingFile["state"], string> = { waiting: "En attente", uploading: "Envoi…", sent: "Envoyé", failed: "Échec" };
+
+/** My message as it leaves: « Envoi… » with each file's progress, or the failure and a retry. */
+function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing; quoted?: Message; onRetry: () => void; onDiscard: () => void }) {
+  const failed = entry.state === "failed";
+  return (
+    <div className="mt-0.5 flex flex-col items-end" aria-live="polite">
+      <div className={cn("chat-mine max-w-[85%] rounded-2xl px-3 pb-2 pt-2 text-[14.5px] leading-[1.4] md:max-w-[65%]", failed ? "ring-1 ring-danger" : !entry.sentId && "opacity-80")}>
+        {quoted && (
+          <div className="mb-1 flex overflow-hidden rounded-md bg-[var(--chat-quote)]">
+            <span className="w-1 shrink-0" style={{ background: nameColor(quoted.sender_staff_id) }} aria-hidden />
+            <span className="min-w-0 px-2 py-1">
+              <span className="block truncate text-xs font-medium" style={{ color: nameColor(quoted.sender_staff_id) }}>
+                {quoted.sender_name}
+              </span>
+              <span className="line-clamp-2 text-[13px] text-[var(--chat-meta)]">{quoted.body || "Pièce jointe"}</span>
+            </span>
+          </div>
+        )}
+        {entry.files.length > 0 && (
+          <ul className="mb-1 flex flex-col gap-1">
+            {entry.files.map((f, i) => (
+              <li key={`${f.file.name}-${i}`} className="flex min-w-48 items-center gap-2.5 rounded-md bg-[var(--chat-quote)] px-2.5 py-2">
+                <span className="grid size-8 shrink-0 place-items-center rounded bg-black/15 [&>svg]:size-4">
+                  {f.state === "uploading" ? <LoaderCircle className="animate-spin" aria-hidden /> : f.state === "failed" ? <CircleAlert className="text-danger" aria-hidden /> : isImage(f.file.type) ? <ImageIcon aria-hidden /> : <FileText aria-hidden />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-medium">{f.file.name}</span>
+                  <span className="block text-[11px] text-[var(--chat-meta)]">
+                    {formatBytes(f.file.size)} · {FILE_STATE[f.state]}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {entry.body && <p className="whitespace-pre-wrap break-words">{entry.body}</p>}
+        <p className={cn("mt-0.5 flex items-center justify-end gap-1 text-[11px]", failed ? "text-danger" : "text-[var(--chat-meta)]")}>
+          {failed ? <CircleAlert className="size-3.5" aria-hidden /> : entry.sentId ? <Check className="size-3.5" aria-hidden /> : <Clock className="size-3.5" aria-hidden />}
+          {failed ? "Non envoyé" : entry.sentId ? "Envoyé" : "Envoi…"}
+        </p>
+      </div>
+      {failed && (
+        <div className="mt-1 flex items-center gap-2 text-xs">
+          <span className="text-danger">{entry.error}</span>
+          <button type="button" onClick={onRetry} className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-fg hover:bg-surface-hover">
+            <RotateCw className="size-3.5" aria-hidden />
+            Réessayer
+          </button>
+          <button type="button" onClick={onDiscard} className="focus-ring rounded-md px-1.5 py-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg">
+            Supprimer
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ───────────── one message ───────────── */
 
 function Bubble({
@@ -830,14 +1044,10 @@ function Bubble({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [reactOpen, setReactOpen] = useState(false);
-  const [soonNote, setSoonNote] = useState<string | null>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const deleted = message.deleted_at !== null;
   const { flash } = useActions();
-  const closeMenu = () => {
-    setMenuOpen(false);
-    setSoonNote(null);
-  };
+  const closeMenu = () => setMenuOpen(false);
   const copy = async () => {
     closeMenu();
     try {
@@ -847,7 +1057,6 @@ function Bubble({
       flash("danger", "Impossible de copier le message.");
     }
   };
-  const soon = (what: string) => () => setSoonNote(`${what} : bientôt disponible.`);
   const reactSoon = () => {
     setReactOpen(false);
     flash("success", "Les réactions arrivent bientôt.");
@@ -979,24 +1188,14 @@ function Bubble({
         </AnchoredPopover>
 
         <AnchoredPopover open={menuOpen} onClose={closeMenu} anchorRef={bubble} align={mine ? "end" : "start"} role="menu" aria-label="Actions sur le message" className="w-56 p-1">
-          {soonNote ? (
-            <p className="px-3 py-2.5 text-sm text-fg-secondary">{soonNote}</p>
-          ) : (
+          <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />
+          {message.body && <MenuItem icon={<Copy />} label="Copier" onClick={() => void copy()} />}
+          <MenuItem icon={<SmilePlus />} label="Réagir" onClick={() => (closeMenu(), setReactOpen(true))} />
+          {mine && (
             <>
-              <MenuItem icon={<Info />} label="Infos du message" badge="Bientôt" onClick={soon("Les infos du message")} />
-              <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />
-              {message.body && <MenuItem icon={<Copy />} label="Copier" onClick={() => void copy()} />}
-              <MenuItem icon={<SmilePlus />} label="Réagir" onClick={() => (closeMenu(), setReactOpen(true))} />
-              <MenuItem icon={<Forward />} label="Transférer" badge="Bientôt" onClick={soon("Transférer un message")} />
-              <MenuItem icon={<Pin />} label="Épingler" badge="Bientôt" onClick={soon("Épingler un message")} />
-              <MenuItem icon={<Star />} label="Important" badge="Bientôt" onClick={soon("Marquer un message important")} />
-              {mine && (
-                <>
-                  <MenuItem icon={<Pencil />} label="Modifier" onClick={() => (closeMenu(), onEdit(message))} />
-                  <span className="my-1 block h-px bg-border" aria-hidden />
-                  <MenuItem icon={<Trash2 />} label="Supprimer" tone="danger" onClick={() => (closeMenu(), onDelete(message))} />
-                </>
-              )}
+              <MenuItem icon={<Pencil />} label="Modifier" onClick={() => (closeMenu(), onEdit(message))} />
+              <span className="my-1 block h-px bg-border" aria-hidden />
+              <MenuItem icon={<Trash2 />} label="Supprimer" tone="danger" onClick={() => (closeMenu(), onDelete(message))} />
             </>
           )}
         </AnchoredPopover>

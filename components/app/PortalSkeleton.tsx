@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /** One placeholder block (pulses unless the user prefers reduced motion). */
-function Bone({ className }: { className?: string }) {
-  return <div className={cn("rounded-lg bg-surface-hover motion-safe:animate-pulse", className)} />;
+export function Bone({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return <div className={cn("rounded-lg bg-surface-hover motion-safe:animate-pulse", className)} style={style} />;
 }
 
 /**
