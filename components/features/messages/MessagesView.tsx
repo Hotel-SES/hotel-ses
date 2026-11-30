@@ -18,12 +18,10 @@ import {
   Info,
   EllipsisVertical,
   FileText,
-  Hash,
   ImageIcon,
   LogOut,
   MessageSquarePlus,
   MessageSquareText,
-  MessagesSquare,
   Mic,
   Paperclip,
   Pencil,
@@ -32,7 +30,6 @@ import {
   Plus,
   Search,
   SendHorizontal,
-  Settings,
   Smile,
   SmilePlus,
   Star,
@@ -63,11 +60,11 @@ import {
   type ConversationSummary,
   type Message,
 } from "@/lib/messages";
-import { signOutToLogin } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { attachmentLink, deleteMessage, editMessage, leaveConversation, markConversationRead, prepareAttachment, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
-import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
+import { ChannelIcon } from "./icons";
+import { ChannelsDirectory, NewChatPanel, type NewChatStep } from "./NewChatPanel";
 
 export interface Thread {
   conversation: ConversationSummary;
@@ -78,11 +75,12 @@ export interface Thread {
 type Me = { staffId: number; name: string; username: string | null };
 
 /** The sections of the messenger: the rail on a computer, the bottom bar on a phone. */
-type Section = "chats" | "calls" | "meetings";
+type Section = "chats" | "calls" | "meetings" | "channels";
 const SECTIONS: { id: Section; label: string; icon: ReactNode }[] = [
   { id: "chats", label: "Discussions", icon: <MessageSquareText aria-hidden /> },
   { id: "calls", label: "Appels", icon: <Phone aria-hidden /> },
   { id: "meetings", label: "Réunions", icon: <CalendarDays aria-hidden /> },
+  { id: "channels", label: "Canaux", icon: <ChannelIcon aria-hidden /> },
 ];
 
 /** Filters above the list. */
@@ -157,6 +155,8 @@ export function MessagesView({
     return conversations.filter((c) => matchesFilter(c, filter) && (!q || conversationTitle(c).toLocaleLowerCase("fr").includes(q)));
   }, [conversations, search, filter]);
 
+  const myChannels = useMemo(() => conversations.filter((c) => c.kind === "channel"), [conversations]);
+
   const openSection = (next: Section) => {
     setSection(next);
     setNewChat(null);
@@ -189,9 +189,6 @@ export function MessagesView({
             onClose={() => setNewChat(null)}
             meId={me.staffId}
             people={people}
-            openChannels={openChannels}
-            departments={departments}
-            canCreateChannels={canCreateChannels}
             onOpened={(conversationId) => {
               setNewChat(null);
               router.push(`/messages/${conversationId}`);
@@ -205,18 +202,15 @@ export function MessagesView({
               </Link>
               <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold tracking-tight text-fg">{SECTIONS.find((s) => s.id === section)!.label}</h1>
               {section === "chats" && (
-                <>
-                  <ListMenu onNewGroup={() => setNewChat("group")} onChannels={() => setNewChat("channel")} />
-                  <button
-                    type="button"
-                    onClick={() => setNewChat("start")}
-                    aria-label="Nouvelle discussion"
-                    title="Nouvelle discussion"
-                    className="focus-ring ml-1 grid size-10 shrink-0 place-items-center rounded-full bg-[var(--chat-accent)] text-white transition-opacity hover:opacity-90 [&>svg]:size-5"
-                  >
-                    <MessageSquarePlus aria-hidden />
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => setNewChat("start")}
+                  aria-label="Nouvelle discussion"
+                  title="Nouvelle discussion"
+                  className="focus-ring grid size-10 shrink-0 place-items-center rounded-full bg-[var(--chat-accent)] text-white transition-opacity hover:opacity-90 [&>svg]:size-5"
+                >
+                  <MessageSquarePlus aria-hidden />
+                </button>
               )}
             </div>
 
@@ -255,7 +249,7 @@ export function MessagesView({
                 <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
                   {shown.length === 0 && (
                     <li className="px-6 py-12 text-center">
-                      <MessagesSquare className="mx-auto size-8 text-fg-subtle" aria-hidden />
+                      <MessageSquareText className="mx-auto size-8 text-fg-subtle" aria-hidden />
                       <p className="mt-3 text-sm font-medium text-fg">{search || filter !== "all" ? "Aucune discussion ici" : "Aucune discussion"}</p>
                       {!search && filter === "all" && <p className="mt-1 text-sm text-fg-muted">Écrivez à un collègue avec le bouton vert.</p>}
                     </li>
@@ -267,6 +261,27 @@ export function MessagesView({
                   ))}
                 </ul>
               </>
+            ) : section === "channels" ? (
+              <div className="chat-scroll min-h-0 flex-1 overflow-y-auto pb-2">
+                <h2 className="px-5 pb-1 pt-1 text-sm font-medium text-fg-secondary">Vos canaux</h2>
+                {myChannels.length === 0 ? (
+                  <p className="px-5 py-2 text-sm text-fg-muted">Vous ne faites partie d’aucun canal.</p>
+                ) : (
+                  <ul className="px-2">
+                    {myChannels.map((c) => (
+                      <li key={c.id}>
+                        <ConversationRow conversation={c} active={c.id === activeId} myName={me.name} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <ChannelsDirectory
+                  openChannels={openChannels}
+                  departments={departments}
+                  canCreateChannels={canCreateChannels}
+                  onOpened={(conversationId) => router.push(`/messages/${conversationId}`)}
+                />
+              </div>
             ) : (
               <ComingSoon section={section} />
             )}
@@ -275,7 +290,7 @@ export function MessagesView({
 
         {/* the sections (phone) */}
         {!newChat && (
-          <nav aria-label="Messagerie" className="grid shrink-0 grid-cols-3 border-t border-border md:hidden">
+          <nav aria-label="Messagerie" className="grid shrink-0 grid-cols-4 border-t border-border md:hidden">
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
@@ -300,7 +315,7 @@ export function MessagesView({
           <div className="grid flex-1 place-items-center border-b-[6px] border-[var(--chat-accent)] bg-surface-raised p-6">
             <div className="max-w-md text-center">
               <span className="mx-auto grid size-20 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-9">
-                <MessagesSquare aria-hidden />
+                <MessageSquareText aria-hidden />
               </span>
               <p className="mt-6 text-2xl font-light text-fg">Messagerie de l’hôtel</p>
               <p className="mt-3 text-sm text-fg-muted">Écrivez à un collègue, à un groupe ou à tout un service. Seuls les membres d’une discussion peuvent la lire.</p>
@@ -329,31 +344,6 @@ function RailButton({ label, active, onClick, badge, children }: { label: string
         </span>
       )}
     </button>
-  );
-}
-
-/** ⋮ of the list: start a group, the channels, the settings, signing out. */
-function ListMenu({ onNewGroup, onChannels }: { onNewGroup: () => void; onChannels: () => void }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
-  const pick = (action: () => void) => () => {
-    setOpen(false);
-    action();
-  };
-  return (
-    <>
-      <button ref={anchor} type="button" onClick={() => setOpen(true)} aria-label="Menu" title="Menu" aria-haspopup="menu" aria-expanded={open} className={ICON_BUTTON}>
-        <EllipsisVertical aria-hidden />
-      </button>
-      <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="end" role="menu" aria-label="Menu" className="w-56 p-1">
-        <MenuItem icon={<UsersRound />} label="Nouveau groupe" onClick={pick(onNewGroup)} />
-        <MenuItem icon={<Hash />} label="Canaux" onClick={pick(onChannels)} />
-        <MenuItem icon={<Settings />} label="Paramètres" onClick={pick(() => router.push("/settings"))} />
-        <span className="my-1 block h-px bg-border" aria-hidden />
-        <MenuItem icon={<LogOut />} label="Se déconnecter" onClick={pick(() => void signOutToLogin())} />
-      </AnchoredPopover>
-    </>
   );
 }
 
@@ -387,7 +377,7 @@ function ConversationRow({ conversation: c, active, myName }: { conversation: Co
 }
 
 /** The Appels and Réunions sections, until they exist. */
-function ComingSoon({ section }: { section: Exclude<Section, "chats"> }) {
+function ComingSoon({ section }: { section: "calls" | "meetings" }) {
   const calls = section === "calls";
   return (
     <div className="flex flex-1 flex-col items-center px-6 pt-16 text-center">
@@ -428,7 +418,7 @@ function ConversationAvatar({ conversation, size }: { conversation: Conversation
   }
   return (
     <span className={cn("grid shrink-0 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-5", box)} aria-hidden>
-      {conversation.kind === "channel" ? <Hash /> : <UsersRound />}
+      {conversation.kind === "channel" ? <ChannelIcon /> : <UsersRound />}
     </span>
   );
 }

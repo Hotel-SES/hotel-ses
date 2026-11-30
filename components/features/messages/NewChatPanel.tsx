@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, Hash, Search, UsersRound } from "lucide-react";
+import { ArrowLeft, Check, Search, UsersRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Field, Segmented, Select, TextInput } from "@/components/features/Forms";
 import { roleLabel } from "@/components/features/hr/staff";
@@ -12,9 +12,11 @@ import type { ChatPerson } from "@/lib/messages";
 import { ROLES, ROLE_LABEL } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { createChannel, createGroup, joinChannel, openDirectConversation } from "@/app/message-actions";
+import { ChannelIcon } from "./icons";
 
-export type NewChatStep = "start" | "group" | "channel";
+export type NewChatStep = "start" | "group";
 type ChannelFor = "everyone" | "role" | "department";
+type Outcome = { success: boolean; error?: string; data?: { id: number } };
 
 const CHANNEL_FOR: { value: ChannelFor; label: string }[] = [
   { value: "everyone", label: "Public" },
@@ -26,10 +28,23 @@ const ROLE_OPTIONS = ROLES.map((r) => ({ value: r as string, label: ROLE_LABEL[r
 /** First letter for the A–Z headings, accents removed ("Émna" under E). */
 const letterOf = (name: string) => name.normalize("NFD").replace(/\p{Diacritic}/gu, "").charAt(0).toLocaleUpperCase("fr") || "#";
 
+/** Runs a create/open action and opens the conversation it returns. */
+function useOpener(onOpened: (conversationId: number) => void, reset: () => void) {
+  const { run, flash, isPending } = useActions();
+  const go = (action: () => Promise<Outcome>, fallback: string) =>
+    run(async () => {
+      const res = await action();
+      if (res.success && res.data) {
+        reset();
+        onOpened(res.data.id);
+      } else flash("danger", res.error || fallback);
+    });
+  return { go, isPending };
+}
+
 /**
  * Starting a conversation, in the list's place like a messenger: everyone A–Z (a tap
- * opens the direct conversation), a new private group, or the channels (join a public
- * one; management, the IT manager and the admin create them).
+ * opens the direct conversation), or a new private group.
  */
 export function NewChatPanel({
   step,
@@ -37,9 +52,6 @@ export function NewChatPanel({
   onClose,
   meId,
   people,
-  openChannels,
-  departments,
-  canCreateChannels,
   onOpened,
 }: {
   step: NewChatStep;
@@ -47,19 +59,17 @@ export function NewChatPanel({
   onClose: () => void;
   meId: number;
   people: ChatPerson[];
-  openChannels: { id: number; name: string }[];
-  departments: { value: string; label: string }[];
-  canCreateChannels: boolean;
   onOpened: (conversationId: number) => void;
 }) {
   const id = useId();
-  const { run, flash, isPending } = useActions();
   const [search, setSearch] = useState("");
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<number[]>([]);
-  const [channelFor, setChannelFor] = useState<ChannelFor>("everyone");
-  const [role, setRole] = useState<string>(ROLE_OPTIONS[0].value);
-  const [department, setDepartment] = useState(departments[0]?.value ?? "");
+  const { go, isPending } = useOpener(onOpened, () => {
+    setName("");
+    setChosen([]);
+    setSearch("");
+  });
 
   const others = useMemo(() => {
     const q = search.trim().toLocaleLowerCase("fr");
@@ -69,24 +79,11 @@ export function NewChatPanel({
       .sort((a, b) => a.full_name.localeCompare(b.full_name, "fr"));
   }, [people, meId, search]);
 
-  const go = (action: () => Promise<{ success: boolean; error?: string; data?: { id: number } }>, fallback: string) =>
-    run(async () => {
-      const res = await action();
-      if (res.success && res.data) {
-        setName("");
-        setChosen([]);
-        setSearch("");
-        onOpened(res.data.id);
-      } else flash("danger", res.error || fallback);
-    });
-
   const back = () => {
     setSearch("");
     if (step === "start") onClose();
     else onStep("start");
   };
-
-  const title = step === "group" ? "Nouveau groupe" : step === "channel" ? "Canaux" : "Nouvelle discussion";
   const toggle = (personId: number) => setChosen((prev) => (prev.includes(personId) ? prev.filter((x) => x !== personId) : [...prev, personId]));
 
   return (
@@ -95,38 +92,31 @@ export function NewChatPanel({
         <button type="button" onClick={back} aria-label="Retour" className="focus-ring grid size-10 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-5">
           <ArrowLeft aria-hidden />
         </button>
-        <h1 className="min-w-0 flex-1 truncate text-base font-medium text-fg">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-base font-medium text-fg">{step === "group" ? "Nouveau groupe" : "Nouvelle discussion"}</h1>
       </div>
 
-      {step !== "channel" && (
-        <div className="px-3 pb-2">
-          <label className="relative block">
-            <span className="sr-only">Rechercher une personne</span>
-            <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
-            <input
-              type="search"
-              autoFocus
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Rechercher un nom, une fonction ou un service"
-              className="h-10 w-full rounded-full border-2 border-transparent bg-surface-hover pl-11 pr-4 text-base text-fg outline-none placeholder:text-fg-muted focus:border-[var(--chat-accent)] md:text-sm"
-            />
-          </label>
-        </div>
-      )}
+      <div className="px-3 pb-2">
+        <label className="relative block">
+          <span className="sr-only">Rechercher une personne</span>
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
+          <input
+            type="search"
+            autoFocus
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Rechercher un nom, une fonction ou un service"
+            className="h-10 w-full rounded-full border-2 border-transparent bg-surface-hover pl-11 pr-4 text-base text-fg outline-none placeholder:text-fg-muted focus:border-[var(--chat-accent)] md:text-sm"
+          />
+        </label>
+      </div>
 
       <div className="chat-scroll min-h-0 flex-1 overflow-y-auto pb-3">
         {step === "start" && (
           <>
             {!search && (
-              <ul className="px-2">
-                <li>
-                  <ActionRow icon={<UsersRound />} label="Nouveau groupe" onClick={() => onStep("group")} />
-                </li>
-                <li>
-                  <ActionRow icon={<Hash />} label={canCreateChannels ? "Canaux : rejoindre ou créer" : "Rejoindre un canal"} onClick={() => onStep("channel")} />
-                </li>
-              </ul>
+              <div className="px-2">
+                <ActionRow icon={<UsersRound />} label="Nouveau groupe" onClick={() => onStep("group")} />
+              </div>
             )}
             <PeopleAZ people={others} empty={search ? "Personne ne correspond à cette recherche." : "Personne d’autre pour l’instant."}>
               {(p) => (
@@ -171,62 +161,6 @@ export function NewChatPanel({
             </PeopleAZ>
           </>
         )}
-
-        {step === "channel" && (
-          <div className="flex flex-col gap-5 px-4 pt-1">
-            <section>
-              <h2 className="mb-1 text-sm font-medium text-fg-secondary">Canaux publics à rejoindre</h2>
-              {openChannels.length === 0 ? (
-                <p className="py-2 text-sm text-fg-muted">Vous êtes déjà dans tous les canaux publics.</p>
-              ) : (
-                <ul className="-mx-2">
-                  {openChannels.map((c) => (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => go(() => joinChannel(c.id), "Impossible de rejoindre le canal.")}
-                        className="focus-ring flex h-16 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"
-                      >
-                        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-5">
-                          <Hash aria-hidden />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-[15px] text-fg">{c.name}</span>
-                        <span className="shrink-0 text-sm font-medium text-[var(--chat-accent)]">Rejoindre</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            {canCreateChannels && (
-              <section className="flex flex-col gap-4 border-t border-border pt-4">
-                <h2 className="text-sm font-medium text-fg-secondary">Créer un canal</h2>
-                <Field label="Nom du canal" htmlFor={`${id}-channel`}>
-                  <TextInput id={`${id}-channel`} autoComplete="off" maxLength={80} placeholder="ex. Annonces" value={name} onChange={(e) => setName(e.target.value)} />
-                </Field>
-                <Segmented label="Pour qui" value={channelFor} onChange={setChannelFor} options={CHANNEL_FOR} />
-                {channelFor === "role" && (
-                  <Field label="Rôle" htmlFor={`${id}-role`} hint="Toutes les personnes ayant ce rôle en font partie, automatiquement.">
-                    <Select id={`${id}-role`} value={role} options={ROLE_OPTIONS} onChange={setRole} />
-                  </Field>
-                )}
-                {channelFor === "department" && (
-                  <Field label="Service" htmlFor={`${id}-dept`} hint="Toutes les personnes de ce service en font partie, automatiquement.">
-                    <Select id={`${id}-dept`} value={department} options={departments} onChange={setDepartment} />
-                  </Field>
-                )}
-                {channelFor === "everyone" && <p className="text-sm text-fg-muted">Tout le personnel peut le voir et le rejoindre.</p>}
-                <GreenButton
-                  disabled={isPending || !name.trim()}
-                  onClick={() => go(() => createChannel(name, channelFor === "role" ? { role } : channelFor === "department" ? { department } : {}), "Impossible de créer le canal.")}
-                >
-                  Créer le canal
-                </GreenButton>
-              </section>
-            )}
-          </div>
-        )}
       </div>
 
       {step === "group" && (
@@ -235,6 +169,86 @@ export function NewChatPanel({
             {chosen.length ? `Créer le groupe (${chosen.length + 1} personnes)` : "Choisissez au moins une personne"}
           </GreenButton>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The channels I can still join (public ones), and for management, the IT manager
+ * and the admin, creating one: public, or kept for a role or a service, whose
+ * members are then added by themselves.
+ */
+export function ChannelsDirectory({
+  openChannels,
+  departments,
+  canCreateChannels,
+  onOpened,
+}: {
+  openChannels: { id: number; name: string }[];
+  departments: { value: string; label: string }[];
+  canCreateChannels: boolean;
+  onOpened: (conversationId: number) => void;
+}) {
+  const id = useId();
+  const [name, setName] = useState("");
+  const [channelFor, setChannelFor] = useState<ChannelFor>("everyone");
+  const [role, setRole] = useState<string>(ROLE_OPTIONS[0].value);
+  const [department, setDepartment] = useState(departments[0]?.value ?? "");
+  const { go, isPending } = useOpener(onOpened, () => setName(""));
+
+  return (
+    <div className="flex flex-col gap-5 px-4 pt-2">
+      <section>
+        <h2 className="mb-1 text-sm font-medium text-fg-secondary">Canaux publics à rejoindre</h2>
+        {openChannels.length === 0 ? (
+          <p className="py-2 text-sm text-fg-muted">Vous êtes déjà dans tous les canaux publics.</p>
+        ) : (
+          <ul className="-mx-2">
+            {openChannels.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => go(() => joinChannel(c.id), "Impossible de rejoindre le canal.")}
+                  className="focus-ring flex h-16 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"
+                >
+                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-5">
+                    <ChannelIcon aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[15px] text-fg">{c.name}</span>
+                  <span className="shrink-0 text-sm font-medium text-[var(--chat-accent)]">Rejoindre</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {canCreateChannels && (
+        <section className="flex flex-col gap-4 border-t border-border pb-4 pt-4">
+          <h2 className="text-sm font-medium text-fg-secondary">Créer un canal</h2>
+          <Field label="Nom du canal" htmlFor={`${id}-channel`}>
+            <TextInput id={`${id}-channel`} autoComplete="off" maxLength={80} placeholder="ex. Annonces" value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Segmented label="Pour qui" value={channelFor} onChange={setChannelFor} options={CHANNEL_FOR} />
+          {channelFor === "role" && (
+            <Field label="Rôle" htmlFor={`${id}-role`} hint="Toutes les personnes ayant ce rôle en font partie, automatiquement.">
+              <Select id={`${id}-role`} value={role} options={ROLE_OPTIONS} onChange={setRole} />
+            </Field>
+          )}
+          {channelFor === "department" && (
+            <Field label="Service" htmlFor={`${id}-dept`} hint="Toutes les personnes de ce service en font partie, automatiquement.">
+              <Select id={`${id}-dept`} value={department} options={departments} onChange={setDepartment} />
+            </Field>
+          )}
+          {channelFor === "everyone" && <p className="text-sm text-fg-muted">Tout le personnel peut le voir et le rejoindre.</p>}
+          <GreenButton
+            disabled={isPending || !name.trim()}
+            onClick={() => go(() => createChannel(name, channelFor === "role" ? { role } : channelFor === "department" ? { department } : {}), "Impossible de créer le canal.")}
+          >
+            Créer le canal
+          </GreenButton>
+        </section>
       )}
     </div>
   );
