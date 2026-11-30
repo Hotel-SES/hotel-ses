@@ -346,10 +346,12 @@ body:has([data-fab]) #main {
 :root,
 [data-theme="dark"] {
   --chat-name-lightness: 72%;
+  --chat-read: #53bdeb;
   --chat-mine-bg: #34343a;
 }
 [data-theme="light"] {
   --chat-name-lightness: 36%;
+  --chat-read: #0b7fc0;
   --chat-mine-bg: #e8e8eb;
 }
 .chat-mine {

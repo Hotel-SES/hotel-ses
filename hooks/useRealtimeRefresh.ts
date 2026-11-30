@@ -23,12 +23,16 @@ export function useRealtimeRefresh(channelName: string, tables: readonly string[
     const supabase = createClient();
     let disposed = false;
     let wasDown = false;
+    // changes often come in bursts (a message, then everyone's read mark): one refresh for a burst
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => router.refresh(), 200);
+    };
 
     let channel = supabase.channel(channelName);
     for (const table of tableKey.split(",")) {
-      channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, () => {
-        router.refresh();
-      });
+      channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     }
     channel.subscribe((status) => {
       if (disposed) return;
@@ -47,6 +51,7 @@ export function useRealtimeRefresh(channelName: string, tables: readonly string[
 
     return () => {
       disposed = true;
+      clearTimeout(timer);
       window.removeEventListener("online", onOnline);
       setRealtimeState("idle");
       supabase.removeChannel(channel);

@@ -13,6 +13,7 @@ import {
   CircleAlert,
   Clock,
   Check,
+  CheckCheck,
   ChevronDown,
   Copy,
   CornerUpLeft,
@@ -72,7 +73,8 @@ import { ChannelsDirectory, NewChannelPanel, NewChatPanel, type NewChatStep } fr
 export interface Thread {
   conversation: ConversationSummary;
   messages: Message[];
-  members: (ChatPerson & { is_owner: boolean })[];
+  /** With when each one last read the conversation (read receipts, the « nouveaux messages » mark). */
+  members: (ChatPerson & { is_owner: boolean; last_read_at: string; joined_at: string })[];
 }
 
 type Me = { staffId: number; name: string; username: string | null };
@@ -162,24 +164,7 @@ export function MessengerShell({
   const usernames = useMemo(() => new Map(people.map((p) => [p.id, p.username])), [people]);
   const context = useMemo(() => ({ me, usernames }), [me, usernames]);
 
-  // Live: any new or changed message of mine refreshes what is on screen.
-  useEffect(() => {
-    const supabase = createClient();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => router.refresh(), 150);
-    };
-    const channel = supabase
-      .channel(`messages-${me.staffId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, refresh)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "conversation_members", filter: `staff_id=eq.${me.staffId}` }, refresh)
-      .subscribe();
-    return () => {
-      clearTimeout(timer);
-      supabase.removeChannel(channel);
-    };
-  }, [me.staffId, router]);
+  // Live: the app-wide updates (RealtimeRefresh) cover messages and read marks.
 
   const shown = useMemo(() => {
     const q = search.trim().toLocaleLowerCase("fr");
@@ -549,13 +534,29 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
   const somethingToSend = Boolean(text.trim()) || files.length > 0;
   const outboxSize = outbox.length;
 
+  // Read receipts: who else has read up to a message. A read mark starts at the moment
+  // one joins, so only someone who has opened the conversation since joining counts.
+  const others = useMemo(() => thread.members.filter((m) => m.id !== me.staffId), [thread.members, me.staffId]);
+  const readersOf = (message: Message) =>
+    others.filter((m) => Date.parse(m.last_read_at) > Date.parse(m.joined_at) + 1000 && m.last_read_at >= message.created_at);
+
+  // « N nouveaux messages »: where I had stopped when I opened the conversation (kept until I leave it)
+  const [readMark] = useState(() => thread.members.find((m) => m.id === me.staffId)?.last_read_at ?? null);
+  const firstNewIndex = readMark ? shown.findIndex((m) => m.created_at > readMark && m.sender_staff_id !== me.staffId) : -1;
+  const newCount = firstNewIndex < 0 ? 0 : shown.slice(firstNewIndex).filter((m) => m.sender_staff_id !== me.staffId).length;
+  const newMark = useRef<HTMLParagraphElement>(null);
+  const opened = useRef(false);
+
   // Newest message in view (mine too, the moment I send it), and the conversation
   // marked read, each time one arrives.
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
   }, [outboxSize]);
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "end" });
+    // on opening, the first new message rather than the bottom
+    if (!opened.current && newMark.current) newMark.current.scrollIntoView({ block: "start" });
+    else bottom.current?.scrollIntoView({ block: "end" });
+    opened.current = true;
     if (conversation.unread > 0 || lastId) void markConversationRead(conversation.id).then(() => conversation.unread > 0 && router.refresh());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastId, conversation.id]);
@@ -760,6 +761,13 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
             return (
               <div key={message.id} className="flex flex-col">
                 {newDay && <p className="my-3 self-center rounded-lg bg-surface px-3 py-1 text-xs font-medium text-fg-secondary shadow-sm">{dayLabel(day)}</p>}
+                {i === firstNewIndex && (
+                  <p ref={newMark} className="my-3 flex scroll-mt-4 items-center gap-3 text-xs font-medium text-fg-secondary" role="separator">
+                    <span className="h-px flex-1 bg-border-strong" aria-hidden />
+                    {newCount} nouveau{newCount > 1 ? "x" : ""} message{newCount > 1 ? "s" : ""}
+                    <span className="h-px flex-1 bg-border-strong" aria-hidden />
+                  </p>
+                )}
                 <Bubble
                   message={message}
                   mine={message.sender_staff_id === me.staffId}
@@ -767,6 +775,7 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
                   showSender={isGroup}
                   username={message.sender_staff_id ? usernames.get(message.sender_staff_id) ?? null : null}
                   quoted={message.reply_to_id ? byId.get(message.reply_to_id) : undefined}
+                  readBy={message.sender_staff_id === me.staffId ? readersOf(message).length > 0 : null}
                   onOpenAttachment={openAttachment}
                   onReply={reply}
                   onEdit={edit}
@@ -1052,6 +1061,7 @@ function Bubble({
   showSender,
   username,
   quoted,
+  readBy,
   onOpenAttachment,
   onReply,
   onEdit,
@@ -1064,6 +1074,8 @@ function Bubble({
   showSender: boolean;
   username: string | null;
   quoted?: Message;
+  /** My message: whether someone else has read it; null for someone else's message. */
+  readBy: boolean | null;
   onOpenAttachment: (a: Attachment) => void;
   onReply: (m: Message) => void;
   onEdit: (m: Message) => void;
@@ -1097,11 +1109,17 @@ function Bubble({
     if (!deleted && window.matchMedia("(hover: none)").matches) setMenuOpen(true);
   };
 
-  // time, and for my messages a tick: sent (read receipts are not tracked)
+  // time, and for my messages: ✓ sent, ✓✓ read (by someone)
+  const receipt = !mine || deleted || readBy === null ? null : readBy ? "Lu" : "Envoyé";
   const meta = (
     <>
       {time}
-      {mine && !deleted && <Check className="ml-0.5 inline size-3.5 -translate-y-px" aria-label="Envoyé" />}
+      {receipt &&
+        (!readBy ? (
+          <Check className="ml-0.5 inline size-3.5 -translate-y-px" aria-label={receipt} />
+        ) : (
+          <CheckCheck className="ml-0.5 inline size-3.5 -translate-y-px text-[var(--chat-read)]" aria-label={receipt} />
+        ))}
     </>
   );
 

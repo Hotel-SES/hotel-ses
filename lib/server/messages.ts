@@ -38,7 +38,7 @@ export async function loadThread(conversationId: number) {
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(MESSAGES_SHOWN),
-    supabase.from("conversation_members").select("staff_id, is_owner, person:staff(id, full_name, username, department, role)").eq("conversation_id", conversationId),
+    supabase.from("conversation_members").select("staff_id, is_owner, last_read_at, joined_at, person:staff(id, full_name, username, department, role)").eq("conversation_id", conversationId),
   ]);
   const failed = messages.error ?? members.error;
   if (failed) throw new Error(`Could not load conversation ${conversationId}: ${failed.message}`);
@@ -46,7 +46,9 @@ export async function loadThread(conversationId: number) {
 
   return {
     messages: ((messages.data ?? []) as unknown as (Omit<Message, "attachments"> & { attachments: Attachment[] | null })[]).map((m) => ({ ...m, attachments: m.attachments ?? [] })).reverse() as Message[],
-    members: (members.data as unknown as { staff_id: number; is_owner: boolean; person: ChatPerson | null }[]).filter((m) => m.person).map((m) => ({ ...m.person!, is_owner: m.is_owner })),
+    members: (members.data as unknown as { staff_id: number; is_owner: boolean; last_read_at: string; joined_at: string; person: ChatPerson | null }[])
+      .filter((m) => m.person)
+      .map((m) => ({ ...m.person!, is_owner: m.is_owner, last_read_at: m.last_read_at, joined_at: m.joined_at })),
   };
 }
 

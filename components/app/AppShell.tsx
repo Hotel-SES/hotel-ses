@@ -10,6 +10,7 @@ import { signOutToLogin } from "@/lib/session";
 import { HOTEL_NAME, ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
 import { homeFor } from "@/lib/routes";
 import { NotificationButton } from "./NotificationBell";
+import { AppBadge } from "./AppBadge";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { BottomNav } from "./BottomNav";
 import { useAppNav, type NavBadges, type NavTabItem } from "./nav";
@@ -79,6 +80,7 @@ export default function AppShell({ role, user, badges, children }: AppShellProps
   if (messagesItem?.isActive) {
     return (
       <div className="flex h-dvh flex-col">
+        <AppBadge messages={badges.messages} />
         <ConnectionBanner />
         <main id="main" className="min-h-0 flex-1">
           {children}
@@ -89,6 +91,7 @@ export default function AppShell({ role, user, badges, children }: AppShellProps
 
   return (
     <div className="flex min-h-dvh">
+      <AppBadge messages={badges.messages} />
       <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} />
 
       <div className="flex min-w-0 flex-1 flex-col">

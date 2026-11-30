@@ -2,7 +2,9 @@
 
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 
-const TABLES = ["rooms", "reclamations", "staff", "departments"] as const;
+// messages and read marks: the unread counts (menu, list, app icon) and read receipts stay current
+// everywhere; the database sends each person only the rows of their own conversations
+const TABLES = ["rooms", "reclamations", "staff", "departments", "messages", "conversation_members"] as const;
 
 /** One live-updates subscription for the whole app (mounted once by the app layout). */
 export function RealtimeRefresh({ enabled }: { enabled: boolean }) {
