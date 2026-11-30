@@ -34,6 +34,7 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
 
   "accounts.manage": { label: "Gérer les comptes" },
   "access.view": { label: "Voir les droits d’accès", read: true },
+  "audit.view": { label: "Voir le journal d’activité", read: true },
 };
 
 export interface AccessSection {
@@ -53,7 +54,7 @@ export const SECTIONS: readonly AccessSection[] = [
   },
   { id: "staff", label: "Personnel", capabilities: ["staff.manage", "departments.manage"] },
   { id: "analytics", label: "Analyses", capabilities: ["analytics.view", "analytics.rooms", "analytics.staff"] },
-  { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view"] },
+  { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "audit.view"] },
 ];
 
 export const capabilityLabel = (capability: Capability) => CAPABILITY_INFO[capability].label;

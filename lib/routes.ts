@@ -7,7 +7,7 @@ import type { Role } from "./roles";
  * Plain data (no React): the proxy imports it.
  */
 
-export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access";
+export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity";
 
 export interface AppRoute {
   path: string;
@@ -25,6 +25,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
   { path: "/admin/rooms", capability: "rooms.inventory", nav: { label: "Parc des chambres", shortLabel: "Parc", icon: "inventory", group: "admin" } },
   { path: "/admin/access", capability: "access.view", nav: { label: "Droits d’accès", shortLabel: "Droits", icon: "access", group: "admin" } },
+  { path: "/admin/activity", capability: "audit.view", nav: { label: "Journal d’activité", shortLabel: "Journal", icon: "activity", group: "admin" } },
 ];
 
 /** Pages any signed-in account may open. */
@@ -47,7 +48,11 @@ export function canOpenPath(role: Role, pathname: string): boolean {
 
 /** Where a role lands after signing in (and when it opens a page it may not). */
 export function homeFor(role: Role): string {
-  return can(role, "dashboard.view") ? "/dashboard" : can(role, "staff.manage") ? "/staff" : "/rooms";
+  if (can(role, "dashboard.view")) return "/dashboard";
+  if (can(role, "staff.manage")) return "/staff";
+  if (can(role, "rooms.view")) return "/rooms";
+  // a role with none of the daily pages (the IT manager): its first page, else its settings
+  return ROUTES.find((r) => can(role, r.capability))?.path ?? "/settings";
 }
 
 /** The menu of a role: allowed pages in table order, its home page first (RH lands on Personnel). */

@@ -22,9 +22,15 @@ describe("permissions", () => {
     expect(allowed("rooms.stay")).toEqual(["reception", "admin"]);
     expect(allowed("staff.manage")).toEqual(["rh", "admin"]);
     expect(allowed("requests.delete")).toEqual(["reception", "gm", "admin"]);
-    expect(allowed("accounts.manage")).toEqual(["admin"]);
     expect(allowed("rooms.inventory")).toEqual(["admin"]);
-    expect(allowed("access.view")).toEqual(["admin"]);
+  });
+
+  it("gives the IT manager the accounts, and nothing of daily operations", () => {
+    const held = listed.filter((capability) => can("it", capability));
+    expect(held).toEqual(["accounts.manage", "access.view", "audit.view"]);
+    for (const capability of ["accounts.manage", "access.view", "audit.view"] as const) {
+      expect(ROLES.filter((role) => can(role, capability))).toEqual(["it", "admin"]);
+    }
   });
 });
 
@@ -44,11 +50,11 @@ describe("sections", () => {
   it("tells view-only from partial and none", () => {
     const levels = (id: string) => Object.fromEntries(ROLES.map((role) => [role, accessLevel(role, section(id))])) as Record<Role, string>;
     // HR sees rooms and advances cleaning; management reads requests and closes them
-    expect(levels("rooms")).toEqual({ reception: "partial", rh: "partial", gm: "partial", admin: "full" });
-    expect(levels("staff")).toEqual({ reception: "none", rh: "full", gm: "none", admin: "full" });
-    expect(levels("analytics")).toEqual({ reception: "view", rh: "view", gm: "view", admin: "full" });
-    expect(levels("dashboard")).toEqual({ reception: "full", rh: "none", gm: "full", admin: "full" });
-    expect(levels("administration")).toEqual({ reception: "none", rh: "none", gm: "none", admin: "full" });
+    expect(levels("rooms")).toEqual({ reception: "partial", rh: "partial", gm: "partial", it: "none", admin: "full" });
+    expect(levels("staff")).toEqual({ reception: "none", rh: "full", gm: "none", it: "none", admin: "full" });
+    expect(levels("analytics")).toEqual({ reception: "view", rh: "view", gm: "view", it: "none", admin: "full" });
+    expect(levels("dashboard")).toEqual({ reception: "full", rh: "none", gm: "full", it: "none", admin: "full" });
+    expect(levels("administration")).toEqual({ reception: "none", rh: "none", gm: "none", it: "full", admin: "full" });
   });
 });
 
@@ -58,8 +64,11 @@ describe("routes", () => {
     expect(canOpenPath("reception", "/staff")).toBe(false);
     expect(canOpenPath("rh", "/staff/shifts")).toBe(true);
     expect(canOpenPath("rh", "/dashboard")).toBe(false);
-    for (const role of ROLES) expect(canOpenPath(role, "/admin/access")).toBe(role === "admin");
-    for (const role of ROLES) expect(canOpenPath(role, "/admin/accounts")).toBe(role === "admin");
+    for (const path of ["/admin/accounts", "/admin/access", "/admin/activity"]) {
+      for (const role of ROLES) expect(canOpenPath(role, path)).toBe(role === "admin" || role === "it");
+    }
+    for (const role of ROLES) expect(canOpenPath(role, "/admin/rooms")).toBe(role === "admin");
+    for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics"]) expect(canOpenPath("it", path)).toBe(false);
   });
 
   it("lets every account open its settings and password pages", () => {
@@ -72,6 +81,7 @@ describe("routes", () => {
   it("sends each role to a home page it can open, listed first in its menu", () => {
     expect(homeFor("reception")).toBe("/dashboard");
     expect(homeFor("rh")).toBe("/staff");
+    expect(homeFor("it")).toBe("/admin/accounts");
     for (const role of ROLES) {
       const menu = navFor(role).map((r) => r.path);
       expect(menu[0]).toBe(homeFor(role));

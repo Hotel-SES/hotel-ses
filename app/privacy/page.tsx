@@ -16,7 +16,7 @@ const CONTACT = "contact@hotelmediterraneehammamet.com";
 export default function PrivacyPolicyPage() {
   return (
     <LegalLayout>
-      <p className="legal-meta">En vigueur depuis le 26 novembre 2026 • Version 2.0</p>
+      <p className="legal-meta">En vigueur depuis le 30 novembre 2026 • Version 2.1</p>
 
       <header>
         <p className="legal-eyebrow">Protection des données personnelles</p>
@@ -48,8 +48,8 @@ export default function PrivacyPolicyPage() {
           <h2>2. Données enregistrées</h2>
           <ul>
             <li>
-              <strong>Comptes :</strong> identifiant, nom affiché, rôle, employé rattaché, date de dernière connexion. Le mot de passe est conservé sous forme chiffrée par le service
-              d’authentification : personne, administrateur compris, ne peut le lire.
+              <strong>Comptes :</strong> un compte est la fiche d’un employé à laquelle s’ajoutent un identifiant, un rôle d’accès et la date de dernière connexion. Le mot de passe est
+              conservé sous forme chiffrée par le service d’authentification : personne, administrateur compris, ne peut le lire.
             </li>
             <li>
               <strong>Personnel :</strong> nom, fonction, service, numéro de téléphone professionnel, statut de service (en service, hors service, absent), heure de début du service,
@@ -59,8 +59,15 @@ export default function PrivacyPolicyPage() {
               <strong>Clients :</strong> nom, téléphone, chambre, dates d’arrivée et de départ, nombre d’adultes et d’enfants dans la chambre.
             </li>
             <li>
-              <strong>Demandes :</strong> chambre, service concerné, problème, détails saisis, priorité, statut, auteur, personne assignée, heures de création, de prise en charge et de
-              résolution.
+              <strong>Demandes :</strong> chambre, service concerné, problème, détails saisis, priorité, statut, auteur, personne assignée, employé qui l’a prise en charge, employé qui l’a
+              résolue, heures de création, de prise en charge et de résolution.
+            </li>
+            <li>
+              <strong>Journal d’activité :</strong> pour chaque action faite dans l’application, l’employé qui l’a faite, l’heure, l’action et ce qu’elle concerne (une demande, une chambre,
+              un employé, un service ou un compte).
+            </li>
+            <li>
+              <strong>Avatars :</strong> un dessin généré par l’application à partir du numéro de l’employé. Ce n’est pas une photo et il ne dit rien de la personne.
             </li>
           </ul>
           <p>Hotel SES n’enregistre ni donnée bancaire, ni pièce d’identité, ni localisation.</p>
@@ -81,7 +88,7 @@ export default function PrivacyPolicyPage() {
           <h2>4. Qui y a accès</h2>
           <ul>
             <li>
-              <strong>Le personnel de l’hôtel</strong>, selon son rôle (réception, ressources humaines, direction, administrateur) : chacun ne voit et ne modifie que ce que son rôle permet,
+              <strong>Le personnel de l’hôtel</strong>, selon son rôle (réception, ressources humaines, direction, responsable informatique, administrateur) : chacun ne voit et ne modifie que ce que son rôle permet,
               règle appliquée par la base de données elle-même. Le détail figure dans les <Link href="/tos">conditions d’utilisation</Link>.
             </li>
             <li>
@@ -126,7 +133,12 @@ export default function PrivacyPolicyPage() {
           <h2>6. Conservation</h2>
           <ul>
             <li>
-              <strong>Comptes :</strong> jusqu’à leur suppression par l’administrateur. Un compte désactivé reste enregistré mais ne peut plus se connecter.
+              <strong>Comptes :</strong> jusqu’à leur suppression par le responsable informatique ou l’administrateur. Un compte désactivé reste enregistré mais ne peut plus se connecter.
+              La fiche de l’employé reste après la suppression de son compte.
+            </li>
+            <li>
+              <strong>Journal d’activité :</strong> conservé sans limite de durée à ce jour ; ses lignes ne peuvent être ni modifiées ni supprimées, y compris par l’administrateur. Il garde
+              le nom de l’employé tel qu’il était au moment de l’action, même après la suppression de sa fiche.
             </li>
             <li>
               <strong>Personnel :</strong> jusqu’à la suppression de l’employé par les ressources humaines.
@@ -144,7 +156,8 @@ export default function PrivacyPolicyPage() {
             <li>comptes personnels, mot de passe temporaire à changer dès la première connexion ;</li>
             <li>droits vérifiés par le serveur et par la base de données pour chaque action, selon le rôle ;</li>
             <li>connexions chiffrées (HTTPS) ;</li>
-            <li>désactivation immédiate d’un compte par l’administrateur.</li>
+            <li>désactivation immédiate d’un compte par le responsable informatique ou l’administrateur ;</li>
+            <li>journal d’activité que personne ne peut modifier.</li>
           </ul>
         </section>
 

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { authEmail, normalizeUsername, passwordProblem } from "@/lib/accounts";
 import { isRole } from "@/lib/roles";
 import { homeFor, PASSWORD_PATH } from "@/lib/routes";
-import { db } from "@/lib/server/actions-kit";
+import { db, record } from "@/lib/server/actions-kit";
 import { getSession } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 
@@ -82,10 +82,11 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
     const { data: user, error: readError } = await admin.auth.admin.getUserById(session.userId);
     if (readError || !user.user) return { error: "Mot de passe changé, mais le compte n’a pas pu être mis à jour." };
     await admin.auth.admin.updateUserById(session.userId, { app_metadata: { ...user.user.app_metadata, must_change_password: false } });
-    await admin.from("profiles").update({ must_change_password: false, updated_at: new Date().toISOString() }).eq("id", session.userId);
+    await admin.from("staff").update({ must_change_password: false }).eq("user_id", session.userId);
     await supabase.auth.refreshSession();
   }
 
+  await record("account.password_change");
   revalidatePath("/", "layout");
   redirect(homeFor(session.role));
 }

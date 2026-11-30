@@ -1,0 +1,74 @@
+/**
+ * The activity log's vocabulary: every action the app records (table activity_log),
+ * with the words shown to people on the « Journal d’activité » page.
+ * Plain module: used by the server actions and by the page.
+ */
+
+export const ACTIVITY_LABEL = {
+  "request.create": "Demande créée",
+  "request.create_past": "Incident passé enregistré",
+  "request.acknowledge": "Demande prise en charge",
+  "request.resolve": "Demande résolue",
+  "request.edit": "Demande modifiée",
+  "request.delete": "Demande supprimée",
+
+  "room.stay": "Arrivée ou départ enregistré",
+  "room.cleaning": "État de ménage changé",
+  "room.headcount": "Nombre d’occupants modifié",
+  "room.create": "Chambre ajoutée",
+  "room.edit": "Chambre modifiée",
+  "room.delete": "Chambre supprimée",
+
+  "staff.create": "Employé ajouté",
+  "staff.edit": "Employé modifié",
+  "staff.delete": "Employé supprimé",
+  "staff.anonymize": "Fiche employé anonymisée",
+  "staff.shift": "Service commencé ou terminé",
+  "staff.absent": "Employé marqué absent",
+  "staff.absent_undo": "Absence annulée",
+  "staff.roster": "Horaire modifié",
+
+  "service.create": "Service créé",
+  "service.edit": "Service modifié",
+  "service.delete": "Service supprimé",
+
+  "account.create": "Compte créé",
+  "account.edit": "Compte modifié",
+  "account.reset_password": "Mot de passe réinitialisé",
+  "account.disable": "Compte désactivé",
+  "account.enable": "Compte réactivé",
+  "account.delete": "Compte supprimé",
+  "account.password_change": "Mot de passe changé",
+} as const;
+
+export type ActivityAction = keyof typeof ACTIVITY_LABEL;
+
+/** What an action is about: the part before the dot. */
+export type ActivityEntity = "request" | "room" | "staff" | "service" | "account";
+
+export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
+  request: "Demandes",
+  room: "Chambres",
+  staff: "Personnel",
+  service: "Services",
+  account: "Comptes",
+};
+
+export const activityEntity = (action: ActivityAction) => action.slice(0, action.indexOf(".")) as ActivityEntity;
+
+/** Label of a stored action; an action this version does not know is shown as stored. */
+export const activityLabel = (action: string) => (ACTIVITY_LABEL as Record<string, string>)[action] ?? action;
+
+/** One line of the log, as the page reads it. */
+export interface ActivityLine {
+  id: number;
+  occurred_at: string;
+  actor_staff_id: number | null;
+  actor_name: string;
+  on_behalf_of_staff_id: number | null;
+  on_behalf_of_name: string | null;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  details: Record<string, unknown>;
+}

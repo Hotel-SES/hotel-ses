@@ -3,7 +3,7 @@ import type { Role } from "./roles";
 /**
  * Who can do what: the single source for the proxy (lib/routes.ts), the pages, the
  * menus, the buttons and the server actions (deny(capability)). The admin has every
- * capability. The database rules (supabase/migrations_accounts.sql) are a coarser
+ * capability; the IT manager (it) looks after accounts and sees nothing of daily operations. The database rules (supabase/migrations_accounts.sql) are a coarser
  * backstop of the same split.
  */
 const RULES = {
@@ -32,8 +32,9 @@ const RULES = {
   // people
   "staff.manage": ["rh"], // directory, shifts, absences
   "departments.manage": ["rh"],
-  "accounts.manage": [],
-  "access.view": [], // the permissions table (lib/access.ts)
+  "accounts.manage": ["it"], // sign-ins and access roles; only the admin touches an admin
+  "access.view": ["it"], // the permissions table (lib/access.ts)
+  "audit.view": ["it"], // the activity log
 } as const satisfies Record<string, readonly Exclude<Role, "admin">[]>;
 
 export type Capability = keyof typeof RULES;

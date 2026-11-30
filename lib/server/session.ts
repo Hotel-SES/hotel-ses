@@ -38,17 +38,16 @@ export const getSession = cache(async (): Promise<Session | null> => {
 });
 
 /**
- * The employee record linked to the signed-in account, or null when the account has
- * none. Read from the account's own profile row (the database lets an account see
- * its own). Cached per request.
+ * The employee record of the signed-in account (an account is an employee with a
+ * sign-in), or null if it has none. Cached per request.
  */
 export const getOwnStaffId = cache(async (): Promise<number | null> => {
   const session = await getSession();
   if (!session) return null;
   const supabase = createClient(await cookies());
-  const { data, error } = await supabase.from("profiles").select("staff_id").eq("id", session.userId).maybeSingle();
-  if (error) console.error("Failed to read the account's linked employee:", error);
-  return data?.staff_id ?? null;
+  const { data, error } = await supabase.from("staff").select("id").eq("user_id", session.userId).maybeSingle();
+  if (error) console.error("Failed to read the account's employee record:", error);
+  return data?.id ?? null;
 });
 
 /**

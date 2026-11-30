@@ -1,15 +1,17 @@
 "use server";
 
 import { hotelWallTimeToISO } from "@/lib/datetime";
-import { db, failed, ok, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
+import { db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
 import { deny, getOwnStaffId } from "@/lib/server/session";
 import { deleteRosterOf, saveRosterShift } from "@/lib/server/roster";
 import type { ShiftType } from "@/lib/constants";
+import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
  * Hotel operations. Every action starts with `deny(capability)` (lib/permissions.ts): the caller's
  * role comes from the verified session, the admin has every capability, and the database
- * rules (supabase/migrations_accounts.sql) enforce the same split again.
+ * rules (supabase/migrations_accounts.sql) enforce the same split again. Every action that
+ * changes something ends with `record(...)`: one line in the activity log.
  * Sign-in lives in app/auth-actions.ts, account and room inventory in app/admin-actions.ts.
  */
 
@@ -67,6 +69,7 @@ export async function createRapidReclamation(data: {
     return failed("create rapid reclamation", error);
   }
 
+  await record("request.create", inserted.id, { room_id: data.roomId, department: targetDepartment, category: data.category, priority: data.priority || "STANDARD", assigned_staff_id: assignedStaffId });
   revalidateApp();
   return ok(inserted);
 }
@@ -107,6 +110,7 @@ export async function createHistoricalReclamation(data: {
     return failed("create historical reclamation", error);
   }
 
+  await record("request.create_past", inserted?.id, { room_id: data.roomId, department: data.department, category: data.category, status: data.status });
   revalidateApp();
   return ok(inserted || newRecord);
 }
@@ -138,6 +142,7 @@ export async function updateRoomStayState(
     return failed("update stay state", error);
   }
 
+  await record("room.stay", roomId, { state: stayState });
   revalidateApp();
   return ok();
 }
@@ -150,12 +155,14 @@ export async function acknowledgeReclamation(reclamationId: number, staffId?: nu
   const denied = await deny("requests.acknowledge");
   if (denied) return denied;
   const supabase = await db();
+  const ownStaffId = await getOwnStaffId();
 
   const { error } = await supabase
     .from("reclamations")
     .update({
       status: "IN_PROGRESS",
       acknowledged_at: new Date().toISOString(),
+      acknowledged_by_staff_id: ownStaffId,
       assigned_staff_id: staffId || undefined,
     })
     .eq("id", reclamationId);
@@ -164,6 +171,7 @@ export async function acknowledgeReclamation(reclamationId: number, staffId?: nu
     return failed("acknowledge reclamation", error);
   }
 
+  await record("request.acknowledge", reclamationId, staffId ? { assigned_staff_id: staffId } : {});
   revalidateApp();
   return ok();
 }
@@ -176,13 +184,14 @@ export async function resolveReclamation(reclamationId: number) {
 
   const { error } = await supabase
     .from("reclamations")
-    .update({ status: "RESOLVED", resolved_at: new Date().toISOString() })
+    .update({ status: "RESOLVED", resolved_at: new Date().toISOString(), resolved_by_staff_id: await getOwnStaffId() })
     .eq("id", reclamationId);
 
   if (error) {
     return failed("resolve reclamation", error);
   }
 
+  await record("request.resolve", reclamationId);
   revalidateApp();
   return ok();
 }
@@ -213,6 +222,7 @@ export async function updateReclamation(
     .eq("id", reclamationId);
   if (error) return failed("update reclamation", error);
 
+  await record("request.edit", reclamationId, { department: data.department, category: data.category, priority: data.priority, assigned_staff_id: data.assignedStaffId });
   revalidateApp();
   return ok();
 }
@@ -225,6 +235,7 @@ export async function deleteReclamation(reclamationId: number) {
   const { error } = await supabase.from("reclamations").delete().eq("id", reclamationId);
   if (error) return failed("delete reclamation", error);
 
+  await record("request.delete", reclamationId);
   revalidateApp();
   return ok();
 }
@@ -250,6 +261,7 @@ export async function cycleRoomCleaning(
     return failed("update cleaning status", error);
   }
 
+  await record("room.cleaning", roomId, { status: nextStatus });
   revalidateApp();
   return ok();
 }
@@ -271,6 +283,7 @@ export async function updateRoomHeadcount(roomId: number, adultCount: number, ch
     return failed("update guest headcount", error);
   }
 
+  await record("room.headcount", roomId, { adults: Math.max(0, adultCount), children: Math.max(0, childCount) });
   revalidateApp();
   return ok();
 }
@@ -300,6 +313,7 @@ export async function toggleStaffShift(staffId: number, currentShift: string) {
     return failed("toggle staff shift", error);
   }
 
+  await record("staff.shift", staffId, { shift: nextShift });
   revalidateApp();
   return ok();
 }
@@ -350,6 +364,7 @@ export async function markStaffAbsentAndRedistribute(staffId: number) {
     unassignedCount = count ?? 0;
   }
 
+  await record("staff.absent", staffId, { substitute_id: substituteId, moved_requests: movedTicketIds.length, left_assigned: unassignedCount });
   revalidateApp();
   return ok({
     previousShift: member.shift_status as ShiftStatus,
@@ -388,6 +403,7 @@ export async function undoStaffAbsence(
     if (backError) return failed("return reassigned requests", backError);
   }
 
+  await record("staff.absent_undo", staffId, { returned_requests: movedTicketIds.length });
   revalidateApp();
   return ok();
 }
@@ -404,7 +420,7 @@ export async function createStaffMember(data: {
   if (denied) return denied;
   const supabase = await db();
 
-  const { error } = await supabase.from("staff").insert([
+  const { data: created, error } = await supabase.from("staff").insert([
     {
       full_name: data.full_name,
       role: data.role,
@@ -415,12 +431,13 @@ export async function createStaffMember(data: {
       is_present: data.shift_status === "ON_SHIFT",
       last_clock_in: new Date().toISOString(),
     },
-  ]);
+  ]).select("id").single();
 
   if (error) {
     return failed("create staff member", error);
   }
 
+  await record("staff.create", created.id, { full_name: data.full_name, department: data.department, role: data.role });
   revalidateApp();
   return ok();
 }
@@ -460,6 +477,15 @@ export async function updateStaffMember(
     return failed("update staff member", error);
   }
 
+  // The session shows the employee's name: keep the sign-in's copy the same.
+  if (data.full_name !== undefined) {
+    const { data: person } = await supabase.from("staff").select("user_id").eq("id", staffId).maybeSingle();
+    if (person?.user_id) {
+      const { error: nameError } = await createAdminClient().auth.admin.updateUserById(person.user_id, { user_metadata: { display_name: data.full_name } });
+      if (nameError) console.error("Failed to update the account's display name:", nameError);
+    }
+  }
+  await record("staff.edit", staffId, { fields: Object.keys(updatePayload) });
   revalidateApp();
   return ok();
 }
@@ -478,6 +504,7 @@ export async function setRosterShift(staffId: number, weekday: number, shift: st
     return failed("save roster shift", err as Error);
   }
 
+  await record("staff.roster", staffId, { weekday, shift });
   revalidateApp();
   return ok();
 }
@@ -487,6 +514,9 @@ export async function deleteStaffMember(staffId: number) {
   if (denied) return denied;
   const supabase = await db();
 
+  const { data: leaving } = await supabase.from("staff").select("full_name, department, user_id").eq("id", staffId).maybeSingle();
+  // a sign-in must not outlive its employee: the account is removed first, by whoever manages accounts
+  if (leaving?.user_id) return refuse("Cet employé a un compte : supprimez d’abord son compte (Comptes), puis sa fiche.");
   // Clear references in reclamations before deleting (requests keep their history)
   const { error: assignedError } = await supabase.from("reclamations").update({ assigned_staff_id: null }).eq("assigned_staff_id", staffId);
   if (assignedError) return failed("unassign staff requests", assignedError);
@@ -505,6 +535,7 @@ export async function deleteStaffMember(staffId: number) {
   // Their saved roster goes too; a leftover file would be harmless, so a failure is only logged.
   await deleteRosterOf(staffId).catch((err) => console.error("Failed to delete roster:", err));
 
+  await record("staff.delete", staffId, { full_name: leaving?.full_name ?? null, department: leaving?.department ?? null });
   revalidateApp();
   return ok();
 }
@@ -555,6 +586,7 @@ export async function createDepartment(data: { name: string; description?: strin
   if (error?.code === "23505") return { success: false as const, error: "Un service portant ce nom existe déjà." };
   if (error) return failed("create department", error);
 
+  await record("service.create", row.id, { name: row.name, code: row.code });
   revalidateApp();
   return ok(row);
 }
@@ -589,6 +621,7 @@ export async function updateDepartment(
     return failed("update department", error);
   }
 
+  await record("service.edit", departmentId, { name: data.name });
   revalidateApp();
   return ok();
 }
@@ -618,6 +651,7 @@ export async function deleteDepartment(departmentId: number) {
     return failed("delete department", error);
   }
 
+  await record("service.delete", departmentId, { code: dept.code });
   revalidateApp();
   return ok();
 }
@@ -630,6 +664,9 @@ export async function anonymizeStaffRecord(staffId: number) {
   const denied = await deny("staff.manage");
   if (denied) return denied;
   const supabase = await db();
+
+  const { data: leaving } = await supabase.from("staff").select("user_id").eq("id", staffId).maybeSingle();
+  if (leaving?.user_id) return refuse("Cet employé a un compte : supprimez d’abord son compte (Comptes), puis anonymisez sa fiche.");
 
   const { error } = await supabase
     .from("staff")
@@ -646,6 +683,7 @@ export async function anonymizeStaffRecord(staffId: number) {
     return failed("anonymize staff record", error);
   }
 
+  await record("staff.anonymize", staffId);
   revalidateApp();
   return ok();
 }

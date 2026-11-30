@@ -52,7 +52,7 @@ async function main() {
   check("links to /privacy", tos.body.includes('href="/privacy"'));
 
   console.log("\nAccess without a session");
-  for (const path of ["/", "/dashboard", "/rooms", "/requests", "/staff", "/analytics", "/admin/accounts", "/admin/access", "/settings"]) {
+  for (const path of ["/", "/dashboard", "/rooms", "/requests", "/staff", "/analytics", "/admin/accounts", "/admin/access", "/admin/activity", "/settings"]) {
     const res = await get(path);
     const location = res.headers.get("location") ?? "";
     check(`${path} redirects to /login`, res.status >= 300 && res.status < 400 && new URL(location, BASE).pathname === "/login", `${res.status} ${location || "no location"}`);

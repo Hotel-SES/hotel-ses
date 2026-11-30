@@ -2,7 +2,7 @@ import type { Staff } from "@/utils/roomsData";
 
 export const STANDARD_ROLES = [
   "manager", "receptionist", "maintenance", "governance", "chef", "cook", "waiter", "bartender",
-  "concierge", "security_officer", "spa_therapist", "housekeeper", "bellboy", "accountant", "hr_specialist", "master",
+  "concierge", "security_officer", "spa_therapist", "housekeeper", "bellboy", "accountant", "hr_specialist", "it_manager", "master",
 ];
 
 /** Display label per role code (codes unchanged). */
@@ -22,6 +22,7 @@ const ROLE_LABELS: Record<string, string> = {
   bellboy: "Bagagiste",
   accountant: "Comptable",
   hr_specialist: "Chargé RH",
+  it_manager: "Responsable informatique",
   master: "Administrateur",
 };
 

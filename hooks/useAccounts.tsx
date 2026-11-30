@@ -10,11 +10,18 @@ import { useSyncedState } from "./useActions";
 import type { ConfirmRequest, PortalRunner } from "./useConfirm";
 
 /**
- * Account management for the Administration portal: list, create / edit form,
- * password reset, disable / enable, delete. A new temporary password is shown once
+ * Account management: list, create form (an employee on file or a new one), access
+ * role, password reset, disable / enable, delete. A new temporary password is shown once
  * in its own modal. Render `elements` once.
  */
-export function useAccounts(p: PortalRunner, accountList: Account[], staff: readonly Staff[], ask: (r: ConfirmRequest) => void) {
+export function useAccounts(
+  p: PortalRunner,
+  accountList: Account[],
+  staff: readonly Staff[],
+  departments: readonly { value: string; label: string }[],
+  canMakeAdmin: boolean,
+  ask: (r: ConfirmRequest) => void
+) {
   const { run, runForResult, flash, isPending } = p;
   const [accounts, setAccounts] = useSyncedState<Account[]>(accountList);
   const [form, setForm] = useState<{ open: boolean; account: Account | null }>({ open: false, account: null });
@@ -30,11 +37,17 @@ export function useAccounts(p: PortalRunner, accountList: Account[], staff: read
     runForResult(async () => {
       const account = form.account;
       if (account) {
-        const res = await updateAccount(account.id, input);
+        const res = await updateAccount(account.id, { role: input.role, username: input.username });
         if (res.success) {
-          patch(account.id, { display_name: input.displayName, role: input.role, staff_id: input.staffId });
+          const username = res.data.username;
+          patch(account.id, { role: input.role, username });
           setFormOpen(false);
-          flash("success", `Le compte ${account.username} a été mis à jour.`);
+          flash(
+            "success",
+            username === account.username
+              ? `Le compte ${username} a été mis à jour.`
+              : `L’identifiant ${account.username} devient ${username} : prévenez ${account.display_name}, qui se connectera désormais avec le nouveau.`
+          );
         } else flash("danger", res.error || `Impossible de mettre à jour le compte ${account.username}.`);
         return Boolean(res.success);
       }
@@ -91,7 +104,7 @@ export function useAccounts(p: PortalRunner, accountList: Account[], staff: read
     (a: Account) =>
       ask({
         title: "Supprimer le compte",
-        description: `Supprimer le compte ${a.username} ? La fiche de l’employé lié est conservée. Cette action est irréversible.`,
+        description: `Supprimer le compte ${a.username} ? ${a.display_name} ne pourra plus se connecter ; sa fiche d’employé est conservée. Cette action est irréversible.`,
         confirmLabel: "Supprimer",
         pendingLabel: "Suppression",
         tone: "danger",
@@ -108,7 +121,13 @@ export function useAccounts(p: PortalRunner, accountList: Account[], staff: read
 
   const elements = (
     <>
-      <AccountFormSheet key={`account-${form.account?.id ?? "new"}`} open={form.open} onOpenChange={setFormOpen} account={form.account} staff={staff} takenUsernames={takenUsernames} pending={isPending} onSubmit={save} />
+      <AccountFormSheet key={`account-${form.account?.id ?? "new"}`} open={form.open} onOpenChange={setFormOpen} account={form.account}
+        staff={staff}
+        departments={departments}
+        takenUsernames={takenUsernames}
+        canMakeAdmin={canMakeAdmin}
+        pending={isPending}
+        onSubmit={save} />
       <TemporaryPasswordSheet credentials={credentials} onClose={() => setCredentials(null)} />
     </>
   );

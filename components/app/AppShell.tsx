@@ -3,6 +3,7 @@
 import { memo, useCallback, useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { LogOut, Settings } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 import { Sidebar, useSidebar, type SidebarItem, type SidebarSection } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { signOutToLogin } from "@/lib/session";
@@ -15,9 +16,17 @@ const TONE_TEXT = { muted: "text-fg-muted", success: "text-success", special: "t
 
 const signOut = () => void signOutToLogin();
 
+/** The signed-in person, as the shell shows them. */
+export interface ShellUser {
+  name: string;
+  /** Address of their avatar (lib/avatar.ts), or null. */
+  avatar: string | null;
+}
+
 interface AppShellProps {
-  /** The signed-in role: decides the menu (lib/routes.ts) and the brand chip. */
+  /** The signed-in role: decides the menu (lib/routes.ts) and the label under the name. */
   role: Role;
+  user: ShellUser;
   /** Counts shown on the Rooms and Requests entries. */
   badges: NavBadges;
   children: ReactNode;
@@ -25,11 +34,12 @@ interface AppShellProps {
 
 /**
  * The app's one shell, for every role. Desktop (md+): collapsible easyui Sidebar +
- * top bar. Mobile: top bar + fixed bottom tab bar. Each menu entry is a page; the
+ * top bar. Mobile: top bar + fixed bottom tab bar. Both say who is signed in: the
+ * person's name with their role under it. Each menu entry is a page; the
  * active one follows the URL. The page itself scrolls; the sidebar is sticky, so
  * there is never a nested scroll container.
  */
-export default function AppShell({ role, badges, children }: AppShellProps) {
+export default function AppShell({ role, user, badges, children }: AppShellProps) {
   const { items, title } = useAppNav(role, badges);
 
   // Latest items behind a ref so the sidebar callback never changes identity.
@@ -56,18 +66,19 @@ export default function AppShell({ role, badges, children }: AppShellProps) {
 
   return (
     <div className="flex min-h-dvh">
-      <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} />
+      <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md">
           <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-3 px-4 md:px-6 lg:px-8">
-            <Brand role={role} className="flex-1 md:hidden" />
+            <Brand className="md:hidden" />
+            <Link href="/settings" aria-label={`Votre compte : ${user.name}, ${ROLE_LABEL[role]}`} className="focus-ring -my-1 flex min-w-0 flex-1 items-center justify-end gap-2 rounded-lg py-1 pl-2 md:hidden">
+              <WhoIsSignedIn role={role} user={user} className="items-end text-right" />
+              <Avatar src={user.avatar} name={user.name} />
+            </Link>
             <h1 className="hidden min-w-0 flex-1 truncate text-base font-semibold tracking-tight md:block">{title}</h1>
 
             <div className="flex shrink-0 items-center gap-1">
-              <GhostIconButton label="Paramètres" href="/settings" className="md:hidden">
-                <Settings aria-hidden />
-              </GhostIconButton>
               <GhostIconButton label="Se déconnecter" onClick={signOut} className="hover:bg-danger-subtle hover:text-danger md:hidden">
                 <LogOut aria-hidden />
               </GhostIconButton>
@@ -95,59 +106,72 @@ const ShellSidebar = memo(function ShellSidebar({
   activeId,
   onActiveChange,
   role,
+  user,
 }: {
   sections: SidebarSection[];
   activeId: string;
   onActiveChange: (id: string) => void;
   role: Role;
+  user: ShellUser;
 }) {
-  const header = useMemo(() => <Brand role={role} />, [role]);
+  // rebuilt only when the person shown changes (the layout passes a new object each time)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const footer = useMemo(() => <SidebarFooter role={role} user={user} />, [role, user.name, user.avatar]);
   return (
     <Sidebar
       className="sticky top-0 h-dvh"
       sections={sections}
       activeId={activeId}
       onActiveChange={onActiveChange}
-      header={header}
-      footer={SIDEBAR_FOOTER}
+      header={BRAND}
+      footer={footer}
     />
   );
 });
 
-/** Logo, "Hotel SES" and the role: sidebar header and mobile top bar. */
-export const Brand = memo(function Brand({ role, className }: { role: Role; className?: string }) {
-  const badge = ROLE_BADGE[role];
-  const label = ROLE_LABEL[role];
+/** Logo and "Hotel SES": sidebar header and mobile top bar. */
+export const Brand = memo(function Brand({ className }: { className?: string }) {
   return (
-    <div className={cn("flex min-w-0 items-center gap-2.5", className)}>
+    <div className={cn("flex min-w-0 shrink-0 items-center gap-2.5", className)}>
       <img src="/hotel-logo.png" alt={HOTEL_NAME} className="size-8 shrink-0 rounded-lg object-cover ring-1 ring-border" />
-      <div className="min-w-0 leading-tight">
-        <p className="truncate text-sm font-semibold tracking-tight">Hotel SES</p>
-        <p className="truncate text-xs text-fg-muted">
-          <span className={cn("font-semibold uppercase tracking-wide", TONE_TEXT[badge.tone])}>{badge.code}</span>
-          {/* show the full label only when it says more than the code */}
-          {label.toLocaleLowerCase("fr") !== badge.code.toLocaleLowerCase("fr") && (
-            <>
-              <span aria-hidden> · </span>
-              {label}
-            </>
-          )}
-        </p>
-      </div>
+      <p className="truncate text-sm font-semibold tracking-tight">Hotel SES</p>
     </div>
   );
 });
+const BRAND = <Brand />;
 
-function SidebarFooter() {
-  const { collapsed } = useSidebar();
+/** The signed-in person: their name, and their role under it. */
+function WhoIsSignedIn({ role, user, className }: { role: Role; user: ShellUser; className?: string }) {
+  return (
+    <span className={cn("flex min-w-0 flex-col leading-tight", className)}>
+      <span className="max-w-full truncate text-sm font-medium text-fg">{user.name}</span>
+      <span className={cn("max-w-full truncate text-xs", TONE_TEXT[ROLE_BADGE[role].tone])}>{ROLE_LABEL[role]}</span>
+    </span>
+  );
+}
+
+function SidebarFooter({ role, user }: { role: Role; user: ShellUser }) {
+  const { collapsed, showTip, hideTip } = useSidebar();
+  const tip = `${user.name} · ${ROLE_LABEL[role]}`;
   return (
     <>
+      <Link
+        href="/settings"
+        aria-label={`Votre compte : ${user.name}, ${ROLE_LABEL[role]}`}
+        className={cn("focus-ring mb-1 flex w-full items-center gap-2.5 rounded-lg py-1.5 transition-colors hover:bg-surface-hover", collapsed ? "justify-center px-0" : "px-1.5")}
+        onMouseEnter={(e) => collapsed && showTip(e.currentTarget, tip)}
+        onFocus={(e) => collapsed && showTip(e.currentTarget, tip)}
+        onMouseLeave={hideTip}
+        onBlur={hideTip}
+      >
+        <Avatar src={user.avatar} name={user.name} />
+        {!collapsed && <WhoIsSignedIn role={role} user={user} className="flex-1" />}
+      </Link>
       <FooterRow href="/settings" icon={<Settings />} label="Paramètres" collapsed={collapsed} />
       <FooterRow onClick={signOut} icon={<LogOut />} label="Se déconnecter" collapsed={collapsed} className="hover:bg-danger-subtle hover:text-danger" />
     </>
   );
 }
-const SIDEBAR_FOOTER = <SidebarFooter />;
 
 /** A sidebar footer action: link or button, icon-only when collapsed. */
 function FooterRow({

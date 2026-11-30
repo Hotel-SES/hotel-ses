@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function TermsOfServicePage() {
   return (
     <LegalLayout>
-      <p className="legal-meta">En vigueur depuis le 26 novembre 2026 • Version 2.0</p>
+      <p className="legal-meta">En vigueur depuis le 30 novembre 2026 • Version 2.1</p>
 
       <header>
         <p className="legal-eyebrow">Charte d’utilisation</p>
@@ -29,24 +29,24 @@ export default function TermsOfServicePage() {
           <h2>1. Comptes personnels</h2>
           <ul>
             <li>
-              <strong>Un compte par personne :</strong> chaque membre du personnel reçoit de l’administrateur un identifiant et un mot de passe temporaire. Le compte est personnel : il ne se
+              <strong>Un compte par personne :</strong> chaque membre du personnel reçoit du responsable informatique ou de l’administrateur un identifiant et un mot de passe temporaire. Le compte est personnel : il ne se
               prête pas et ne se partage pas, même entre collègues d’un même service.
             </li>
             <li>
               <strong>Premier accès :</strong> le mot de passe temporaire doit être remplacé à la première connexion. Aucune page n’est accessible avant ce changement.
             </li>
             <li>
-              <strong>Mot de passe oublié :</strong> seul l’administrateur peut en générer un nouveau. Il est temporaire, lui aussi.
+              <strong>Mot de passe oublié :</strong> seuls le responsable informatique ou l’administrateur peuvent en générer un nouveau. Il est temporaire, lui aussi.
             </li>
             <li>
-              <strong>Fin de contrat ou absence longue :</strong> l’administrateur désactive le compte. Un compte désactivé ne peut plus se connecter.
+              <strong>Fin de contrat ou absence longue :</strong> le responsable informatique ou l’administrateur désactive le compte. Un compte désactivé ne peut plus se connecter.
             </li>
           </ul>
         </section>
 
         <section>
           <h2>2. Rôles et accès</h2>
-          <p>Le rôle du compte, fixé par l’administrateur, détermine les pages et les actions disponibles. Le serveur vérifie chaque action, indépendamment de l’écran affiché.</p>
+          <p>Le rôle du compte, fixé par le responsable informatique ou l’administrateur, détermine les pages et les actions disponibles. Le serveur vérifie chaque action, indépendamment de l’écran affiché.</p>
           <ul>
             <li>
               <strong>Réception :</strong> tableau de bord de la réception, plan des chambres, arrivées, départs et nombre de clients, cycle de ménage, création des demandes et des incidents
@@ -61,7 +61,11 @@ export default function TermsOfServicePage() {
               tendances par chambre.
             </li>
             <li>
-              <strong>Administrateur :</strong> l’ensemble des fonctions ci-dessus, plus la gestion des comptes et du parc des chambres.
+              <strong>Responsable informatique :</strong> comptes (création, rôle, mot de passe, désactivation), droits d’accès et journal d’activité. Il n’a accès ni aux chambres, ni aux
+              demandes, ni aux clients, et ne gère pas le compte d’un administrateur.
+            </li>
+            <li>
+              <strong>Administrateur :</strong> l’ensemble des fonctions ci-dessus, plus le parc des chambres.
             </li>
           </ul>
         </section>
@@ -77,7 +81,7 @@ export default function TermsOfServicePage() {
               comme « Incident passé », avec sa date réelle.
             </li>
             <li>
-              <strong>Incident de sécurité :</strong> un accès suspect, un mot de passe divulgué ou un appareil perdu se signale sans délai à l’administrateur, qui réinitialise ou désactive le
+              <strong>Incident de sécurité :</strong> un accès suspect, un mot de passe divulgué ou un appareil perdu se signale sans délai au responsable informatique ou à l’administrateur, qui réinitialise ou désactive le
               compte.
             </li>
           </ul>
@@ -99,7 +103,11 @@ export default function TermsOfServicePage() {
           <h2>5. Traçabilité</h2>
           <p>Hotel SES conserve, pour le suivi du service :</p>
           <ul>
-            <li>l’auteur de chaque demande, la personne assignée, et les heures de création, de prise en charge et de résolution ;</li>
+            <li>l’auteur de chaque demande, la personne assignée, qui l’a prise en charge et qui l’a résolue, avec les heures ;</li>
+            <li>
+              un journal d’activité : chaque action faite dans l’application (demandes, chambres, personnel, services, comptes), avec la personne qui l’a faite et l’heure. Une ligne du
+              journal ne peut être ni modifiée ni supprimée. Le responsable informatique, la direction et l’administrateur peuvent le consulter ;
+            </li>
             <li>la dernière connexion de chaque compte ;</li>
             <li>l’heure de début du service de chaque employé.</li>
           </ul>

@@ -3,7 +3,6 @@
 import { memo, useMemo } from "react";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { KeyRound, Pencil, Power, Trash2, UserPlus, UsersRound } from "lucide-react";
-import type { Staff } from "@/utils/roomsData";
 import type { Account } from "@/lib/server/accounts";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -13,14 +12,14 @@ import { EmptyState, Panel } from "@/components/features/Panel";
 import { ToneBadge } from "@/components/features/StatusBadges";
 import { formatDateTime } from "@/lib/datetime";
 import { avatarSrc } from "@/lib/avatar";
-import { plural } from "@/lib/format";
+import { departmentLabel, plural } from "@/lib/format";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import type { Tone } from "@/lib/rooms";
 
 /** In the URL (/admin/accounts?q=…&role=…): kept on refresh, Back and shared links. */
 const ACCOUNT_FILTERS = { q: "", role: "ALL" };
 
-const ROLE_TONE: Record<Role, Tone> = { admin: "special", gm: "info", rh: "success", reception: "neutral" };
+const ROLE_TONE: Record<Role, Tone> = { admin: "special", it: "special", gm: "info", rh: "success", reception: "neutral" };
 const ROLE_FILTER = [{ value: "ALL", label: "Tous les rôles" }, ...ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))];
 
 function status(a: Account): { label: string; tone: Tone } {
@@ -29,11 +28,11 @@ function status(a: Account): { label: string; tone: Tone } {
   return { label: "Actif", tone: "success" };
 }
 
-/** Administration: accounts with their role, linked employee, status and last sign-in. */
+/** Accounts: each employee who has a sign-in, with their access role, service, status and last sign-in. */
 export const AccountsView = memo(function AccountsView({
   accounts,
-  staff,
   currentUserId,
+  canManageAdmins,
   pending,
   onAdd,
   onEdit,
@@ -42,8 +41,9 @@ export const AccountsView = memo(function AccountsView({
   onRemove,
 }: {
   accounts: readonly Account[];
-  staff: readonly Staff[];
   currentUserId: string;
+  /** False for the IT manager: an administrator's account is shown, not managed. */
+  canManageAdmins: boolean;
   pending: boolean;
   onAdd: () => void;
   onEdit: (a: Account) => void;
@@ -56,7 +56,6 @@ export const AccountsView = memo(function AccountsView({
   const setSearch = (q: string) => setFilters({ q });
   const role = filters.role;
   const setRole = (value: string) => setFilters({ role: value });
-  const staffName = useMemo(() => new Map(staff.map((s) => [s.id, s.full_name])), [staff]);
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return accounts.filter(
@@ -93,12 +92,13 @@ export const AccountsView = memo(function AccountsView({
         cell: (a) => <ToneBadge tone={ROLE_TONE[a.role]} dot={false}>{ROLE_LABEL[a.role]}</ToneBadge>,
       },
       {
-        key: "staff_id",
-        header: "Employé lié",
+        key: "department",
+        header: "Service",
         minWidth: 9,
         priority: 3,
-        accessor: (a) => (a.staff_id ? staffName.get(a.staff_id) ?? "" : ""),
-        cell: (a) => <span className="block truncate text-fg-secondary">{a.staff_id ? staffName.get(a.staff_id) ?? "–" : "–"}</span>,
+        accessor: (a) => departmentLabel(a.department),
+        // one line: the phone list writes each value beside its label (the job is in Personnel)
+        cell: (a) => <span className="truncate text-fg-secondary">{departmentLabel(a.department)}</span>,
       },
       {
         key: "status",
@@ -130,6 +130,8 @@ export const AccountsView = memo(function AccountsView({
         accessor: () => "",
         cell: (a) => {
           const self = a.id === currentUserId;
+          const locked = a.role === "admin" && !canManageAdmins;
+          if (locked) return <span className="block text-right text-xs text-fg-muted">Géré par un administrateur</span>;
           return (
             <DataTableActions>
               <Button variant="outline" size={ROW_BUTTON} title="Générer un nouveau mot de passe temporaire" onClick={() => onReset(a)} disabled={pending} leftIcon={<KeyRound className="size-3.5" aria-hidden />}>
@@ -157,7 +159,7 @@ export const AccountsView = memo(function AccountsView({
         },
       },
     ],
-    [currentUserId, staffName, pending, onEdit, onReset, onToggleActive, onRemove]
+    [currentUserId, canManageAdmins, pending, onEdit, onReset, onToggleActive, onRemove]
   );
 
   return (
@@ -185,7 +187,7 @@ export const AccountsView = memo(function AccountsView({
         defaultSort={{ key: "display_name", dir: "asc" }}
         pageSize={50}
         density="compact"
-        emptyState={<EmptyState icon={<UsersRound />} title="Aucun compte" description="Créez un compte pour chaque membre du personnel qui utilise l’application." />}
+        emptyState={<EmptyState icon={<UsersRound />} title="Aucun compte" description="Donnez un compte à chaque membre du personnel qui utilise l’application." />}
         ariaLabel="Comptes"
       />
     </Panel>

@@ -1,12 +1,12 @@
 # Hotel SES
 
-Operations app for Hôtel Méditerranée Thalasso Golf Hammamet (340 rooms). Front desk, HR, management and the administrator track rooms, guest requests and staff in real time, from a phone or a desktop. The interface is in French.
+Operations app for Hôtel Méditerranée Thalasso Golf Hammamet (340 rooms). Front desk, HR, management, the IT manager and the administrator track rooms, guest requests and staff in real time, from a phone or a desktop. The interface is in French.
 
 Built with Next.js 16, React 19, Supabase and the [easyui](https://easyui.site) component set. Installable as a PWA.
 
 ## Pages
 
-Everyone signs in with a personal account (username + password). The role of the account decides which pages and actions it gets; there is one app and one menu, filtered by role.
+Everyone signs in with a personal account (username + password). An account is an employee with a sign-in: the same record holds the person and their access. The role of the account decides which pages and actions it gets; there is one app and one menu, filtered by role. The shell shows who is signed in: name, with the role under it.
 
 | Route | Page | Roles |
 | --- | --- | --- |
@@ -19,13 +19,14 @@ Everyone signs in with a personal account (username + password). The role of the
 | `/staff/shifts` | Weekly roster (saved) | rh, admin |
 | `/staff/services` | Services (departments) | rh, admin |
 | `/analytics` | Rooms and requests charts; room trends (gm); headcount (rh) | all |
-| `/admin/accounts` | Accounts | admin |
+| `/admin/accounts` | Accounts: give an employee a sign-in, access role, password reset, disable | it, admin |
 | `/admin/rooms` | Room inventory (« Parc des chambres ») | admin |
-| `/admin/access` | Who can do what (« Droits d’accès »), read-only | admin |
+| `/admin/access` | Who can do what (« Droits d’accès »), read-only | it, admin |
+| `/admin/activity` | Activity log (« Journal d’activité »): who did what, when | it, admin |
 | `/settings`, `/account/password` | Theme, account, password change | any signed-in account |
 | `/login`, `/privacy`, `/tos`, `/offline` | Public pages | everyone |
 
-Home after sign-in: `/dashboard` for reception, direction and admin; `/staff` for HR. A page the role may not open redirects to its home.
+Home after sign-in: `/dashboard` for reception, direction and admin; `/staff` for HR; `/admin/accounts` for the IT manager. A page the role may not open redirects to its home.
 
 **Details as URLs.** From a list, `/rooms/3077` and `/requests/291` open as a modal over the page (Back closes it); a refresh or a shared link shows the same detail as a full page (Next.js parallel and intercepting routes, `app/(app)/@modal`).
 
@@ -52,13 +53,15 @@ One table, `lib/permissions.ts`, drives the proxy, the pages, the menus, the but
 | Room trends (rush hour, repeat problems) | | | yes |
 | Headcount by service | | yes | |
 | Staff, shifts, absences, services | | yes | |
-| Accounts and room inventory | admin only | | |
+| Room inventory | admin only | | |
+
+The **IT manager** (`it`) has three capabilities and nothing else: manage accounts, see the access table, see the activity log. It opens no room, request or guest page, and cannot create, change or remove an administrator's account.
 
 Every server action starts with `deny("capability")` (`lib/server/session.ts`), so a hidden button is never the only guard.
 
 **Droits d’accès** (`/admin/access`) shows the same rules to the admin: every action per role, and a level per section (none, view only, partial, full). It is drawn from `lib/permissions.ts` through `lib/access.ts`, so it cannot disagree with what the app enforces.
 
-**A request's author** is the employee linked to the account that created it (`getOwnStaffId`), or nobody when the account has no linked employee.
+**Who did it.** A request keeps the employee who created it, the one who took it in charge and the one who resolved it; the request's page shows them under « Suivi ». Every action that changes something also writes one line to `activity_log` (`record()` in `lib/server/actions-kit.ts`): the account, its employee, the action, what it was about, the time. The database fills in the actor and refuses a line written in someone else's name, and no one, the secret key included, can change or delete a line.
 
 **Avatars** are drawn by the app itself (`/avatars/<seed>.svg`, DiceBear's library, style « Notionists Neutral », CC0) from the employee's number, or the account's when it has no employee. No photo and no outside service; initials show while a drawing loads or offline.
 
@@ -115,7 +118,9 @@ erDiagram
   residents |o--o{ reclamations : reports
   staff |o--o{ reclamations : "creates / is assigned"
   departments ||..o{ staff : "groups (by code)"
-  profiles |o--o| staff : "account of"
+  staff ||--o{ activity_log : "acts"
+  hotels ||--o{ rooms : has
+  hotels ||--o{ staff : employs
 
   rooms {
     bigint id PK
@@ -143,6 +148,23 @@ erDiagram
     text role
     text department
     text shift_status
+    uuid user_id "sign-in, empty without an account"
+    text username
+    text app_role
+  }
+  activity_log {
+    bigint id PK
+    timestamptz occurred_at
+    bigint actor_staff_id
+    text actor_name
+    text action
+    text entity
+    text entity_id
+    jsonb details
+  }
+  hotels {
+    bigint id PK
+    text name
   }
   residents {
     bigint id PK
@@ -154,12 +176,6 @@ erDiagram
     bigint id PK
     text code
     text name
-  }
-  profiles {
-    uuid id PK
-    text username
-    text role
-    bigint staff_id FK
   }
 ```
 
@@ -196,16 +212,18 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 5 | `supabase/migrations_accounts.sql` | `profiles` (accounts) and access rules by role; anonymous visitors get nothing |
 | 6 | `supabase/migrations_realtime.sql` | Live updates: adds rooms, requests, staff and services to the realtime publication |
 | 7 | `supabase/migrations/20261130170000_platform_1.sql` | Applied 2026-11-30. `hotels` and a hotel on every row, sign-in fields on `staff` (filled from `profiles`), `activity_log` (insert-only), who took and who resolved each request. Only adds; safe with the current app |
+| 8 | `supabase/migrations/20261130180000_platform_2.sql` | Applied 2026-11-30. An employee record for each account that had none; while the previous release is still served, what it writes to `profiles` is copied onto `staff`. `profiles` is no longer read by the app and will be dropped by a later migration, once this release is confirmed in service |
 
 ### Accounts
 
 | Item | Detail |
 | --- | --- |
 | Sign-in | Username + password (Supabase Auth). Usernames map to an internal address `<username>@staff.hotel-ses.local`; no email is ever sent |
-| Roles | `reception`, `rh`, `gm`, `admin`, stored in the signed session (`app_metadata.role`, writable only with the secret key) and mirrored in `profiles` |
-| New account | Created with a temporary password; the person must set their own at first sign-in before any page opens. The username is proposed from the name as `prenom.nom` (accents removed, a number added when taken) and stays editable |
-| Forgotten password | The admin resets it (new temporary password) from Comptes |
-| Disable | The admin disables an account (sign-in refused) and can re-enable it; the last active admin cannot be removed |
+| Roles | `reception`, `rh`, `gm`, `it`, `admin`, stored in the signed session (`app_metadata.role`, writable only with the secret key) and on the employee (`staff.app_role`) |
+| One record | An account is a `staff` row with `user_id`, `username` and `app_role`. Signed-in roles cannot write those columns (column privileges): only the server does |
+| New account | Created with a temporary password; the person must set their own at first sign-in before any page opens. The username is generated from the name as `prenom.nom` (accents removed, a number added when taken). It stays editable, then and later: everything points to the employee's number, so a rename only changes what the person types to sign in |
+| Forgotten password | The IT manager or the admin resets it (new temporary password) from Comptes |
+| Disable | The IT manager or the admin disables an account (sign-in refused) and can re-enable it; the last active admin cannot be removed, and only an admin manages an admin |
 
 First administrator, once, after the migrations:
 
@@ -221,13 +239,13 @@ Demo accounts, one per role: `npm run seed:accounts`. Their passwords go to `dem
 | --- | --- |
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Production build (includes the type check) |
-| `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, working-hours arithmetic |
+| `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, activity-log wording, working-hours arithmetic |
 | `npm run start` | Serve the production build |
 | `npm run seed` | Add any missing rooms of the hotel plan (`scripts/room_layout.js`) |
 | `npm run seed:demo` | Demo staff and their roster, guests and ~90 days of requests (additive; `--reset` to start over). Needs the secret key |
 | `node scripts/seed_roster.mjs` | Give every employee without a saved week the starting roster pattern (never overwrites) |
 | `npm run account:create` | Create one account |
-| `npm run seed:accounts` | Demo accounts, one per role |
+| `npm run seed:accounts` | Demo accounts, one per role; passwords are added to `demo-accounts.local.txt` |
 | `node scripts/tunisian_names.mjs` | Rename existing staff, guests and heads of service with Tunisian names, in place |
 | `node scripts/test_compliance_endpoints.js [url]` | Security headers, legal pages and sign-in redirects of a running instance; exits 1 on failure |
 

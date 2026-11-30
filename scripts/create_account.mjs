@@ -1,6 +1,6 @@
 /**
- * Creates one account. Use it once to create the first administrator; afterwards the
- * admin creates accounts from the Administration space.
+ * Creates one account, with its employee record. Use it once to create the first
+ * administrator; afterwards accounts are created from Comptes, in the app.
  *
  *   node scripts/create_account.mjs --username a.admin --role admin --name "Prénom Nom"
  *

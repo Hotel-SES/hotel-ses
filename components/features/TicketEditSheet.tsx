@@ -7,6 +7,7 @@ import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet"
 import { Button } from "@/components/ui/button";
 import { DepartmentIssueFields, Field, PRIORITIES, Segmented, Select, TextArea, useTicketSubject } from "@/components/features/Forms";
 import { staffDepartment } from "@/components/features/hr/staff";
+import { TicketTrail } from "@/components/features/TicketTrail";
 import type { TicketEditInput } from "@/hooks/useTicketMutations";
 import { categoryLabel, departmentLabel } from "@/lib/format";
 import { TICKET_STATUS } from "@/lib/tickets";
@@ -143,6 +144,7 @@ export function TicketEditSheet({
           <TextArea id={`${id}-desc`} placeholder={"Qu’a signalé le client ?"} value={details} onChange={(e) => setDetails(e.target.value)} />
         </Field>
       </fieldset>
+      <TicketTrail ticket={ticket} />
     </form>
   );
 

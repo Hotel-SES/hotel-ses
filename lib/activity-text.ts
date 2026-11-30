@@ -1,0 +1,78 @@
+import { categoryLabel, departmentLabel } from "./format";
+import { ROLE_LABEL, isRole } from "./roles";
+import { CLEANING_LABEL } from "./rooms";
+import { TICKET_PRIORITY } from "./tickets";
+import type { ActivityLine } from "./activity";
+
+/**
+ * The detail of an activity line in words, from what the action stored
+ * (`details`): "Service technique · Climatisation · Haute". Empty when the action's
+ * label says it all. Plain module: no lookups, only what the line carries.
+ */
+
+const text = (value: unknown) => (typeof value === "string" ? value : typeof value === "number" ? String(value) : "");
+const roleText = (value: unknown) => (isRole(value) ? ROLE_LABEL[value] : text(value));
+
+const STAY: Record<string, string> = { OCCUPIED: "Arrivée", VACANT_DIRTY: "Départ", RESERVED: "Réservée" };
+const SHIFT: Record<string, string> = { ON_SHIFT: "Début de service", OFF_SHIFT: "Fin de service", ON_BREAK: "Pause" };
+const ROSTER: Record<string, string> = { MORNING: "Matin", EVENING: "Soir", NIGHT: "Nuit", OFF: "Repos" };
+const WEEKDAYS = ["", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+const FIELDS: Record<string, string> = {
+  full_name: "nom",
+  role: "fonction",
+  department: "service",
+  phone_number: "téléphone",
+  skill_tags: "compétences",
+  shift_status: "statut de service",
+  is_present: "présence",
+};
+
+export function activityDetail(line: Pick<ActivityLine, "action" | "details">): string {
+  const d = line.details ?? {};
+  const parts: string[] = [];
+  switch (line.action) {
+    case "request.create":
+    case "request.create_past":
+    case "request.edit":
+      if (d.department) parts.push(departmentLabel(text(d.department)));
+      if (d.category) parts.push(categoryLabel(text(d.category)));
+      if (d.priority && d.priority !== "STANDARD") parts.push(TICKET_PRIORITY[d.priority as keyof typeof TICKET_PRIORITY]?.label ?? text(d.priority));
+      break;
+    case "room.stay":
+      parts.push(STAY[text(d.state)] ?? text(d.state));
+      break;
+    case "room.cleaning":
+      parts.push(CLEANING_LABEL[d.status as keyof typeof CLEANING_LABEL] ?? text(d.status));
+      break;
+    case "room.headcount":
+      parts.push(`${text(d.adults) || 0} adulte(s), ${text(d.children) || 0} enfant(s)`);
+      break;
+    case "staff.shift":
+      parts.push(SHIFT[text(d.shift)] ?? text(d.shift));
+      break;
+    case "staff.roster":
+      parts.push(`${WEEKDAYS[Number(d.weekday)] ?? ""} : ${ROSTER[text(d.shift)] ?? text(d.shift)}`.trim());
+      break;
+    case "staff.absent":
+      if (Number(d.moved_requests) > 0) parts.push(`${d.moved_requests} demande(s) confiée(s) à un collègue`);
+      if (Number(d.left_assigned) > 0) parts.push(`${d.left_assigned} demande(s) restée(s) assignée(s)`);
+      break;
+    case "staff.edit":
+      if (Array.isArray(d.fields)) parts.push((d.fields as unknown[]).map((f) => FIELDS[text(f)] ?? text(f)).join(", "));
+      break;
+    case "staff.create":
+      if (d.department) parts.push(departmentLabel(text(d.department)));
+      break;
+    case "account.create":
+      parts.push(roleText(d.role));
+      if (d.employee_added === true) parts.push("employé ajouté");
+      break;
+    case "account.edit":
+      parts.push(d.previous_role && d.previous_role !== d.role ? `${roleText(d.previous_role)} → ${roleText(d.role)}` : roleText(d.role));
+      break;
+    case "account.delete":
+      parts.push(roleText(d.role));
+      break;
+  }
+  return parts.filter(Boolean).join(" · ");
+}

@@ -1,33 +1,69 @@
 import "server-only";
 import { createAdminClient } from "@/utils/supabase/admin";
-import type { Role } from "@/lib/roles";
+import { isRole, type Role } from "@/lib/roles";
 
-/** An account as the Administration screens show it. */
+/**
+ * An account as the Administration screens show it. An account is an employee
+ * (staff) who has a sign-in: the name, service and job are the employee's own.
+ */
 export interface Account {
+  /** The sign-in's id (Supabase Auth user). */
   id: string;
+  staff_id: number;
   username: string;
   display_name: string;
   role: Role;
-  staff_id: number | null;
+  department: string;
+  job: string;
   is_active: boolean;
   must_change_password: boolean;
-  created_at: string;
   last_sign_in_at: string | null;
 }
 
+/** The staff columns an account is read from. */
+export const ACCOUNT_COLUMNS = "id, user_id, username, full_name, app_role, department, role, is_active, must_change_password";
+
+export interface AccountRow {
+  id: number;
+  user_id: string;
+  username: string;
+  full_name: string;
+  app_role: string;
+  department: string;
+  role: string;
+  is_active: boolean;
+  must_change_password: boolean;
+}
+
+export function toAccount(row: AccountRow, lastSignIn: string | null): Account {
+  return {
+    id: row.user_id,
+    staff_id: row.id,
+    username: row.username,
+    display_name: row.full_name,
+    // a role this version does not know opens nothing; shown as the least one
+    role: isRole(row.app_role) ? row.app_role : "reception",
+    department: row.department,
+    job: row.role,
+    is_active: row.is_active,
+    must_change_password: row.must_change_password,
+    last_sign_in_at: lastSignIn,
+  };
+}
+
 /**
- * Every account with its last sign-in (from Supabase Auth). Admin pages only: it
+ * Every account with its last sign-in (from Supabase Auth). Account pages only: it
  * uses the secret key. Throws when a source fails, so the page shows its error state
  * instead of an empty list that would look real.
  */
 export async function loadAccounts(): Promise<Account[]> {
   const admin = createAdminClient();
-  const [{ data: profiles, error }, { data: users, error: usersError }] = await Promise.all([
-    admin.from("profiles").select("*").order("username"),
+  const [{ data: rows, error }, { data: users, error: usersError }] = await Promise.all([
+    admin.from("staff").select(ACCOUNT_COLUMNS).not("user_id", "is", null).order("username"),
     admin.auth.admin.listUsers({ perPage: 1000 }),
   ]);
   if (error) throw new Error(`Could not load accounts: ${error.message}`);
   if (usersError) throw new Error(`Could not load sign-in history: ${usersError.message}`);
   const lastSignIn = new Map(users.users.map((u) => [u.id, u.last_sign_in_at ?? null]));
-  return (profiles ?? []).map((p) => ({ ...(p as Omit<Account, "last_sign_in_at">), last_sign_in_at: lastSignIn.get(p.id) ?? null }));
+  return ((rows ?? []) as AccountRow[]).map((row) => toAccount(row, lastSignIn.get(row.user_id) ?? null));
 }

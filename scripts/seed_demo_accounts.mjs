@@ -1,18 +1,20 @@
 /**
- * Demo accounts for client presentations: one per role, linked to a demo employee
- * of the matching service when one exists. Additive: existing usernames are skipped.
+ * Demo accounts for client presentations: one per role, on a demo employee of the
+ * matching job who has no account yet, else on a new employee record. Additive:
+ * existing usernames are skipped.
  *
  *   npm run seed:accounts
  *
  * Passwords are written only to demo-accounts.local.txt (gitignored), never printed.
  */
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { adminClient, createAccount } from "./accounts_lib.mjs";
 
 const DEMO = [
   { username: "demo.reception", role: "reception", displayName: "Démo Réception", staffRole: "receptionist" },
   { username: "demo.rh", role: "rh", displayName: "Démo RH", staffRole: "hr_specialist" },
   { username: "demo.direction", role: "gm", displayName: "Démo Direction", staffRole: "manager" },
+  { username: "demo.it", role: "it", displayName: "Démo Informatique", staffRole: null },
   { username: "demo.admin", role: "admin", displayName: "Démo Administration", staffRole: null },
 ];
 
@@ -21,7 +23,7 @@ const lines = [];
 for (const d of DEMO) {
   let staffId = null;
   if (d.staffRole) {
-    const { data } = await admin.from("staff").select("id").eq("role", d.staffRole).order("id").limit(1).maybeSingle();
+    const { data } = await admin.from("staff").select("id").eq("role", d.staffRole).is("user_id", null).order("id").limit(1).maybeSingle();
     staffId = data?.id ?? null;
   }
   const result = await createAccount(admin, { username: d.username, role: d.role, displayName: d.displayName, staffId });
@@ -32,6 +34,8 @@ for (const d of DEMO) {
 }
 
 if (lines.length) {
-  writeFileSync("demo-accounts.local.txt", ["# username\trole\ttemporary password (changed at first sign-in)", ...lines, ""].join("\n"));
+  const file = "demo-accounts.local.txt";
+  const kept = existsSync(file) ? readFileSync(file, "utf8").replace(/\s+$/, "").split(/\r?\n/) : ["# username\trole\ttemporary password (changed at first sign-in)"];
+  writeFileSync(file, [...kept, ...lines, ""].join("\n"));
   console.log("Temporary passwords written to demo-accounts.local.txt (gitignored).");
 }

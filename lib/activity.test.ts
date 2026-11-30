@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { ACTIVITY_ENTITY_LABEL, ACTIVITY_LABEL, activityEntity, activityLabel, type ActivityAction } from "./activity";
+import { activityDetail } from "./activity-text";
+
+describe("activity vocabulary", () => {
+  it("files every action under a known rubrique", () => {
+    for (const action of Object.keys(ACTIVITY_LABEL) as ActivityAction[]) expect(ACTIVITY_ENTITY_LABEL[activityEntity(action)]).toBeTruthy();
+  });
+
+  it("shows an action it does not know as it was stored", () => {
+    expect(activityLabel("request.resolve")).toBe("Demande résolue");
+    expect(activityLabel("message.send")).toBe("message.send");
+  });
+});
+
+describe("activityDetail", () => {
+  it("describes a new request by service, problem and priority", () => {
+    expect(activityDetail({ action: "request.create", details: { department: "TECHNICAL", category: "A/C", priority: "HIGH" } })).toBe("Service technique · Climatisation · Haute");
+    expect(activityDetail({ action: "request.create", details: { department: "HOUSEKEEPING", category: "Towels", priority: "STANDARD" } })).toBe("Gouvernance · Serviettes");
+  });
+
+  it("names arrivals, departures and cleaning states", () => {
+    expect(activityDetail({ action: "room.stay", details: { state: "OCCUPIED" } })).toBe("Arrivée");
+    expect(activityDetail({ action: "room.stay", details: { state: "VACANT_DIRTY" } })).toBe("Départ");
+    expect(activityDetail({ action: "room.cleaning", details: { status: "CLEAN" } })).not.toBe("");
+  });
+
+  it("shows a role change as before and after", () => {
+    expect(activityDetail({ action: "account.edit", details: { role: "it", previous_role: "reception" } })).toBe("Réception → Responsable informatique");
+    expect(activityDetail({ action: "account.create", details: { role: "rh", employee_added: true } })).toBe("Ressources humaines · employé ajouté");
+  });
+
+  it("lists the fields of an edited employee in words", () => {
+    expect(activityDetail({ action: "staff.edit", details: { fields: ["full_name", "phone_number"] } })).toBe("nom, téléphone");
+    expect(activityDetail({ action: "staff.roster", details: { weekday: 1, shift: "NIGHT" } })).toBe("lundi : Nuit");
+  });
+
+  it("says nothing when the label is enough, or when details are missing", () => {
+    expect(activityDetail({ action: "request.resolve", details: {} })).toBe("");
+    expect(activityDetail({ action: "room.stay", details: {} })).toBe("");
+  });
+});

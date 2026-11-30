@@ -4,7 +4,7 @@
  * Plain module: used by the proxy, server pages and client components.
  */
 
-export const ROLES = ["reception", "rh", "gm", "admin"] as const;
+export const ROLES = ["reception", "rh", "gm", "it", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const isRole = (value: unknown): value is Role => typeof value === "string" && (ROLES as readonly string[]).includes(value);
@@ -14,6 +14,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   reception: "Réception",
   rh: "Ressources humaines",
   gm: "Direction",
+  it: "Responsable informatique",
   admin: "Administrateur",
 };
 
@@ -22,6 +23,7 @@ export const ROLE_BADGE: Record<Role, { code: string; tone: "muted" | "success" 
   reception: { code: "Réception", tone: "muted" },
   rh: { code: "RH", tone: "success" },
   gm: { code: "Direction", tone: "muted" },
+  it: { code: "IT", tone: "special" },
   admin: { code: "Admin", tone: "special" },
 };
 

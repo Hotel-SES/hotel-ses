@@ -38,6 +38,10 @@ export interface Staff {
   last_clock_in?: string;
   last_seen_at?: string;
   created_at?: string;
+  /** Sign-in (set from Comptes only): empty for an employee without an account. */
+  user_id?: string | null;
+  username?: string | null;
+  app_role?: string | null;
 }
 
 export interface Department {
@@ -57,6 +61,9 @@ export interface Reclamation {
   resident_id?: number | null;
   created_by_staff_id?: number | null;
   assigned_staff_id?: number | null;
+  /** The employee who clicked « Prendre en charge » / « Résolue » (empty on older requests). */
+  acknowledged_by_staff_id?: number | null;
+  resolved_by_staff_id?: number | null;
   department: string;
   category: string;
   description: string;
@@ -71,6 +78,8 @@ export interface Reclamation {
   resident?: { first_name: string; last_name: string };
   created_by?: { full_name: string; role: string };
   assigned_to?: { full_name: string; role: string };
+  acknowledged_by?: { full_name: string } | null;
+  resolved_by?: { full_name: string } | null;
 }
 
 

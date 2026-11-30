@@ -2,6 +2,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
+import type { ActivityAction } from "@/lib/activity";
+import { getSession } from "./session";
 
 /**
  * Helpers shared by the server-action files. Kept out of "use server" files on
@@ -28,6 +30,33 @@ export function failed(what: string, error: { message: string }) {
 
 /** A refusal with a message for people (validation, business rule). */
 export const refuse = (error: string) => ({ success: false as const, error });
+
+/**
+ * Writes one line of the activity log: who did what, to what, and on whose behalf.
+ * Call it once an action has succeeded. The database fills in the account, its
+ * employee and the time, and refuses a line written in someone else's name.
+ * A failure here is logged and does not undo the action that already happened.
+ */
+export async function record(
+  action: ActivityAction,
+  entityId?: number | string | null,
+  details: Record<string, unknown> = {},
+  onBehalfOf?: { id: number; name: string } | null
+) {
+  const session = await getSession();
+  if (!session) return;
+  const supabase = await db();
+  const { error } = await supabase.from("activity_log").insert({
+    actor_name: session.displayName || session.username,
+    action,
+    entity: action.slice(0, action.indexOf(".")),
+    entity_id: entityId === null || entityId === undefined ? null : String(entityId),
+    details,
+    on_behalf_of_staff_id: onBehalfOf?.id ?? null,
+    on_behalf_of_name: onBehalfOf?.name ?? null,
+  });
+  if (error) console.error(`Failed to record activity ${action}:`, error);
+}
 
 /** After a write: every page under the root layout renders fresh data on its next visit (and the client router cache is dropped). */
 export function revalidateApp() {
