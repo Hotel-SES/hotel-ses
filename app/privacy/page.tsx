@@ -67,6 +67,10 @@ export default function PrivacyPolicyPage() {
               qu’elle concerne (une demande, une chambre, un employé, un service ou un compte).
             </li>
             <li>
+              <strong>Notifications :</strong> les messages que l’application adresse à un employé (une demande qui lui est confiée, un changement de ses horaires) et, s’il a activé les
+              alertes sur un appareil, l’adresse technique que son navigateur fournit pour les recevoir. Il les désactive quand il veut dans Paramètres.
+            </li>
+            <li>
               <strong>Avatars :</strong> un dessin généré par l’application à partir du numéro de l’employé. Ce n’est pas une photo et il ne dit rien de la personne.
             </li>
           </ul>
@@ -124,6 +128,9 @@ export default function PrivacyPolicyPage() {
               </li>
               <li>
                 <strong>Application installée</strong> : les fichiers de l’application (pas vos données), pour un démarrage rapide et une page hors connexion.
+              </li>
+              <li>
+                <strong>Alertes</strong> : si vous les activez, votre navigateur garde l’abonnement qui permet de vous alerter sur cet appareil.
               </li>
             </ul>
           </div>

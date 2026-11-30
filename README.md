@@ -68,6 +68,8 @@ Every server action starts with `deny("capability")` (`lib/server/session.ts`), 
 
 **Droits d’accès** (`/admin/access`) shows the same rules to the admin: every action per role, and a level per section (none, view only, partial, full). It is drawn from `lib/permissions.ts` through `lib/access.ts`, so it cannot disagree with what the app enforces.
 
+**Notifications** (`lib/server/notify.ts`, `components/app/NotificationBell.tsx`). The bell in the top bar lists what concerns the signed-in person: a request given to them, a request they created being resolved, a change to their hours or an absence, and for IT managers a person being added. They are written by the server after the action that causes them, never from the browser, and arrive live. A person can also turn on alerts for a device in Paramètres (web push, `web-push` with a VAPID key pair): the service worker shows the alert and opens its page. On an iPhone this exists only for the app added to the Home Screen (iOS 16.4 or later). Phone alerts were not tested end to end here: they need a real device that accepts them.
+
 **Who did it.** A request keeps the employee who created it, the one who took it in charge and the one who resolved it; the request's page shows them under « Suivi ». Every action that changes something also writes one line to `activity_log` (`record()` in `lib/server/actions-kit.ts`): the account, its employee, the action, what it was about, the time. The database fills in the actor and refuses a line written in someone else's name, and no one, the secret key included, can change or delete a line.
 
 **Avatars** are drawn by the app itself (`/avatars/<seed>.svg`, DiceBear's library, style « Notionists Neutral », CC0) from the username, so a new username gives a new face; an employee without an account is drawn from their number. No photo and no outside service; initials show while a drawing loads or offline.
@@ -205,6 +207,7 @@ npm run dev                  # http://localhost:3000
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key |
 | `SUPABASE_SECRET_KEY` | Server only: account management (Supabase → Project settings → API keys → secret key). Put it in `.env.local` (gitignored) and the host's environment, **never** in a committed file and never with a `NEXT_PUBLIC_` prefix |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Phone alerts (web push). Generate the pair once with `npx web-push generate-vapid-keys`; the public key may be committed or public, the private key and the subject (`mailto:` of a contact) go in `.env.local` and the host's environment. Without them the app works and only the phone alerts are off |
 
 ### Database
 
@@ -223,6 +226,7 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 9 | `supabase/migrations/20261130190000_team_workspaces.sql` | Applied 2026-11-30. The team roles update the requests of their own service, and only the fields of taking, handing over and resolving; housekeeping changes a room's cleaning state and nothing else |
 | 10 | `supabase/migrations/20261130200000_hours_calendar.sql` | Applied 2026-11-30. `work_schedule`, `shift_entries`, `absences` with who may read them, and `first_available_staff()` |
 | 11 | `supabase/migrations/20261130210000_everyone_has_an_account.sql` | Applied 2026-11-30. The basic `staff` access role, and reading by role: rooms, requests and guests are no longer readable by every signed-in account |
+| 12 | `supabase/migrations/20261130220000_notifications.sql` | Applied 2026-11-30. `notifications` (own lines only, only the read mark can change) and `push_subscriptions` (a person's own devices) |
 
 ### Accounts
 

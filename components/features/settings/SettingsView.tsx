@@ -1,13 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowLeft, AtSign, KeyRound, LogOut, Monitor, Moon, Palette, Sun, UserRound } from "lucide-react";
+import { ArrowLeft, AtSign, BellRing, KeyRound, LogOut, Monitor, Moon, Palette, Sun, UserRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { GhostIconButton } from "@/components/app/AppShell";
 import { Panel } from "@/components/features/Panel";
 import { Segmented } from "@/components/features/Forms";
+import { PushToggle } from "./PushToggle";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
 import { homeFor } from "@/lib/routes";
 import { signOutToLogin } from "@/lib/session";
@@ -42,6 +43,12 @@ export function SettingsView({ role, username, displayName, avatar }: { role: Ro
         <Panel title="Apparence" description="Apparence de Hotel SES sur cet appareil." icon={<Palette />}>
           <SettingRow label="Thème" description="Le mode Système suit le réglage clair ou sombre de votre appareil.">
             <Segmented<ThemePreference> label="Thème" hideLabel value={theme} onChange={setThemePreference} options={THEME_CHOICES} />
+          </SettingRow>
+        </Panel>
+
+        <Panel title="Notifications" description="Ce qui vous concerne : une demande qu’on vous confie, un changement de vos horaires, un message." icon={<BellRing />}>
+          <SettingRow label="Alertes sur cet appareil" description="Recevez une alerte même quand l’application est fermée. Vos notifications restent de toute façon sous la cloche.">
+            <PushToggle />
           </SettingRow>
         </Panel>
 

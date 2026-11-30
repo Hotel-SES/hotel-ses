@@ -5,7 +5,9 @@ import { db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/se
 import { deny, getOwnStaffId, getSession } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { defaultAccessRole } from "@/lib/accounts";
+import { workspaceForDepartment } from "@/lib/workspaces";
 import { createPerson, removalProblem, removeSignIn } from "@/lib/server/people";
+import { notify, notifyRequestAssigned, notifyRequestResolved, staffWithRole } from "@/lib/server/notify";
 
 /**
  * Hotel operations. Every action starts with `deny(capability)` (lib/permissions.ts): the caller's
@@ -74,6 +76,7 @@ export async function createRapidReclamation(data: {
     return failed("create rapid reclamation", error);
   }
 
+  await notifyRequestAssigned(inserted.id, assignedStaffId, "Nouvelle demande pour vous");
   await record("request.create", inserted.id, { room_id: data.roomId, department: targetDepartment, category: data.category, priority: data.priority || "STANDARD", assigned_staff_id: assignedStaffId });
   revalidateApp();
   return ok(inserted);
@@ -176,6 +179,7 @@ export async function acknowledgeReclamation(reclamationId: number, staffId?: nu
     return failed("acknowledge reclamation", error);
   }
 
+  await notifyRequestAssigned(reclamationId, staffId);
   await record("request.acknowledge", reclamationId, staffId ? { assigned_staff_id: staffId } : {});
   revalidateApp();
   return ok();
@@ -196,6 +200,7 @@ export async function resolveReclamation(reclamationId: number) {
     return failed("resolve reclamation", error);
   }
 
+  await notifyRequestResolved(reclamationId);
   await record("request.resolve", reclamationId);
   revalidateApp();
   return ok();
@@ -214,6 +219,7 @@ export async function updateReclamation(
   if (!data.department.trim() || !data.category.trim()) return { success: false as const, error: "Service et problème sont obligatoires." };
   if (!(PRIORITIES as readonly string[]).includes(data.priority)) return { success: false as const, error: "Priorité non valide." };
   const supabase = await db();
+  const { data: before } = await supabase.from("reclamations").select("assigned_staff_id").eq("id", reclamationId).maybeSingle();
 
   const { error } = await supabase
     .from("reclamations")
@@ -227,6 +233,7 @@ export async function updateReclamation(
     .eq("id", reclamationId);
   if (error) return failed("update reclamation", error);
 
+  if (data.assignedStaffId !== (before?.assigned_staff_id ?? null)) await notifyRequestAssigned(reclamationId, data.assignedStaffId);
   await record("request.edit", reclamationId, { department: data.department, category: data.category, priority: data.priority, assigned_staff_id: data.assignedStaffId });
   revalidateApp();
   return ok();
@@ -369,6 +376,14 @@ export async function markStaffAbsentAndRedistribute(staffId: number) {
     unassignedCount = count ?? 0;
   }
 
+  if (substituteId && movedTicketIds.length) {
+    await notify([substituteId], {
+      kind: "request.assigned",
+      title: movedTicketIds.length > 1 ? `${movedTicketIds.length} demandes vous sont confiées` : "Une demande vous est confiée",
+      body: "Un collègue de votre service est absent.",
+      link: workspaceForDepartment(member.department)?.path ?? "/requests",
+    });
+  }
   await record("staff.absent", staffId, { substitute_id: substituteId, moved_requests: movedTicketIds.length, left_assigned: unassignedCount });
   revalidateApp();
   return ok({
@@ -438,6 +453,7 @@ export async function createStaffMember(data: {
   });
   if (!created.ok) return created.message ? failed("create staff member", { message: created.message }) : refuse(created.error);
 
+  await notify(await staffWithRole("it"), { kind: "account.created", title: "Nouvelle personne ajoutée", body: `${created.row.full_name} (${created.row.username})`, link: "/admin/accounts" });
   await record("staff.create", created.row.id, { full_name: created.row.full_name, department: data.department, role: data.role, username: created.row.username, access_role: role });
   revalidateApp();
   return ok({ id: created.row.id, username: created.row.username, temporaryPassword: created.temporaryPassword });

@@ -1,0 +1,102 @@
+import "server-only";
+import { sendNotification, setVapidDetails } from "web-push";
+import { createAdminClient } from "@/utils/supabase/admin";
+import { requestLabel, requestLinkForAssignee, type NotificationKind } from "@/lib/notifications";
+import { getOwnStaffId } from "./session";
+
+/**
+ * Tells people something happened that concerns them: a line in their notifications
+ * (shown by the bell, delivered live) and an alert on the devices where they asked
+ * for one. Called by server actions once the action has succeeded; it uses the secret
+ * key, since nobody can write a notification from the browser.
+ *
+ * It never fails the action that called it: a notification that could not be sent is
+ * logged, and the change itself stands.
+ */
+
+export interface Notice {
+  kind: NotificationKind;
+  title: string;
+  body?: string;
+  /** Page to open, inside the app ("/requests/291"). */
+  link?: string;
+}
+
+const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+const privateKey = process.env.VAPID_PRIVATE_KEY;
+const subject = process.env.VAPID_SUBJECT;
+/** Phone alerts are sent only where the key pair is configured (see README, Notifications). */
+const pushReady = Boolean(publicKey && privateKey && subject);
+if (pushReady) setVapidDetails(subject!, publicKey!, privateKey!);
+
+/**
+ * Notifies the given employees (numbers; empty values are skipped). The person doing
+ * the action is left out: nobody needs to be told what they just did.
+ */
+export async function notify(staffIds: readonly (number | null | undefined)[], notice: Notice): Promise<void> {
+  try {
+    const actor = await getOwnStaffId();
+    const recipients = [...new Set(staffIds.filter((id): id is number => typeof id === "number" && id !== actor))];
+    if (recipients.length === 0) return;
+
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from("notifications")
+      .insert(recipients.map((staff_id) => ({ staff_id, kind: notice.kind, title: notice.title, body: notice.body ?? null, link: notice.link ?? null })));
+    if (error) {
+      console.error(`Failed to write notification ${notice.kind}:`, error);
+      return;
+    }
+    if (!pushReady) return;
+
+    const { data: devices, error: devicesError } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").in("staff_id", recipients);
+    if (devicesError || !devices?.length) return;
+    const payload = JSON.stringify({ title: notice.title, body: notice.body ?? "", link: notice.link ?? "/" });
+    const gone: number[] = [];
+    await Promise.allSettled(
+      devices.map(async (device) => {
+        try {
+          await sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, payload, { TTL: 3600 });
+        } catch (err) {
+          const status = (err as { statusCode?: number }).statusCode;
+          // the browser says this device no longer wants alerts: forget it
+          if (status === 404 || status === 410) gone.push(device.id);
+          else console.error("Failed to send a push alert:", status ?? err);
+        }
+      })
+    );
+    if (gone.length) await admin.from("push_subscriptions").delete().in("id", gone);
+  } catch (err) {
+    console.error(`Failed to notify (${notice.kind}):`, err);
+  }
+}
+
+type RequestRow = { id: number; department: string; category: string; created_by_staff_id: number | null; assigned_staff_id: number | null; room: { room_number: string } | null };
+
+async function requestRow(requestId: number): Promise<RequestRow | null> {
+  const { data, error } = await createAdminClient().from("reclamations").select("id, department, category, created_by_staff_id, assigned_staff_id, room:rooms(room_number)").eq("id", requestId).maybeSingle();
+  if (error) console.error(`Failed to read request ${requestId} for a notification:`, error);
+  return (data as unknown as RequestRow | null) ?? null;
+}
+
+/** Tells an employee a request is now theirs (nothing is sent to whoever did it themselves). */
+export async function notifyRequestAssigned(requestId: number, staffId: number | null | undefined, title = "Une demande vous est confiée") {
+  if (!staffId) return;
+  const request = await requestRow(requestId);
+  if (!request) return;
+  await notify([staffId], { kind: "request.assigned", title, body: requestLabel(request.room?.room_number, request.category), link: requestLinkForAssignee(request.department, request.id) });
+}
+
+/** Tells whoever created a request that it is resolved. */
+export async function notifyRequestResolved(requestId: number) {
+  const request = await requestRow(requestId);
+  if (!request?.created_by_staff_id) return;
+  await notify([request.created_by_staff_id], { kind: "request.resolved", title: "Votre demande est résolue", body: requestLabel(request.room?.room_number, request.category), link: `/requests/${request.id}` });
+}
+
+/** Every employee with an access role (for "tell the IT managers"). */
+export async function staffWithRole(role: string): Promise<number[]> {
+  const { data, error } = await createAdminClient().from("staff").select("id").eq("app_role", role).eq("is_active", true);
+  if (error) console.error(`Failed to list ${role} accounts:`, error);
+  return (data ?? []).map((s) => s.id as number);
+}

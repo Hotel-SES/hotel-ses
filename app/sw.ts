@@ -10,6 +10,7 @@
  * - Everything else (RSC payloads, server actions, Supabase REST + realtime): not
  *   intercepted at all, so it always goes to the network.
  * - New versions wait until the user accepts the "Update available" prompt.
+ * - Phone alerts (web push) are shown here, and open their page when tapped.
  */
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { NetworkOnly, Serwist } from "serwist";
@@ -46,6 +47,42 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// Phone alerts (web push). The server sends { title, body, link }; the link is a page
+// of the app. Tapping the alert brings an open window to that page, or opens one.
+self.addEventListener("push", (event) => {
+  let data: { title?: string; body?: string; link?: string } = {};
+  try {
+    data = event.data?.json() ?? {};
+  } catch {
+    data = { title: event.data?.text() };
+  }
+  const link = typeof data.link === "string" && /^\/(?!\/)/.test(data.link) ? data.link : "/";
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Hotel SES", {
+      body: data.body || undefined,
+      icon: "/icons/icon-192x192.png",
+      badge: "/icons/icon-128x128.png",
+      data: { link },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const link = (event.notification.data as { link?: string } | undefined)?.link ?? "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
+      const open = windows.find((client) => "focus" in client);
+      if (open) {
+        await open.focus();
+        if ("navigate" in open) await open.navigate(link).catch(() => undefined);
+        return;
+      }
+      await self.clients.openWindow(link);
+    })
+  );
+});
 
 // One-time cleanup of the previous hand-written worker's caches ("hotel-ses-v6", ...),
 // which stored signed-in pages.

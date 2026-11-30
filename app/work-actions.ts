@@ -2,6 +2,7 @@
 
 import { db, failed, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { getOwnStaff, getSession, NOT_ALLOWED } from "@/lib/server/session";
+import { notifyRequestAssigned, notifyRequestResolved } from "@/lib/server/notify";
 import { can } from "@/lib/permissions";
 import { isTeamMember, workspaceForDepartment } from "@/lib/workspaces";
 
@@ -58,6 +59,7 @@ export async function takeRequest(reclamationId: number, forStaffId?: number) {
     .eq("id", reclamationId);
   if (error) return failed("take request", error);
 
+  if (onBehalfOf) await notifyRequestAssigned(reclamationId, onBehalfOf.id);
   await record("request.acknowledge", reclamationId, { assigned_staff_id: doneFor.id }, onBehalfOf);
   revalidateApp();
   return ok({ assignedTo: doneFor });
@@ -82,6 +84,7 @@ export async function resolveRequest(reclamationId: number, forStaffId?: number)
     .eq("id", reclamationId);
   if (error) return failed("resolve request", error);
 
+  await notifyRequestResolved(reclamationId);
   await record("request.resolve", reclamationId, {}, onBehalfOf);
   revalidateApp();
   return ok({ assignedTo: doneFor });

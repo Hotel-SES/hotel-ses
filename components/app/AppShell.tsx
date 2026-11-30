@@ -27,6 +27,8 @@ interface AppShellProps {
   /** The signed-in role: decides the menu (lib/routes.ts) and the label under the name. */
   role: Role;
   user: ShellUser;
+  /** Shown at the right of the top bar on every screen size (the notification bell). */
+  tools?: ReactNode;
   /** Counts shown on the Rooms and Requests entries. */
   badges: NavBadges;
   children: ReactNode;
@@ -39,7 +41,7 @@ interface AppShellProps {
  * active one follows the URL. The page itself scrolls; the sidebar is sticky, so
  * there is never a nested scroll container.
  */
-export default function AppShell({ role, user, badges, children }: AppShellProps) {
+export default function AppShell({ role, user, tools, badges, children }: AppShellProps) {
   const { items, title } = useAppNav(role, badges);
 
   // Latest items behind a ref so the sidebar callback never changes identity.
@@ -79,6 +81,7 @@ export default function AppShell({ role, user, badges, children }: AppShellProps
             <h1 className="hidden min-w-0 flex-1 truncate text-base font-semibold tracking-tight md:block">{title}</h1>
 
             <div className="flex shrink-0 items-center gap-1">
+              {tools}
               <GhostIconButton label="Se déconnecter" onClick={signOut} className="hover:bg-danger-subtle hover:text-danger md:hidden">
                 <LogOut aria-hidden />
               </GhostIconButton>
