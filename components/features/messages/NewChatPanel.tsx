@@ -174,28 +174,9 @@ export function NewChatPanel({
   );
 }
 
-/**
- * The channels I can still join (public ones), and for management, the IT manager
- * and the admin, creating one: public, or kept for a role or a service, whose
- * members are then added by themselves.
- */
-export function ChannelsDirectory({
-  openChannels,
-  departments,
-  canCreateChannels,
-  onOpened,
-}: {
-  openChannels: { id: number; name: string }[];
-  departments: { value: string; label: string }[];
-  canCreateChannels: boolean;
-  onOpened: (conversationId: number) => void;
-}) {
-  const id = useId();
-  const [name, setName] = useState("");
-  const [channelFor, setChannelFor] = useState<ChannelFor>("everyone");
-  const [role, setRole] = useState<string>(ROLE_OPTIONS[0].value);
-  const [department, setDepartment] = useState(departments[0]?.value ?? "");
-  const { go, isPending, busy } = useOpener(onOpened, () => setName(""));
+/** The public channels I can still join. */
+export function ChannelsDirectory({ openChannels, onOpened }: { openChannels: { id: number; name: string }[]; onOpened: (conversationId: number) => void }) {
+  const { go, isPending, busy } = useOpener(onOpened, () => {});
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-2">
@@ -227,11 +208,42 @@ export function ChannelsDirectory({
           </ul>
         )}
       </section>
-      {canCreateChannels && (
-        <section className="flex flex-col gap-4 border-t border-border pb-4 pt-4">
-          <h2 className="text-sm font-medium text-fg-secondary">Créer un canal</h2>
+    </div>
+  );
+}
+
+/**
+ * Creating a channel (management, the IT manager and the admin), in the list's place:
+ * public, or kept for a role or a service, whose members are then added by themselves.
+ */
+export function NewChannelPanel({
+  departments,
+  onClose,
+  onOpened,
+}: {
+  departments: { value: string; label: string }[];
+  onClose: () => void;
+  onOpened: (conversationId: number) => void;
+}) {
+  const id = useId();
+  const [name, setName] = useState("");
+  const [channelFor, setChannelFor] = useState<ChannelFor>("everyone");
+  const [role, setRole] = useState<string>(ROLE_OPTIONS[0].value);
+  const [department, setDepartment] = useState(departments[0]?.value ?? "");
+  const { go, isPending, busy } = useOpener(onOpened, () => setName(""));
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-16 shrink-0 items-center gap-2 pl-2 pr-3">
+        <button type="button" onClick={onClose} aria-label="Retour" className="focus-ring grid size-10 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-5">
+          <ArrowLeft aria-hidden />
+        </button>
+        <h1 className="min-w-0 flex-1 truncate text-base font-medium text-fg">Nouveau canal</h1>
+      </div>
+      <div className="chat-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <section className="flex flex-col gap-4 pt-1">
           <Field label="Nom du canal" htmlFor={`${id}-channel`}>
-            <TextInput id={`${id}-channel`} autoComplete="off" maxLength={80} placeholder="ex. Annonces" value={name} onChange={(e) => setName(e.target.value)} />
+            <TextInput id={`${id}-channel`} autoFocus autoComplete="off" maxLength={80} placeholder="ex. Équipe de nuit" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Segmented label="Pour qui" value={channelFor} onChange={setChannelFor} options={CHANNEL_FOR} />
           {channelFor === "role" && (
@@ -253,7 +265,7 @@ export function ChannelsDirectory({
             Créer le canal
           </GreenButton>
         </section>
-      )}
+      </div>
     </div>
   );
 }

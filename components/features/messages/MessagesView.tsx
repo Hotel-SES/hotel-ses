@@ -67,7 +67,7 @@ import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { attachmentLink, deleteMessage, editMessage, leaveConversation, markConversationRead, prepareAttachment, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { ChannelIcon } from "./icons";
-import { ChannelsDirectory, NewChatPanel, type NewChatStep } from "./NewChatPanel";
+import { ChannelsDirectory, NewChannelPanel, NewChatPanel, type NewChatStep } from "./NewChatPanel";
 
 export interface Thread {
   conversation: ConversationSummary;
@@ -130,6 +130,7 @@ export function MessagesView({
   const [filter, setFilter] = useState<Filter>("all");
   const [section, setSection] = useState<Section>("chats");
   const [newChat, setNewChat] = useState<NewChatStep | null>(null);
+  const [newChannel, setNewChannel] = useState(false);
   const activeId = thread?.conversation.id ?? null;
   const [opening, startOpening] = useTransition();
   const [openingId, setOpeningId] = useState<number | null>(null);
@@ -172,6 +173,7 @@ export function MessagesView({
   const openSection = (next: Section) => {
     setSection(next);
     setNewChat(null);
+    setNewChannel(false);
   };
 
   return (
@@ -206,6 +208,15 @@ export function MessagesView({
               openConversation(conversationId);
             }}
           />
+        ) : newChannel ? (
+          <NewChannelPanel
+            departments={departments}
+            onClose={() => setNewChannel(false)}
+            onOpened={(conversationId) => {
+              setNewChannel(false);
+              openConversation(conversationId);
+            }}
+          />
         ) : (
           <>
             <div className="flex h-16 shrink-0 items-center gap-1 pl-2 pr-3 md:pl-4">
@@ -216,6 +227,11 @@ export function MessagesView({
               {section === "chats" && (
                 <Button variant="primary" size="icon" onClick={() => setNewChat("start")} aria-label="Nouvelle discussion" title="Nouvelle discussion">
                   <MessageSquarePlus className="size-5" aria-hidden />
+                </Button>
+              )}
+              {section === "channels" && canCreateChannels && (
+                <Button variant="primary" size="icon" onClick={() => setNewChannel(true)} aria-label="Nouveau canal" title="Nouveau canal">
+                  <Plus className="size-5" aria-hidden />
                 </Button>
               )}
             </div>
@@ -267,12 +283,7 @@ export function MessagesView({
                     ))}
                   </ul>
                 )}
-                <ChannelsDirectory
-                  openChannels={openChannels}
-                  departments={departments}
-                  canCreateChannels={canCreateChannels}
-                  onOpened={openConversation}
-                />
+                <ChannelsDirectory openChannels={openChannels} onOpened={openConversation} />
               </div>
             ) : (
               <ComingSoon section={section} />
@@ -281,7 +292,7 @@ export function MessagesView({
         )}
 
         {/* the sections (phone) */}
-        {!newChat && (
+        {!newChat && !newChannel && (
           <nav aria-label="Messagerie" className="grid shrink-0 grid-cols-4 border-t border-border md:hidden">
             {SECTIONS.map((s) => (
               <button
