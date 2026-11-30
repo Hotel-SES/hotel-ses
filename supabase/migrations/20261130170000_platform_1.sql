@@ -11,11 +11,10 @@
 -- Safe with the app as deployed today: it only adds tables, columns, functions and
 -- rules. The app keeps reading `profiles` until the release that switches it to
 -- `staff`; `profiles` is dropped by step 2, with that release, not here.
--- Re-runnable. Run it in the Supabase SQL editor.
+-- Re-runnable. Applied with the Supabase CLI: `supabase db push --remote` (see README, Database).
 --
--- Status on 2026-11-30: tested on a local PostgreSQL against a copy of the live
--- table definitions (run twice, then the checks at the end of this file).
--- Not yet run on the hotel's database.
+-- Applied to the hotel's database on 2026-11-30, after a test on a local PostgreSQL
+-- against a copy of the live table definitions (run twice, then checked).
 -- =====================================================================
 
 -- 1. Hotels ---------------------------------------------------------------

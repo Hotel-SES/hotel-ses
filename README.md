@@ -185,7 +185,7 @@ npm run dev                  # http://localhost:3000
 
 ### Database
 
-Run these in the Supabase SQL editor, in order:
+Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before the project used the Supabase CLI; the database's migration history does not list them. From file 7 on, migrations live in `supabase/migrations/` and are applied with the CLI: `supabase link --project-ref <ref>` once, then `supabase db push --remote --dry-run` to see what would run and `supabase db push --remote` to run it.
 
 | Order | File | Adds |
 | --- | --- | --- |
@@ -195,7 +195,7 @@ Run these in the Supabase SQL editor, in order:
 | 4 | `supabase/migrations_expand_departments.sql` | All hotel services and staff roles |
 | 5 | `supabase/migrations_accounts.sql` | `profiles` (accounts) and access rules by role; anonymous visitors get nothing |
 | 6 | `supabase/migrations_realtime.sql` | Live updates: adds rooms, requests, staff and services to the realtime publication |
-| 7 | `supabase/migrations_platform_1.sql` | **Not yet run on the hotel's database.** `hotels` and a hotel on every row, sign-in fields on `staff` (filled from `profiles`), `activity_log` (insert-only), who took and who resolved each request. Only adds; safe with the current app |
+| 7 | `supabase/migrations/20261130170000_platform_1.sql` | Applied 2026-11-30. `hotels` and a hotel on every row, sign-in fields on `staff` (filled from `profiles`), `activity_log` (insert-only), who took and who resolved each request. Only adds; safe with the current app |
 
 ### Accounts
 
