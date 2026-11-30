@@ -9,7 +9,7 @@
  *   the browser's error page (installed apps have no reload button).
  * - Everything else (RSC payloads, server actions, Supabase REST + realtime): not
  *   intercepted at all, so it always goes to the network.
- * - New versions wait until the user accepts the "Update available" prompt.
+ * - New versions wait until the page picks a moment to switch (components/app/pwa.tsx): no prompt.
  * - Phone alerts (web push) are shown here, and open their page when tapped.
  */
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
