@@ -7,7 +7,7 @@ import type { Role } from "@/lib/roles";
 
 /** Tickets with the relations every ticket list shows (room number, reporter, assignee, who took and who resolved it). */
 export const TICKET_SELECT =
-  "*, room:rooms(room_number), resident:residents(first_name, last_name), created_by:staff!created_by_staff_id(full_name, role), assigned_to:staff!assigned_staff_id(full_name, role), acknowledged_by:staff!acknowledged_by_staff_id(full_name), resolved_by:staff!resolved_by_staff_id(full_name)";
+  "*, room:rooms(room_number), resident:residents(first_name, last_name), created_by:staff!created_by_staff_id(full_name, role, username), assigned_to:staff!assigned_staff_id(full_name, role, username), acknowledged_by:staff!acknowledged_by_staff_id(full_name, username), resolved_by:staff!resolved_by_staff_id(full_name, username)";
 
 type Result<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 

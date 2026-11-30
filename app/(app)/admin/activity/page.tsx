@@ -44,17 +44,19 @@ export default async function ActivityPage() {
   const [log, rooms, staff] = await Promise.all([
     supabase.from("activity_log").select("id, occurred_at, actor_staff_id, actor_name, on_behalf_of_staff_id, on_behalf_of_name, action, entity, entity_id, details").order("occurred_at", { ascending: false }).limit(LIMIT),
     supabase.from("rooms").select("id, room_number"),
-    supabase.from("staff").select("id, full_name"),
+    supabase.from("staff").select("id, full_name, username"),
   ]);
   const failed = log.error ?? rooms.error ?? staff.error;
   if (failed) throw new Error(`Could not load the activity log: ${failed.message}`);
 
   const roomNumbers = new Map((rooms.data ?? []).map((r) => [String(r.id), r.room_number as string]));
   const staffNames = new Map((staff.data ?? []).map((s) => [String(s.id), s.full_name as string]));
+  const usernames = new Map((staff.data ?? []).map((s) => [s.id as number, (s.username as string | null) ?? null]));
   const rows: ActivityRow[] = ((log.data ?? []) as ActivityLine[]).map((line) => ({
     id: line.id,
     occurred_at: line.occurred_at,
     actor_staff_id: line.actor_staff_id,
+    actor_username: line.actor_staff_id === null ? null : usernames.get(line.actor_staff_id) ?? null,
     actor_name: line.actor_name,
     on_behalf_of_name: line.on_behalf_of_name,
     action: line.action,

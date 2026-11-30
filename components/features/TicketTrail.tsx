@@ -3,7 +3,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { avatarSrc } from "@/lib/avatar";
 import { formatDateTime } from "@/lib/datetime";
 
-type Step = { label: string; at?: string | null; staffId?: number | null; name?: string | null };
+type Step = { label: string; at?: string | null; staffId?: number | null; name?: string | null; username?: string | null };
 
 /**
  * Who did what on a request: created, taken in charge, resolved, each with the
@@ -12,9 +12,9 @@ type Step = { label: string; at?: string | null; staffId?: number | null; name?:
  */
 export function TicketTrail({ ticket }: { ticket: Reclamation }) {
   const steps: Step[] = [
-    { label: "Créée", at: ticket.created_at, staffId: ticket.created_by_staff_id, name: ticket.created_by?.full_name },
-    { label: "Prise en charge", at: ticket.acknowledged_at, staffId: ticket.acknowledged_by_staff_id, name: ticket.acknowledged_by?.full_name },
-    { label: "Résolue", at: ticket.resolved_at, staffId: ticket.resolved_by_staff_id, name: ticket.resolved_by?.full_name },
+    { label: "Créée", at: ticket.created_at, staffId: ticket.created_by_staff_id, name: ticket.created_by?.full_name, username: ticket.created_by?.username },
+    { label: "Prise en charge", at: ticket.acknowledged_at, staffId: ticket.acknowledged_by_staff_id, name: ticket.acknowledged_by?.full_name, username: ticket.acknowledged_by?.username },
+    { label: "Résolue", at: ticket.resolved_at, staffId: ticket.resolved_by_staff_id, name: ticket.resolved_by?.full_name, username: ticket.resolved_by?.username },
   ].filter((step) => step.at);
   if (steps.length === 0) return null;
 
@@ -24,7 +24,7 @@ export function TicketTrail({ ticket }: { ticket: Reclamation }) {
       <ol className="mt-2 flex flex-col gap-2.5">
         {steps.map((step) => (
           <li key={step.label} className="flex items-center gap-2.5 text-sm">
-            <Avatar src={step.name ? avatarSrc({ staffId: step.staffId }) : null} name={step.name ?? ""} />
+            <Avatar src={step.name ? avatarSrc({ username: step.username, staffId: step.staffId }) : null} name={step.name ?? ""} />
             <span className="min-w-0">
               <span className="block truncate text-fg">
                 {step.label}

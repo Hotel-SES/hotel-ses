@@ -58,7 +58,7 @@ export function WorkspaceView({
   const mine = useMemo(() => open.filter((t) => me.staffId !== null && t.assigned_staff_id === me.staffId), [open, me.staffId]);
   const unassigned = useMemo(() => open.filter((t) => !t.assigned_staff_id), [open]);
   const doneToday = tickets.length - open.length;
-  const teamName = useMemo(() => new Map(team.map((m) => [m.id, m.full_name])), [team]);
+  const teamById = useMemo(() => new Map(team.map((m) => [m.id, m])), [team]);
 
   const act = (ticket: Reclamation, step: Step, forMember?: TeamMember) =>
     run(async () => {
@@ -99,7 +99,8 @@ export function WorkspaceView({
   const card = (ticket: Reclamation, showAssignee: boolean) => {
     const Icon = categoryIcon(ticket.category);
     const step: Step = ticket.status === "OPEN" ? "take" : "resolve";
-    const assignee = ticket.assigned_staff_id ? teamName.get(ticket.assigned_staff_id) ?? ticket.assigned_to?.full_name : null;
+    const member = ticket.assigned_staff_id ? teamById.get(ticket.assigned_staff_id) : undefined;
+    const assignee = member?.full_name ?? ticket.assigned_to?.full_name ?? null;
     return (
       <li key={ticket.id} className="rounded-xl border border-border bg-surface p-4 shadow-card">
         <div className="flex items-start gap-3">
@@ -120,7 +121,7 @@ export function WorkspaceView({
               <p className="mt-2 flex items-center gap-2 text-sm text-fg-muted">
                 {assignee ? (
                   <>
-                    <Avatar src={avatarSrc({ staffId: ticket.assigned_staff_id })} name={assignee} className="size-6 text-[10px]" /> {assignee}
+                    <Avatar src={avatarSrc({ username: member?.username ?? ticket.assigned_to?.username, staffId: ticket.assigned_staff_id })} name={assignee} className="size-6 text-[10px]" /> {assignee}
                   </>
                 ) : (
                   "Personne ne l’a encore prise"
@@ -243,7 +244,7 @@ export function WorkspaceView({
                 }}
                 className="focus-ring flex min-h-14 w-full items-center gap-3 rounded-lg px-3 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"
               >
-                <Avatar src={avatarSrc({ staffId: member.id })} name={member.full_name} size="md" />
+                <Avatar src={avatarSrc({ username: member.username, staffId: member.id })} name={member.full_name} size="md" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-fg">
                     {member.full_name}

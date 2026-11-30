@@ -25,7 +25,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
 
   // Menu badges (and the room list the quick forms look numbers up in).
   const [{ rooms, reclamationsList, isLiveSupabase }, staffId] = await Promise.all([loadHotelData({ rooms: true, tickets: true }), getOwnStaffId()]);
-  const user = { name: session.displayName || session.username, avatar: avatarSrc({ staffId, accountId: session.userId }) };
+  const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
   const badges = { attention: countRoomsNeedingAttention(rooms, reclamationsList), open: countOpenTickets(reclamationsList) };
 
   const page = (

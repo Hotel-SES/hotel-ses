@@ -76,10 +76,10 @@ export interface Reclamation {
   resolved_at?: string;
   room?: { room_number: string };
   resident?: { first_name: string; last_name: string };
-  created_by?: { full_name: string; role: string };
-  assigned_to?: { full_name: string; role: string };
-  acknowledged_by?: { full_name: string } | null;
-  resolved_by?: { full_name: string } | null;
+  created_by?: { full_name: string; role: string; username?: string | null };
+  assigned_to?: { full_name: string; role: string; username?: string | null };
+  acknowledged_by?: { full_name: string; username?: string | null } | null;
+  resolved_by?: { full_name: string; username?: string | null } | null;
 }
 
 

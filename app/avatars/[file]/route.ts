@@ -6,7 +6,7 @@ import { AVATAR_SEED_PATTERN } from "@/lib/avatar";
  * GET /avatars/<seed>.svg: the avatar of a seed (lib/avatar.ts), drawn here with
  * DiceBear's library and the « Notionists Neutral » style (CC0). The same seed always
  * gives the same drawing, so browsers and the CDN keep it. The proxy skips .svg
- * paths: a drawing made from a number says nothing about the person.
+ * paths: the drawing says nothing about the person beyond the seed in its address.
  */
 
 const style = new Style(definition);

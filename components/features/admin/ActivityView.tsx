@@ -18,6 +18,8 @@ export interface ActivityRow {
   id: number;
   occurred_at: string;
   actor_staff_id: number | null;
+  /** The actor's username today, for their avatar (empty once the account is gone). */
+  actor_username: string | null;
   actor_name: string;
   on_behalf_of_name: string | null;
   action: string;
@@ -53,7 +55,7 @@ export const ActivityView = memo(function ActivityView({ rows, limit }: { rows: 
         grow: 1.4,
         cell: (r) => (
           <span className="flex min-w-0 items-center gap-2.5">
-            <Avatar src={avatarSrc({ staffId: r.actor_staff_id })} name={r.actor_name} />
+            <Avatar src={avatarSrc({ username: r.actor_username, staffId: r.actor_staff_id })} name={r.actor_name} />
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg">{r.actor_name}</span>
               {r.on_behalf_of_name && <span className="block truncate text-xs text-fg-muted">pour le compte de {r.on_behalf_of_name}</span>}

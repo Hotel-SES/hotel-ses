@@ -48,17 +48,25 @@ describe("usernames and passwords", () => {
 });
 
 describe("avatars", () => {
-  it("draws from the employee when there is one, else from the account", () => {
-    expect(avatarSrc({ staffId: 12, accountId: "3F2A-uuid" })).toBe("/avatars/e12.svg");
-    expect(avatarSrc({ staffId: null, accountId: "3F2A9C00-1B2C-4D5E-8F90-ABCDEF012345" })).toBe("/avatars/a3f2a9c00-1b2c-4d5e-8f90-abcdef012345.svg");
+  it("draws from the username when there is one, else from the employee number", () => {
+    expect(avatarSrc({ username: "sami.trabelsi", staffId: 12 })).toBe("/avatars/usami.trabelsi.svg");
+    expect(avatarSrc({ username: null, staffId: 12 })).toBe("/avatars/e12.svg");
     expect(avatarSrc({})).toBeNull();
   });
 
+  it("gives a new face when the username changes, and the same one otherwise", () => {
+    expect(avatarSrc({ username: "sami.trabelsi", staffId: 12 })).not.toBe(avatarSrc({ username: "s.trabelsi", staffId: 12 }));
+    expect(avatarSrc({ username: "sami.trabelsi", staffId: 12 })).toBe(avatarSrc({ username: "Sami.Trabelsi", staffId: 99 }));
+  });
+
   it("only builds seeds the avatar route accepts", () => {
-    for (const src of [avatarSrc({ staffId: 12 }), avatarSrc({ accountId: "3F2A9C00-1B2C-4D5E-8F90-ABCDEF012345" })]) {
-      expect(AVATAR_SEED_PATTERN.test(src!.slice("/avatars/".length, -".svg".length))).toBe(true);
+    const seedOf = (src: string | null) => src!.slice("/avatars/".length, -".svg".length);
+    for (const name of ["Sami Trabelsi", "Li", "Élodie Ben Saïd", "Mohamed Amine Ben Abdallah Ben Mohamed Salah El Tounsi"]) {
+      expect(AVATAR_SEED_PATTERN.test(seedOf(avatarSrc({ username: proposeUsername(name) })))).toBe(true);
     }
-    for (const seed of ["", "e", "x12", "e12/../secret", "e<script>"]) expect(AVATAR_SEED_PATTERN.test(seed)).toBe(false);
+    for (const username of ["demo.it", "a_b-c.9", "abc"]) expect(AVATAR_SEED_PATTERN.test(seedOf(avatarSrc({ username })))).toBe(true);
+    expect(AVATAR_SEED_PATTERN.test(seedOf(avatarSrc({ staffId: 12 })))).toBe(true);
+    for (const seed of ["", "e", "u", "x12", "e12/../secret", "u../secret", "u<script>", "uab", "e12a"]) expect(AVATAR_SEED_PATTERN.test(seed)).toBe(false);
   });
 
   it("takes initials from the first and last words", () => {

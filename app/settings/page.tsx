@@ -10,6 +10,6 @@ export const metadata: Metadata = { title: "Paramètres · Hotel SES" };
 export default async function SettingsPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  const avatar = avatarSrc({ staffId: await getOwnStaffId(), accountId: session.userId });
+  const avatar = avatarSrc({ username: session.username, staffId: await getOwnStaffId() });
   return <SettingsView role={session.role} username={session.username} displayName={session.displayName} avatar={avatar} />;
 }

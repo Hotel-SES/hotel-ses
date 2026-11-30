@@ -67,7 +67,7 @@ export const DirectoryView = memo(function DirectoryView({
         grow: 1.6,
         cell: (s) => (
           <span className="flex min-w-0 items-center gap-2.5">
-            <Avatar src={avatarSrc({ staffId: s.id })} name={s.full_name} />
+            <Avatar src={avatarSrc({ username: s.username, staffId: s.id })} name={s.full_name} />
             <span className="min-w-0 truncate font-medium text-fg">{s.full_name}</span>
           </span>
         ),
