@@ -42,7 +42,7 @@ describe("permissions", () => {
 
   it("gives the IT manager the accounts, and nothing of daily operations", () => {
     const held = listed.filter((capability) => can("it", capability));
-    expect(held).toEqual(["calendar.view", "messages.use", "channels.manage", "accounts.manage", "access.view", "audit.view"]);
+    expect(held).toEqual(["calendar.view", "planning.view", "messages.use", "channels.manage", "accounts.manage", "access.view", "audit.view"]);
     for (const capability of ["accounts.manage", "access.view", "audit.view"] as const) {
       expect(ROLES.filter((role) => can(role, capability))).toEqual(["it", "admin"]);
     }
@@ -88,30 +88,37 @@ describe("routes", () => {
     for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics"]) expect(canOpenPath("it", path)).toBe(false);
   });
 
-  it("gives each team role its own workspace and no other page", () => {
+  it("gives each team role its own workspace, and its own hours in the planning", () => {
     expect(ROLES.filter((role) => canOpenPath(role, "/maintenance"))).toEqual(["maintenance", "admin"]);
     expect(ROLES.filter((role) => canOpenPath(role, "/housekeeping"))).toEqual(["housekeeping", "admin"]);
     for (const role of ["maintenance", "housekeeping"] as const) {
-      expect(navFor(role).map((r) => r.path)).toEqual([role === "maintenance" ? "/maintenance" : "/housekeeping"]);
+      expect(navFor(role).map((r) => r.path)).toEqual([role === "maintenance" ? "/maintenance" : "/housekeeping", "/planning"]);
       for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics", "/admin/accounts", "/admin/activity"]) expect(canOpenPath(role, path)).toBe(false);
     }
     expect(homeFor("maintenance")).toBe("/maintenance");
     expect(homeFor("housekeeping")).toBe("/housekeeping");
   });
 
-  it("gives the basic role its messages and its own calendar, nothing else", () => {
-    expect(listed.filter((capability) => can("staff", capability))).toEqual(["calendar.view", "messages.use"]);
-    expect(navFor("staff")).toEqual([]);
+  it("gives the basic role its messages, its agenda and its own hours, nothing else", () => {
+    expect(listed.filter((capability) => can("staff", capability))).toEqual(["calendar.view", "planning.view", "messages.use"]);
+    expect(navFor("staff").map((r) => r.path)).toEqual(["/planning"]);
     expect(barFor("staff").map((r) => r.path)).toEqual(["/messages", "/calendar"]);
-    expect(homeFor("staff")).toBe("/calendar");
+    expect(homeFor("staff")).toBe("/planning");
     for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/maintenance", "/housekeeping", "/analytics", "/admin/accounts"]) expect(canOpenPath("staff", path)).toBe(false);
   });
 
-  it("gives everyone the calendar, and the whole hotel's only to HR, management and the admin", () => {
-    for (const role of ROLES) expect(canOpenPath(role, "/calendar")).toBe(true);
-    expect(ROLES.filter((role) => can(role, "calendar.hotel"))).toEqual(["rh", "gm", "admin"]);
-    // only the basic role, which has no working page, lands on its own week
-    for (const role of ROLES) expect(homeFor(role) === "/calendar").toBe(role === "staff");
+  it("gives everyone their agenda and the planning, the whole hotel's to HR, management and the admin", () => {
+    for (const role of ROLES) {
+      expect(canOpenPath(role, "/calendar")).toBe(true);
+      expect(canOpenPath(role, "/planning")).toBe(true);
+      expect(navFor(role).some((r) => r.path === "/planning")).toBe(true);
+    }
+    expect(ROLES.filter((role) => can(role, "planning.hotel"))).toEqual(["rh", "gm", "admin"]);
+    // leaving a reminder for a colleague is a right of management and HR
+    expect(ROLES.filter((role) => can(role, "reminders.assign"))).toEqual(["rh", "gm", "admin"]);
+    // nobody lands on the agenda; only the basic role, which has no working page, on its own hours
+    for (const role of ROLES) expect(homeFor(role)).not.toBe("/calendar");
+    for (const role of ROLES) expect(homeFor(role) === "/planning").toBe(role === "staff");
   });
 
   it("gives everyone messaging, and channel creation to management, the IT manager and the admin", () => {

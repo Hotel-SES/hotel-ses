@@ -30,7 +30,7 @@ const NO_DATED_ROWS = { entries: [], absences: [] };
  * HR « Horaires »: each employee's usual week, with exact hours per day. A cell opens
  * its editor (start, end, or a day off, and the other days to apply it to); a week can
  * be copied to colleagues. A particular date (other hours, hours worked, an absence)
- * is set in the calendar.
+ * is set in the planning (/planning).
  */
 export const HoursView = memo(function HoursView({
   staff,
@@ -183,11 +183,11 @@ export const HoursView = memo(function HoursView({
 
       <Panel
         title="Semaine type"
-        description="Les horaires habituels de chacun, jour par jour. Pour un jour précis (autre horaire, heures réellement faites, absence), ouvrez le calendrier."
+        description="Les horaires habituels de chacun, jour par jour. Pour un jour précis (autre horaire, heures réellement faites, absence), ouvrez le planning."
         icon={<CalendarDays />}
         actions={
-          <ButtonLink href="/calendar" variant="outline" size="touch" leftIcon={<CalendarDays className="size-4" aria-hidden />}>
-            Calendrier
+          <ButtonLink href="/planning" variant="outline" size="touch" leftIcon={<CalendarDays className="size-4" aria-hidden />}>
+            Planning
           </ButtonLink>
         }
       >

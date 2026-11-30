@@ -7,7 +7,7 @@ import type { Role } from "./roles";
  * Plain data (no React): the proxy imports it.
  */
 
-export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "calendar" | "messages";
+export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "calendar" | "messages" | "planning";
 
 export interface AppRoute {
   path: string;
@@ -17,9 +17,10 @@ export interface AppRoute {
   /**
    * In the menu when set. `group: "admin"` puts it under « Administration », apart from
    * daily work. `bar: true` puts it in the top bar instead, as an icon beside the bell,
-   * on every screen size: pages everyone has, reached from anywhere.
+   * on every screen size: pages everyone has, reached from anywhere. `listedFor` lists
+   * it only for the roles that have that capability too (others reach it by a link).
    */
-  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages"; group?: "admin"; bar?: true };
+  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages"; group?: "admin"; bar?: true; listedFor?: Capability };
 }
 
 export const ROUTES: AppRoute[] = [
@@ -29,6 +30,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff" } },
+  { path: "/planning", capability: "planning.view", home: false, nav: { label: "Planning", icon: "planning" } },
   { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages", bar: true } },
   { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", bar: true } },
   { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
@@ -62,9 +64,9 @@ export function homeFor(role: Role): string {
   if (can(role, "staff.manage")) return "/staff";
   if (can(role, "rooms.view")) return "/rooms";
   // a role with none of those (a team role, the IT manager): its first working page;
-  // the basic role has no working page: its own week, on the calendar, is its home
+  // the basic role has no working page: its own hours, in the planning, are its home
   const mine = ROUTES.filter((r) => can(role, r.capability));
-  return (mine.find((r) => r.home !== false) ?? mine.find((r) => r.path === "/calendar") ?? mine[0])?.path ?? "/settings";
+  return (mine.find((r) => r.home !== false) ?? mine.find((r) => r.path === "/planning") ?? mine[0])?.path ?? "/settings";
 }
 
 /**
@@ -73,7 +75,7 @@ export function homeFor(role: Role): string {
  */
 export function navFor(role: Role): AppRoute[] {
   const home = homeFor(role);
-  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && can(role, r.capability));
+  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && can(role, r.capability) && (!r.nav.listedFor || can(role, r.nav.listedFor)));
   return [...routes.filter((r) => r.path === home), ...routes.filter((r) => r.path !== home)];
 }
 

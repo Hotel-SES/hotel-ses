@@ -6,17 +6,18 @@ import { can } from "@/lib/permissions";
 import { loadCalendar } from "@/lib/server/calendar";
 import { requireRoute } from "@/lib/server/session";
 
-export const metadata: Metadata = { title: "Calendrier · Hotel SES" };
+export const metadata: Metadata = { title: "Planning · Hotel SES" };
 
 const VIEWS: readonly CalendarViewId[] = ["day", "week", "month"];
 
 /**
- * The staff calendar at /calendar?view=day|week|month&date=YYYY-MM-DD: who is
- * working, who is available and who is away. Each account sees what it may: the
- * hotel (HR, management, admin), its service (a team lead) or itself.
+ * Work time at /planning?view=day|week|month&date=YYYY-MM-DD: who is working, who
+ * is available and who is away. The hotel for HR, management and the admin; its
+ * service for a team lead; one's own hours and absences for anyone else. (Meetings
+ * and reminders are the agenda, /calendar.)
  */
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const session = await requireRoute("/calendar");
+export default async function PlanningPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const session = await requireRoute("/planning");
   const params = await searchParams;
   const now = hotelParts(Date.now());
   const today = `${now.year}-${pad2(now.month)}-${pad2(now.day)}`;

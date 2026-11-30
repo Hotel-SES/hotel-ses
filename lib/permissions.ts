@@ -33,9 +33,15 @@ const RULES = {
   "maintenance.work": ["maintenance"],
   "housekeeping.work": ["housekeeping"],
 
-  // calendar: one's own hours for everyone; the whole hotel for HR, management and the admin
+  // calendar: everyone's agenda (meetings, reminders, their own or left by a colleague)
   "calendar.view": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it"],
-  "calendar.hotel": ["rh", "gm"],
+  // leaving a reminder in a colleague's agenda (also checked by the database)
+  "reminders.assign": ["rh", "gm"],
+
+  // planning (work time): everyone their own hours and absences, a team lead their
+  // service; HR, management and the admin the hotel
+  "planning.view": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it"],
+  "planning.hotel": ["rh", "gm"],
 
   // messaging: everyone writes; channels are created by management and the IT manager
   "messages.use": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it"],

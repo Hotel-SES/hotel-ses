@@ -38,7 +38,7 @@ export async function setUsualHours(staffId: number, weekdays: number[], hours: 
     : await supabase.from("work_schedule").delete().eq("staff_id", staffId).in("weekday", days);
   if (error) return failed("save usual hours", error);
 
-  await notify([staffId], { kind: "hours.changed", title: "Vos horaires habituels ont changé", link: "/calendar" });
+  await notify([staffId], { kind: "hours.changed", title: "Vos horaires habituels ont changé", link: "/planning" });
   await record("staff.hours", staffId, { weekdays: days, ...(hours ? { start: hours.start, end: hours.end } : { day_off: true }) });
   revalidateApp();
   return ok();
@@ -61,7 +61,7 @@ export async function copyUsualWeek(fromStaffId: number, toStaffIds: number[]) {
     if (error) return failed("copy usual week", error);
   }
 
-  await notify(targets, { kind: "hours.changed", title: "Vos horaires habituels ont changé", link: "/calendar" });
+  await notify(targets, { kind: "hours.changed", title: "Vos horaires habituels ont changé", link: "/planning" });
   await record("staff.hours_copy", fromStaffId, { to: targets, working_days: week.length });
   revalidateApp();
   return ok({ week });
@@ -105,7 +105,7 @@ export async function setDay(staffId: number, date: string, input: DayInput) {
       );
   if (error) return failed("save day", error);
 
-  await notify([staffId], { kind: "hours.changed", title: "Votre journée a été modifiée", body: formatDay(date), link: `/calendar?view=day&date=${date}` });
+  await notify([staffId], { kind: "hours.changed", title: "Votre journée a été modifiée", body: formatDay(date), link: `/planning?view=day&date=${date}` });
   await record("staff.day", staffId, {
     date,
     plan: planned ? `${planned.start}-${planned.end}` : input.plan,
@@ -135,7 +135,7 @@ export async function addAbsence(staffId: number, input: { from: string; to: str
     kind: "hours.changed",
     title: `${ABSENCE_LABEL[input.kind]} enregistré${input.kind === "leave" ? "" : "e"}`,
     body: input.from === input.to ? formatDay(input.from) : `Du ${formatDay(input.from)} au ${formatDay(input.to)}`,
-    link: `/calendar?view=day&date=${input.from}`,
+    link: `/planning?view=day&date=${input.from}`,
   });
   await record("staff.absence", staffId, { from: input.from, to: input.to, kind: input.kind });
   revalidateApp();
@@ -151,7 +151,7 @@ export async function removeAbsence(absenceId: number) {
   const { error } = await supabase.from("absences").delete().eq("id", absenceId);
   if (error) return failed("remove absence", error);
 
-  await notify([absence.staff_id], { kind: "hours.changed", title: "Une absence a été supprimée", body: absence.starts_on === absence.ends_on ? formatDay(absence.starts_on) : `Du ${formatDay(absence.starts_on)} au ${formatDay(absence.ends_on)}`, link: `/calendar?view=day&date=${absence.starts_on}` });
+  await notify([absence.staff_id], { kind: "hours.changed", title: "Une absence a été supprimée", body: absence.starts_on === absence.ends_on ? formatDay(absence.starts_on) : `Du ${formatDay(absence.starts_on)} au ${formatDay(absence.ends_on)}`, link: `/planning?view=day&date=${absence.starts_on}` });
   await record("staff.absence_remove", absence.staff_id, { from: absence.starts_on, to: absence.ends_on, kind: absence.kind });
   revalidateApp();
   return ok();

@@ -26,7 +26,7 @@ export async function loadUsualWeek(): Promise<UsualDay[]> {
 }
 
 /**
- * The calendar between two dates (both included), for the signed-in account:
+ * The planning between two dates (both included), for the signed-in account:
  * HR, management and the admin see the hotel, a team lead their service, anyone else
  * themselves. The database applies the same rule to the hours and absences; the list
  * of people is cut here to match, so nobody is shown as "nothing planned" by mistake.
@@ -34,7 +34,7 @@ export async function loadUsualWeek(): Promise<UsualDay[]> {
 export async function loadCalendar(session: Session, from: string, to: string) {
   const supabase = createClient(await cookies());
   const me = await getOwnStaff();
-  const scope: CalendarScope = can(session.role, "calendar.hotel") ? "hotel" : me?.isSupervisor ? "service" : "own";
+  const scope: CalendarScope = can(session.role, "planning.hotel") ? "hotel" : me?.isSupervisor ? "service" : "own";
 
   let people = supabase.from("staff").select("id, full_name, role, department, username").order("full_name");
   if (scope === "service") people = people.eq("department", me!.department);

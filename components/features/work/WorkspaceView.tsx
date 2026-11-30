@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BedDouble, CheckCircle2, ClipboardList, Hand, Inbox, UserRoundCheck, UsersRound } from "lucide-react";
+import { BedDouble, CalendarRange, CheckCircle2, ClipboardList, Hand, Inbox, UserRoundCheck, UsersRound } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import type { TeamMember } from "@/lib/server/workspace";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
 import { PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/features/StatusBadges";
 import { roleLabel } from "@/components/features/hr/staff";
@@ -165,7 +166,19 @@ export function WorkspaceView({
 
   return (
     <PageStack>
-      <Panel title={title} description={`${plural(open.length, "demande ouverte", "demandes ouvertes")} dans le service · ${plural(doneToday, "résolue", "résolues")} depuis hier`} icon={<ClipboardList />}>
+      <Panel
+        title={title}
+        description={`${plural(open.length, "demande ouverte", "demandes ouvertes")} dans le service · ${plural(doneToday, "résolue", "résolues")} depuis hier`}
+        icon={<ClipboardList />}
+        actions={
+          // a team lead: who works when in the service
+          me.lead && (
+            <ButtonLink href="/planning" variant="outline" size="touch" leftIcon={<CalendarRange className="size-4" aria-hidden />}>
+              Planning de l’équipe
+            </ButtonLink>
+          )
+        }
+      >
         {/* Equal columns, icon over label: up to four tabs fit a phone without scrolling sideways. */}
         <div role="tablist" aria-label={title} className="mb-4 grid gap-1 rounded-xl bg-surface-hover p-1" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map((t) => (

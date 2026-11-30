@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BedDouble, BrushCleaning, CalendarDays, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, MessageSquareText, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
+import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, MessageSquareText, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
 import { barFor, navFor, routeFor, type AppRoute, type NavIcon } from "@/lib/routes";
 import type { Role } from "@/lib/roles";
 
@@ -36,6 +36,7 @@ const ICONS: Record<NavIcon, ReactNode> = {
   maintenance: <Wrench aria-hidden />,
   housekeeping: <BrushCleaning aria-hidden />,
   calendar: <CalendarDays aria-hidden />,
+  planning: <CalendarRange aria-hidden />,
   messages: <MessageSquareText aria-hidden />,
 };
 

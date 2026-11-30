@@ -20,7 +20,8 @@ Everyone signs in with a personal account (username + password). Every employee 
 | `/staff` | Staff directory | rh, admin |
 | `/staff/shifts` | Usual week: exact hours per employee and weekday | rh, admin |
 | `/messages`, `/messages/[id]` | Messaging: direct messages, private groups, channels | all |
-| `/calendar` | Staff calendar by day, week or month: who works, who is available, who is away | all (own hours; a team lead: their service; rh, gm, admin: the hotel) |
+| `/calendar` | Agenda by week or month: reminders, one's own and those left by or for a colleague (meetings later). No work time | all (leaving a reminder for a colleague: rh, gm, admin) |
+| `/planning` | Work time by day, week or month: who works, who is available, who is away; HR edits a date and records absences | all (own hours); a team lead: their service; rh, gm, admin: the hotel |
 | `/staff/services` | Services (departments) | rh, admin |
 | `/analytics` | Rooms and requests charts; room trends (gm); headcount (rh) | all |
 | `/admin/accounts` | Accounts: add a person, username, access role, password reset, disable | it, admin |
@@ -34,7 +35,7 @@ Home after sign-in: `/dashboard` for reception, direction and admin; `/staff` fo
 
 **Details as URLs.** From a list, `/rooms/3077` and `/requests/291` open as a modal over the page (Back closes it); a refresh or a shared link shows the same detail as a full page (Next.js parallel and intercepting routes, `app/(app)/@modal`).
 
-**Hours and calendar** (`lib/calendar.ts`, `app/schedule-actions.ts`). The usual week is in `work_schedule`: a start and an end per employee and weekday, no row for a day off; an end before the start ends the next day. A particular date that differs (other hours, a day off) and the hours really worked are in `shift_entries`; leave, sickness and other absences in `absences`. The calendar shows planned and worked time with the difference (`+0 h 30`). A new request goes to the first employee of the service who is present, not absent that day and on shift (database function `first_available_staff`); someone with no hours on file counts on presence alone. Reception never reads hours or absences: it only gets that answer.
+**Hours and calendar** (`lib/calendar.ts`, `app/schedule-actions.ts`). The usual week is in `work_schedule`: a start and an end per employee and weekday, no row for a day off; an end before the start ends the next day. A particular date that differs (other hours, a day off) and the hours really worked are in `shift_entries`; leave, sickness and other absences in `absences`. The planning (`/planning`) shows planned and worked time with the difference (`+0 h 30`); each person sees their own hours and absences there. The agenda (`/calendar`) holds no work time: it is for reminders (`reminders`, `app/reminder-actions.ts`) and, later, meetings. Everyone writes reminders for themselves; management and HR may also leave one for a colleague, who is told at once. A reminder shows in the agenda of its author and of the person it is for, and nobody else's; only its author changes it, the person it is for ticks it done, either removes it. When it falls due, the database function `send_due_reminders()`, run every minute by `pg_cron`, turns it into a notification (the bell, live). A phone alert for reminders is not built yet. A new request goes to the first employee of the service who is present, not absent that day and on shift (database function `first_available_staff`); someone with no hours on file counts on presence alone. Reception never reads hours or absences: it only gets that answer.
 
 **Filters in the URL.** Search, floor, block, status, service, role and sort live in the query string (`/rooms?floor=3&status=DIRTY`), so refresh, Back and shared links keep them (`hooks/useUrlFilters.ts`).
 
@@ -233,6 +234,9 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 12 | `supabase/migrations/20261130220000_notifications.sql` | Applied 2026-11-30. `notifications` (own lines only, only the read mark can change) and `push_subscriptions` (a person's own devices) |
 | 13 | `supabase/migrations/20261130230000_messaging.sql` | Applied 2026-11-30. `conversations`, `conversation_members`, `messages`, `message_attachments`: readable and writable by members only; conversations are created through checked functions |
 | 14 | `supabase/migrations/20261130240000_drop_profiles.sql` | Applied 2026-11-30. Removes `profiles` and the trigger that copied it onto `staff`: accounts live on the employee record only. Cannot be undone |
+| 15 | `supabase/migrations/20261201090000_reminders.sql` | `reminders` (own rows only; whether it was sent is the database's to set) and `send_due_reminders()` |
+| 16 | `supabase/migrations/20261201090100_reminders_schedule.sql` | Enables `pg_cron` and runs `send_due_reminders()` every minute |
+| 17 | `supabase/migrations/20261201100000_reminders_for_others.sql` | A reminder's author and the person it is for; leaving one for a colleague reserved to gm, rh, admin; the notification names the author |
 
 ### Accounts
 
