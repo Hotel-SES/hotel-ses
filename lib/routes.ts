@@ -7,7 +7,7 @@ import type { Role } from "./roles";
  * Plain data (no React): the proxy imports it.
  */
 
-export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory";
+export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access";
 
 export interface AppRoute {
   path: string;
@@ -24,6 +24,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
   { path: "/admin/rooms", capability: "rooms.inventory", nav: { label: "Parc des chambres", shortLabel: "Parc", icon: "inventory", group: "admin" } },
+  { path: "/admin/access", capability: "access.view", nav: { label: "Droits d’accès", shortLabel: "Droits", icon: "access", group: "admin" } },
 ];
 
 /** Pages any signed-in account may open. */

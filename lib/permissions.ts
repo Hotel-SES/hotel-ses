@@ -33,6 +33,7 @@ const RULES = {
   "staff.manage": ["rh"], // directory, shifts, absences
   "departments.manage": ["rh"],
   "accounts.manage": [],
+  "access.view": [], // the permissions table (lib/access.ts)
 } as const satisfies Record<string, readonly Exclude<Role, "admin">[]>;
 
 export type Capability = keyof typeof RULES;

@@ -2,7 +2,7 @@
 
 import { hotelWallTimeToISO } from "@/lib/datetime";
 import { db, failed, ok, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
-import { deny } from "@/lib/server/session";
+import { deny, getOwnStaffId } from "@/lib/server/session";
 import { deleteRosterOf, saveRosterShift } from "@/lib/server/roster";
 import type { ShiftType } from "@/lib/constants";
 
@@ -17,16 +17,11 @@ import type { ShiftType } from "@/lib/constants";
 // SHARED HELPERS (not exported: only exported async functions are server actions)
 // =====================================================================
 
-/** First staff member with `column = value` (present today unless `presentOnly` is false), or null. */
-async function findStaffId(supabase: Db, column: "role" | "department", value: string, presentOnly = true): Promise<number | null> {
-  let query = supabase.from("staff").select("id").eq(column, value);
-  if (presentOnly) query = query.eq("is_present", true);
-  const { data } = await query.limit(1).maybeSingle();
+/** First member of a department who is present today, or null. */
+async function findPresentStaffId(supabase: Db, department: string): Promise<number | null> {
+  const { data } = await supabase.from("staff").select("id").eq("department", department).eq("is_present", true).limit(1).maybeSingle();
   return data?.id ?? null;
 }
-
-/** Who to assign when nobody from the department is present (keyed by department code). */
-const FALLBACK_ROLE: Record<string, string> = { TECHNICAL: "maintenance", HOUSEKEEPING: "governance" };
 
 // =====================================================================
 // RECEPTION ACTIONS
@@ -47,15 +42,10 @@ export async function createRapidReclamation(data: {
   // tickets keep the department code the form sends (the same codes as departments and staff)
   const targetDepartment = data.department;
 
-  // Smart dispatch: the reporter (a receptionist) and the first present member of the
-  // target department, looked up in parallel; failing that, a present member with the
-  // department's fallback role.
-  const [reporterId, departmentStaffId] = await Promise.all([
-    findStaffId(supabase, "role", "receptionist", false),
-    findStaffId(supabase, "department", targetDepartment),
-  ]);
-  const fallbackRole = FALLBACK_ROLE[targetDepartment];
-  const assignedStaffId = departmentStaffId ?? (fallbackRole ? await findStaffId(supabase, "role", fallbackRole) : null);
+  // The author is the employee behind the signed-in account (none when the account
+  // has no linked employee). Assigned to the first present member of the target
+  // department; with nobody present the request stays unassigned.
+  const [reporterId, assignedStaffId] = await Promise.all([getOwnStaffId(), findPresentStaffId(supabase, targetDepartment)]);
 
   const { data: inserted, error } = await supabase.from("reclamations").insert([
     {
@@ -338,7 +328,7 @@ export async function markStaffAbsentAndRedistribute(staffId: number) {
   const { error: absentError } = await supabase.from("staff").update({ shift_status: "OFF_SHIFT", is_present: false }).eq("id", staffId);
   if (absentError) return failed("mark staff absent", absentError);
 
-  const substituteId = await findStaffId(supabase, "department", member.department);
+  const substituteId = await findPresentStaffId(supabase, member.department);
   let movedTicketIds: number[] = [];
   let unassignedCount = 0;
   if (substituteId) {

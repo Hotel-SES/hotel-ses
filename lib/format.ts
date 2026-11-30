@@ -79,9 +79,7 @@ export function plural(count: number, singular: string, pluralForm = `${singular
 
 const DEPARTMENT_LABELS: Record<string, string> = {
   TECHNICAL: "Service technique",
-  MAINTENANCE: "Service technique",
   HOUSEKEEPING: "Gouvernance",
-  GOVERNANCE: "Gouvernance",
   FOOD_AND_BEVERAGE: "Restauration",
   CONCIERGE: "Conciergerie",
   SECURITY: "Sécurité",

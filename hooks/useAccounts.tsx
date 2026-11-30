@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { Staff } from "@/utils/roomsData";
 import type { Account } from "@/lib/server/accounts";
 import { AccountFormSheet, type AccountFormInput } from "@/components/features/admin/AccountFormSheet";
@@ -19,6 +19,7 @@ export function useAccounts(p: PortalRunner, accountList: Account[], staff: read
   const [accounts, setAccounts] = useSyncedState<Account[]>(accountList);
   const [form, setForm] = useState<{ open: boolean; account: Account | null }>({ open: false, account: null });
   const [credentials, setCredentials] = useState<{ username: string; password: string } | null>(null);
+  const takenUsernames = useMemo(() => accounts.map((a) => a.username), [accounts]);
 
   const openCreate = useCallback(() => setForm({ open: true, account: null }), []);
   const openEdit = useCallback((account: Account) => setForm({ open: true, account }), []);
@@ -107,7 +108,7 @@ export function useAccounts(p: PortalRunner, accountList: Account[], staff: read
 
   const elements = (
     <>
-      <AccountFormSheet key={`account-${form.account?.id ?? "new"}`} open={form.open} onOpenChange={setFormOpen} account={form.account} staff={staff} pending={isPending} onSubmit={save} />
+      <AccountFormSheet key={`account-${form.account?.id ?? "new"}`} open={form.open} onOpenChange={setFormOpen} account={form.account} staff={staff} takenUsernames={takenUsernames} pending={isPending} onSubmit={save} />
       <TemporaryPasswordSheet credentials={credentials} onClose={() => setCredentials(null)} />
     </>
   );

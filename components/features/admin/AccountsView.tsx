@@ -2,15 +2,17 @@
 
 import { memo, useMemo } from "react";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import { KeyRound, Pencil, Power, Trash2, UserPlus, UserRound, UsersRound } from "lucide-react";
+import { KeyRound, Pencil, Power, Trash2, UserPlus, UsersRound } from "lucide-react";
 import type { Staff } from "@/utils/roomsData";
 import type { Account } from "@/lib/server/accounts";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableActions, ROW_BUTTON, ROW_ICON_BUTTON, type DataTableColumn, rowFixedWidth } from "@/components/ui/data-table";
 import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
 import { EmptyState, Panel } from "@/components/features/Panel";
 import { ToneBadge } from "@/components/features/StatusBadges";
 import { formatDateTime } from "@/lib/datetime";
+import { avatarSrc } from "@/lib/avatar";
 import { plural } from "@/lib/format";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import type { Tone } from "@/lib/rooms";
@@ -72,9 +74,7 @@ export const AccountsView = memo(function AccountsView({
         grow: 1.6,
         cell: (a) => (
           <span className="flex min-w-0 items-center gap-2.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-hover text-fg-muted">
-              <UserRound className="size-4" aria-hidden />
-            </span>
+            <Avatar src={avatarSrc({ staffId: a.staff_id, accountId: a.id })} name={a.display_name} />
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg">{a.display_name}</span>
               <span className="block truncate text-xs text-fg-muted">

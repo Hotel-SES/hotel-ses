@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/server/session";
+import { getOwnStaffId, getSession } from "@/lib/server/session";
+import { avatarSrc } from "@/lib/avatar";
 import { SettingsView } from "@/components/features/settings/SettingsView";
 
 export const metadata: Metadata = { title: "Paramètres · Hotel SES" };
@@ -9,5 +10,6 @@ export const metadata: Metadata = { title: "Paramètres · Hotel SES" };
 export default async function SettingsPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  return <SettingsView role={session.role} username={session.username} displayName={session.displayName} />;
+  const avatar = avatarSrc({ staffId: await getOwnStaffId(), accountId: session.userId });
+  return <SettingsView role={session.role} username={session.username} displayName={session.displayName} avatar={avatar} />;
 }

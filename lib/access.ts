@@ -1,0 +1,78 @@
+import { can, type Capability } from "./permissions";
+import type { Role } from "./roles";
+
+/**
+ * The permissions of lib/permissions.ts, described for people: each capability with a
+ * label, grouped by section of the app, and the level a role has in a section.
+ * Read by the « Droits d’accès » page; it describes the rules, it does not set them.
+ */
+
+/** `read`: looking only. Every other capability changes something. */
+const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
+  "dashboard.view": { label: "Ouvrir le tableau de bord", read: true },
+
+  "analytics.view": { label: "Ouvrir les analyses", read: true },
+  "analytics.rooms": { label: "Voir les tendances par chambre", read: true },
+  "analytics.staff": { label: "Voir les effectifs par service", read: true },
+
+  "rooms.view": { label: "Voir les chambres", read: true },
+  "rooms.stay": { label: "Enregistrer une arrivée ou un départ" },
+  "rooms.headcount": { label: "Modifier le nombre d’occupants" },
+  "rooms.cleaning": { label: "Changer l’état de ménage" },
+  "rooms.inventory": { label: "Ajouter, renuméroter ou supprimer une chambre" },
+
+  "requests.view": { label: "Voir les demandes", read: true },
+  "requests.create": { label: "Créer une demande" },
+  "requests.dispatch": { label: "Créer une demande depuis n’importe quelle page" },
+  "requests.acknowledge": { label: "Prendre une demande en charge" },
+  "requests.resolve": { label: "Marquer une demande résolue" },
+  "requests.edit": { label: "Modifier une demande" },
+  "requests.delete": { label: "Supprimer une demande" },
+
+  "staff.manage": { label: "Gérer l’annuaire, les horaires et les absences" },
+  "departments.manage": { label: "Gérer les services" },
+
+  "accounts.manage": { label: "Gérer les comptes" },
+  "access.view": { label: "Voir les droits d’accès", read: true },
+};
+
+export interface AccessSection {
+  id: string;
+  label: string;
+  capabilities: readonly Capability[];
+}
+
+/** Every capability belongs to exactly one section (checked by lib/access.test.ts). */
+export const SECTIONS: readonly AccessSection[] = [
+  { id: "dashboard", label: "Tableau de bord", capabilities: ["dashboard.view"] },
+  { id: "rooms", label: "Chambres", capabilities: ["rooms.view", "rooms.stay", "rooms.headcount", "rooms.cleaning", "rooms.inventory"] },
+  {
+    id: "requests",
+    label: "Demandes",
+    capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete"],
+  },
+  { id: "staff", label: "Personnel", capabilities: ["staff.manage", "departments.manage"] },
+  { id: "analytics", label: "Analyses", capabilities: ["analytics.view", "analytics.rooms", "analytics.staff"] },
+  { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view"] },
+];
+
+export const capabilityLabel = (capability: Capability) => CAPABILITY_INFO[capability].label;
+export const isReadCapability = (capability: Capability) => CAPABILITY_INFO[capability].read === true;
+
+/** none: nothing · view: looks only · partial: some actions · full: everything in the section. */
+export type AccessLevel = "none" | "view" | "partial" | "full";
+
+export const ACCESS_LEVEL_LABEL: Record<AccessLevel, string> = {
+  none: "Aucun accès",
+  view: "Lecture seule",
+  partial: "Partiel",
+  full: "Complet",
+};
+
+/** What a role has in a section, from the same rules the app enforces. */
+export function accessLevel(role: Role, section: AccessSection): AccessLevel {
+  const held = section.capabilities.filter((c) => can(role, c));
+  if (held.length === 0) return "none";
+  if (held.length === section.capabilities.length) return "full";
+  return held.every(isReadCapability) ? "view" : "partial";
+}

@@ -17,6 +17,31 @@ export const normalizeUsername = (value: string) => value.trim().toLowerCase();
 
 export const isValidUsername = (value: string) => USERNAME_PATTERN.test(value);
 
+/** "Élodie Ben Saïd" -> "elodie", "ben", "said": lowercase ASCII words. */
+function nameWords(fullName: string): string[] {
+  return fullName
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+/**
+ * Proposed sign-in name for a person: first name, a dot, the rest of the name
+ * ("Sami Ben Salah" -> "sami.bensalah"). When it is taken, a number is added
+ * ("sami.bensalah2"). Empty when the name has no usable letter.
+ */
+export function proposeUsername(fullName: string, taken: Iterable<string> = []): string {
+  const [first, ...rest] = nameWords(fullName);
+  if (!first) return "";
+  // room for the number: a username is at most 32 characters
+  const base = (rest.length ? `${first}.${rest.join("")}` : first).slice(0, 29).padEnd(3, "0");
+  const used = new Set(taken);
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n++) if (!used.has(`${base}${n}`)) return `${base}${n}`;
+}
+
 /** Internal sign-in address of a username. */
 export const authEmail = (username: string) => `${normalizeUsername(username)}@${AUTH_EMAIL_DOMAIN}`;
 

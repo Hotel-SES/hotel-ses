@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ArrowLeft, AtSign, KeyRound, LogOut, Monitor, Moon, Palette, Sun, UserRound } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { GhostIconButton } from "@/components/app/AppShell";
@@ -23,7 +24,7 @@ const THEME_CHOICES = THEME_OPTIONS.map((o) => ({ ...o, icon: THEME_ICONS[o.valu
  * Settings page: per-device preferences and the signed-in account.
  * Sections are Panels of SettingRows, so new settings slot in without new layout.
  */
-export function SettingsView({ role, username, displayName }: { role: Role; username: string; displayName: string }) {
+export function SettingsView({ role, username, displayName, avatar }: { role: Role; username: string; displayName: string; avatar: string | null }) {
   const theme = useThemePreference();
 
   return (
@@ -47,7 +48,9 @@ export function SettingsView({ role, username, displayName }: { role: Role; user
         <Panel title="Compte" description="Votre compte personnel." icon={<UserRound />}>
           <div className="flex flex-col divide-y divide-border">
             <SettingRow label="Nom">
-              <span className="text-sm text-fg">{displayName}</span>
+              <span className="inline-flex items-center gap-2.5 text-sm text-fg">
+                <Avatar src={avatar} name={displayName} size="md" /> {displayName}
+              </span>
             </SettingRow>
             <SettingRow label="Identifiant">
               <span className="inline-flex items-center gap-1.5 font-mono text-sm text-fg">

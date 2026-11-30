@@ -38,6 +38,20 @@ export const getSession = cache(async (): Promise<Session | null> => {
 });
 
 /**
+ * The employee record linked to the signed-in account, or null when the account has
+ * none. Read from the account's own profile row (the database lets an account see
+ * its own). Cached per request.
+ */
+export const getOwnStaffId = cache(async (): Promise<number | null> => {
+  const session = await getSession();
+  if (!session) return null;
+  const supabase = createClient(await cookies());
+  const { data, error } = await supabase.from("profiles").select("staff_id").eq("id", session.userId).maybeSingle();
+  if (error) console.error("Failed to read the account's linked employee:", error);
+  return data?.staff_id ?? null;
+});
+
+/**
  * First line of every page in the app: the session, or a redirect (to /login, or to
  * the role's home when the role may not open `path`). The proxy does the same
  * check; this keeps each page safe on its own.

@@ -23,6 +23,7 @@ Hotel SES utilizes open-source libraries and typography licensed for commercial 
 
 ## 3. Graphical & Iconographic Assets
 * **System Emoji Glyphs**: Rendered natively via host operating system font engines (Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji). No external proprietary font files or closed-source icon packages bundled.
+* **Avatars**: drawn in the app with DiceBear (`@dicebear/core`, Copyright © Florian Körner, **MIT License**) and the style « Notionists Neutral », a remix of « Notionists » by Zoish (**CC0 1.0**, no attribution required). Source: https://www.dicebear.com
 
 ---
 

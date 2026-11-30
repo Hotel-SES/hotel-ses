@@ -1,8 +1,9 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import { Building2, Pencil, Power, Trash2, UserCheck, UserMinus, UserPlus, UserRound, Users, UserX } from "lucide-react";
+import { Building2, Pencil, Power, Trash2, UserCheck, UserMinus, UserPlus, Users, UserX } from "lucide-react";
 import type { Staff } from "@/utils/roomsData";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableActions, ROW_BUTTON, ROW_ICON_BUTTON, type DataTableColumn, rowFixedWidth } from "@/components/ui/data-table";
 import { EmptyState, Panel } from "@/components/features/Panel";
@@ -10,6 +11,7 @@ import { Kpi, KpiGrid } from "@/components/features/Kpi";
 import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
 import { ToneBadge } from "@/components/features/StatusBadges";
 import { departmentIcon } from "@/lib/icons";
+import { avatarSrc } from "@/lib/avatar";
 import { plural } from "@/lib/format";
 import { roleLabel, SHIFT_STATUS, staffDepartment } from "./staff";
 
@@ -65,9 +67,7 @@ export const DirectoryView = memo(function DirectoryView({
         grow: 1.6,
         cell: (s) => (
           <span className="flex min-w-0 items-center gap-2.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-hover text-fg-muted">
-              <UserRound className="size-4" aria-hidden />
-            </span>
+            <Avatar src={avatarSrc({ staffId: s.id })} name={s.full_name} />
             <span className="min-w-0 truncate font-medium text-fg">{s.full_name}</span>
           </span>
         ),

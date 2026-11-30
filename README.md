@@ -21,6 +21,7 @@ Everyone signs in with a personal account (username + password). The role of the
 | `/analytics` | Rooms and requests charts; room trends (gm); headcount (rh) | all |
 | `/admin/accounts` | Accounts | admin |
 | `/admin/rooms` | Room inventory (« Parc des chambres ») | admin |
+| `/admin/access` | Who can do what (« Droits d’accès »), read-only | admin |
 | `/settings`, `/account/password` | Theme, account, password change | any signed-in account |
 | `/login`, `/privacy`, `/tos`, `/offline` | Public pages | everyone |
 
@@ -54,6 +55,12 @@ One table, `lib/permissions.ts`, drives the proxy, the pages, the menus, the but
 | Accounts and room inventory | admin only | | |
 
 Every server action starts with `deny("capability")` (`lib/server/session.ts`), so a hidden button is never the only guard.
+
+**Droits d’accès** (`/admin/access`) shows the same rules to the admin: every action per role, and a level per section (none, view only, partial, full). It is drawn from `lib/permissions.ts` through `lib/access.ts`, so it cannot disagree with what the app enforces.
+
+**A request's author** is the employee linked to the account that created it (`getOwnStaffId`), or nobody when the account has no linked employee.
+
+**Avatars** are drawn by the app itself (`/avatars/<seed>.svg`, DiceBear's library, style « Notionists Neutral », CC0) from the employee's number, or the account's when it has no employee. No photo and no outside service; initials show while a drawing loads or offline.
 
 ## How it works
 
@@ -188,6 +195,7 @@ Run these in the Supabase SQL editor, in order:
 | 4 | `supabase/migrations_expand_departments.sql` | All hotel services and staff roles |
 | 5 | `supabase/migrations_accounts.sql` | `profiles` (accounts) and access rules by role; anonymous visitors get nothing |
 | 6 | `supabase/migrations_realtime.sql` | Live updates: adds rooms, requests, staff and services to the realtime publication |
+| 7 | `supabase/migrations_platform_1.sql` | **Not yet run on the hotel's database.** `hotels` and a hotel on every row, sign-in fields on `staff` (filled from `profiles`), `activity_log` (insert-only), who took and who resolved each request. Only adds; safe with the current app |
 
 ### Accounts
 
@@ -195,7 +203,7 @@ Run these in the Supabase SQL editor, in order:
 | --- | --- |
 | Sign-in | Username + password (Supabase Auth). Usernames map to an internal address `<username>@staff.hotel-ses.local`; no email is ever sent |
 | Roles | `reception`, `rh`, `gm`, `admin`, stored in the signed session (`app_metadata.role`, writable only with the secret key) and mirrored in `profiles` |
-| New account | Created with a temporary password; the person must set their own at first sign-in before any page opens |
+| New account | Created with a temporary password; the person must set their own at first sign-in before any page opens. The username is proposed from the name as `prenom.nom` (accents removed, a number added when taken) and stays editable |
 | Forgotten password | The admin resets it (new temporary password) from Comptes |
 | Disable | The admin disables an account (sign-in refused) and can re-enable it; the last active admin cannot be removed |
 
@@ -213,6 +221,7 @@ Demo accounts, one per role: `npm run seed:accounts`. Their passwords go to `dem
 | --- | --- |
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Production build (includes the type check) |
+| `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, working-hours arithmetic |
 | `npm run start` | Serve the production build |
 | `npm run seed` | Add any missing rooms of the hotel plan (`scripts/room_layout.js`) |
 | `npm run seed:demo` | Demo staff and their roster, guests and ~90 days of requests (additive; `--reset` to start over). Needs the secret key |

@@ -44,9 +44,7 @@ import {
 const DEPARTMENT_ICONS: Record<string, LucideIcon> = {
   RECEPTION: ConciergeBell,
   HOUSEKEEPING: BrushCleaning,
-  GOVERNANCE: BrushCleaning,
   TECHNICAL: Wrench,
-  MAINTENANCE: Wrench,
   FOOD_AND_BEVERAGE: UtensilsCrossed,
   MANAGEMENT: Briefcase,
   SECURITY: ShieldCheck,
