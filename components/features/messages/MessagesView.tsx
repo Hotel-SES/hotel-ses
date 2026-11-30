@@ -870,8 +870,8 @@ function Bubble({
   );
 
   return (
-    <div className={cn("flex items-start gap-2", mine ? "justify-end" : "justify-start", firstOfRun ? "mt-3" : "mt-0.5")}>
-      {withFace && <span className="w-8 shrink-0">{firstOfRun && <Avatar src={avatarSrc({ username })} name={message.sender_name} />}</span>}
+    <div className={cn("group/row flex items-center gap-1.5", mine ? "flex-row-reverse" : "flex-row", firstOfRun ? "mt-3" : "mt-0.5")}>
+      {withFace && <span className="w-8 shrink-0 self-start">{firstOfRun && <Avatar src={avatarSrc({ username })} name={message.sender_name} />}</span>}
       <div
         ref={bubble}
         onClick={tapToOpen}
@@ -957,25 +957,6 @@ function Bubble({
             <ChevronDown className="size-4" aria-hidden />
           </button>
         )}
-        {/* react: a face beside the bubble, on the free side (computer) */}
-        {!deleted && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setReactOpen(true);
-            }}
-            aria-label="Réagir"
-            title="Réagir"
-            className={cn(
-              "focus-ring absolute top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-fg-muted opacity-0 transition-opacity hover:bg-surface hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:hidden",
-              mine ? "-left-10" : "-right-10",
-              reactOpen && "opacity-100"
-            )}
-          >
-            <SmilePlus className="size-5" aria-hidden />
-          </button>
-        )}
         <AnchoredPopover open={reactOpen} onClose={() => setReactOpen(false)} anchorRef={bubble} align={mine ? "end" : "start"} role="dialog" aria-label="Réagir au message" className="rounded-full p-1">
           <div className="flex items-center gap-0.5">
             {REACTIONS.map((r) => (
@@ -1020,6 +1001,21 @@ function Bubble({
           )}
         </AnchoredPopover>
       </div>
+      {/* react: a face beside the bubble, on its free side (computer; a phone taps the bubble) */}
+      {!deleted && (
+        <button
+          type="button"
+          onClick={() => setReactOpen(true)}
+          aria-label="Réagir"
+          title="Réagir"
+          className={cn(
+            "focus-ring grid size-8 shrink-0 place-items-center rounded-full text-fg-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg focus-visible:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:hidden",
+            reactOpen && "opacity-100"
+          )}
+        >
+          <SmilePlus className="size-5" aria-hidden />
+        </button>
+      )}
     </div>
   );
 }
