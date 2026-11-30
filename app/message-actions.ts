@@ -85,12 +85,18 @@ export async function sendMessage(conversationId: number, input: { body: string;
   }
   await supabase.from("conversation_members").update({ last_read_at: message.created_at }).eq("conversation_id", conversationId).eq("staff_id", me.id);
 
-  // phones of the other members who did not mute the conversation; nothing under the bell:
-  // the conversation list already counts what is unread
-  const { data: others } = await admin.from("conversation_members").select("staff_id").eq("conversation_id", conversationId).eq("muted", false).neq("staff_id", me.id);
+  // phones of the other members who did not mute the conversation and do not have it
+  // open on screen right now (conversation_viewers); nothing under the bell: the
+  // conversation list already counts what is unread
+  const [{ data: others }, { data: viewing, error: viewingError }] = await Promise.all([
+    admin.from("conversation_members").select("staff_id").eq("conversation_id", conversationId).eq("muted", false).neq("staff_id", me.id),
+    admin.from("conversation_viewers").select("staff_id").eq("conversation_id", conversationId).gt("until", new Date().toISOString()),
+  ]);
+  if (viewingError) console.error("Could not read who has the conversation open:", viewingError);
+  const onScreen = new Set((viewing ?? []).map((v) => v.staff_id as number));
   const { data: conversation } = await admin.from("conversations").select("kind, name").eq("id", conversationId).maybeSingle();
   await notify(
-    (others ?? []).map((o) => o.staff_id as number),
+    (others ?? []).map((o) => o.staff_id as number).filter((id) => !onScreen.has(id)),
     {
       kind: "message.new",
       title: conversation?.kind === "direct" ? me.fullName : `${me.fullName} · ${conversation?.name ?? "Conversation"}`,

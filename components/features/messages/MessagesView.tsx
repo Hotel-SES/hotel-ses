@@ -468,6 +468,23 @@ function headerLine(thread: Thread, me: Me): string {
 
 /* ───────────── the open conversation ───────────── */
 
+/**
+ * The « I have this conversation open » writes, one after the other in the order
+ * they were made: a « clear » from closing a view must never land after the « mark »
+ * of the view that replaced it. A Supabase query only runs once awaited, so each one
+ * is; a failure is only logged (at worst a phone alert arrives while it is open).
+ */
+let viewingQueue: Promise<void> = Promise.resolve();
+function recordViewing(query: () => PromiseLike<{ error: { message: string } | null }>) {
+  viewingQueue = viewingQueue
+    .then(async () => {
+      const { error } = await query();
+      if (error) console.error("Could not record the open conversation:", error.message);
+    })
+    // offline or a dropped request: the queue carries on with the next write
+    .catch((err) => console.error("Could not record the open conversation:", err));
+}
+
 /** The open conversation (the page /messages/<id>, inside the shell). */
 export function ThreadView({ thread }: { thread: Thread }) {
   const { me, usernames } = useMessenger();
@@ -560,6 +577,27 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
     if (conversation.unread > 0 || lastId) void markConversationRead(conversation.id).then(() => conversation.unread > 0 && router.refresh());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastId, conversation.id]);
+
+  // While this conversation is on screen, the database knows it (renewed every 30 s,
+  // valid 45 s): a new message here sends me no phone alert. Hidden or closed, it goes.
+  useEffect(() => {
+    const supabase = createClient();
+    const id = conversation.id;
+    const clear = () => recordViewing(() => supabase.from("conversation_viewers").delete().eq("conversation_id", id));
+    const mark = () => {
+      if (document.visibilityState === "visible") {
+        recordViewing(() => supabase.from("conversation_viewers").upsert({ conversation_id: id, until: new Date(Date.now() + 45_000).toISOString() }, { onConflict: "conversation_id,staff_id" }));
+      } else clear();
+    };
+    mark();
+    const timer = window.setInterval(() => document.visibilityState === "visible" && mark(), 30_000);
+    document.addEventListener("visibilitychange", mark);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", mark);
+      clear();
+    };
+  }, [conversation.id]);
 
   const refusal = (file: File) => (file.size > ATTACHMENT_MAX_BYTES ? `${file.name} dépasse 10 Mo.` : `${file.name} : ce type de fichier n’est pas accepté.`);
   const pick = (list: FileList | null) => {
