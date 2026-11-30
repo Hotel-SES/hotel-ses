@@ -17,8 +17,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   const seed = file.endsWith(".svg") ? file.slice(0, -4) : "";
   if (!AVATAR_SEED_PATTERN.test(seed)) return new Response("Not found", { status: 404 });
 
-  // "u" + username: the username is what is drawn; an employee number is drawn as it is
-  const svg = new Avatar(style, { seed: seed.startsWith("u") ? seed.slice(1) : seed }).toString();
+  // "u" + username: the username is what is drawn
+  const svg = new Avatar(style, { seed: seed.slice(1) }).toString();
   return new Response(svg, {
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",

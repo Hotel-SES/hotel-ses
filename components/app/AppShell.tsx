@@ -74,6 +74,19 @@ export default function AppShell({ role, user, badges, children }: AppShellProps
     [navKey]
   );
 
+  // Messages take the whole screen, like a messenger: no menu, no bars. The page has
+  // its own way back (MessagesView).
+  if (messagesItem?.isActive) {
+    return (
+      <div className="flex h-dvh flex-col">
+        <ConnectionBanner />
+        <main id="main" className="min-h-0 flex-1">
+          {children}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-dvh">
       <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} />

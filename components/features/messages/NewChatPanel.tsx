@@ -1,0 +1,300 @@
+"use client";
+
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { ArrowLeft, Check, Hash, Search, UsersRound } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { Field, Segmented, Select, TextInput } from "@/components/features/Forms";
+import { roleLabel } from "@/components/features/hr/staff";
+import { useActions } from "@/hooks/useActions";
+import { avatarSrc } from "@/lib/avatar";
+import { departmentLabel } from "@/lib/format";
+import type { ChatPerson } from "@/lib/messages";
+import { ROLES, ROLE_LABEL } from "@/lib/roles";
+import { cn } from "@/lib/utils";
+import { createChannel, createGroup, joinChannel, openDirectConversation } from "@/app/message-actions";
+
+export type NewChatStep = "start" | "group" | "channel";
+type ChannelFor = "everyone" | "role" | "department";
+
+const CHANNEL_FOR: { value: ChannelFor; label: string }[] = [
+  { value: "everyone", label: "Public" },
+  { value: "role", label: "Un rôle" },
+  { value: "department", label: "Un service" },
+];
+const ROLE_OPTIONS = ROLES.map((r) => ({ value: r as string, label: ROLE_LABEL[r] }));
+
+/** First letter for the A–Z headings, accents removed ("Émna" under E). */
+const letterOf = (name: string) => name.normalize("NFD").replace(/\p{Diacritic}/gu, "").charAt(0).toLocaleUpperCase("fr") || "#";
+
+/**
+ * Starting a conversation, in the list's place like a messenger: everyone A–Z (a tap
+ * opens the direct conversation), a new private group, or the channels (join a public
+ * one; management, the IT manager and the admin create them).
+ */
+export function NewChatPanel({
+  step,
+  onStep,
+  onClose,
+  meId,
+  people,
+  openChannels,
+  departments,
+  canCreateChannels,
+  onOpened,
+}: {
+  step: NewChatStep;
+  onStep: (step: NewChatStep) => void;
+  onClose: () => void;
+  meId: number;
+  people: ChatPerson[];
+  openChannels: { id: number; name: string }[];
+  departments: { value: string; label: string }[];
+  canCreateChannels: boolean;
+  onOpened: (conversationId: number) => void;
+}) {
+  const id = useId();
+  const { run, flash, isPending } = useActions();
+  const [search, setSearch] = useState("");
+  const [name, setName] = useState("");
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [channelFor, setChannelFor] = useState<ChannelFor>("everyone");
+  const [role, setRole] = useState<string>(ROLE_OPTIONS[0].value);
+  const [department, setDepartment] = useState(departments[0]?.value ?? "");
+
+  const others = useMemo(() => {
+    const q = search.trim().toLocaleLowerCase("fr");
+    return people
+      .filter((p) => p.id !== meId)
+      .filter((p) => !q || p.full_name.toLocaleLowerCase("fr").includes(q) || departmentLabel(p.department).toLocaleLowerCase("fr").includes(q) || roleLabel(p.role).toLocaleLowerCase("fr").includes(q))
+      .sort((a, b) => a.full_name.localeCompare(b.full_name, "fr"));
+  }, [people, meId, search]);
+
+  const go = (action: () => Promise<{ success: boolean; error?: string; data?: { id: number } }>, fallback: string) =>
+    run(async () => {
+      const res = await action();
+      if (res.success && res.data) {
+        setName("");
+        setChosen([]);
+        setSearch("");
+        onOpened(res.data.id);
+      } else flash("danger", res.error || fallback);
+    });
+
+  const back = () => {
+    setSearch("");
+    if (step === "start") onClose();
+    else onStep("start");
+  };
+
+  const title = step === "group" ? "Nouveau groupe" : step === "channel" ? "Canaux" : "Nouvelle discussion";
+  const toggle = (personId: number) => setChosen((prev) => (prev.includes(personId) ? prev.filter((x) => x !== personId) : [...prev, personId]));
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-16 shrink-0 items-center gap-2 pl-2 pr-3">
+        <button type="button" onClick={back} aria-label="Retour" className="focus-ring grid size-10 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-5">
+          <ArrowLeft aria-hidden />
+        </button>
+        <h1 className="min-w-0 flex-1 truncate text-base font-medium text-fg">{title}</h1>
+      </div>
+
+      {step !== "channel" && (
+        <div className="px-3 pb-2">
+          <label className="relative block">
+            <span className="sr-only">Rechercher une personne</span>
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
+            <input
+              type="search"
+              autoFocus
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher un nom, une fonction ou un service"
+              className="h-10 w-full rounded-full border-2 border-transparent bg-surface-hover pl-11 pr-4 text-base text-fg outline-none placeholder:text-fg-muted focus:border-[var(--chat-accent)] md:text-sm"
+            />
+          </label>
+        </div>
+      )}
+
+      <div className="chat-scroll min-h-0 flex-1 overflow-y-auto pb-3">
+        {step === "start" && (
+          <>
+            {!search && (
+              <ul className="px-2">
+                <li>
+                  <ActionRow icon={<UsersRound />} label="Nouveau groupe" onClick={() => onStep("group")} />
+                </li>
+                <li>
+                  <ActionRow icon={<Hash />} label={canCreateChannels ? "Canaux : rejoindre ou créer" : "Rejoindre un canal"} onClick={() => onStep("channel")} />
+                </li>
+              </ul>
+            )}
+            <PeopleAZ people={others} empty={search ? "Personne ne correspond à cette recherche." : "Personne d’autre pour l’instant."}>
+              {(p) => (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => go(() => openDirectConversation(p.id), "Impossible d’ouvrir la discussion.")}
+                  className="focus-ring flex h-[4.5rem] w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"
+                >
+                  <PersonLine person={p} />
+                </button>
+              )}
+            </PeopleAZ>
+          </>
+        )}
+
+        {step === "group" && (
+          <>
+            <div className="px-4 pb-2 pt-1">
+              <Field label="Nom du groupe" htmlFor={`${id}-group`}>
+                <TextInput id={`${id}-group`} autoComplete="off" maxLength={80} placeholder="ex. Séminaire du 12 décembre" value={name} onChange={(e) => setName(e.target.value)} />
+              </Field>
+            </div>
+            <PeopleAZ people={others} empty="Personne ne correspond à cette recherche.">
+              {(p) => {
+                const on = chosen.includes(p.id);
+                return (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    onClick={() => toggle(p.id)}
+                    className="focus-ring flex h-[4.5rem] w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-surface-hover"
+                  >
+                    <PersonLine person={p} />
+                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", on ? "border-[var(--chat-accent)] bg-[var(--chat-accent)] text-white" : "border-border-strong")} aria-hidden>
+                      {on && <Check className="size-3" strokeWidth={3} />}
+                    </span>
+                  </button>
+                );
+              }}
+            </PeopleAZ>
+          </>
+        )}
+
+        {step === "channel" && (
+          <div className="flex flex-col gap-5 px-4 pt-1">
+            <section>
+              <h2 className="mb-1 text-sm font-medium text-fg-secondary">Canaux publics à rejoindre</h2>
+              {openChannels.length === 0 ? (
+                <p className="py-2 text-sm text-fg-muted">Vous êtes déjà dans tous les canaux publics.</p>
+              ) : (
+                <ul className="-mx-2">
+                  {openChannels.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => go(() => joinChannel(c.id), "Impossible de rejoindre le canal.")}
+                        className="focus-ring flex h-16 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"
+                      >
+                        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-5">
+                          <Hash aria-hidden />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[15px] text-fg">{c.name}</span>
+                        <span className="shrink-0 text-sm font-medium text-[var(--chat-accent)]">Rejoindre</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            {canCreateChannels && (
+              <section className="flex flex-col gap-4 border-t border-border pt-4">
+                <h2 className="text-sm font-medium text-fg-secondary">Créer un canal</h2>
+                <Field label="Nom du canal" htmlFor={`${id}-channel`}>
+                  <TextInput id={`${id}-channel`} autoComplete="off" maxLength={80} placeholder="ex. Annonces" value={name} onChange={(e) => setName(e.target.value)} />
+                </Field>
+                <Segmented label="Pour qui" value={channelFor} onChange={setChannelFor} options={CHANNEL_FOR} />
+                {channelFor === "role" && (
+                  <Field label="Rôle" htmlFor={`${id}-role`} hint="Toutes les personnes ayant ce rôle en font partie, automatiquement.">
+                    <Select id={`${id}-role`} value={role} options={ROLE_OPTIONS} onChange={setRole} />
+                  </Field>
+                )}
+                {channelFor === "department" && (
+                  <Field label="Service" htmlFor={`${id}-dept`} hint="Toutes les personnes de ce service en font partie, automatiquement.">
+                    <Select id={`${id}-dept`} value={department} options={departments} onChange={setDepartment} />
+                  </Field>
+                )}
+                {channelFor === "everyone" && <p className="text-sm text-fg-muted">Tout le personnel peut le voir et le rejoindre.</p>}
+                <GreenButton
+                  disabled={isPending || !name.trim()}
+                  onClick={() => go(() => createChannel(name, channelFor === "role" ? { role } : channelFor === "department" ? { department } : {}), "Impossible de créer le canal.")}
+                >
+                  Créer le canal
+                </GreenButton>
+              </section>
+            )}
+          </div>
+        )}
+      </div>
+
+      {step === "group" && (
+        <div className="shrink-0 border-t border-border px-4 py-3">
+          <GreenButton disabled={isPending || !name.trim() || chosen.length === 0} onClick={() => go(() => createGroup(name, chosen), "Impossible de créer le groupe.")}>
+            {chosen.length ? `Créer le groupe (${chosen.length + 1} personnes)` : "Choisissez au moins une personne"}
+          </GreenButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ActionRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="focus-ring flex h-[4.5rem] w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-surface-hover">
+      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[var(--chat-accent)] text-white [&>svg]:size-5" aria-hidden>
+        {icon}
+      </span>
+      <span className="text-[15px] text-fg">{label}</span>
+    </button>
+  );
+}
+
+/** Everyone, under a letter heading per initial. */
+function PeopleAZ({ people, empty, children }: { people: ChatPerson[]; empty: string; children: (p: ChatPerson) => ReactNode }) {
+  if (people.length === 0) return <p className="px-6 py-8 text-center text-sm text-fg-muted">{empty}</p>;
+  let previous = "";
+  return (
+    <ul className="px-2">
+      {people.map((p) => {
+        const letter = letterOf(p.full_name);
+        const heading = letter !== previous;
+        previous = letter;
+        return (
+          <li key={p.id}>
+            {heading && <p className="px-4 pb-1 pt-5 text-sm text-[var(--chat-accent)]">{letter}</p>}
+            {children(p)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function PersonLine({ person }: { person: ChatPerson }) {
+  return (
+    <>
+      <Avatar src={avatarSrc({ username: person.username })} name={person.full_name} size="md" className="size-12" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] text-fg">{person.full_name}</span>
+        <span className="block truncate text-sm text-fg-muted">
+          {roleLabel(person.role)} · {departmentLabel(person.department)}
+        </span>
+      </span>
+    </>
+  );
+}
+
+function GreenButton({ disabled, onClick, children }: { disabled: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="focus-ring h-11 w-full rounded-full bg-[var(--chat-accent)] px-4 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+    >
+      {children}
+    </button>
+  );
+}

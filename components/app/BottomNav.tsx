@@ -11,12 +11,13 @@ import { notificationsLabel, useNotifications } from "./NotificationBell";
 import type { NavTabItem } from "./nav";
 
 /**
- * Phone tab bar (below md), the same five tabs for every role:
+ * Phone tab bar (below md), the same four tabs for every role:
  *
- *   Accueil · Menu · Messages · Alertes · Profil
+ *   Accueil · Messages · Alertes · Menu
  *
  * « Accueil » is the role's home page (lib/routes.ts homeFor). « Menu » opens a drawer
- * with the role's pages and the calendar (its count adds up theirs), and the account's
+ * with the role's pages and the calendar (a dot when one of them has something to do),
+ * and the account's
  * settings and sign-out. easyui has no bottom-nav component, so this one
  * follows its conventions: neutral surfaces, spring indicator, 44px+ targets.
  */
@@ -44,7 +45,8 @@ export function BottomNav({
   const notifications = useNotifications();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuActive = items.some((i) => i.isActive && i.id !== home?.id);
-  const menuBadge = items.reduce((n, i) => n + (i.badgeTone === "alert" && i.badge ? i.badge : 0), 0);
+  // a dot, not a total: rooms and requests counted together would mean nothing
+  const menuNeedsAttention = items.some((i) => i.badgeTone === "alert" && !!i.badge);
   const go = (onClick: () => void) => {
     setMenuOpen(false);
     onClick();
@@ -52,13 +54,10 @@ export function BottomNav({
 
   return (
     <>
-      <nav aria-label="Navigation" className="glass-surface fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0 pb-[var(--safe-bottom)] md:hidden">
-        <ul className="mx-auto grid max-w-lg grid-cols-5">
+      <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[var(--safe-bottom)] md:hidden">
+        <ul className="mx-auto grid max-w-lg grid-cols-4">
           <li>
             {home && <Tab active={home.isActive && !menuOpen} onClick={home.onClick} icon={<House aria-hidden />} label="Accueil" ariaLabel={`Accueil : ${home.label}`} />}
-          </li>
-          <li>
-            <Tab active={menuActive || menuOpen} onClick={() => setMenuOpen(true)} icon={<Menu aria-hidden />} label="Menu" badge={menuBadge} haspopup />
           </li>
           <li>
             {messages && <Tab active={messages.isActive} onClick={messages.onClick} icon={messages.icon} label={messages.label} badge={messages.badge} />}
@@ -75,20 +74,27 @@ export function BottomNav({
             />
           </li>
           <li>
-            <Tab active={!!settingsActive} onClick={() => router.push("/settings")} icon={<Avatar src={user.avatar} name={user.name} className="size-6 text-[10px]" />} label="Profil" ariaLabel={`Profil : ${user.name}`} />
+            <Tab active={menuActive || menuOpen} onClick={() => setMenuOpen(true)} icon={<Menu aria-hidden />} label="Menu" ariaLabel={menuNeedsAttention ? "Menu : des éléments à traiter" : "Menu"} dot={menuNeedsAttention} haspopup />
           </li>
         </ul>
       </nav>
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="left" className="border-border bg-surface text-fg">
+        {/* from the right, the side of its tab */}
+        <SheetContent side="right" className="border-border bg-surface text-fg">
           <SheetHeader className="border-b border-border">
             <SheetTitle className="sr-only">Menu</SheetTitle>
             <SheetDescription className="sr-only">Les pages de votre compte</SheetDescription>
-            <div className="flex items-center gap-3">
+            {/* the account: opens Paramètres */}
+            <button
+              type="button"
+              onClick={() => go(() => router.push("/settings"))}
+              aria-label={`Votre compte : ${user.name}, Paramètres`}
+              className="focus-ring -mx-2 flex items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-surface-hover"
+            >
               <Avatar src={user.avatar} name={user.name} size="md" />
               {who}
-            </div>
+            </button>
           </SheetHeader>
           <SheetBody className="px-3 py-3">
             <MenuList items={items.filter((i) => !i.group)} onPick={go} />
@@ -99,7 +105,7 @@ export function BottomNav({
               </>
             )}
           </SheetBody>
-          <SheetFooter className="border-border px-3 pb-[calc(0.75rem+var(--safe-bottom))] pt-2">
+          <SheetFooter className="flex-col items-stretch gap-1 border-border px-3 pb-[calc(0.75rem+var(--safe-bottom))] pt-2">
             <MenuRow icon={<Settings aria-hidden />} label="Paramètres" active={!!settingsActive} onClick={() => go(() => router.push("/settings"))} />
             <MenuRow icon={<LogOut aria-hidden />} label="Se déconnecter" onClick={() => go(onSignOut)} className="hover:bg-danger-subtle hover:text-danger" />
           </SheetFooter>
@@ -152,6 +158,7 @@ function Tab({
   label,
   ariaLabel,
   badge,
+  dot,
   haspopup,
 }: {
   active: boolean;
@@ -160,6 +167,8 @@ function Tab({
   label: string;
   ariaLabel?: string;
   badge?: number;
+  /** A plain red dot: something inside needs attention, with no count. */
+  dot?: boolean;
   haspopup?: boolean;
 }) {
   return (
@@ -184,6 +193,7 @@ function Tab({
       )}
       <span className="relative grid size-6 place-items-center [&>svg]:size-5">
         {icon}
+        {dot && <span className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-danger-solid ring-2 ring-surface" aria-hidden />}
         {!!badge && badge > 0 && (
           <span className="absolute -right-2.5 -top-1.5 min-w-[1.125rem] rounded-full bg-danger-solid px-1 text-center text-[10px] font-semibold leading-[1.125rem] text-white tabular-nums" aria-hidden={ariaLabel ? true : undefined}>
             {badge > 99 ? "99+" : badge}

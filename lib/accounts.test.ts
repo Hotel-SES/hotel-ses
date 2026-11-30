@@ -73,9 +73,9 @@ describe("usernames and passwords", () => {
 });
 
 describe("avatars", () => {
-  it("draws from the username when there is one, else from the employee number", () => {
+  it("draws from the username, and nothing without one (the name's initials show instead)", () => {
     expect(avatarSrc({ username: "sami.trabelsi", staffId: 12 })).toMatch(/^\/avatars\/usami\.trabelsi\.svg\?v=\d+$/);
-    expect(avatarSrc({ username: null, staffId: 12 })).toMatch(/^\/avatars\/e12\.svg\?v=\d+$/);
+    expect(avatarSrc({ username: null, staffId: 12 })).toBeNull();
     expect(avatarSrc({})).toBeNull();
   });
 
@@ -90,8 +90,7 @@ describe("avatars", () => {
       expect(AVATAR_SEED_PATTERN.test(seedOf(avatarSrc({ username: proposeUsername(name) })))).toBe(true);
     }
     for (const username of ["demo.it", "a_b-c.9", "abc"]) expect(AVATAR_SEED_PATTERN.test(seedOf(avatarSrc({ username })))).toBe(true);
-    expect(AVATAR_SEED_PATTERN.test(seedOf(avatarSrc({ staffId: 12 })))).toBe(true);
-    for (const seed of ["", "e", "u", "x12", "e12/../secret", "u../secret", "u<script>", "uab", "e12a"]) expect(AVATAR_SEED_PATTERN.test(seed)).toBe(false);
+    for (const seed of ["", "e", "u", "x12", "e12", "e12/../secret", "u../secret", "u<script>", "uab", "e12a"]) expect(AVATAR_SEED_PATTERN.test(seed)).toBe(false);
   });
 
   it("takes initials from the first and last words", () => {

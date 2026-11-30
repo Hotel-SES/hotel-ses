@@ -3,6 +3,7 @@ import { MessagesView } from "@/components/features/messages/MessagesView";
 import { EmptyState, Panel } from "@/components/features/Panel";
 import { departmentLabel } from "@/lib/format";
 import { can } from "@/lib/permissions";
+import { homeFor } from "@/lib/routes";
 import { loadChatPeople, loadConversations, loadOpenChannels, loadThread } from "@/lib/server/messages";
 import { getOwnStaff, requireRoute } from "@/lib/server/session";
 import { loadHotelData } from "@/utils/loadHotelData";
@@ -35,13 +36,14 @@ export async function Messaging({ conversationId }: { conversationId?: number })
 
   return (
     <MessagesView
-      me={{ staffId: me.id, name: me.fullName }}
+      me={{ staffId: me.id, name: me.fullName, username: session.username || null }}
       conversations={conversations}
       thread={conversation && thread ? { conversation, ...thread } : null}
       people={people}
       openChannels={await loadOpenChannels(conversations.map((c) => c.id))}
       departments={departmentsList.map((d) => ({ value: d.code, label: departmentLabel(d.code) }))}
       canCreateChannels={can(session.role, "channels.manage")}
+      backHref={homeFor(session.role)}
     />
   );
 }
