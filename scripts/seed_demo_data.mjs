@@ -2,7 +2,8 @@
  * Demo data for the sales environment: staff, guests, room states and ~90 days of tickets.
  *
  *   node scripts/seed_demo_data.mjs           add demo data (keeps existing rows)
- *   node scripts/seed_demo_data.mjs --reset   first delete ALL tickets, residents and staff
+ *   node scripts/seed_demo_data.mjs --reset   first delete ALL tickets and residents, and all staff
+ *                                             with their accounts, except the administrators
  *
  * Deterministic (fixed random seed). Times are generated in hotel time (Africa/Tunis,
  * UTC+1, no DST) and stored as UTC. Writes with the secret key (SUPABASE_SECRET_KEY in
@@ -10,6 +11,7 @@
  */
 import { adminClient } from "./accounts_lib.mjs";
 import { scheduleRows, startingWeek, writeSchedule } from "./schedule_lib.mjs";
+import { refreshDemoData } from "./demo_refresh_lib.mjs";
 import { FIRST_NAMES, LAST_NAMES } from "./tunisian_names_data.mjs";
 
 /* ───────────── setup ───────────── */
@@ -133,8 +135,16 @@ async function main() {
   console.log(`Insertion des données de démonstration dans ${new URL(env.NEXT_PUBLIC_SUPABASE_URL).host}${RESET ? " (réinitialisation préalable)" : ""}`);
 
   if (RESET) {
-    for (const table of ["reclamations", "residents", "staff"]) await must(`clear ${table}`, supabase.from(table).delete().gte("id", 0));
-    console.log("Demandes, clients et personnel supprimés.");
+    for (const table of ["reclamations", "residents"]) await must(`clear ${table}`, supabase.from(table).delete().gte("id", 0));
+    // A person leaves with their account. Administrators stay: otherwise nobody could sign in afterwards.
+    const leaving = await must("read staff", supabase.from("staff").select("id, user_id").or("app_role.is.null,app_role.neq.admin"));
+    for (const person of leaving) {
+      if (!person.user_id) continue;
+      const { error } = await supabase.auth.admin.deleteUser(person.user_id);
+      if (error) throw new Error(`delete sign-in of employee ${person.id}: ${error.message}`);
+    }
+    if (leaving.length) await must("clear staff", supabase.from("staff").delete().in("id", leaving.map((p) => p.id)));
+    console.log("Demandes, clients et personnel (sauf administrateurs) supprimés.");
   }
 
   /* staff */
@@ -259,6 +269,9 @@ async function main() {
   for (let i = 0; i < ticketRows.length; i += 200) await must("insert tickets", supabase.from("reclamations").insert(ticketRows.slice(i, i + 200)));
   const open = ticketRows.filter((t) => t.status !== "RESOLVED");
   console.log(`Demandes : ${ticketRows.length} (${open.length} ouvertes, ${open.filter((t) => t.priority !== "STANDARD").length} urgentes)`);
+  // one set of rules for what coherent demo data is, shared with refresh_demo_data.mjs
+  console.log("Cohérence :");
+  await refreshDemoData(supabase);
   console.log("Terminé.");
 }
 

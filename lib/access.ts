@@ -72,12 +72,13 @@ export const SECTIONS: readonly AccessSection[] = [
 export const capabilityLabel = (capability: Capability) => CAPABILITY_INFO[capability].label;
 export const isReadCapability = (capability: Capability) => CAPABILITY_INFO[capability].read === true;
 
-/** none: nothing · view: looks only · partial: some actions · full: everything in the section. */
+/** none: nothing · view: looks only · partial: some actions · full: everything in the section.
+ *  The labels are one short word each: they sit in a narrow column, one per role. */
 export type AccessLevel = "none" | "view" | "partial" | "full";
 
 export const ACCESS_LEVEL_LABEL: Record<AccessLevel, string> = {
-  none: "Aucun accès",
-  view: "Lecture seule",
+  none: "Aucun",
+  view: "Lecture",
   partial: "Partiel",
   full: "Complet",
 };

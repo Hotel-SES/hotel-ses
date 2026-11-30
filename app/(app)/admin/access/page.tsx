@@ -12,6 +12,10 @@ export const metadata: Metadata = { title: "Droits d’accès · Hotel SES" };
 
 const LEVEL_TONE: Record<AccessLevel, Tone> = { none: "neutral", view: "info", partial: "warning", full: "success" };
 
+/** Column widths, in rem: the labels, then one per role. */
+const FIRST_COLUMN_REM = 17;
+const ROLE_COLUMN_REM = 5.75;
+
 /**
  * What each role can see and do, section by section. Read-only: the table is drawn
  * from the rules the app enforces (lib/permissions.ts), so it cannot say something
@@ -28,14 +32,23 @@ export default async function AccessPage() {
         bodyClassName="p-0 md:p-0"
       >
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] border-collapse text-sm">
+          {/* Fixed columns: the action labels get a readable width and each role the same narrow one, so
+              eight roles fit a laptop screen; on anything narrower the table scrolls sideways under its
+              first column, which stays in place. */}
+          <table className="w-full table-fixed border-collapse text-sm" style={{ minWidth: `${FIRST_COLUMN_REM + ROLES.length * ROLE_COLUMN_REM}rem` }}>
+            <colgroup>
+              <col style={{ width: `${FIRST_COLUMN_REM}rem` }} />
+              {ROLES.map((role) => (
+                <col key={role} />
+              ))}
+            </colgroup>
             <thead>
               <tr className="border-b border-border text-left text-xs text-fg-muted">
                 <th scope="col" className="sticky left-0 z-10 bg-surface px-4 py-2.5 font-medium md:px-5">
                   Rubrique et action
                 </th>
                 {ROLES.map((role) => (
-                  <th key={role} scope="col" className="w-28 px-3 py-2.5 text-center font-medium" title={ROLE_LABEL[role]}>
+                  <th key={role} scope="col" className="px-1 py-2.5 text-center font-medium" title={ROLE_LABEL[role]}>
                     <span aria-hidden>{ROLE_BADGE[role].code}</span>
                     <span className="sr-only">{ROLE_LABEL[role]}</span>
                   </th>
@@ -51,7 +64,7 @@ export default async function AccessPage() {
                   {ROLES.map((role) => {
                     const level = accessLevel(role, section);
                     return (
-                      <td key={role} className="bg-surface-hover px-3 py-2.5 text-center">
+                      <td key={role} className="bg-surface-hover px-1 py-2.5 text-center">
                         <ToneBadge tone={LEVEL_TONE[level]} dot={false}>
                           {ACCESS_LEVEL_LABEL[level]}
                         </ToneBadge>
@@ -67,7 +80,7 @@ export default async function AccessPage() {
                     {ROLES.map((role) => {
                       const allowed = can(role, capability);
                       return (
-                        <td key={role} className="px-3 py-2 text-center">
+                        <td key={role} className="px-1 py-2 text-center">
                           {allowed ? <Check className="mx-auto size-4 text-success" aria-hidden /> : <Minus className="mx-auto size-4 text-fg-subtle" aria-hidden />}
                           <span className="sr-only">{allowed ? "Oui" : "Non"}</span>
                         </td>
