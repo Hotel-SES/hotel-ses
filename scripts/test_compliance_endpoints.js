@@ -42,7 +42,7 @@ async function main() {
   console.log("\nPrivacy policy (/privacy)");
   const privacy = await get("/privacy");
   check("status 200", privacy.status === 200, String(privacy.status));
-  for (const text of ["2004-63", "INPDP", "sb-…-auth-token", "Supabase", "Vercel", "contact@hotelmediterraneehammamet.com"]) check(`mentions ${text}`, privacy.body.includes(text));
+  for (const text of ["2004-63", "INPDP", "sb-…-auth-token", "Supabase", "Vercel", "la direction de l’hôtel"]) check(`mentions ${text}`, privacy.body.includes(text));
   check("links to /tos", privacy.body.includes('href="/tos"'));
 
   console.log("\nTerms of use (/tos)");

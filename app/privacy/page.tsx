@@ -8,15 +8,13 @@ export const metadata: Metadata = {
   description: "Données personnelles traitées par Hotel SES, finalités, destinataires, cookies, conservation et droits des personnes.",
 };
 
-const CONTACT = "contact@hotelmediterraneehammamet.com";
-
 /* Describes what the app does today: keep in step with the database (supabase/*.sql),
    the session cookie (utils/supabase) and browser storage (lib/theme.ts, InstallCard). */
 
 export default function PrivacyPolicyPage() {
   return (
     <LegalLayout>
-      <p className="legal-meta">En vigueur depuis le 30 novembre 2026 • Version 2.1</p>
+      <p className="legal-meta">En vigueur depuis le 30 novembre 2026 • Version 2.2</p>
 
       <header>
         <p className="legal-eyebrow">Protection des données personnelles</p>
@@ -35,7 +33,7 @@ export default function PrivacyPolicyPage() {
               <strong>Responsable :</strong> {HOTEL_NAME}, Hammamet, Tunisie
             </p>
             <p>
-              <strong>Contact :</strong> <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+              <strong>Contact :</strong> la direction de l’hôtel, sur place ou par l’intermédiaire de la réception
             </p>
           </div>
           <p>
@@ -180,7 +178,7 @@ export default function PrivacyPolicyPage() {
           <h2>8. Vos droits</h2>
           <p>
             Toute personne concernée, membre du personnel ou client, peut demander l’accès à ses données, leur rectification ou leur suppression, et s’opposer à leur traitement pour un motif
-            légitime. Écrivez à <a href={`mailto:${CONTACT}`}>{CONTACT}</a>. Vous pouvez aussi saisir l’INPDP.
+            légitime. Adressez votre demande à la direction de l’hôtel, sur place ou par l’intermédiaire de la réception. Vous pouvez aussi saisir l’INPDP.
           </p>
         </section>
       </div>

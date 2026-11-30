@@ -24,7 +24,13 @@ export interface Notice {
 
 const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 const privateKey = process.env.VAPID_PRIVATE_KEY;
-const subject = process.env.VAPID_SUBJECT;
+/**
+ * Who runs this server, for the push services: an https: address or a mailto:. By
+ * default the site's own address, which Vercel provides (without "https://");
+ * VAPID_SUBJECT replaces it, and is needed where Vercel's variable is not there
+ * (another host, or a machine running the app locally).
+ */
+const subject = process.env.VAPID_SUBJECT || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
 /** Phone alerts are sent only where the key pair is configured (see README, Notifications). */
 const pushReady = Boolean(publicKey && privateKey && subject);
 if (pushReady) setVapidDetails(subject!, publicKey!, privateKey!);
