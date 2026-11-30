@@ -309,3 +309,16 @@
   .dt-actions-main { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
   .dt-actions-icons { display: flex; flex: none; align-items: center; gap: 0.25rem; }
 }
+
+/* Floating action button (components/app/Fab.tsx): it covers the bottom-right corner,
+   so while one is on the page the content can scroll its last row clear of it: the
+   button's height (3.5rem) and a gap, added to what the page already leaves for the
+   phone tab bar. Not in a layer, so it wins over the padding utilities on <main>. */
+body:has([data-fab]) #main {
+  padding-bottom: calc(5rem + 4.5rem + var(--safe-bottom));
+}
+@media (min-width: 48rem) {
+  body:has([data-fab]) #main {
+    padding-bottom: 7rem;
+  }
+}
