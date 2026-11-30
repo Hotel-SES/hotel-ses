@@ -9,7 +9,7 @@
  * .env.local): the access rules refuse writes without a signed-in role.
  */
 import { adminClient } from "./accounts_lib.mjs";
-import { ensureRosterBucket, startingWeek, writeWeek } from "./roster_storage.mjs";
+import { scheduleRows, startingWeek, writeSchedule } from "./schedule_lib.mjs";
 import { FIRST_NAMES, LAST_NAMES } from "./tunisian_names_data.mjs";
 
 /* ───────────── setup ───────────── */
@@ -156,9 +156,8 @@ async function main() {
   const staff = await must("insert staff", supabase.from("staff").insert(staffRows).select("id, role, department"));
   console.log(`Personnel : ${staff.length}`);
 
-  /* weekly roster: the starting pattern, saved in Storage (scripts/roster_storage.mjs) */
-  await ensureRosterBucket(supabase);
-  for (const [index, s] of staff.entries()) await writeWeek(supabase, s.id, startingWeek(index, s.role));
+  /* usual week: the starting pattern, as exact hours (scripts/schedule_lib.mjs) */
+  await writeSchedule(supabase, staff.flatMap((s, index) => scheduleRows(s.id, startingWeek(index, s.role))));
   console.log(`Planning : ${staff.length} semaines`);
   const byRole = (roles) => staff.filter((s) => roles.includes(s.role));
   const receptionists = byRole(["receptionist"]);

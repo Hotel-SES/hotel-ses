@@ -18,7 +18,8 @@ Everyone signs in with a personal account (username + password). An account is a
 | `/maintenance` | Technical team's workspace: its requests, to take in charge and resolve | maintenance, admin |
 | `/housekeeping` | Housekeeping's workspace: its requests, and the rooms to clean | housekeeping, admin |
 | `/staff` | Staff directory | rh, admin |
-| `/staff/shifts` | Weekly roster (saved) | rh, admin |
+| `/staff/shifts` | Usual week: exact hours per employee and weekday | rh, admin |
+| `/calendar` | Staff calendar by day, week or month: who works, who is available, who is away | all (own hours; a team lead: their service; rh, gm, admin: the hotel) |
 | `/staff/services` | Services (departments) | rh, admin |
 | `/analytics` | Rooms and requests charts; room trends (gm); headcount (rh) | all |
 | `/admin/accounts` | Accounts: give an employee a sign-in, access role, password reset, disable | it, admin |
@@ -32,7 +33,7 @@ Home after sign-in: `/dashboard` for reception, direction and admin; `/staff` fo
 
 **Details as URLs.** From a list, `/rooms/3077` and `/requests/291` open as a modal over the page (Back closes it); a refresh or a shared link shows the same detail as a full page (Next.js parallel and intercepting routes, `app/(app)/@modal`).
 
-**Saved roster.** The weekly roster (`/staff/shifts`) is saved in Supabase Storage, in a private bucket `hotel-data` with one JSON file per employee (`lib/server/roster.ts`). Only the server reads and writes it, with the secret key, after checking `staff.manage`. No table or migration is involved.
+**Hours and calendar** (`lib/calendar.ts`, `app/schedule-actions.ts`). The usual week is in `work_schedule`: a start and an end per employee and weekday, no row for a day off; an end before the start ends the next day. A particular date that differs (other hours, a day off) and the hours really worked are in `shift_entries`; leave, sickness and other absences in `absences`. The calendar shows planned and worked time with the difference (`+0 h 30`). A new request goes to the first employee of the service who is present, not absent that day and on shift (database function `first_available_staff`); someone with no hours on file counts on presence alone. Reception never reads hours or absences: it only gets that answer.
 
 **Filters in the URL.** Search, floor, block, status, service, role and sort live in the query string (`/rooms?floor=3&status=DIRTY`), so refresh, Back and shared links keep them (`hooks/useUrlFilters.ts`).
 
@@ -201,7 +202,7 @@ npm run dev                  # http://localhost:3000
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key |
-| `SUPABASE_SECRET_KEY` | Server only: account management and the saved roster (Supabase → Project settings → API keys → secret key). Put it in `.env.local` (gitignored) and the host's environment, **never** in a committed file and never with a `NEXT_PUBLIC_` prefix |
+| `SUPABASE_SECRET_KEY` | Server only: account management (Supabase → Project settings → API keys → secret key). Put it in `.env.local` (gitignored) and the host's environment, **never** in a committed file and never with a `NEXT_PUBLIC_` prefix |
 
 ### Database
 
@@ -218,6 +219,7 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 7 | `supabase/migrations/20261130170000_platform_1.sql` | Applied 2026-11-30. `hotels` and a hotel on every row, sign-in fields on `staff` (filled from `profiles`), `activity_log` (insert-only), who took and who resolved each request. Only adds; safe with the current app |
 | 8 | `supabase/migrations/20261130180000_platform_2.sql` | Applied 2026-11-30. An employee record for each account that had none; while the previous release is still served, what it writes to `profiles` is copied onto `staff`. `profiles` is no longer read by the app and will be dropped by a later migration, once this release is confirmed in service |
 | 9 | `supabase/migrations/20261130190000_team_workspaces.sql` | Applied 2026-11-30. The team roles update the requests of their own service, and only the fields of taking, handing over and resolving; housekeeping changes a room's cleaning state and nothing else |
+| 10 | `supabase/migrations/20261130200000_hours_calendar.sql` | Applied 2026-11-30. `work_schedule`, `shift_entries`, `absences` with who may read them, and `first_available_staff()` |
 
 ### Accounts
 
@@ -247,8 +249,9 @@ Demo accounts, one per role: `npm run seed:accounts`. Their passwords go to `dem
 | `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, activity-log wording, working-hours arithmetic |
 | `npm run start` | Serve the production build |
 | `npm run seed` | Add any missing rooms of the hotel plan (`scripts/room_layout.js`) |
-| `npm run seed:demo` | Demo staff and their roster, guests and ~90 days of requests (additive; `--reset` to start over). Needs the secret key |
-| `node scripts/seed_roster.mjs` | Give every employee without a saved week the starting roster pattern (never overwrites) |
+| `npm run seed:demo` | Demo staff and their usual week, guests and ~90 days of requests (additive; `--reset` to start over). Needs the secret key |
+| `node scripts/seed_roster.mjs` | Give every employee with no working hours on file the starting week (never overwrites) |
+| `node scripts/migrate_roster_to_schedule.mjs` | One-off, done 2026-11-30: moved the roster once saved in Storage into `work_schedule` |
 | `npm run account:create` | Create one account |
 | `npm run seed:accounts` | Demo accounts, one per role; passwords are added to `demo-accounts.local.txt` |
 | `node scripts/tunisian_names.mjs` | Rename existing staff, guests and heads of service with Tunisian names, in place |

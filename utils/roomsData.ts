@@ -81,11 +81,3 @@ export interface Reclamation {
   acknowledged_by?: { full_name: string; username?: string | null } | null;
   resolved_by?: { full_name: string; username?: string | null } | null;
 }
-
-
-/** One saved roster cell: an employee's shift on a weekday (ISO: 1 = lundi … 7 = dimanche). */
-export interface RosterEntry {
-  staff_id: number;
-  weekday: number;
-  shift: ShiftType;
-}

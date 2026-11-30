@@ -42,7 +42,7 @@ describe("permissions", () => {
 
   it("gives the IT manager the accounts, and nothing of daily operations", () => {
     const held = listed.filter((capability) => can("it", capability));
-    expect(held).toEqual(["accounts.manage", "access.view", "audit.view"]);
+    expect(held).toEqual(["calendar.view", "accounts.manage", "access.view", "audit.view"]);
     for (const capability of ["accounts.manage", "access.view", "audit.view"] as const) {
       expect(ROLES.filter((role) => can(role, capability))).toEqual(["it", "admin"]);
     }
@@ -92,11 +92,17 @@ describe("routes", () => {
     expect(ROLES.filter((role) => canOpenPath(role, "/maintenance"))).toEqual(["maintenance", "admin"]);
     expect(ROLES.filter((role) => canOpenPath(role, "/housekeeping"))).toEqual(["housekeeping", "admin"]);
     for (const role of ["maintenance", "housekeeping"] as const) {
-      expect(navFor(role).map((r) => r.path)).toEqual([role === "maintenance" ? "/maintenance" : "/housekeeping"]);
+      expect(navFor(role).map((r) => r.path)).toEqual([role === "maintenance" ? "/maintenance" : "/housekeeping", "/calendar"]);
       for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics", "/admin/accounts", "/admin/activity"]) expect(canOpenPath(role, path)).toBe(false);
     }
     expect(homeFor("maintenance")).toBe("/maintenance");
     expect(homeFor("housekeeping")).toBe("/housekeeping");
+  });
+
+  it("gives everyone the calendar, and the whole hotel's only to HR, management and the admin", () => {
+    for (const role of ROLES) expect(canOpenPath(role, "/calendar")).toBe(true);
+    expect(ROLES.filter((role) => can(role, "calendar.hotel"))).toEqual(["rh", "gm", "admin"]);
+    for (const role of ROLES) expect(homeFor(role)).not.toBe("/calendar");
   });
 
   it("lets every account open its settings and password pages", () => {

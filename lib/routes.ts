@@ -7,11 +7,13 @@ import type { Role } from "./roles";
  * Plain data (no React): the proxy imports it.
  */
 
-export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping";
+export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "calendar";
 
 export interface AppRoute {
   path: string;
   capability: Capability;
+  /** False for a page everyone has but nobody works from (the calendar): never where a role lands. */
+  home?: false;
   /** In the menu when set. `group: "admin"` puts it under « Administration », apart from daily work. */
   nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open"; group?: "admin" };
 }
@@ -23,6 +25,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff" } },
+  { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar" } },
   { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
   { path: "/admin/rooms", capability: "rooms.inventory", nav: { label: "Parc des chambres", shortLabel: "Parc", icon: "inventory", group: "admin" } },
@@ -54,7 +57,7 @@ export function homeFor(role: Role): string {
   if (can(role, "staff.manage")) return "/staff";
   if (can(role, "rooms.view")) return "/rooms";
   // a role with none of those (a team role, the IT manager): its first page, else its settings
-  return ROUTES.find((r) => can(role, r.capability))?.path ?? "/settings";
+  return ROUTES.find((r) => r.home !== false && can(role, r.capability))?.path ?? "/settings";
 }
 
 /** The menu of a role: allowed pages in table order, its home page first (RH lands on Personnel). */

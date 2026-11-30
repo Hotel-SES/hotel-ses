@@ -1,6 +1,6 @@
 "use client";
 
-import { ShiftsView } from "@/components/features/hr/Roster";
+import { HoursView } from "@/components/features/hr/HoursView";
 import { ServicesPanel, StaffDirectoryPanel } from "@/components/features/hr/panels";
 import { useStaffSection } from "./StaffProvider";
 
@@ -12,8 +12,8 @@ export function DirectoryTab() {
 }
 
 export function ShiftsTab() {
-  const { people, services, roster, setShift } = useStaffSection();
-  return <ShiftsView staff={people.staff} roster={roster} onShiftChange={setShift} departmentOptions={services.filterOptions} />;
+  const { people, services, usual } = useStaffSection();
+  return <HoursView staff={people.staff} usual={usual} departmentOptions={services.filterOptions} />;
 }
 
 export function ServicesTab() {

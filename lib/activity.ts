@@ -26,7 +26,11 @@ export const ACTIVITY_LABEL = {
   "staff.shift": "Service commencé ou terminé",
   "staff.absent": "Employé marqué absent",
   "staff.absent_undo": "Absence annulée",
-  "staff.roster": "Horaire modifié",
+  "staff.hours": "Horaires habituels modifiés",
+  "staff.hours_copy": "Semaine type copiée",
+  "staff.day": "Journée modifiée",
+  "staff.absence": "Absence déclarée",
+  "staff.absence_remove": "Absence supprimée",
 
   "service.create": "Service créé",
   "service.edit": "Service modifié",

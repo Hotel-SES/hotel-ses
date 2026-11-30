@@ -3,8 +3,6 @@
 import { hotelWallTimeToISO } from "@/lib/datetime";
 import { db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
 import { deny, getOwnStaffId } from "@/lib/server/session";
-import { deleteRosterOf, saveRosterShift } from "@/lib/server/roster";
-import type { ShiftType } from "@/lib/constants";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
@@ -19,10 +17,15 @@ import { createAdminClient } from "@/utils/supabase/admin";
 // SHARED HELPERS (not exported: only exported async functions are server actions)
 // =====================================================================
 
-/** First member of a department who is present today, or null. */
-async function findPresentStaffId(supabase: Db, department: string): Promise<number | null> {
-  const { data } = await supabase.from("staff").select("id").eq("department", department).eq("is_present", true).limit(1).maybeSingle();
-  return data?.id ?? null;
+/**
+ * The first member of a service who can take a request now: present, not absent today
+ * and on shift (the database function first_available_staff; someone with no hours
+ * on file counts on presence alone). Null when nobody can: the request stays unassigned.
+ */
+async function findAvailableStaffId(supabase: Db, department: string): Promise<number | null> {
+  const { data, error } = await supabase.rpc("first_available_staff", { p_department: department });
+  if (error) console.error("Failed to find an available employee:", error);
+  return typeof data === "number" ? data : null;
 }
 
 // =====================================================================
@@ -45,9 +48,9 @@ export async function createRapidReclamation(data: {
   const targetDepartment = data.department;
 
   // The author is the employee behind the signed-in account (none when the account
-  // has no linked employee). Assigned to the first present member of the target
-  // department; with nobody present the request stays unassigned.
-  const [reporterId, assignedStaffId] = await Promise.all([getOwnStaffId(), findPresentStaffId(supabase, targetDepartment)]);
+  // has no linked employee). Assigned to the first member of the target service who
+  // is available now; with nobody available the request stays unassigned.
+  const [reporterId, assignedStaffId] = await Promise.all([getOwnStaffId(), findAvailableStaffId(supabase, targetDepartment)]);
 
   const { data: inserted, error } = await supabase.from("reclamations").insert([
     {
@@ -342,7 +345,7 @@ export async function markStaffAbsentAndRedistribute(staffId: number) {
   const { error: absentError } = await supabase.from("staff").update({ shift_status: "OFF_SHIFT", is_present: false }).eq("id", staffId);
   if (absentError) return failed("mark staff absent", absentError);
 
-  const substituteId = await findPresentStaffId(supabase, member.department);
+  const substituteId = await findAvailableStaffId(supabase, member.department);
   let movedTicketIds: number[] = [];
   let unassignedCount = 0;
   if (substituteId) {
@@ -490,25 +493,6 @@ export async function updateStaffMember(
   return ok();
 }
 
-const ROSTER_SHIFTS = ["MORNING", "EVENING", "NIGHT", "OFF"] as const;
-
-/** Saves one cell of the weekly roster (weekday: 1 = lundi … 7 = dimanche). */
-export async function setRosterShift(staffId: number, weekday: number, shift: string) {
-  const denied = await deny("staff.manage");
-  if (denied) return denied;
-  if (!Number.isInteger(staffId) || !Number.isInteger(weekday) || weekday < 1 || weekday > 7) return refuse("Jour non valide.");
-  if (!(ROSTER_SHIFTS as readonly string[]).includes(shift)) return refuse("Horaire non valide.");
-  try {
-    await saveRosterShift(staffId, weekday, shift as ShiftType);
-  } catch (err) {
-    return failed("save roster shift", err as Error);
-  }
-
-  await record("staff.roster", staffId, { weekday, shift });
-  revalidateApp();
-  return ok();
-}
-
 export async function deleteStaffMember(staffId: number) {
   const denied = await deny("staff.manage");
   if (denied) return denied;
@@ -532,8 +516,6 @@ export async function deleteStaffMember(staffId: number) {
     return failed("delete staff member", error);
   }
 
-  // Their saved roster goes too; a leftover file would be harmless, so a failure is only logged.
-  await deleteRosterOf(staffId).catch((err) => console.error("Failed to delete roster:", err));
 
   await record("staff.delete", staffId, { full_name: leaving?.full_name ?? null, department: leaving?.department ?? null });
   revalidateApp();

@@ -33,6 +33,10 @@ const RULES = {
   "maintenance.work": ["maintenance"],
   "housekeeping.work": ["housekeeping"],
 
+  // calendar: one's own hours for everyone; the whole hotel for HR, management and the admin
+  "calendar.view": ["reception", "rh", "gm", "maintenance", "housekeeping", "it"],
+  "calendar.hotel": ["rh", "gm"],
+
   // people
   "staff.manage": ["rh"], // directory, shifts, absences
   "departments.manage": ["rh"],

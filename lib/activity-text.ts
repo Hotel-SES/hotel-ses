@@ -15,7 +15,9 @@ const roleText = (value: unknown) => (isRole(value) ? ROLE_LABEL[value] : text(v
 
 const STAY: Record<string, string> = { OCCUPIED: "Arrivée", VACANT_DIRTY: "Départ", RESERVED: "Réservée" };
 const SHIFT: Record<string, string> = { ON_SHIFT: "Début de service", OFF_SHIFT: "Fin de service", ON_BREAK: "Pause" };
-const ROSTER: Record<string, string> = { MORNING: "Matin", EVENING: "Soir", NIGHT: "Nuit", OFF: "Repos" };
+const ABSENCE: Record<string, string> = { leave: "Congé", sick: "Maladie", other: "Absence" };
+/** "2026-11-30" -> "30/11/2026". */
+const day = (value: unknown) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : text(value));
 const WEEKDAYS = ["", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 const FIELDS: Record<string, string> = {
   full_name: "nom",
@@ -50,8 +52,22 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">): 
     case "staff.shift":
       parts.push(SHIFT[text(d.shift)] ?? text(d.shift));
       break;
-    case "staff.roster":
-      parts.push(`${WEEKDAYS[Number(d.weekday)] ?? ""} : ${ROSTER[text(d.shift)] ?? text(d.shift)}`.trim());
+    case "staff.hours":
+      if (Array.isArray(d.weekdays)) parts.push((d.weekdays as unknown[]).map((w) => WEEKDAYS[Number(w)] ?? "").filter(Boolean).join(", "));
+      parts.push(d.day_off === true ? "repos" : `${text(d.start)} – ${text(d.end)}`);
+      break;
+    case "staff.hours_copy":
+      if (Array.isArray(d.to)) parts.push(`vers ${d.to.length} employé(s)`);
+      break;
+    case "staff.day":
+      parts.push(day(d.date));
+      parts.push(d.plan === "off" ? "repos" : d.plan === "usual" ? "" : text(d.plan).replace("-", " – "));
+      if (d.worked) parts.push(`fait : ${text(d.worked).replace("-", " – ")}`);
+      break;
+    case "staff.absence":
+    case "staff.absence_remove":
+      parts.push(ABSENCE[text(d.kind)] ?? text(d.kind));
+      parts.push(d.from === d.to ? day(d.from) : `du ${day(d.from)} au ${day(d.to)}`);
       break;
     case "staff.absent":
       if (Number(d.moved_requests) > 0) parts.push(`${d.moved_requests} demande(s) confiée(s) à un collègue`);

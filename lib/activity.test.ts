@@ -32,7 +32,10 @@ describe("activityDetail", () => {
 
   it("lists the fields of an edited employee in words", () => {
     expect(activityDetail({ action: "staff.edit", details: { fields: ["full_name", "phone_number"] } })).toBe("nom, téléphone");
-    expect(activityDetail({ action: "staff.roster", details: { weekday: 1, shift: "NIGHT" } })).toBe("lundi : Nuit");
+    expect(activityDetail({ action: "staff.hours", details: { weekdays: [1, 2], start: "08:30", end: "17:15" } })).toBe("lundi, mardi · 08:30 – 17:15");
+    expect(activityDetail({ action: "staff.hours", details: { weekdays: [7], day_off: true } })).toBe("dimanche · repos");
+    expect(activityDetail({ action: "staff.day", details: { date: "2026-11-30", plan: "usual", worked: "07:00-15:30" } })).toBe("30/11/2026 · fait : 07:00 – 15:30");
+    expect(activityDetail({ action: "staff.absence", details: { from: "2026-12-02", to: "2026-12-04", kind: "sick" } })).toBe("Maladie · du 02/12/2026 au 04/12/2026");
   });
 
   it("says nothing when the label is enough, or when details are missing", () => {
