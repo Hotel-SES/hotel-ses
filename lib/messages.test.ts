@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { conversationKindLabel, conversationTitle, formatBytes, isAllowedAttachment, lastMessagePreview, safeFileName, unreadTotal } from "./messages";
+
+describe("conversations", () => {
+  it("names a direct conversation after the other person, the others by their name", () => {
+    expect(conversationTitle({ kind: "direct", name: null, other_name: "Nour Sassi" })).toBe("Nour Sassi");
+    expect(conversationTitle({ kind: "group", name: "Projet", other_name: null })).toBe("Projet");
+    expect(conversationTitle({ kind: "direct", name: null, other_name: null })).toBe("Ancien collaborateur");
+  });
+
+  it("says what kind it is", () => {
+    const base = { is_public: false, scope_role: null, scope_department: null, member_count: 3 };
+    expect(conversationKindLabel({ ...base, kind: "direct" })).toBe("Message direct");
+    expect(conversationKindLabel({ ...base, kind: "group" })).toBe("Groupe privé · 3 membres");
+    expect(conversationKindLabel({ ...base, kind: "channel", is_public: true, member_count: 1 })).toBe("Canal public · 1 membre");
+    expect(conversationKindLabel({ ...base, kind: "channel", scope_department: "HOUSEKEEPING" })).toBe("Canal du service Gouvernance · 3 membres");
+    expect(conversationKindLabel({ ...base, kind: "channel", scope_role: "it" })).toBe("Canal du rôle Responsable informatique · 3 membres");
+  });
+
+  it("previews the last message with who said it", () => {
+    const last = { last_body: "Bonjour", last_sender: "Nour Sassi", last_deleted: false };
+    expect(lastMessagePreview({ kind: "direct", ...last }, "Ahmed Dridi")).toBe("Bonjour");
+    expect(lastMessagePreview({ kind: "group", ...last }, "Ahmed Dridi")).toBe("Nour : Bonjour");
+    expect(lastMessagePreview({ kind: "group", ...last }, "Nour Sassi")).toBe("Vous : Bonjour");
+    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: false }, "x")).toBe("Pièce jointe");
+    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: true }, "x")).toBe("Message supprimé");
+    expect(lastMessagePreview({ kind: "direct", last_body: null, last_sender: null, last_deleted: null }, "x")).toBe("Aucun message pour l’instant");
+  });
+
+  it("counts unread messages without the muted conversations", () => {
+    expect(unreadTotal([{ unread: 2, muted: false }, { unread: 5, muted: true }, { unread: 1, muted: false }])).toBe(3);
+  });
+});
+
+describe("attachments", () => {
+  it("accepts images, PDFs and office documents, nothing that runs", () => {
+    for (const type of ["image/png", "image/jpeg", "image/heic", "application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel"]) expect(isAllowedAttachment(type)).toBe(true);
+    for (const type of ["image/svg+xml", "text/html", "application/javascript", "application/x-msdownload", "application/zip", ""]) expect(isAllowedAttachment(type)).toBe(false);
+  });
+
+  it("keeps a file name that cannot leave its folder", () => {
+    expect(safeFileName("Photo chambre 1204.jpg")).toBe("Photo-chambre-1204.jpg");
+    expect(safeFileName("../../etc/passwd")).toBe("passwd");
+    expect(safeFileName(["C:", "Users", "x", "Reçu été.pdf"].join(String.fromCharCode(92)))).toBe("Recu-ete.pdf");
+    expect(safeFileName("...")).toBe("fichier");
+    expect(safeFileName("a".repeat(300) + ".pdf").length).toBeLessThanOrEqual(120);
+  });
+
+  it("writes sizes for people", () => {
+    expect(formatBytes(512)).toBe("512 o");
+    expect(formatBytes(340 * 1024)).toBe("340 ko");
+    expect(formatBytes(1.25 * 1024 * 1024)).toBe("1,3 Mo");
+  });
+});

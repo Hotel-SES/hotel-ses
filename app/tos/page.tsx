@@ -103,6 +103,7 @@ export default function TermsOfServicePage() {
           </p>
           <ul>
             <li>Ne les copiez, photographiez ou transmettez pas en dehors de l’hôtel.</li>
+            <li>La messagerie sert au travail. N’y écrivez sur un client que ce qui est nécessaire au service, et rien dans un canal qui ne concerne pas tous ses membres.</li>
             <li>N’en parlez qu’aux collègues qui en ont besoin pour traiter la demande.</li>
           </ul>
         </section>

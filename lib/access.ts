@@ -35,6 +35,9 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "calendar.view": { label: "Voir son calendrier (un responsable d’équipe : celui de son service)", read: true },
   "calendar.hotel": { label: "Voir le calendrier de tout l’hôtel", read: true },
 
+  "messages.use": { label: "Écrire à ses collègues, créer un groupe, rejoindre un canal public" },
+  "channels.manage": { label: "Créer un canal (public, ou pour un rôle ou un service)" },
+
   "staff.manage": { label: "Gérer l’annuaire, les horaires et les absences" },
   "departments.manage": { label: "Gérer les services" },
 
@@ -60,6 +63,7 @@ export const SECTIONS: readonly AccessSection[] = [
   },
   { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work"] },
   { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "calendar.hotel"] },
+  { id: "messages", label: "Messages", capabilities: ["messages.use", "channels.manage"] },
   { id: "staff", label: "Personnel", capabilities: ["staff.manage", "departments.manage"] },
   { id: "analytics", label: "Analyses", capabilities: ["analytics.view", "analytics.rooms", "analytics.staff"] },
   { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "audit.view"] },

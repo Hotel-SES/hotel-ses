@@ -1,0 +1,125 @@
+import { departmentLabel } from "./format";
+import { ROLE_LABEL, isRole } from "./roles";
+
+/**
+ * Messaging: the shapes the screens read and the words they show. A conversation is
+ * direct (two people), a group (private, by invitation) or a channel (public, or kept
+ * for a role or a service). Plain module: used by server pages, the client and tests.
+ */
+
+export type ConversationKind = "direct" | "group" | "channel";
+
+/** One of my conversations, as the database function my_conversations() returns it. */
+export interface ConversationSummary {
+  id: number;
+  kind: ConversationKind;
+  name: string | null;
+  is_public: boolean;
+  scope_role: string | null;
+  scope_department: string | null;
+  is_owner: boolean;
+  muted: boolean;
+  last_message_at: string;
+  last_body: string | null;
+  last_sender: string | null;
+  last_deleted: boolean | null;
+  unread: number;
+  /** Direct conversations: the other person. */
+  other_staff_id: number | null;
+  other_name: string | null;
+  other_username: string | null;
+  member_count: number;
+}
+
+export interface Attachment {
+  id: number;
+  name: string;
+  mime_type: string;
+  size_bytes: number;
+}
+
+export interface Message {
+  id: number;
+  conversation_id: number;
+  sender_staff_id: number | null;
+  sender_name: string;
+  body: string;
+  reply_to_id: number | null;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
+  attachments: Attachment[];
+}
+
+export interface ChatPerson {
+  id: number;
+  full_name: string;
+  username: string | null;
+  department: string;
+  role: string;
+}
+
+/** Limits, the same in the form, the server action and the database. */
+export const MESSAGE_MAX_LENGTH = 4000;
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const ATTACHMENTS_PER_MESSAGE = 5;
+/** How many messages a conversation shows: the most recent ones. */
+export const MESSAGES_SHOWN = 200;
+
+/** The name a conversation goes by: the other person, or its own name. */
+export function conversationTitle(c: Pick<ConversationSummary, "kind" | "name" | "other_name">): string {
+  if (c.kind === "direct") return c.other_name ?? "Ancien collaborateur";
+  return c.name ?? "Conversation";
+}
+
+/** What kind of conversation it is, in a few words, under its name. */
+export function conversationKindLabel(c: Pick<ConversationSummary, "kind" | "is_public" | "scope_role" | "scope_department" | "member_count">): string {
+  if (c.kind === "direct") return "Message direct";
+  const people = `${c.member_count} membre${c.member_count > 1 ? "s" : ""}`;
+  if (c.kind === "group") return `Groupe privé · ${people}`;
+  if (c.scope_role) return `Canal du rôle ${isRole(c.scope_role) ? ROLE_LABEL[c.scope_role] : c.scope_role} · ${people}`;
+  if (c.scope_department) return `Canal du service ${departmentLabel(c.scope_department)} · ${people}`;
+  return `Canal public · ${people}`;
+}
+
+/** The line under a conversation's name in the list: who said what last. */
+export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted">, myName: string): string {
+  if (c.last_sender === null) return "Aucun message pour l’instant";
+  const text = c.last_deleted ? "Message supprimé" : c.last_body || "Pièce jointe";
+  if (c.last_sender === myName) return `Vous : ${text}`;
+  return c.kind === "direct" ? text : `${c.last_sender.split(" ")[0]} : ${text}`;
+}
+
+/** Total of unread messages, muted conversations left out (the badge on the menu). */
+export const unreadTotal = (conversations: readonly Pick<ConversationSummary, "unread" | "muted">[]): number => conversations.reduce((sum, c) => sum + (c.muted ? 0 : Number(c.unread)), 0);
+
+/** "1,2 Mo", "340 ko", "512 o". */
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} ko`;
+  return `${bytes} o`;
+}
+
+/** A file name safe to store: no path, no odd characters, a sane length. */
+export function safeFileName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? "";
+  const clean = base
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^[-.]+|-+$/g, "");
+  return (clean || "fichier").slice(-120);
+}
+
+/** True when a file may be attached: an image, a PDF, an office or a text document. */
+export function isAllowedAttachment(mimeType: string): boolean {
+  return (
+    /^image\/(png|jpeg|webp|gif|heic|heif)$/.test(mimeType) ||
+    mimeType === "application/pdf" ||
+    mimeType === "text/plain" ||
+    mimeType === "text/csv" ||
+    /^application\/(msword|vnd\.ms-excel|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.[a-z.]+)$/.test(mimeType)
+  );
+}
+
+export const isImage = (mimeType: string) => mimeType.startsWith("image/");

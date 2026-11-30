@@ -1,0 +1,239 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit";
+import { deny, getOwnStaff } from "@/lib/server/session";
+import { MESSAGES_BUCKET } from "@/lib/server/messages";
+import { notify } from "@/lib/server/notify";
+import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, MESSAGE_MAX_LENGTH, isAllowedAttachment, safeFileName } from "@/lib/messages";
+import { isRole } from "@/lib/roles";
+import { createAdminClient } from "@/utils/supabase/admin";
+
+/**
+ * Messaging (capability messages.use: everyone). The database decides who is in a
+ * conversation and lets only its members read and write, so each action runs as the
+ * signed-in person. The secret key is used for two things a person cannot do
+ * themselves: handing out upload and download links for attachments (after checking
+ * membership), and alerting the other members' phones.
+ *
+ * Messages are not written to the activity log: who said what is in the conversation
+ * itself, and its members only may read it.
+ */
+
+export interface AttachmentInput {
+  path: string;
+  name: string;
+  mimeType: string;
+  size: number;
+}
+
+async function isMember(conversationId: number): Promise<boolean> {
+  const supabase = await db();
+  const { data } = await supabase.rpc("is_conversation_member", { p_conversation: conversationId });
+  return data === true;
+}
+
+/** Where an attachment of this conversation may be uploaded: a link valid for a short time. */
+export async function prepareAttachment(conversationId: number, file: { name: string; mimeType: string; size: number }) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  if (!Number.isInteger(conversationId) || !(await isMember(conversationId))) return refuse("Conversation introuvable.");
+  if (!isAllowedAttachment(file.mimeType)) return refuse("Ce type de fichier n’est pas accepté : images, PDF et documents de bureau seulement.");
+  if (!(file.size > 0) || file.size > ATTACHMENT_MAX_BYTES) return refuse("Fichier trop volumineux : 10 Mo au plus.");
+
+  const admin = createAdminClient();
+  const { error: bucketError } = await admin.storage.createBucket(MESSAGES_BUCKET, { public: false, fileSizeLimit: ATTACHMENT_MAX_BYTES });
+  if (bucketError && !/already exists/i.test(bucketError.message)) return failed("create attachments storage", bucketError);
+
+  const name = safeFileName(file.name);
+  const path = `${conversationId}/${randomUUID()}/${name}`;
+  const { data, error } = await admin.storage.from(MESSAGES_BUCKET).createSignedUploadUrl(path);
+  if (error || !data) return failed("prepare attachment upload", error ?? { message: "No upload link" });
+  return ok({ path, token: data.token, name });
+}
+
+/** Sends a message, with the files uploaded for it. */
+export async function sendMessage(conversationId: number, input: { body: string; replyToId?: number | null; attachments?: AttachmentInput[] }) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const body = input.body.trim();
+  const attachments = input.attachments ?? [];
+  if (!body && attachments.length === 0) return refuse("Écrivez un message ou joignez un fichier.");
+  if (body.length > MESSAGE_MAX_LENGTH) return refuse(`Message trop long : ${MESSAGE_MAX_LENGTH} caractères au plus.`);
+  if (attachments.length > ATTACHMENTS_PER_MESSAGE) return refuse(`${ATTACHMENTS_PER_MESSAGE} fichiers au plus par message.`);
+  // a file belongs to this conversation's folder, and to nothing else
+  if (attachments.some((a) => !a.path.startsWith(`${conversationId}/`) || a.path.includes("..") || !isAllowedAttachment(a.mimeType) || !(a.size > 0) || a.size > ATTACHMENT_MAX_BYTES))
+    return refuse("Pièce jointe non valide.");
+
+  const me = await getOwnStaff();
+  if (!me) return refuse("Votre compte n’a pas de fiche d’employé.");
+  const supabase = await db();
+  // the database refuses this insert unless I am a member of the conversation
+  const { data: message, error } = await supabase
+    .from("messages")
+    .insert({ conversation_id: conversationId, sender_name: me.fullName, body, reply_to_id: input.replyToId ?? null })
+    .select("id, created_at")
+    .single();
+  if (error || !message) return failed("send message", error ?? { message: "Message not sent" });
+
+  const admin = createAdminClient();
+  if (attachments.length) {
+    const { error: attachError } = await admin
+      .from("message_attachments")
+      .insert(attachments.map((a) => ({ message_id: message.id, conversation_id: conversationId, path: a.path, name: safeFileName(a.name), mime_type: a.mimeType, size_bytes: a.size })));
+    if (attachError) return failed("attach files", attachError);
+  }
+  await supabase.from("conversation_members").update({ last_read_at: message.created_at }).eq("conversation_id", conversationId).eq("staff_id", me.id);
+
+  // phones of the other members who did not mute the conversation; nothing under the bell:
+  // the conversation list already counts what is unread
+  const { data: others } = await admin.from("conversation_members").select("staff_id").eq("conversation_id", conversationId).eq("muted", false).neq("staff_id", me.id);
+  const { data: conversation } = await admin.from("conversations").select("kind, name").eq("id", conversationId).maybeSingle();
+  await notify(
+    (others ?? []).map((o) => o.staff_id as number),
+    {
+      kind: "message.new",
+      title: conversation?.kind === "direct" ? me.fullName : `${me.fullName} · ${conversation?.name ?? "Conversation"}`,
+      body: body ? body.slice(0, 140) : "Pièce jointe",
+      link: `/messages/${conversationId}`,
+    },
+    { bell: false }
+  );
+  return ok({ id: message.id });
+}
+
+/** Changes the text of my own message. */
+export async function editMessage(messageId: number, body: string) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const text = body.trim();
+  if (!text) return refuse("Le message est vide.");
+  if (text.length > MESSAGE_MAX_LENGTH) return refuse(`Message trop long : ${MESSAGE_MAX_LENGTH} caractères au plus.`);
+  const supabase = await db();
+  const { data, error } = await supabase.from("messages").update({ body: text, edited_at: new Date().toISOString() }).eq("id", messageId).is("deleted_at", null).select("id");
+  if (error) return failed("edit message", error);
+  if (!data.length) return refuse("Ce message ne peut pas être modifié.");
+  return ok();
+}
+
+/** Removes my own message: its text is erased, its place stays (« Message supprimé »), its files are deleted. */
+export async function deleteMessage(messageId: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const supabase = await db();
+  const { data, error } = await supabase.from("messages").update({ body: "", deleted_at: new Date().toISOString() }).eq("id", messageId).is("deleted_at", null).select("id");
+  if (error) return failed("delete message", error);
+  if (!data.length) return refuse("Ce message ne peut pas être supprimé.");
+
+  const admin = createAdminClient();
+  const { data: files } = await admin.from("message_attachments").select("path").eq("message_id", messageId);
+  if (files?.length) {
+    await admin.storage.from(MESSAGES_BUCKET).remove(files.map((f) => f.path as string));
+    await admin.from("message_attachments").delete().eq("message_id", messageId);
+  }
+  return ok();
+}
+
+/** Marks a conversation read up to now. */
+export async function markConversationRead(conversationId: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const me = await getOwnStaff();
+  if (!me) return ok();
+  const supabase = await db();
+  const { error } = await supabase.from("conversation_members").update({ last_read_at: new Date().toISOString() }).eq("conversation_id", conversationId).eq("staff_id", me.id);
+  if (error) return failed("mark conversation read", error);
+  return ok();
+}
+
+/** Mutes or unmutes a conversation for me: no phone alert, no count on the menu. */
+export async function setConversationMuted(conversationId: number, muted: boolean) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const me = await getOwnStaff();
+  if (!me) return refuse("Votre compte n’a pas de fiche d’employé.");
+  const supabase = await db();
+  const { error } = await supabase.from("conversation_members").update({ muted }).eq("conversation_id", conversationId).eq("staff_id", me.id);
+  if (error) return failed("mute conversation", error);
+  revalidateApp();
+  return ok();
+}
+
+/** A link to open an attachment, valid five minutes. Only for a member of its conversation. */
+export async function attachmentLink(attachmentId: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const supabase = await db();
+  // the database returns the row only to a member of the conversation
+  const { data: attachment } = await supabase.from("message_attachments").select("path, name").eq("id", attachmentId).maybeSingle();
+  if (!attachment) return refuse("Fichier introuvable.");
+  const { data, error } = await createAdminClient().storage.from(MESSAGES_BUCKET).createSignedUrl(attachment.path, 300, { download: attachment.name });
+  if (error || !data) return failed("open attachment", error ?? { message: "No link" });
+  return ok({ url: data.signedUrl });
+}
+
+/* ───────────── conversations ───────────── */
+
+/** The direct conversation with someone: the existing one, or a new one. */
+export async function openDirectConversation(staffId: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const supabase = await db();
+  const { data, error } = await supabase.rpc("open_direct_conversation", { p_other: staffId });
+  if (error || typeof data !== "number") return failed("open direct conversation", error ?? { message: "No conversation" });
+  revalidateApp();
+  return ok({ id: data });
+}
+
+/** A private group with the people chosen; they are told. */
+export async function createGroup(name: string, memberIds: number[]) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const title = name.trim();
+  if (!title || title.length > 80) return refuse("Donnez un nom au groupe (80 caractères au plus).");
+  const members = [...new Set(memberIds)].filter((id) => Number.isInteger(id));
+  if (members.length === 0) return refuse("Choisissez au moins une personne.");
+  const supabase = await db();
+  const { data, error } = await supabase.rpc("create_group_conversation", { p_name: title, p_members: members });
+  if (error || typeof data !== "number") return failed("create group", error ?? { message: "No conversation" });
+  await notify(members, { kind: "conversation.added", title: "Vous avez été ajouté à un groupe", body: title, link: `/messages/${data}` });
+  revalidateApp();
+  return ok({ id: data });
+}
+
+/** A channel: public, or kept for an access role or a service (capability channels.manage). */
+export async function createChannel(name: string, scope: { role?: string; department?: string }) {
+  const denied = await deny("channels.manage");
+  if (denied) return denied;
+  const title = name.trim();
+  if (!title || title.length > 80) return refuse("Donnez un nom au canal (80 caractères au plus).");
+  if (scope.role && !isRole(scope.role)) return refuse("Rôle non valide.");
+  const supabase = await db();
+  const { data, error } = await supabase.rpc("create_channel", { p_name: title, p_scope_role: scope.role || null, p_scope_department: scope.department || null });
+  if (error || typeof data !== "number") {
+    if (error?.code === "23505") return refuse("Un canal existe déjà pour ce rôle ou ce service.");
+    return failed("create channel", error ?? { message: "No conversation" });
+  }
+  revalidateApp();
+  return ok({ id: data });
+}
+
+export async function joinChannel(conversationId: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const supabase = await db();
+  const { error } = await supabase.rpc("join_channel", { p_conversation: conversationId });
+  if (error) return failed("join channel", error);
+  revalidateApp();
+  return ok({ id: conversationId });
+}
+
+export async function leaveConversation(conversationId: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const supabase = await db();
+  const { error } = await supabase.rpc("leave_conversation", { p_conversation: conversationId });
+  if (error) return failed("leave conversation", error);
+  revalidateApp();
+  return ok();
+}

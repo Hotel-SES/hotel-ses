@@ -67,6 +67,10 @@ export default function PrivacyPolicyPage() {
               qu’elle concerne (une demande, une chambre, un employé, un service ou un compte).
             </li>
             <li>
+              <strong>Messages :</strong> les messages échangés entre membres du personnel et les fichiers joints, avec leur auteur et leur heure. Seuls les membres d’une conversation
+              peuvent la lire : aucun rôle, administrateur et responsable informatique compris, n’a accès aux conversations des autres dans l’application.
+            </li>
+            <li>
               <strong>Notifications :</strong> les messages que l’application adresse à un employé (une demande qui lui est confiée, un changement de ses horaires) et, s’il a activé les
               alertes sur un appareil, l’adresse technique que son navigateur fournit pour les recevoir. Il les désactive quand il veut dans Paramètres.
             </li>
@@ -142,6 +146,10 @@ export default function PrivacyPolicyPage() {
             <li>
               <strong>Comptes :</strong> aussi longtemps que la fiche de l’employé. Le compte est supprimé avec la fiche, ou quand elle est anonymisée. Un compte désactivé reste
               enregistré mais ne peut plus se connecter.
+            </li>
+            <li>
+              <strong>Messages :</strong> conservés tant que la conversation existe. L’auteur d’un message peut le supprimer : son texte et ses fichiers sont alors effacés. Les messages
+              d’un employé qui quitte l’hôtel restent dans les conversations, sous son nom.
             </li>
             <li>
               <strong>Journal d’activité :</strong> conservé sans limite de durée à ce jour ; ses lignes ne peuvent être ni modifiées ni supprimées, y compris par l’administrateur. Il garde

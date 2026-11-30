@@ -8,6 +8,7 @@ import { RealtimeRefresh } from "@/components/app/RealtimeRefresh";
 import { getOwnStaffId, getSession } from "@/lib/server/session";
 import { avatarSrc } from "@/lib/avatar";
 import { NOTIFICATIONS_SHOWN, type NotificationLine } from "@/lib/notifications";
+import { loadUnreadMessages } from "@/lib/server/messages";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { can } from "@/lib/permissions";
@@ -28,15 +29,16 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   if (!session) redirect("/login");
 
   // Menu badges (and the room list the quick forms look numbers up in).
-  const [{ rooms, reclamationsList, isLiveSupabase }, staffId, notifications] = await Promise.all([
+  const [{ rooms, reclamationsList, isLiveSupabase }, staffId, notifications, unreadMessages] = await Promise.all([
     loadHotelData({ rooms: true, tickets: true }),
     getOwnStaffId(),
     // the person's own, by the database's rule; a failure leaves the bell empty rather than the app down
     createClient(await cookies()).from("notifications").select("id, kind, title, body, link, created_at, read_at").order("created_at", { ascending: false }).limit(NOTIFICATIONS_SHOWN),
+    loadUnreadMessages(),
   ]);
   if (notifications.error) console.error("Failed to load notifications:", notifications.error);
   const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
-  const badges = { attention: countRoomsNeedingAttention(rooms, reclamationsList), open: countOpenTickets(reclamationsList) };
+  const badges = { attention: countRoomsNeedingAttention(rooms, reclamationsList), open: countOpenTickets(reclamationsList), messages: unreadMessages };
 
   const page = (
     <AppShell role={session.role} user={user} badges={badges} tools={<NotificationBell staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]} />}>

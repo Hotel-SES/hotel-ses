@@ -10,7 +10,7 @@ import { NOTIFICATIONS_SHOWN, safeLink, timeAgo, type NotificationLine } from "@
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { markNotificationsRead } from "@/app/notification-actions";
-import { ResponsiveSheet } from "./ResponsiveSheet";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useFlash } from "./notice";
 
 /**
@@ -78,23 +78,18 @@ export function NotificationBell({ staffId, notifications: fromServer }: { staff
         )}
       </button>
 
-      <ResponsiveSheet
-        open={open}
-        onOpenChange={setOpen}
-        title="Notifications"
-        description={unread ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est lu."}
-        footer={
-          unread > 0 ? (
-            <Button variant="outline" size="touch" className="w-full justify-center" onClick={() => markRead()} leftIcon={<CheckCheck className="size-4" aria-hidden />}>
-              Tout marquer comme lu
-            </Button>
-          ) : undefined
-        }
-      >
+      {/* A drawer from the right edge: the page stays in view beside it. */}
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" className="border-border bg-surface text-fg">
+          <SheetHeader className="border-b border-border">
+            <SheetTitle className="text-lg">Notifications</SheetTitle>
+            <SheetDescription className="text-fg-muted">{unread ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est lu."}</SheetDescription>
+          </SheetHeader>
+          <SheetBody className="px-3 py-3">
         {notifications.length === 0 ? (
           <EmptyState icon={<BellOff />} title="Aucune notification" description="Ce qui vous concerne apparaît ici : une demande qu’on vous confie, un changement de vos horaires, un message." />
         ) : (
-          <ul className="-mx-1 flex flex-col gap-1">
+          <ul className="flex flex-col gap-1">
             {notifications.map((line) => (
               <li key={line.id}>
                 <button
@@ -116,7 +111,16 @@ export function NotificationBell({ staffId, notifications: fromServer }: { staff
             ))}
           </ul>
         )}
-      </ResponsiveSheet>
+          </SheetBody>
+          {unread > 0 && (
+            <SheetFooter className="border-border px-4 pb-[calc(1rem+var(--safe-bottom))]">
+              <Button variant="outline" size="touch" className="w-full justify-center" onClick={() => markRead()} leftIcon={<CheckCheck className="size-4" aria-hidden />}>
+                Tout marquer comme lu
+              </Button>
+            </SheetFooter>
+          )}
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

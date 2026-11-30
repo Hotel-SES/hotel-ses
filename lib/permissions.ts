@@ -37,6 +37,10 @@ const RULES = {
   "calendar.view": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it"],
   "calendar.hotel": ["rh", "gm"],
 
+  // messaging: everyone writes; channels are created by management and the IT manager
+  "messages.use": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it"],
+  "channels.manage": ["gm", "it"],
+
   // people
   "staff.manage": ["rh"], // directory, shifts, absences
   "departments.manage": ["rh"],

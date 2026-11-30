@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BedDouble, BrushCleaning, CalendarDays, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
+import { BedDouble, BrushCleaning, CalendarDays, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, MessagesSquare, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
 import { navFor, routeFor, type NavIcon } from "@/lib/routes";
 import type { Role } from "@/lib/roles";
 
@@ -36,9 +36,10 @@ const ICONS: Record<NavIcon, ReactNode> = {
   maintenance: <Wrench aria-hidden />,
   housekeeping: <BrushCleaning aria-hidden />,
   calendar: <CalendarDays aria-hidden />,
+  messages: <MessagesSquare aria-hidden />,
 };
 
-export type NavBadges = { attention: number; open: number };
+export type NavBadges = { attention: number; open: number; messages: number };
 
 /**
  * The menu of a role, from the route table (lib/routes.ts): each entry is a page,

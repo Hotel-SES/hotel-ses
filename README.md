@@ -19,6 +19,7 @@ Everyone signs in with a personal account (username + password). Every employee 
 | `/housekeeping` | Housekeeping's workspace: its requests, and the rooms to clean | housekeeping, admin |
 | `/staff` | Staff directory | rh, admin |
 | `/staff/shifts` | Usual week: exact hours per employee and weekday | rh, admin |
+| `/messages`, `/messages/[id]` | Messaging: direct messages, private groups, channels | all |
 | `/calendar` | Staff calendar by day, week or month: who works, who is available, who is away | all (own hours; a team lead: their service; rh, gm, admin: the hotel) |
 | `/staff/services` | Services (departments) | rh, admin |
 | `/analytics` | Rooms and requests charts; room trends (gm); headcount (rh) | all |
@@ -67,6 +68,8 @@ The **IT manager** (`it`) has three capabilities and nothing else: manage accoun
 Every server action starts with `deny("capability")` (`lib/server/session.ts`), so a hidden button is never the only guard.
 
 **Droits d’accès** (`/admin/access`) shows the same rules to the admin: every action per role, and a level per section (none, view only, partial, full). It is drawn from `lib/permissions.ts` through `lib/access.ts`, so it cannot disagree with what the app enforces.
+
+**Messaging** (`lib/messages.ts`, `app/message-actions.ts`, `components/features/messages`). Laid out like a messenger: conversations on the left, the open one on the right; on a phone, one or the other. A conversation is direct (two people), a group (private, by invitation) or a channel: public (anyone joins), or kept for an access role or a service, whose members are then whoever has that role or service, updated by the database when someone changes. Messages can quote another, be edited or deleted by their author, and carry up to 5 files of 10 MB (images, PDF, office documents) kept in a private bucket: the server hands out a short-lived upload link, and a five-minute link to open a file, only to a member. Only the members of a conversation can read it; no role is an exception, the admin and the IT manager included. Messages arrive live, the menu shows the unread count, and a muted conversation sends no phone alert. Not built yet: calls and meetings, typing and online indicators, and search inside messages.
 
 **Notifications** (`lib/server/notify.ts`, `components/app/NotificationBell.tsx`). The bell in the top bar lists what concerns the signed-in person: a request given to them, a request they created being resolved, a change to their hours or an absence, and for IT managers a person being added. They are written by the server after the action that causes them, never from the browser, and arrive live. A person can also turn on alerts for a device in Paramètres (web push, `web-push` with a VAPID key pair): the service worker shows the alert and opens its page. On an iPhone this exists only for the app added to the Home Screen (iOS 16.4 or later). Phone alerts were not tested end to end here: they need a real device that accepts them.
 
@@ -227,6 +230,7 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 10 | `supabase/migrations/20261130200000_hours_calendar.sql` | Applied 2026-11-30. `work_schedule`, `shift_entries`, `absences` with who may read them, and `first_available_staff()` |
 | 11 | `supabase/migrations/20261130210000_everyone_has_an_account.sql` | Applied 2026-11-30. The basic `staff` access role, and reading by role: rooms, requests and guests are no longer readable by every signed-in account |
 | 12 | `supabase/migrations/20261130220000_notifications.sql` | Applied 2026-11-30. `notifications` (own lines only, only the read mark can change) and `push_subscriptions` (a person's own devices) |
+| 13 | `supabase/migrations/20261130230000_messaging.sql` | Applied 2026-11-30. `conversations`, `conversation_members`, `messages`, `message_attachments`: readable and writable by members only; conversations are created through checked functions |
 
 ### Accounts
 
@@ -254,7 +258,7 @@ There are no demo accounts: to sign in as someone for a demonstration, reset tha
 | --- | --- |
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Production build (includes the type check) |
-| `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, activity-log wording, working-hours arithmetic |
+| `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, activity-log wording, hours and calendar arithmetic, notifications, messaging |
 | `npm run start` | Serve the production build |
 | `npm run seed` | Add any missing rooms of the hotel plan (`scripts/room_layout.js`) |
 | `npm run seed:demo` | Demo staff and their usual week, guests and ~90 days of requests (additive; `--reset` to start over). Needs the secret key |

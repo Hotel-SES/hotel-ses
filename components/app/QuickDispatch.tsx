@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { HotelRoom } from "@/utils/roomsData";
 import { Fab } from "@/components/app/Fab";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
@@ -56,12 +56,14 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
     return ok;
   };
 
+  const pathname = usePathname();
   const value = useMemo<QuickDispatch>(() => ({ openDispatch: () => setSheet("dispatch"), openBackfill: () => setSheet("backfill") }), []);
 
   return (
     <QuickDispatchContext.Provider value={value}>
       {children}
-      <Fab label="Créer la demande" onClick={value.openDispatch} />
+      {/* not over the message composer, whose send button sits in the same corner */}
+      {!pathname.startsWith("/messages") && <Fab label="Créer la demande" onClick={value.openDispatch} />}
       <ResponsiveSheet
         open={sheet === "dispatch"}
         onOpenChange={(o) => !o && close()}
