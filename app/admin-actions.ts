@@ -1,17 +1,19 @@
 "use server";
 
-import { createHash, randomInt } from "node:crypto";
-import { authEmail, isValidUsername, normalizeUsername, passwordProblem } from "@/lib/accounts";
+import { createHash } from "node:crypto";
+import { authEmail, isValidUsername, normalizeUsername } from "@/lib/accounts";
 import { isRole, type Role } from "@/lib/roles";
 import { db, failed, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { deny, getSession } from "@/lib/server/session";
 import { ACCOUNT_COLUMNS, toAccount, type AccountRow } from "@/lib/server/accounts";
+import { createPerson, otherActiveAdmins, temporaryPassword } from "@/lib/server/people";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
  * Administration: accounts (capability accounts.manage: the IT manager and the admin)
- * and the room inventory (rooms.inventory: the admin only). An account is an employee
- * (staff) with a sign-in. Accounts go through the secret-key client: creating Auth users,
+ * and the room inventory (rooms.inventory: the admin only). Every employee has one
+ * account, on their own record (staff): a person is added here or in Personnel, and
+ * leaves from Personnel. Accounts go through the secret-key client: creating Auth users,
  * writing app_metadata (the role inside the signed session) and the employee's sign-in
  * fields, which no signed-in role can write.
  */
@@ -22,36 +24,11 @@ import { createAdminClient } from "@/utils/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-/** Unambiguous characters (no 0/O, 1/l/I) so a temporary password can be read aloud. */
-const PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
-/** 12 random characters with at least one letter and one digit. */
-function temporaryPassword(): string {
-  for (;;) {
-    const value = Array.from({ length: 12 }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]).join("");
-    if (!passwordProblem(value)) return value;
-  }
-}
-
-/** The person a new account is for: an employee already on file, or a new one. */
-export type AccountPerson = { staffId: number } | { fullName: string; department: string; job: string };
-
-export type NewAccountInput = { username: string; role: Role; person: AccountPerson; isSupervisor?: boolean };
+/** A new person, as the account form sends it. */
+export type NewAccountInput = { fullName: string; department: string; job: string; username: string; role: Role; isSupervisor?: boolean };
 
 /** A team lead exists only in a team role: the flag is dropped with any other. */
 const leads = (role: Role, isSupervisor: boolean | undefined) => isSupervisor === true && (role === "maintenance" || role === "housekeeping");
-
-/** Active admins other than the account `exceptUserId`: an admin must always remain. */
-async function otherActiveAdmins(admin: Admin, exceptUserId: string) {
-  const { count } = await admin
-    .from("staff")
-    .select("id", { count: "exact", head: true })
-    .eq("app_role", "admin")
-    .eq("is_active", true)
-    .not("user_id", "is", null)
-    .neq("user_id", exceptUserId);
-  return count ?? 0;
-}
 
 /** The employee an account is on, or null. */
 async function accountRow(admin: Admin, userId: string) {
@@ -71,78 +48,29 @@ async function setAppMetadata(admin: Admin, id: string, patch: Record<string, un
 const ADMIN_ONLY = "Seul un administrateur peut gérer le compte d’un administrateur.";
 
 /**
- * Gives an employee a sign-in, with a temporary password (shown once, changed at
- * first sign-in). The person is an employee on file, or is added to the staff here.
+ * Adds a person with their account (lib/server/people.ts): the temporary password is
+ * shown once and changed at first sign-in.
  */
 export async function createAccount(input: NewAccountInput) {
   const denied = await deny("accounts.manage");
   if (denied) return denied;
   const session = await getSession();
-  const username = normalizeUsername(input.username);
-  if (!isValidUsername(username)) return refuse("Identifiant non valide : 3 à 32 caractères, lettres minuscules, chiffres, point, tiret ou tiret bas.");
   if (!isRole(input.role)) return refuse("Rôle non valide.");
   if (input.role === "admin" && session?.role !== "admin") return refuse(ADMIN_ONLY);
 
-  const admin = createAdminClient();
-  const { data: taken } = await admin.from("staff").select("id").eq("username", username).maybeSingle();
-  if (taken) return refuse("Cet identifiant est déjà utilisé.");
-
-  // the employee: on file, or added now
-  let staffId: number;
-  let fullName: string;
-  let addedNow = false;
-  if ("staffId" in input.person) {
-    const { data: person, error } = await admin.from("staff").select("id, full_name, user_id").eq("id", input.person.staffId).maybeSingle();
-    if (error || !person) return refuse("Employé introuvable.");
-    if (person.user_id) return refuse("Cet employé a déjà un compte.");
-    staffId = person.id;
-    fullName = person.full_name;
-  } else {
-    fullName = input.person.fullName.trim();
-    if (!fullName) return refuse("Le nom est obligatoire.");
-    if (!input.person.department.trim() || !input.person.job.trim()) return refuse("Service et fonction sont obligatoires.");
-    const { data: person, error } = await admin
-      .from("staff")
-      .insert({ full_name: fullName, role: input.person.job, department: input.person.department, shift_status: "OFF_SHIFT", is_present: false, skill_tags: [] })
-      .select("id")
-      .single();
-    if (error || !person) return failed("create employee for account", error ?? { message: "Employé non créé" });
-    staffId = person.id;
-    addedNow = true;
-  }
-  // nothing half-made is left behind when a later step fails
-  const undo = async (userId?: string) => {
-    if (userId) await admin.auth.admin.deleteUser(userId);
-    if (addedNow) await admin.from("staff").delete().eq("id", staffId);
-  };
-
-  const password = temporaryPassword();
-  const { data: created, error } = await admin.auth.admin.createUser({
-    email: authEmail(username),
-    password,
-    email_confirm: true,
-    app_metadata: { role: input.role, username, must_change_password: true },
-    user_metadata: { display_name: fullName },
+  const created = await createPerson(createAdminClient(), {
+    fullName: input.fullName,
+    department: input.department,
+    job: input.job,
+    role: input.role,
+    username: input.username,
+    isSupervisor: leads(input.role, input.isSupervisor),
   });
-  if (error || !created.user) {
-    await undo();
-    return failed("create account", error ?? { message: "Compte non créé" });
-  }
+  if (!created.ok) return created.message ? failed("create account", { message: created.message }) : refuse(created.error);
 
-  const { data: row, error: linkError } = await admin
-    .from("staff")
-    .update({ user_id: created.user.id, username, app_role: input.role, is_active: true, must_change_password: true, is_supervisor: leads(input.role, input.isSupervisor) })
-    .eq("id", staffId)
-    .select(ACCOUNT_COLUMNS)
-    .single();
-  if (linkError || !row) {
-    await undo(created.user.id);
-    return failed("attach account to employee", linkError ?? { message: "Compte non rattaché" });
-  }
-
-  await record("account.create", staffId, { username, role: input.role, full_name: fullName, employee_added: addedNow });
+  await record("account.create", created.row.id, { username: created.row.username, role: input.role, full_name: created.row.full_name });
   revalidateApp();
-  return ok({ account: toAccount(row as AccountRow, null), temporaryPassword: password });
+  return ok({ account: toAccount(created.row, null), temporaryPassword: created.temporaryPassword });
 }
 
 /**
@@ -229,29 +157,6 @@ export async function setAccountActive(id: string, active: boolean) {
   if (error) return failed("change account status", error);
   await admin.from("staff").update({ is_active: active }).eq("user_id", id);
   await record(active ? "account.enable" : "account.disable", current.id, { username: current.username });
-  return ok();
-}
-
-/** Removes an employee's sign-in for good. The employee record stays. */
-export async function deleteAccount(id: string) {
-  const denied = await deny("accounts.manage");
-  if (denied) return denied;
-  const session = await getSession();
-  if (id === session?.userId) return refuse("Vous ne pouvez pas supprimer votre propre compte.");
-  const admin = createAdminClient();
-  const current = await accountRow(admin, id);
-  if (!current) return refuse("Compte introuvable.");
-  if (current.app_role === "admin" && session?.role !== "admin") return refuse(ADMIN_ONLY);
-  if (current.app_role === "admin" && (await otherActiveAdmins(admin, id)) === 0) return refuse("Il doit toujours rester au moins un administrateur actif.");
-  const { error } = await admin.auth.admin.deleteUser(id); // the database empties the employee's user_id
-  if (error) return failed("delete account", error);
-  const { error: clearError } = await admin
-    .from("staff")
-    .update({ username: null, app_role: null, is_supervisor: false, is_active: true, must_change_password: false })
-    .eq("id", current.id);
-  if (clearError) return failed("clear sign-in fields", clearError);
-  await record("account.delete", current.id, { username: current.username, role: current.app_role });
-  revalidateApp();
   return ok();
 }
 

@@ -6,7 +6,7 @@ Built with Next.js 16, React 19, Supabase and the [easyui](https://easyui.site) 
 
 ## Pages
 
-Everyone signs in with a personal account (username + password). An account is an employee with a sign-in: the same record holds the person and their access. The role of the account decides which pages and actions it gets; there is one app and one menu, filtered by role. The shell shows who is signed in: name, with the role under it.
+Everyone signs in with a personal account (username + password). Every employee has exactly one account, on their own record: there is no employee without a sign-in and no shared or placeholder account. The role of the account decides which pages and actions it gets; there is one app and one menu, filtered by role. The shell shows who is signed in: name, with the role under it.
 
 | Route | Page | Roles |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Everyone signs in with a personal account (username + password). An account is a
 | `/calendar` | Staff calendar by day, week or month: who works, who is available, who is away | all (own hours; a team lead: their service; rh, gm, admin: the hotel) |
 | `/staff/services` | Services (departments) | rh, admin |
 | `/analytics` | Rooms and requests charts; room trends (gm); headcount (rh) | all |
-| `/admin/accounts` | Accounts: give an employee a sign-in, access role, password reset, disable | it, admin |
+| `/admin/accounts` | Accounts: add a person, username, access role, password reset, disable | it, admin |
 | `/admin/rooms` | Room inventory (« Parc des chambres ») | admin |
 | `/admin/access` | Who can do what (« Droits d’accès »), read-only | it, admin |
 | `/admin/activity` | Activity log (« Journal d’activité »): who did what, when | it, admin |
@@ -59,6 +59,8 @@ One table, `lib/permissions.ts`, drives the proxy, the pages, the menus, the but
 | Room inventory | admin only | | |
 
 **Team workspaces** (`lib/workspaces.ts`, `app/work-actions.ts`). The `maintenance` role works on the requests of the service `TECHNICAL`, the `housekeeping` role on those of `HOUSEKEEPING` and on the rooms' cleaning state. A member sees « Mes demandes » and « À prendre », takes a request in charge and resolves it, from a phone. A team lead (`staff.is_supervisor`, set in Comptes) also sees « Équipe » and can do either for a colleague: the request keeps who clicked and who it was done for, and the activity log says « pour le compte de ». The database enforces the pairing of role and service, and lets these roles change nothing else about a request or a room.
+
+**One account per person** (`lib/server/people.ts`). Adding an employee, from Personnel (HR) or from Comptes (IT manager), creates the record and the account together, with a temporary password shown once. HR gives no rights beyond the service's usual ones (`defaultAccessRole`: the front desk and the two team services have their role, everyone else the basic `staff` role, which opens their own calendar); the IT manager changes the access role. A person leaves from Personnel: the account goes with the record. Comptes can disable an account, not delete one.
 
 The **IT manager** (`it`) has three capabilities and nothing else: manage accounts, see the access table, see the activity log. It opens no room, request or guest page, and cannot create, change or remove an administrator's account.
 
@@ -220,25 +222,27 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 8 | `supabase/migrations/20261130180000_platform_2.sql` | Applied 2026-11-30. An employee record for each account that had none; while the previous release is still served, what it writes to `profiles` is copied onto `staff`. `profiles` is no longer read by the app and will be dropped by a later migration, once this release is confirmed in service |
 | 9 | `supabase/migrations/20261130190000_team_workspaces.sql` | Applied 2026-11-30. The team roles update the requests of their own service, and only the fields of taking, handing over and resolving; housekeeping changes a room's cleaning state and nothing else |
 | 10 | `supabase/migrations/20261130200000_hours_calendar.sql` | Applied 2026-11-30. `work_schedule`, `shift_entries`, `absences` with who may read them, and `first_available_staff()` |
+| 11 | `supabase/migrations/20261130210000_everyone_has_an_account.sql` | Applied 2026-11-30. The basic `staff` access role, and reading by role: rooms, requests and guests are no longer readable by every signed-in account |
 
 ### Accounts
 
 | Item | Detail |
 | --- | --- |
 | Sign-in | Username + password (Supabase Auth). Usernames map to an internal address `<username>@staff.hotel-ses.local`; no email is ever sent |
-| Roles | `reception`, `rh`, `gm`, `maintenance`, `housekeeping`, `it`, `admin`, stored in the signed session (`app_metadata.role`, writable only with the secret key) and on the employee (`staff.app_role`) |
-| One record | An account is a `staff` row with `user_id`, `username` and `app_role`. Signed-in roles cannot write those columns (column privileges): only the server does |
+| Roles | `reception`, `rh`, `gm`, `maintenance`, `housekeeping`, `staff`, `it`, `admin`, stored in the signed session (`app_metadata.role`, writable only with the secret key) and on the employee (`staff.app_role`) |
+| One record | An account is the employee's `staff` row: `user_id`, `username`, `app_role`. Signed-in roles cannot write those columns (column privileges): only the server does |
+| Reading | Follows the role in the database too: the basic role reads the staff directory and its own hours, nothing about rooms, requests or guests |
 | New account | Created with a temporary password; the person must set their own at first sign-in before any page opens. The username is generated from the name as `prenom.nom` (accents removed, a number added when taken). It stays editable, then and later: everything points to the employee's number, so a rename only changes what the person types to sign in |
 | Forgotten password | The IT manager or the admin resets it (new temporary password) from Comptes |
 | Disable | The IT manager or the admin disables an account (sign-in refused) and can re-enable it; the last active admin cannot be removed, and only an admin manages an admin |
 
-First administrator, once, after the migrations:
+First administrator, once, after the migrations (their employee record is created with the account):
 
 ```bash
-npm run account:create -- --username a.admin --role admin --name "Prénom Nom"
+npm run account:create -- --role admin --name "Prénom Nom"
 ```
 
-Demo accounts, one per role: `npm run seed:accounts`. Their passwords go to `demo-accounts.local.txt` (gitignored), never to the terminal.
+There are no demo accounts: to sign in as someone for a demonstration, reset that person's password from Comptes. Sign-ins you keep for testing can be noted in `demo-accounts.local.txt` (gitignored).
 
 ### Scripts
 
@@ -252,8 +256,9 @@ Demo accounts, one per role: `npm run seed:accounts`. Their passwords go to `dem
 | `npm run seed:demo` | Demo staff and their usual week, guests and ~90 days of requests (additive; `--reset` to start over). Needs the secret key |
 | `node scripts/seed_roster.mjs` | Give every employee with no working hours on file the starting week (never overwrites) |
 | `node scripts/migrate_roster_to_schedule.mjs` | One-off, done 2026-11-30: moved the roster once saved in Storage into `work_schedule` |
-| `npm run account:create` | Create one account |
-| `npm run seed:accounts` | Demo accounts, one per role; passwords are added to `demo-accounts.local.txt` |
+| `npm run account:create` | Add one person with their account (the first administrator) |
+| `node scripts/one_account_per_person.mjs` | Brings existing data to the rule: real names instead of placeholders, an account for every employee, usernames as `prenom.nom`. Safe to run again |
+| `node scripts/sync_account_names.mjs` | Makes every sign-in show its employee's name |
 | `node scripts/tunisian_names.mjs` | Rename existing staff, guests and heads of service with Tunisian names, in place |
 | `node scripts/test_compliance_endpoints.js [url]` | Security headers, legal pages and sign-in redirects of a running instance; exits 1 on failure |
 

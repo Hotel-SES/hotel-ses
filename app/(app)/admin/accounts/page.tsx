@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Comptes · Hotel SES" };
 
 export default async function AccountsPage() {
   const session = await requireRoute("/admin/accounts");
-  const [accounts, { staffList, departmentsList }] = await Promise.all([loadAccounts(), loadHotelData({ staff: true, departments: true })]);
+  const [accounts, { departmentsList }] = await Promise.all([loadAccounts(), loadHotelData({ departments: true })]);
   const departments = departmentsList.map((d) => ({ value: d.code, label: departmentLabel(d.code) }));
-  return <AccountsClient accounts={accounts} staff={staffList} departments={departments} currentUserId={session.userId} isAdmin={session.role === "admin"} />;
+  return <AccountsClient accounts={accounts} departments={departments} currentUserId={session.userId} isAdmin={session.role === "admin"} />;
 }

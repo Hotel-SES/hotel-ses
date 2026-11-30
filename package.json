@@ -8,7 +8,6 @@
     "start": "next start",
     "seed": "node scripts/seed_supabase_rooms.js",
     "seed:demo": "node scripts/seed_demo_data.mjs",
-    "seed:accounts": "node scripts/seed_demo_accounts.mjs",
     "account:create": "node scripts/create_account.mjs",
     "test": "vitest run"
   },

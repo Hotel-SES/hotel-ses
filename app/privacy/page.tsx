@@ -48,12 +48,12 @@ export default function PrivacyPolicyPage() {
           <h2>2. Données enregistrées</h2>
           <ul>
             <li>
-              <strong>Comptes :</strong> un compte est la fiche d’un employé à laquelle s’ajoutent un identifiant, un rôle d’accès et la date de dernière connexion. Le mot de passe est
+              <strong>Comptes :</strong> chaque employé a un compte, sur sa propre fiche : un identifiant à son nom, un rôle d’accès et la date de dernière connexion. Le mot de passe est
               conservé sous forme chiffrée par le service d’authentification : personne, administrateur compris, ne peut le lire.
             </li>
             <li>
               <strong>Personnel :</strong> nom, fonction, service, numéro de téléphone professionnel, statut de service (en service, hors service, absent), heure de début du service,
-              compétences.
+              compétences, horaires habituels, horaires prévus et heures faites par jour, absences (congé, maladie ou autre, avec leurs dates).
             </li>
             <li>
               <strong>Clients :</strong> nom, téléphone, chambre, dates d’arrivée et de départ, nombre d’adultes et d’enfants dans la chambre.
@@ -88,7 +88,7 @@ export default function PrivacyPolicyPage() {
           <h2>4. Qui y a accès</h2>
           <ul>
             <li>
-              <strong>Le personnel de l’hôtel</strong>, selon son rôle (réception, ressources humaines, direction, service technique, gouvernance, responsable informatique, administrateur) : chacun ne voit et ne modifie que ce que son rôle permet,
+              <strong>Le personnel de l’hôtel</strong>, selon son rôle (réception, ressources humaines, direction, service technique, gouvernance, employé, responsable informatique, administrateur) : chacun ne voit et ne modifie que ce que son rôle permet,
               règle appliquée par la base de données elle-même. Le détail figure dans les <Link href="/tos">conditions d’utilisation</Link>.
             </li>
             <li>
@@ -133,8 +133,8 @@ export default function PrivacyPolicyPage() {
           <h2>6. Conservation</h2>
           <ul>
             <li>
-              <strong>Comptes :</strong> jusqu’à leur suppression par le responsable informatique ou l’administrateur. Un compte désactivé reste enregistré mais ne peut plus se connecter.
-              La fiche de l’employé reste après la suppression de son compte.
+              <strong>Comptes :</strong> aussi longtemps que la fiche de l’employé. Le compte est supprimé avec la fiche, ou quand elle est anonymisée. Un compte désactivé reste
+              enregistré mais ne peut plus se connecter.
             </li>
             <li>
               <strong>Journal d’activité :</strong> conservé sans limite de durée à ce jour ; ses lignes ne peuvent être ni modifiées ni supprimées, y compris par l’administrateur. Il garde

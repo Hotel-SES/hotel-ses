@@ -2,8 +2,10 @@
 
 import { hotelWallTimeToISO } from "@/lib/datetime";
 import { db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
-import { deny, getOwnStaffId } from "@/lib/server/session";
+import { deny, getOwnStaffId, getSession } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { defaultAccessRole } from "@/lib/accounts";
+import { createPerson, removalProblem, removeSignIn } from "@/lib/server/people";
 
 /**
  * Hotel operations. Every action starts with `deny(capability)` (lib/permissions.ts): the caller's
@@ -421,28 +423,24 @@ export async function createStaffMember(data: {
 }) {
   const denied = await deny("staff.manage");
   if (denied) return denied;
-  const supabase = await db();
 
-  const { data: created, error } = await supabase.from("staff").insert([
-    {
-      full_name: data.full_name,
-      role: data.role,
-      department: data.department,
-      phone_number: data.phone_number || null,
-      skill_tags: data.skill_tags || [],
-      shift_status: data.shift_status || "ON_SHIFT",
-      is_present: data.shift_status === "ON_SHIFT",
-      last_clock_in: new Date().toISOString(),
-    },
-  ]).select("id").single();
+  // A person is added with their own account. HR gives no rights beyond the service's
+  // usual ones: the IT manager changes the access role afterwards if needed.
+  const role = defaultAccessRole(data.department);
+  const created = await createPerson(createAdminClient(), {
+    fullName: data.full_name,
+    department: data.department,
+    job: data.role,
+    role,
+    phone: data.phone_number,
+    skillTags: data.skill_tags,
+    onShift: data.shift_status === "ON_SHIFT",
+  });
+  if (!created.ok) return created.message ? failed("create staff member", { message: created.message }) : refuse(created.error);
 
-  if (error) {
-    return failed("create staff member", error);
-  }
-
-  await record("staff.create", created.id, { full_name: data.full_name, department: data.department, role: data.role });
+  await record("staff.create", created.row.id, { full_name: created.row.full_name, department: data.department, role: data.role, username: created.row.username, access_role: role });
   revalidateApp();
-  return ok();
+  return ok({ id: created.row.id, username: created.row.username, temporaryPassword: created.temporaryPassword });
 }
 
 export async function updateStaffMember(
@@ -498,9 +496,15 @@ export async function deleteStaffMember(staffId: number) {
   if (denied) return denied;
   const supabase = await db();
 
-  const { data: leaving } = await supabase.from("staff").select("full_name, department, user_id").eq("id", staffId).maybeSingle();
-  // a sign-in must not outlive its employee: the account is removed first, by whoever manages accounts
-  if (leaving?.user_id) return refuse("Cet employé a un compte : supprimez d’abord son compte (Comptes), puis sa fiche.");
+  const session = await getSession();
+  const admin = createAdminClient();
+  const { data: leaving } = await admin.from("staff").select("full_name, department, user_id, username, app_role").eq("id", staffId).maybeSingle();
+  if (!leaving || !session) return refuse("Employé introuvable.");
+  // the person leaves with their account
+  const problem = await removalProblem(admin, leaving, session);
+  if (problem) return refuse(problem);
+  const signInError = await removeSignIn(admin, leaving.user_id);
+  if (signInError) return failed("remove sign-in", signInError);
   // Clear references in reclamations before deleting (requests keep their history)
   const { error: assignedError } = await supabase.from("reclamations").update({ assigned_staff_id: null }).eq("assigned_staff_id", staffId);
   if (assignedError) return failed("unassign staff requests", assignedError);
@@ -517,7 +521,7 @@ export async function deleteStaffMember(staffId: number) {
   }
 
 
-  await record("staff.delete", staffId, { full_name: leaving?.full_name ?? null, department: leaving?.department ?? null });
+  await record("staff.delete", staffId, { full_name: leaving.full_name, department: leaving.department, username: leaving.username });
   revalidateApp();
   return ok();
 }
@@ -647,8 +651,18 @@ export async function anonymizeStaffRecord(staffId: number) {
   if (denied) return denied;
   const supabase = await db();
 
-  const { data: leaving } = await supabase.from("staff").select("user_id").eq("id", staffId).maybeSingle();
-  if (leaving?.user_id) return refuse("Cet employé a un compte : supprimez d’abord son compte (Comptes), puis anonymisez sa fiche.");
+  // A former employee: the record stays for the history of requests, without a name
+  // and without an account.
+  const session = await getSession();
+  const admin = createAdminClient();
+  const { data: leaving } = await admin.from("staff").select("user_id, app_role").eq("id", staffId).maybeSingle();
+  if (!leaving || !session) return refuse("Employé introuvable.");
+  const problem = await removalProblem(admin, leaving, session);
+  if (problem) return refuse(problem);
+  const signInError = await removeSignIn(admin, leaving.user_id);
+  if (signInError) return failed("remove sign-in", signInError);
+  const { error: clearError } = await admin.from("staff").update({ username: null, app_role: null, is_supervisor: false }).eq("id", staffId);
+  if (clearError) return failed("clear sign-in fields", clearError);
 
   const { error } = await supabase
     .from("staff")

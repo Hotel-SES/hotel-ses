@@ -65,7 +65,7 @@ describe("sections", () => {
   it("tells view-only from partial and none", () => {
     const levels = (id: string) => Object.fromEntries(ROLES.map((role) => [role, accessLevel(role, section(id))])) as Record<Role, string>;
     // HR sees rooms and advances cleaning; management reads requests and closes them
-    const none = { maintenance: "none", housekeeping: "none", it: "none" };
+    const none = { maintenance: "none", housekeeping: "none", staff: "none", it: "none" };
     expect(levels("rooms")).toEqual({ ...none, reception: "partial", rh: "partial", gm: "partial", housekeeping: "partial", admin: "full" });
     expect(levels("staff")).toEqual({ ...none, reception: "none", rh: "full", gm: "none", admin: "full" });
     expect(levels("analytics")).toEqual({ ...none, reception: "view", rh: "view", gm: "view", admin: "full" });
@@ -99,10 +99,18 @@ describe("routes", () => {
     expect(homeFor("housekeeping")).toBe("/housekeeping");
   });
 
+  it("gives the basic role its own calendar and nothing else", () => {
+    expect(listed.filter((capability) => can("staff", capability))).toEqual(["calendar.view"]);
+    expect(navFor("staff").map((r) => r.path)).toEqual(["/calendar"]);
+    expect(homeFor("staff")).toBe("/calendar");
+    for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/maintenance", "/housekeeping", "/analytics", "/admin/accounts"]) expect(canOpenPath("staff", path)).toBe(false);
+  });
+
   it("gives everyone the calendar, and the whole hotel's only to HR, management and the admin", () => {
     for (const role of ROLES) expect(canOpenPath(role, "/calendar")).toBe(true);
     expect(ROLES.filter((role) => can(role, "calendar.hotel"))).toEqual(["rh", "gm", "admin"]);
-    for (const role of ROLES) expect(homeFor(role)).not.toBe("/calendar");
+    // only the basic role, which has nothing else, lands on it
+    for (const role of ROLES) expect(homeFor(role) === "/calendar").toBe(role === "staff");
   });
 
   it("lets every account open its settings and password pages", () => {

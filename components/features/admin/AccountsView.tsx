@@ -2,7 +2,7 @@
 
 import { memo, useMemo } from "react";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import { KeyRound, Pencil, Power, Trash2, UserPlus, UsersRound } from "lucide-react";
+import { KeyRound, Pencil, Power, UserPlus, UsersRound } from "lucide-react";
 import type { Account } from "@/lib/server/accounts";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import type { Tone } from "@/lib/rooms";
 /** In the URL (/admin/accounts?q=…&role=…): kept on refresh, Back and shared links. */
 const ACCOUNT_FILTERS = { q: "", role: "ALL" };
 
-const ROLE_TONE: Record<Role, Tone> = { admin: "special", it: "special", gm: "info", rh: "success", reception: "neutral", maintenance: "neutral", housekeeping: "neutral" };
+const ROLE_TONE: Record<Role, Tone> = { admin: "special", it: "special", gm: "info", rh: "success", reception: "neutral", maintenance: "neutral", housekeeping: "neutral", staff: "neutral" };
 const ROLE_FILTER = [{ value: "ALL", label: "Tous les rôles" }, ...ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))];
 
 function status(a: Account): { label: string; tone: Tone } {
@@ -28,7 +28,7 @@ function status(a: Account): { label: string; tone: Tone } {
   return { label: "Actif", tone: "success" };
 }
 
-/** Accounts: each employee who has a sign-in, with their access role, service, status and last sign-in. */
+/** Accounts: every employee, with their username, access role, service, status and last sign-in. */
 export const AccountsView = memo(function AccountsView({
   accounts,
   currentUserId,
@@ -38,7 +38,6 @@ export const AccountsView = memo(function AccountsView({
   onEdit,
   onReset,
   onToggleActive,
-  onRemove,
 }: {
   accounts: readonly Account[];
   currentUserId: string;
@@ -49,7 +48,6 @@ export const AccountsView = memo(function AccountsView({
   onEdit: (a: Account) => void;
   onReset: (a: Account) => void;
   onToggleActive: (a: Account) => void;
-  onRemove: (a: Account) => void;
 }) {
   const [filters, setFilters] = useUrlFilters(ACCOUNT_FILTERS);
   const search = filters.q;
@@ -128,7 +126,7 @@ export const AccountsView = memo(function AccountsView({
         header: "Actions",
         sortable: false,
         align: "right",
-        minWidth: 22, // « Réinitialiser » + « Désactiver » + edit + delete (small buttons) + padding
+        minWidth: 20, // « Réinitialiser » + « Désactiver » + edit (small buttons) + padding
         grow: 1.2,
         fullWidthOnMobile: true,
         mobileLabel: "",
@@ -156,15 +154,12 @@ export const AccountsView = memo(function AccountsView({
               <Button variant="ghost" size={ROW_ICON_BUTTON} className="flex-none" title={`Modifier ${a.username}`} aria-label={`Modifier ${a.username}`} onClick={() => onEdit(a)} disabled={pending}>
                 <Pencil className="size-3.5" aria-hidden />
               </Button>
-              <Button variant="ghost" size={ROW_ICON_BUTTON} className="flex-none" title={`Supprimer ${a.username}`} aria-label={`Supprimer ${a.username}`} onClick={() => onRemove(a)} disabled={pending || self}>
-                <Trash2 className="size-3.5 text-danger" aria-hidden />
-              </Button>
             </DataTableActions>
           );
         },
       },
     ],
-    [currentUserId, canManageAdmins, pending, onEdit, onReset, onToggleActive, onRemove]
+    [currentUserId, canManageAdmins, pending, onEdit, onReset, onToggleActive]
   );
 
   return (
@@ -174,7 +169,7 @@ export const AccountsView = memo(function AccountsView({
       icon={<UsersRound />}
       actions={
         <Button variant="primary" size="touch" onClick={onAdd} leftIcon={<UserPlus className="size-4" aria-hidden />}>
-          Créer un compte
+          Ajouter une personne
         </Button>
       }
     >
@@ -192,7 +187,7 @@ export const AccountsView = memo(function AccountsView({
         defaultSort={{ key: "display_name", dir: "asc" }}
         pageSize={50}
         density="compact"
-        emptyState={<EmptyState icon={<UsersRound />} title="Aucun compte" description="Donnez un compte à chaque membre du personnel qui utilise l’application." />}
+        emptyState={<EmptyState icon={<UsersRound />} title="Aucun compte" description="Chaque membre du personnel a son compte : ajoutez une personne ici ou dans Personnel." />}
         ariaLabel="Comptes"
       />
     </Panel>

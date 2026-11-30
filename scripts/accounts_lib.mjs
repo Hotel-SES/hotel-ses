@@ -9,18 +9,45 @@ import { existsSync, readFileSync } from "node:fs";
 import { randomInt } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
-export const ROLES = ["reception", "rh", "gm", "maintenance", "housekeeping", "it", "admin"];
+export const ROLES = ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it", "admin"];
 
-/** Job and service given to an employee record created for an account, by access role (HR corrects them in Personnel). */
+/** Job and service of an employee record created for an account, by access role (HR corrects them in Personnel). */
 const DEFAULT_POSITION = {
   reception: { job: "receptionist", department: "RECEPTION" },
   rh: { job: "hr_specialist", department: "HUMAN_RESOURCES" },
   gm: { job: "manager", department: "MANAGEMENT" },
   maintenance: { job: "maintenance", department: "TECHNICAL" },
   housekeeping: { job: "housekeeper", department: "HOUSEKEEPING" },
+  staff: { job: "manager", department: "MANAGEMENT" },
   it: { job: "it_manager", department: "MANAGEMENT" },
   admin: { job: "manager", department: "MANAGEMENT" },
 };
+
+/** The access role an employee gets from their service (same rule as lib/accounts.ts defaultAccessRole). */
+export function defaultAccessRole(department) {
+  if (department === "RECEPTION") return "reception";
+  if (department === "TECHNICAL") return "maintenance";
+  if (department === "HOUSEKEEPING") return "housekeeping";
+  return "staff";
+}
+
+/** "Sami Ben Salah" -> "sami.bensalah", with a number when taken (same rule as lib/accounts.ts proposeUsername). */
+export function proposeUsername(fullName, taken = []) {
+  const [first, ...rest] = fullName
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  if (!first) return "";
+  const base = (rest.length ? `${first}.${rest.join("")}` : first).slice(0, 29).padEnd(3, "0");
+  const used = new Set(taken);
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n++) if (!used.has(`${base}${n}`)) return `${base}${n}`;
+}
+
+export const authEmail = (username) => `${username}@${AUTH_EMAIL_DOMAIN}`;
+
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 const AUTH_EMAIL_DOMAIN = "staff.hotel-ses.local";
 const PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -55,62 +82,53 @@ export function temporaryPassword() {
 }
 
 /**
- * Gives an employee a sign-in with a temporary password (changed at first sign-in).
- * With `staffId` the employee is one already on file; without it, an employee record
- * named `displayName` is created. Returns { created: true, password } or
- * { created: false, reason }.
+ * Adds a person: an employee record and their account, with a temporary password
+ * (changed at first sign-in). The username is `username`, or prenom.nom from the name.
+ * Returns { created: true, username, password } or { created: false, reason }.
  */
-export async function createAccount(admin, { username, role, displayName, staffId = null, isSupervisor = false }) {
-  username = username.trim().toLowerCase();
-  if (!USERNAME_PATTERN.test(username)) return { created: false, reason: `invalid username "${username}"` };
+export async function createAccount(admin, { username, role, displayName, job, department, isSupervisor = false }) {
   if (!ROLES.includes(role)) return { created: false, reason: `invalid role "${role}" (${ROLES.join(", ")})` };
+  const { data: taken, error: takenError } = await admin.from("staff").select("username").not("username", "is", null);
+  if (takenError) return { created: false, reason: takenError.message };
+  const used = taken.map((t) => t.username);
+  username = username ? username.trim().toLowerCase() : proposeUsername(displayName, used);
+  if (!USERNAME_PATTERN.test(username)) return { created: false, reason: `invalid username "${username}"` };
+  if (used.includes(username)) return { created: false, reason: `username "${username}" already exists` };
 
-  const { data: taken } = await admin.from("staff").select("id").eq("username", username).maybeSingle();
-  if (taken) return { created: false, reason: `username "${username}" already exists` };
+  const position = DEFAULT_POSITION[role];
+  const { data: person, error } = await admin
+    .from("staff")
+    .insert({ full_name: displayName, role: job ?? position.job, department: department ?? position.department, shift_status: "OFF_SHIFT", is_present: false, skill_tags: [] })
+    .select("id")
+    .single();
+  if (error) return { created: false, reason: error.message };
 
-  let fullName = displayName;
-  let addedNow = false;
-  if (staffId) {
-    const { data: person } = await admin.from("staff").select("full_name, user_id").eq("id", staffId).maybeSingle();
-    if (!person) return { created: false, reason: `no employee ${staffId}` };
-    if (person.user_id) return { created: false, reason: `employee ${staffId} (${person.full_name}) already has an account` };
-    fullName = person.full_name;
-  } else {
-    const { job, department } = DEFAULT_POSITION[role];
-    const { data: person, error } = await admin
-      .from("staff")
-      .insert({ full_name: displayName, role: job, department, shift_status: "OFF_SHIFT", is_present: false, skill_tags: [] })
-      .select("id")
-      .single();
-    if (error) return { created: false, reason: error.message };
-    staffId = person.id;
-    addedNow = true;
-  }
-  const undo = async (userId) => {
-    if (userId) await admin.auth.admin.deleteUser(userId);
-    if (addedNow) await admin.from("staff").delete().eq("id", staffId);
-  };
+  const result = await giveSignIn(admin, { staffId: person.id, username, role, displayName, isSupervisor });
+  if (!result.created) await admin.from("staff").delete().eq("id", person.id);
+  return result;
+}
 
-  const password = temporaryPassword();
+/**
+ * Gives an existing employee record its sign-in. `password` is a temporary one to hand
+ * over; without it a random one nobody knows is set, and the IT manager resets it
+ * (Comptes → Réinitialiser) when the person needs to sign in.
+ */
+export async function giveSignIn(admin, { staffId, username, role, displayName, isSupervisor = false, password = temporaryPassword() }) {
   const { data, error } = await admin.auth.admin.createUser({
-    email: `${username}@${AUTH_EMAIL_DOMAIN}`,
+    email: authEmail(username),
     password,
     email_confirm: true,
     app_metadata: { role, username, must_change_password: true },
-    user_metadata: { display_name: fullName },
+    user_metadata: { display_name: displayName },
   });
-  if (error) {
-    await undo();
-    return { created: false, reason: error.message };
-  }
-
+  if (error) return { created: false, reason: error.message };
   const { error: linkError } = await admin
     .from("staff")
     .update({ user_id: data.user.id, username, app_role: role, is_active: true, must_change_password: true, is_supervisor: isSupervisor })
     .eq("id", staffId);
   if (linkError) {
-    await undo(data.user.id);
+    await admin.auth.admin.deleteUser(data.user.id);
     return { created: false, reason: linkError.message };
   }
-  return { created: true, password };
+  return { created: true, username, password };
 }

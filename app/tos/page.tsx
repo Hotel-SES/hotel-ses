@@ -29,7 +29,7 @@ export default function TermsOfServicePage() {
           <h2>1. Comptes personnels</h2>
           <ul>
             <li>
-              <strong>Un compte par personne :</strong> chaque membre du personnel reçoit du responsable informatique ou de l’administrateur un identifiant et un mot de passe temporaire. Le compte est personnel : il ne se
+              <strong>Un compte par personne :</strong> chaque membre du personnel a son propre compte, créé avec sa fiche d’employé, et reçoit un identifiant à son nom (prenom.nom) et un mot de passe temporaire. Le compte est personnel : il ne se
               prête pas et ne se partage pas, même entre collègues d’un même service.
             </li>
             <li>
@@ -64,6 +64,9 @@ export default function TermsOfServicePage() {
               <strong>Service technique et gouvernance :</strong> chaque membre de l’équipe voit les demandes de son propre service, les prend en charge et les marque résolues. La
               gouvernance fait aussi avancer l’état de ménage des chambres. Un responsable d’équipe peut le faire pour le compte d’un collègue : l’application enregistre alors les deux
               noms, celui qui a fait l’action et celui pour qui elle a été faite.
+            </li>
+            <li>
+              <strong>Employé :</strong> son propre calendrier (horaires prévus, heures faites, absences).
             </li>
             <li>
               <strong>Responsable informatique :</strong> comptes (création, rôle, mot de passe, désactivation), droits d’accès et journal d’activité. Il n’a accès ni aux chambres, ni aux

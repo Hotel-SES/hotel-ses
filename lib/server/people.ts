@@ -1,0 +1,129 @@
+import "server-only";
+import { randomInt } from "node:crypto";
+import { authEmail, isValidUsername, normalizeUsername, passwordProblem, proposeUsername } from "@/lib/accounts";
+import type { Role } from "@/lib/roles";
+import { createAdminClient } from "@/utils/supabase/admin";
+import { ACCOUNT_COLUMNS, type AccountRow } from "./accounts";
+
+/**
+ * A person at the hotel is one record with its own account: there is no employee
+ * without a sign-in and no sign-in without an employee. This module is the only
+ * place that adds or removes one, for HR (Personnel) and for the IT manager (Comptes).
+ * It uses the secret key: callers check the capability first.
+ */
+
+type Admin = ReturnType<typeof createAdminClient>;
+
+/** Unambiguous characters (no 0/O, 1/l/I) so a temporary password can be read aloud. */
+const PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+/** 12 random characters with at least one letter and one digit. */
+export function temporaryPassword(): string {
+  for (;;) {
+    const value = Array.from({ length: 12 }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]).join("");
+    if (!passwordProblem(value)) return value;
+  }
+}
+
+export interface NewPerson {
+  fullName: string;
+  department: string;
+  job: string;
+  role: Role;
+  /** Typed by hand; generated from the name (prenom.nom) when left out. */
+  username?: string;
+  isSupervisor?: boolean;
+  phone?: string | null;
+  skillTags?: string[];
+  onShift?: boolean;
+}
+
+export type CreatedPerson = { ok: true; row: AccountRow; temporaryPassword: string } | { ok: false; error: string; message?: string };
+
+/**
+ * Adds a person: the employee record and its sign-in, with a temporary password
+ * (shown once, changed at first sign-in). Nothing half-made is left behind when a
+ * step fails.
+ */
+export async function createPerson(admin: Admin, person: NewPerson): Promise<CreatedPerson> {
+  const fullName = person.fullName.trim();
+  if (!fullName) return { ok: false, error: "Le nom est obligatoire." };
+  if (!person.department.trim() || !person.job.trim()) return { ok: false, error: "Service et fonction sont obligatoires." };
+
+  const { data: taken, error: takenError } = await admin.from("staff").select("username").not("username", "is", null);
+  if (takenError) return { ok: false, error: "Impossible de vérifier les identifiants existants.", message: takenError.message };
+  const used = taken.map((t) => t.username as string);
+  const username = person.username ? normalizeUsername(person.username) : proposeUsername(fullName, used);
+  if (!isValidUsername(username)) return { ok: false, error: "Identifiant non valide : 3 à 32 caractères, lettres minuscules, chiffres, point, tiret ou tiret bas." };
+  if (used.includes(username)) return { ok: false, error: "Cet identifiant est déjà utilisé." };
+
+  const { data: staff, error: staffError } = await admin
+    .from("staff")
+    .insert({
+      full_name: fullName,
+      role: person.job,
+      department: person.department,
+      phone_number: person.phone || null,
+      skill_tags: person.skillTags ?? [],
+      shift_status: person.onShift ? "ON_SHIFT" : "OFF_SHIFT",
+      is_present: person.onShift === true,
+      last_clock_in: person.onShift ? new Date().toISOString() : null,
+    })
+    .select("id")
+    .single();
+  if (staffError || !staff) return { ok: false, error: "Impossible d’ajouter la personne.", message: staffError?.message };
+
+  const password = temporaryPassword();
+  const { data: created, error: userError } = await admin.auth.admin.createUser({
+    email: authEmail(username),
+    password,
+    email_confirm: true,
+    app_metadata: { role: person.role, username, must_change_password: true },
+    user_metadata: { display_name: fullName },
+  });
+  if (userError || !created.user) {
+    await admin.from("staff").delete().eq("id", staff.id);
+    return { ok: false, error: "Impossible de créer le compte.", message: userError?.message };
+  }
+
+  const { data: row, error: linkError } = await admin
+    .from("staff")
+    .update({ user_id: created.user.id, username, app_role: person.role, is_active: true, must_change_password: true, is_supervisor: person.isSupervisor === true })
+    .eq("id", staff.id)
+    .select(ACCOUNT_COLUMNS)
+    .single();
+  if (linkError || !row) {
+    await admin.auth.admin.deleteUser(created.user.id);
+    await admin.from("staff").delete().eq("id", staff.id);
+    return { ok: false, error: "Impossible de créer le compte.", message: linkError?.message };
+  }
+  return { ok: true, row: row as AccountRow, temporaryPassword: password };
+}
+
+/** Active admins other than the account `exceptUserId`: an admin must always remain. */
+export async function otherActiveAdmins(admin: Admin, exceptUserId: string | null) {
+  let query = admin.from("staff").select("id", { count: "exact", head: true }).eq("app_role", "admin").eq("is_active", true).not("user_id", "is", null);
+  if (exceptUserId) query = query.neq("user_id", exceptUserId);
+  const { count } = await query;
+  return count ?? 0;
+}
+
+/**
+ * Why this account may not be removed by this caller, or null. The same rule for
+ * deleting a person and for anonymising their record.
+ */
+export async function removalProblem(admin: Admin, target: { user_id: string | null; app_role: string | null }, caller: { userId: string; role: Role }): Promise<string | null> {
+  if (target.user_id === caller.userId) return "Vous ne pouvez pas retirer votre propre fiche.";
+  if (target.app_role === "admin") {
+    if (caller.role !== "admin") return "Seul un administrateur peut retirer un administrateur.";
+    if ((await otherActiveAdmins(admin, target.user_id)) === 0) return "Il doit toujours rester au moins un administrateur actif.";
+  }
+  return null;
+}
+
+/** Removes a person's sign-in (their account is gone; used when the person leaves). */
+export async function removeSignIn(admin: Admin, userId: string | null): Promise<{ message: string } | null> {
+  if (!userId) return null;
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  return error ? { message: error.message } : null;
+}

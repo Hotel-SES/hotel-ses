@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authEmail, isValidUsername, normalizeUsername, passwordProblem, proposeUsername } from "./accounts";
+import { authEmail, defaultAccessRole, isValidUsername, normalizeUsername, passwordProblem, proposeUsername } from "./accounts";
 import { AVATAR_SEED_PATTERN, avatarSrc, initials } from "./avatar";
 
 describe("proposeUsername", () => {
@@ -26,6 +26,15 @@ describe("proposeUsername", () => {
   it("proposes nothing for a name without letters", () => {
     expect(proposeUsername("")).toBe("");
     expect(proposeUsername(" - ")).toBe("");
+  });
+});
+
+describe("defaultAccessRole", () => {
+  it("gives the front desk and the two team services their role, everyone else the basic one", () => {
+    expect(defaultAccessRole("RECEPTION")).toBe("reception");
+    expect(defaultAccessRole("TECHNICAL")).toBe("maintenance");
+    expect(defaultAccessRole("HOUSEKEEPING")).toBe("housekeeping");
+    for (const department of ["FOOD_AND_BEVERAGE", "SECURITY", "MANAGEMENT", "HUMAN_RESOURCES", "FINANCE_AND_ACCOUNTING", ""]) expect(defaultAccessRole(department)).toBe("staff");
   });
 });
 

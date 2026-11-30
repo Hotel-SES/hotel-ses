@@ -56,8 +56,10 @@ export function homeFor(role: Role): string {
   if (can(role, "dashboard.view")) return "/dashboard";
   if (can(role, "staff.manage")) return "/staff";
   if (can(role, "rooms.view")) return "/rooms";
-  // a role with none of those (a team role, the IT manager): its first page, else its settings
-  return ROUTES.find((r) => r.home !== false && can(role, r.capability))?.path ?? "/settings";
+  // a role with none of those (a team role, the IT manager): its first working page;
+  // the basic role has only the calendar
+  const mine = ROUTES.filter((r) => can(role, r.capability));
+  return (mine.find((r) => r.home !== false) ?? mine[0])?.path ?? "/settings";
 }
 
 /** The menu of a role: allowed pages in table order, its home page first (RH lands on Personnel). */

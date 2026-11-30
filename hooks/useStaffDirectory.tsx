@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Staff } from "@/utils/roomsData";
 import { StaffFormSheet } from "@/components/features/hr/StaffFormSheet";
+import { TemporaryPasswordSheet } from "@/components/features/admin/TemporaryPasswordSheet";
 import type { NewStaffInput } from "@/components/features/hr/staff";
 import {
   anonymizeStaffRecord,
@@ -19,7 +20,8 @@ import type { ConfirmRequest, PortalRunner } from "./useConfirm";
 
 /**
  * The staff directory: list, search and service filter, shift (undo), absence
- * (confirm + undo), removal, anonymisation and the add / edit form. Shared by the
+ * (confirm + undo), removal, anonymisation and the add / edit form. A new employee
+ * comes with their account: its temporary password is shown once after adding. Shared by the
  * RH and Administration portals. Render `formElement` once.
  */
 export function useStaffDirectory(
@@ -96,7 +98,7 @@ export function useStaffDirectory(
     (member: Staff) =>
       ask({
         title: "Retirer l’employé",
-        description: `Retirer ${member.full_name} de l’annuaire du personnel ? Ses demandes deviendront non assignées. Cette action est irréversible.`,
+        description: `Retirer ${member.full_name} du personnel ? Son compte est supprimé avec sa fiche et ses demandes deviennent non assignées. Cette action est irréversible.`,
         confirmLabel: "Retirer",
         pendingLabel: "Retrait en cours",
         tone: "danger",
@@ -105,7 +107,7 @@ export function useStaffDirectory(
           if (res.success) {
             setStaff((prev) => prev.filter((s) => s.id !== member.id));
             flash("success", `${member.full_name} a été retiré(e) de l’annuaire.`);
-          } else flash("danger", `Impossible de retirer ${member.full_name}.`);
+          } else flash("danger", res.error || `Impossible de retirer ${member.full_name}.`);
         },
       }),
     [ask, setStaff, flash]
@@ -113,6 +115,7 @@ export function useStaffDirectory(
 
   /* ───────────── add / edit (one form) + anonymise ───────────── */
   const [form, setForm] = useState<{ open: boolean; member: Staff | null }>({ open: false, member: null });
+  const [credentials, setCredentials] = useState<{ username: string; password: string } | null>(null);
   const openCreate = useCallback(() => setForm({ open: true, member: null }), []);
   const openEdit = useCallback((member: Staff) => setForm({ open: true, member }), []);
   const setFormOpen = useCallback((open: boolean) => setForm((f) => ({ ...f, open })), []);
@@ -123,7 +126,7 @@ export function useStaffDirectory(
       setForm((f) => ({ ...f, open: false }));
       ask({
         title: "Anonymiser la fiche",
-        description: `Remplacer le nom de ${member.full_name} par « Ancien collaborateur » et effacer son téléphone ? L’historique des demandes est conservé. Cette action est irréversible.`,
+        description: `Remplacer le nom de ${member.full_name} par « Ancien collaborateur », effacer son téléphone et supprimer son compte ? L’historique des demandes est conservé. Cette action est irréversible.`,
         confirmLabel: "Anonymiser",
         pendingLabel: "Anonymisation",
         tone: "danger",
@@ -134,7 +137,7 @@ export function useStaffDirectory(
               prev.map((s) => (s.id === member.id ? { ...s, full_name: "Ancien collaborateur", phone_number: "", shift_status: "OFF_SHIFT", is_present: false } : s))
             );
             flash("success", "La fiche a été anonymisée.");
-          } else flash("danger", `Impossible d’anonymiser la fiche de ${member.full_name}.`);
+          } else flash("danger", res.error || `Impossible d’anonymiser la fiche de ${member.full_name}.`);
         },
       });
     },
@@ -156,22 +159,26 @@ export function useStaffDirectory(
       const res = await createStaffMember({ ...input, shift_status: "ON_SHIFT" });
       if (res.success) {
         setFormOpen(false);
-        flash("success", `${input.full_name} a été ajouté(e) à l’annuaire.`);
+        // the person's account exists already: its sign-in is shown once, to hand over
+        setCredentials({ username: res.data.username, password: res.data.temporaryPassword });
       } else flash("danger", res.error || "Impossible d’ajouter l’employé.");
       return Boolean(res.success);
     });
 
   const formElement = (
-    <StaffFormSheet
-      key={`staff-${form.member?.id ?? "new"}`}
-      open={form.open}
-      onOpenChange={setFormOpen}
-      member={form.member}
-      departments={departmentOptions}
-      pending={isPending}
-      onSubmit={save}
-      onAnonymize={askAnonymize}
-    />
+    <>
+      <StaffFormSheet
+        key={`staff-${form.member?.id ?? "new"}`}
+        open={form.open}
+        onOpenChange={setFormOpen}
+        member={form.member}
+        departments={departmentOptions}
+        pending={isPending}
+        onSubmit={save}
+        onAnonymize={askAnonymize}
+      />
+      <TemporaryPasswordSheet credentials={credentials} onClose={() => setCredentials(null)} />
+    </>
   );
 
   return { staff, onShiftCount, toggleShift, askAbsent, askRemove, openCreate, openEdit, formElement };

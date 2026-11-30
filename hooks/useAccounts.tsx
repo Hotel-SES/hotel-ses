@@ -1,23 +1,22 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import type { Staff } from "@/utils/roomsData";
 import type { Account } from "@/lib/server/accounts";
 import { AccountFormSheet, type AccountFormInput } from "@/components/features/admin/AccountFormSheet";
 import { TemporaryPasswordSheet } from "@/components/features/admin/TemporaryPasswordSheet";
-import { createAccount, deleteAccount, resetAccountPassword, setAccountActive, updateAccount } from "@/app/admin-actions";
+import { createAccount, resetAccountPassword, setAccountActive, updateAccount } from "@/app/admin-actions";
 import { useSyncedState } from "./useActions";
 import type { ConfirmRequest, PortalRunner } from "./useConfirm";
 
 /**
- * Account management: list, create form (an employee on file or a new one), access
- * role, password reset, disable / enable, delete. A new temporary password is shown once
+ * Account management: list, adding a person with their account, username and access
+ * role, password reset, disable / enable. A person leaves from Personnel (HR): their
+ * account goes with their record. A new temporary password is shown once
  * in its own modal. Render `elements` once.
  */
 export function useAccounts(
   p: PortalRunner,
   accountList: Account[],
-  staff: readonly Staff[],
   departments: readonly { value: string; label: string }[],
   canMakeAdmin: boolean,
   ask: (r: ConfirmRequest) => void
@@ -56,7 +55,7 @@ export function useAccounts(
         setAccounts((prev) => [...prev, res.data.account]);
         setFormOpen(false);
         setCredentials({ username: res.data.account.username, password: res.data.temporaryPassword });
-      } else flash("danger", res.error || "Impossible de créer le compte.");
+      } else flash("danger", res.error || "Impossible d’ajouter la personne.");
       return Boolean(res.success);
     });
 
@@ -100,29 +99,9 @@ export function useAccounts(
     [ask, run, patch, flash]
   );
 
-  const remove = useCallback(
-    (a: Account) =>
-      ask({
-        title: "Supprimer le compte",
-        description: `Supprimer le compte ${a.username} ? ${a.display_name} ne pourra plus se connecter ; sa fiche d’employé est conservée. Cette action est irréversible.`,
-        confirmLabel: "Supprimer",
-        pendingLabel: "Suppression",
-        tone: "danger",
-        action: async () => {
-          const res = await deleteAccount(a.id);
-          if (res.success) {
-            setAccounts((prev) => prev.filter((x) => x.id !== a.id));
-            flash("success", `Le compte ${a.username} a été supprimé.`);
-          } else flash("danger", res.error || "Impossible de supprimer le compte.");
-        },
-      }),
-    [ask, setAccounts, flash]
-  );
-
   const elements = (
     <>
       <AccountFormSheet key={`account-${form.account?.id ?? "new"}`} open={form.open} onOpenChange={setFormOpen} account={form.account}
-        staff={staff}
         departments={departments}
         takenUsernames={takenUsernames}
         canMakeAdmin={canMakeAdmin}
@@ -132,5 +111,5 @@ export function useAccounts(
     </>
   );
 
-  return { accounts, openCreate, openEdit, reset, toggleActive, remove, elements };
+  return { accounts, openCreate, openEdit, reset, toggleActive, elements };
 }
