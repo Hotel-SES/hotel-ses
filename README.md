@@ -222,15 +222,16 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 2 | `supabase/migrations_roles_upgrade.sql` | Guest counts, staff presence, SLA deadline |
 | 3 | `supabase/migrations_department_crud.sql` | `departments` table |
 | 4 | `supabase/migrations_expand_departments.sql` | All hotel services and staff roles |
-| 5 | `supabase/migrations_accounts.sql` | `profiles` (accounts) and access rules by role; anonymous visitors get nothing |
+| 5 | `supabase/migrations_accounts.sql` | `profiles` (accounts, since replaced by the sign-in fields on `staff`) and access rules by role; anonymous visitors get nothing |
 | 6 | `supabase/migrations_realtime.sql` | Live updates: adds rooms, requests, staff and services to the realtime publication |
 | 7 | `supabase/migrations/20261130170000_platform_1.sql` | Applied 2026-11-30. `hotels` and a hotel on every row, sign-in fields on `staff` (filled from `profiles`), `activity_log` (insert-only), who took and who resolved each request. Only adds; safe with the current app |
-| 8 | `supabase/migrations/20261130180000_platform_2.sql` | Applied 2026-11-30. An employee record for each account that had none; while the previous release is still served, what it writes to `profiles` is copied onto `staff`. `profiles` is no longer read by the app and will be dropped by a later migration, once this release is confirmed in service |
+| 8 | `supabase/migrations/20261130180000_platform_2.sql` | Applied 2026-11-30. An employee record for each account that had none; while the previous release is still served, what it writes to `profiles` is copied onto `staff`. `profiles` is no longer read by the app (removed by file 14) |
 | 9 | `supabase/migrations/20261130190000_team_workspaces.sql` | Applied 2026-11-30. The team roles update the requests of their own service, and only the fields of taking, handing over and resolving; housekeeping changes a room's cleaning state and nothing else |
 | 10 | `supabase/migrations/20261130200000_hours_calendar.sql` | Applied 2026-11-30. `work_schedule`, `shift_entries`, `absences` with who may read them, and `first_available_staff()` |
 | 11 | `supabase/migrations/20261130210000_everyone_has_an_account.sql` | Applied 2026-11-30. The basic `staff` access role, and reading by role: rooms, requests and guests are no longer readable by every signed-in account |
 | 12 | `supabase/migrations/20261130220000_notifications.sql` | Applied 2026-11-30. `notifications` (own lines only, only the read mark can change) and `push_subscriptions` (a person's own devices) |
 | 13 | `supabase/migrations/20261130230000_messaging.sql` | Applied 2026-11-30. `conversations`, `conversation_members`, `messages`, `message_attachments`: readable and writable by members only; conversations are created through checked functions |
+| 14 | `supabase/migrations/20261130240000_drop_profiles.sql` | Applied 2026-11-30. Removes `profiles` and the trigger that copied it onto `staff`: accounts live on the employee record only. Cannot be undone |
 
 ### Accounts
 
