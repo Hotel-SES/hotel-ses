@@ -3,18 +3,18 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Bell, House, LogOut, Menu, Settings } from "lucide-react";
+import { House, LogOut, Menu, Settings } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { notificationsLabel, useNotifications } from "./NotificationBell";
 import type { NavTabItem } from "./nav";
 
 /**
- * Phone tab bar (below md), the same four tabs for every role:
+ * Phone tab bar (below md), the same two tabs for every role:
  *
- *   Accueil · Messages · Alertes · Menu
+ *   Accueil · Menu
  *
+ * Messages, the calendar and the bell are in the top bar, as on a computer.
  * « Accueil » is the role's home page (lib/routes.ts homeFor). « Menu » opens a drawer
  * with the role's pages and the calendar (a dot when one of them has something to do),
  * and the account's
@@ -23,7 +23,6 @@ import type { NavTabItem } from "./nav";
  */
 export function BottomNav({
   home,
-  messages,
   menu: items,
   user,
   who,
@@ -32,7 +31,6 @@ export function BottomNav({
 }: {
   /** The role's home page. */
   home?: NavTabItem;
-  messages?: NavTabItem;
   /** Listed in the menu drawer: the role's pages and the calendar. */
   menu: NavTabItem[];
   user: { name: string; avatar: string | null };
@@ -42,7 +40,6 @@ export function BottomNav({
   settingsActive?: boolean;
 }) {
   const router = useRouter();
-  const notifications = useNotifications();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuActive = items.some((i) => i.isActive && i.id !== home?.id);
   // a dot, not a total: rooms and requests counted together would mean nothing
@@ -55,23 +52,9 @@ export function BottomNav({
   return (
     <>
       <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[var(--safe-bottom)] md:hidden">
-        <ul className="mx-auto grid max-w-lg grid-cols-4">
+        <ul className="mx-auto grid max-w-lg grid-cols-2">
           <li>
             {home && <Tab active={home.isActive && !menuOpen} onClick={home.onClick} icon={<House aria-hidden />} label="Accueil" ariaLabel={`Accueil : ${home.label}`} />}
-          </li>
-          <li>
-            {messages && <Tab active={messages.isActive} onClick={messages.onClick} icon={messages.icon} label={messages.label} badge={messages.badge} />}
-          </li>
-          <li>
-            <Tab
-              active={notifications.isOpen}
-              onClick={notifications.show}
-              icon={<Bell aria-hidden />}
-              label="Alertes"
-              ariaLabel={notificationsLabel(notifications.unread)}
-              badge={notifications.unread}
-              haspopup
-            />
           </li>
           <li>
             <Tab active={menuActive || menuOpen} onClick={() => setMenuOpen(true)} icon={<Menu aria-hidden />} label="Menu" ariaLabel={menuNeedsAttention ? "Menu : des éléments à traiter" : "Menu"} dot={menuNeedsAttention} haspopup />

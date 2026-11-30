@@ -45,8 +45,8 @@ interface AppShellProps {
 export default function AppShell({ role, user, badges, children }: AppShellProps) {
   const { items, barItems, title } = useAppNav(role, badges);
 
-  // Phone tab bar: « Accueil » (the role's home), « Messages », and a menu with
-  // everything else, the calendar included.
+  // Phone tab bar: « Accueil » (the role's home) and a menu with everything else, the
+  // calendar included; messages and the bell are in the top bar.
   const home = homeFor(role);
   const homeItem = [...items, ...barItems].find((i) => i.id === home);
   const messagesItem = barItems.find((i) => i.id === "/messages");
@@ -97,8 +97,8 @@ export default function AppShell({ role, user, badges, children }: AppShellProps
             <Brand className="md:hidden" wordmarkClassName="sr-only" />
             <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
 
-            {/* computer: messages, the calendar and the bell; a phone has them in its tab bar */}
-            <div className="hidden shrink-0 items-center gap-1 md:flex">
+            {/* messages, the calendar and the bell, on every screen size */}
+            <div className="flex shrink-0 items-center gap-0.5 md:gap-1">
               {barItems.map((item) => (
                 <BarLink key={item.id} item={item} />
               ))}
@@ -117,7 +117,6 @@ export default function AppShell({ role, user, badges, children }: AppShellProps
 
       <BottomNav
         home={homeItem}
-        messages={messagesItem}
         menu={menuItems}
         user={user}
         who={<WhoIsSignedIn role={role} user={user} />}

@@ -157,4 +157,3 @@ export function NotificationButton({ className }: { className?: string }) {
   );
 }
 
-export { unreadLabel as notificationsLabel };

@@ -3,6 +3,7 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, Search, UsersRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, Segmented, Select, TextInput } from "@/components/features/Forms";
 import { roleLabel } from "@/components/features/hr/staff";
 import { useActions } from "@/hooks/useActions";
@@ -98,15 +99,8 @@ export function NewChatPanel({
       <div className="px-3 pb-2">
         <label className="relative block">
           <span className="sr-only">Rechercher une personne</span>
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
-          <input
-            type="search"
-            autoFocus
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Rechercher un nom, une fonction ou un service"
-            className="h-10 w-full rounded-full border-2 border-transparent bg-surface-hover pl-11 pr-4 text-base text-fg outline-none placeholder:text-fg-muted focus:border-[var(--chat-accent)] md:text-sm"
-          />
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
+          <TextInput type="search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un nom, une fonction ou un service" className="h-10 pl-9" />
         </label>
       </div>
 
@@ -152,7 +146,7 @@ export function NewChatPanel({
                     className="focus-ring flex h-[4.5rem] w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-surface-hover"
                   >
                     <PersonLine person={p} />
-                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", on ? "border-[var(--chat-accent)] bg-[var(--chat-accent)] text-white" : "border-border-strong")} aria-hidden>
+                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", on ? "border-brand bg-brand text-brand-foreground" : "border-border-strong")} aria-hidden>
                       {on && <Check className="size-3" strokeWidth={3} />}
                     </span>
                   </button>
@@ -217,7 +211,7 @@ export function ChannelsDirectory({
                     <ChannelIcon aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[15px] text-fg">{c.name}</span>
-                  <span className="shrink-0 text-sm font-medium text-[var(--chat-accent)]">Rejoindre</span>
+                  <span className={buttonClasses({ variant: "outline", size: "sm", className: "shrink-0" })}>Rejoindre</span>
                 </button>
               </li>
             ))}
@@ -257,7 +251,7 @@ export function ChannelsDirectory({
 function ActionRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="focus-ring flex h-[4.5rem] w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-surface-hover">
-      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[var(--chat-accent)] text-white [&>svg]:size-5" aria-hidden>
+      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground [&>svg]:size-5" aria-hidden>
         {icon}
       </span>
       <span className="text-[15px] text-fg">{label}</span>
@@ -277,7 +271,7 @@ function PeopleAZ({ people, empty, children }: { people: ChatPerson[]; empty: st
         previous = letter;
         return (
           <li key={p.id}>
-            {heading && <p className="px-4 pb-1 pt-5 text-sm text-[var(--chat-accent)]">{letter}</p>}
+            {heading && <p className="px-4 pb-1 pt-5 text-xs font-medium text-fg-muted">{letter}</p>}
             {children(p)}
           </li>
         );
@@ -302,13 +296,8 @@ function PersonLine({ person }: { person: ChatPerson }) {
 
 function GreenButton({ disabled, onClick, children }: { disabled: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="focus-ring h-11 w-full rounded-full bg-[var(--chat-accent)] px-4 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-    >
+    <Button type="button" variant="primary" fullWidth disabled={disabled} onClick={onClick}>
       {children}
-    </button>
+    </Button>
   );
 }

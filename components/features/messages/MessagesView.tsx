@@ -40,6 +40,9 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { AnchoredPopover } from "@/components/ui/anchored-popover";
+import { AnimatedTabs } from "@/components/ui/animated-tabs";
+import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/features/Forms";
 import { roleLabel } from "@/components/features/hr/staff";
 import { useActions } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
@@ -156,6 +159,7 @@ export function MessagesView({
   }, [conversations, search, filter]);
 
   const myChannels = useMemo(() => conversations.filter((c) => c.kind === "channel"), [conversations]);
+  const unreadCount = conversations.filter((c) => c.unread > 0).length;
 
   const openSection = (next: Section) => {
     setSection(next);
@@ -202,15 +206,9 @@ export function MessagesView({
               </Link>
               <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold tracking-tight text-fg">{SECTIONS.find((s) => s.id === section)!.label}</h1>
               {section === "chats" && (
-                <button
-                  type="button"
-                  onClick={() => setNewChat("start")}
-                  aria-label="Nouvelle discussion"
-                  title="Nouvelle discussion"
-                  className="focus-ring grid size-10 shrink-0 place-items-center rounded-full bg-[var(--chat-accent)] text-white transition-opacity hover:opacity-90 [&>svg]:size-5"
-                >
-                  <MessageSquarePlus aria-hidden />
-                </button>
+                <Button variant="primary" size="icon" onClick={() => setNewChat("start")} aria-label="Nouvelle discussion" title="Nouvelle discussion">
+                  <MessageSquarePlus className="size-5" aria-hidden />
+                </Button>
               )}
             </div>
 
@@ -219,32 +217,18 @@ export function MessagesView({
                 <div className="px-3 pb-2">
                   <label className="relative block">
                     <span className="sr-only">Rechercher une discussion</span>
-                    <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
-                    <input
-                      type="search"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Rechercher une discussion"
-                      className="h-10 w-full rounded-full border-2 border-transparent bg-surface-hover pl-11 pr-4 text-base text-fg outline-none placeholder:text-fg-muted focus:border-[var(--chat-accent)] md:text-sm"
-                    />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
+                    <TextInput type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une discussion" className="h-10 pl-9" />
                   </label>
                 </div>
-                <div className="flex gap-2 overflow-x-auto px-3 pb-2" role="radiogroup" aria-label="Filtrer les discussions">
-                  {FILTERS.map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={filter === f.id}
-                      onClick={() => setFilter(f.id)}
-                      className={cn(
-                        "focus-ring h-8 shrink-0 rounded-full border px-3.5 text-sm transition-colors",
-                        filter === f.id ? "border-transparent bg-[var(--chat-chip)] font-medium text-[var(--chat-chip-fg)]" : "border-border text-fg-secondary hover:bg-surface-hover"
-                      )}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
+                <div className="px-3 pb-2">
+                  <AnimatedTabs
+                    tabs={FILTERS.map((f) => ({ id: f.id, label: f.label, badge: f.id === "unread" && unreadCount ? unreadCount : undefined }))}
+                    activeTab={filter}
+                    onChange={(id) => setFilter(id as Filter)}
+                    renderContent={false}
+                    tabsContainerClassName="no-scrollbar max-w-full overflow-x-auto"
+                  />
                 </div>
                 <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
                   {shown.length === 0 && (
@@ -299,7 +283,7 @@ export function MessagesView({
                 aria-current={section === s.id ? "page" : undefined}
                 className={cn("focus-ring flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium", section === s.id ? "text-fg" : "text-fg-muted")}
               >
-                <span className={cn("grid h-8 w-14 place-items-center rounded-full [&>svg]:size-5", section === s.id && "bg-[var(--chat-chip)] text-[var(--chat-chip-fg)]")}>{s.icon}</span>
+                <span className={cn("grid h-8 w-14 place-items-center rounded-full [&>svg]:size-5", section === s.id && "bg-surface-hover text-brand")}>{s.icon}</span>
                 {s.label}
               </button>
             ))}
@@ -312,7 +296,7 @@ export function MessagesView({
         {thread ? (
           <ThreadPane key={thread.conversation.id} me={me} thread={thread} usernames={usernames} />
         ) : (
-          <div className="grid flex-1 place-items-center border-b-[6px] border-[var(--chat-accent)] bg-surface-raised p-6">
+          <div className="grid flex-1 place-items-center bg-surface-raised p-6">
             <div className="max-w-md text-center">
               <span className="mx-auto grid size-20 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-9">
                 <MessageSquareText aria-hidden />
@@ -339,7 +323,7 @@ function RailButton({ label, active, onClick, badge, children }: { label: string
     >
       {children}
       {badge > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--chat-unread)] px-1 text-[10px] font-semibold text-[var(--chat-unread-fg)]" aria-hidden>
+        <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger-solid px-1 text-[10px] font-semibold text-white" aria-hidden>
           {badge > 99 ? "99+" : badge}
         </span>
       )}
@@ -359,13 +343,13 @@ function ConversationRow({ conversation: c, active, myName }: { conversation: Co
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate text-base text-fg">{conversationTitle(c)}</span>
-          <span className={cn("shrink-0 text-xs tabular-nums", unread && !c.muted ? "font-medium text-[var(--chat-unread)]" : "text-fg-muted")}>{shortWhen(c.last_message_at)}</span>
+          <span className={cn("shrink-0 text-xs tabular-nums", unread && !c.muted ? "font-medium text-fg" : "text-fg-muted")}>{shortWhen(c.last_message_at)}</span>
         </span>
         <span className="flex items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "text-fg-secondary" : "text-fg-muted")}>{lastMessagePreview(c, myName)}</span>
           {c.muted && <BellOff className="size-3.5 shrink-0 text-fg-subtle" aria-label="En sourdine" />}
           {unread && (
-            <span className={cn("grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums", c.muted ? "bg-surface-hover text-fg-muted" : "bg-[var(--chat-unread)] text-[var(--chat-unread-fg)]")}>
+            <span className={cn("grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums", c.muted ? "bg-surface-hover text-fg-muted" : "bg-brand text-brand-foreground")}>
               {c.unread > 99 ? "99+" : c.unread}
               <span className="sr-only"> non lus</span>
             </span>
@@ -596,7 +580,7 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
         />
       </header>
 
-      <div className="chat-wallpaper chat-scroll min-h-0 flex-1 overflow-y-auto" role="log" aria-live="polite">
+      <div className="chat-scroll min-h-0 flex-1 overflow-y-auto bg-bg" role="log" aria-live="polite">
         <div className="flex flex-col px-3 py-3 md:px-[5%]">
           {messages.length === 0 && (
             <p className="mx-auto mt-8 rounded-lg bg-surface px-4 py-2 text-center text-sm text-fg-muted shadow-sm">Aucun message pour l’instant. Écrivez le premier.</p>
@@ -630,18 +614,18 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
       </div>
 
       <form
-        className="shrink-0 bg-[var(--chat-bg)] px-2 pb-2 pt-1 md:px-4 md:pb-3"
+        className="shrink-0 border-t border-border bg-surface px-2 py-2 md:px-4"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
         {(replyTo || editing || files.length > 0) && (
-          <div className="mb-1 rounded-t-2xl bg-surface-hover px-2 pt-2">
+          <div className="mb-2 rounded-xl border border-border bg-surface-raised px-2 pb-1 pt-2">
             {(replyTo || editing) && (
-              <div className="flex items-center gap-2 rounded-lg bg-[var(--chat-quote)] py-1.5 pl-3 pr-1 text-sm" style={{ boxShadow: `inset 4px 0 0 ${editing ? "var(--chat-accent)" : nameColor(replyTo!.sender_staff_id)}` }}>
+              <div className="flex items-center gap-2 rounded-lg bg-[var(--chat-quote)] py-1.5 pl-3 pr-1 text-sm" style={{ boxShadow: `inset 3px 0 0 ${editing ? "var(--brand)" : nameColor(replyTo!.sender_staff_id)}` }}>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-medium" style={{ color: editing ? "var(--chat-accent)" : nameColor(replyTo!.sender_staff_id) }}>
+                  <span className="block text-xs font-medium" style={{ color: editing ? "var(--text-primary)" : nameColor(replyTo!.sender_staff_id) }}>
                     {editing ? "Modifier le message" : replyTo!.sender_staff_id === me.staffId ? "Vous" : replyTo!.sender_name}
                   </span>
                   <span className="block truncate text-fg-secondary">{(editing ?? replyTo)!.body || "Pièce jointe"}</span>
@@ -678,7 +662,7 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
         )}
 
         {/* one pill: attach, emoji, the text, then the microphone or send */}
-        <div className="flex min-h-12 items-end gap-0.5 rounded-3xl bg-surface-hover px-1.5">
+        <div className="flex min-h-12 items-end gap-0.5 rounded-xl border border-border-strong bg-surface px-1.5 focus-within:border-[var(--accent-ring)]">
           <input ref={fileInput} type="file" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" onChange={(e) => pick(e.target.files)} />
           {!editing && (
             <button
@@ -718,7 +702,7 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
               disabled={sending || !somethingToSend}
               aria-label={editing ? "Enregistrer la modification" : "Envoyer"}
               title={editing ? "Enregistrer" : "Envoyer"}
-              className="focus-ring my-0.5 grid size-11 shrink-0 place-items-center rounded-full text-[var(--chat-accent)] transition-opacity disabled:opacity-40 [&>svg]:size-6"
+              className="focus-ring my-0.5 grid size-11 shrink-0 place-items-center rounded-full text-brand transition-opacity disabled:opacity-40 [&>svg]:size-6"
             >
               {editing ? <Check aria-hidden /> : <SendHorizontal aria-hidden className={cn(sending && "animate-pulse")} />}
             </button>
@@ -892,9 +876,9 @@ function Bubble({
         ref={bubble}
         onClick={tapToOpen}
         className={cn(
-          "group relative max-w-[85%] rounded-lg px-2 pb-1.5 pt-1.5 text-[14.5px] leading-[1.35] shadow-[0_1px_0.5px_rgba(0,0,0,0.13)] md:max-w-[65%]",
-          mine ? "bg-[var(--chat-mine)] text-[var(--chat-mine-fg)]" : "bg-[var(--chat-theirs)] text-[var(--chat-theirs-fg)]",
-          firstOfRun && (mine ? "chat-tail-mine rounded-tr-none" : "chat-tail-theirs rounded-tl-none")
+          "group relative max-w-[85%] rounded-2xl px-3 pb-2 pt-2 text-[14.5px] leading-[1.4] md:max-w-[65%]",
+          mine ? "chat-mine" : "chat-theirs",
+          firstOfRun && (mine ? "rounded-tr-md" : "rounded-tl-md")
         )}
       >
         {withFace && firstOfRun && (
@@ -966,7 +950,7 @@ function Bubble({
             aria-expanded={menuOpen}
             className={cn(
               "focus-ring absolute right-1 top-1 grid size-6 place-items-center rounded-full text-[var(--chat-meta)] opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:hidden",
-              mine ? "bg-[var(--chat-mine)]" : "bg-[var(--chat-theirs)]",
+              mine ? "bg-[var(--chat-mine-bg)]" : "bg-[var(--surface)]",
               menuOpen && "opacity-100"
             )}
           >
