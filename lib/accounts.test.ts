@@ -58,8 +58,8 @@ describe("usernames and passwords", () => {
 
 describe("avatars", () => {
   it("draws from the username when there is one, else from the employee number", () => {
-    expect(avatarSrc({ username: "sami.trabelsi", staffId: 12 })).toBe("/avatars/usami.trabelsi.svg");
-    expect(avatarSrc({ username: null, staffId: 12 })).toBe("/avatars/e12.svg");
+    expect(avatarSrc({ username: "sami.trabelsi", staffId: 12 })).toMatch(/^\/avatars\/usami\.trabelsi\.svg\?v=\d+$/);
+    expect(avatarSrc({ username: null, staffId: 12 })).toMatch(/^\/avatars\/e12\.svg\?v=\d+$/);
     expect(avatarSrc({})).toBeNull();
   });
 
@@ -69,7 +69,7 @@ describe("avatars", () => {
   });
 
   it("only builds seeds the avatar route accepts", () => {
-    const seedOf = (src: string | null) => src!.slice("/avatars/".length, -".svg".length);
+    const seedOf = (src: string | null) => src!.slice("/avatars/".length, src!.indexOf(".svg"));
     for (const name of ["Sami Trabelsi", "Li", "Élodie Ben Saïd", "Mohamed Amine Ben Abdallah Ben Mohamed Salah El Tounsi"]) {
       expect(AVATAR_SEED_PATTERN.test(seedOf(avatarSrc({ username: proposeUsername(name) })))).toBe(true);
     }

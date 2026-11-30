@@ -71,7 +71,7 @@ export default function PrivacyPolicyPage() {
               alertes sur un appareil, l’adresse technique que son navigateur fournit pour les recevoir. Il les désactive quand il veut dans Paramètres.
             </li>
             <li>
-              <strong>Avatars :</strong> un dessin généré par l’application à partir du numéro de l’employé. Ce n’est pas une photo et il ne dit rien de la personne.
+              <strong>Avatars :</strong> les initiales de l’employé sur un fond de couleur, générées par l’application à partir de son identifiant. Ce n’est pas une photo.
             </li>
           </ul>
           <p>Hotel SES n’enregistre ni donnée bancaire, ni pièce d’identité, ni localisation.</p>

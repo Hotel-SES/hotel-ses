@@ -72,7 +72,7 @@ Every server action starts with `deny("capability")` (`lib/server/session.ts`), 
 
 **Who did it.** A request keeps the employee who created it, the one who took it in charge and the one who resolved it; the request's page shows them under « Suivi ». Every action that changes something also writes one line to `activity_log` (`record()` in `lib/server/actions-kit.ts`): the account, its employee, the action, what it was about, the time. The database fills in the actor and refuses a line written in someone else's name, and no one, the secret key included, can change or delete a line.
 
-**Avatars** are drawn by the app itself (`/avatars/<seed>.svg`, DiceBear's library, style « Notionists Neutral », CC0) from the username, so a new username gives a new face; an employee without an account is drawn from their number. No photo and no outside service; initials show while a drawing loads or offline.
+**Avatars** are drawn by the app itself (`/avatars/<seed>.svg`, DiceBear's library, style « Initials », CC0): the person's initials on a colour, both from the username, so `prenom.nom` gives the two letters and a new username gives a new avatar. No photo and no outside service; plain-text initials show while the picture loads or offline.
 
 ## How it works
 
