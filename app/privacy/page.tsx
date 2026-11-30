@@ -63,8 +63,8 @@ export default function PrivacyPolicyPage() {
               résolue, heures de création, de prise en charge et de résolution.
             </li>
             <li>
-              <strong>Journal d’activité :</strong> pour chaque action faite dans l’application, l’employé qui l’a faite, l’heure, l’action et ce qu’elle concerne (une demande, une chambre,
-              un employé, un service ou un compte).
+              <strong>Journal d’activité :</strong> pour chaque action faite dans l’application, l’employé qui l’a faite, le collègue pour le compte duquel elle a été faite s’il y en a un, l’heure, l’action et ce
+              qu’elle concerne (une demande, une chambre, un employé, un service ou un compte).
             </li>
             <li>
               <strong>Avatars :</strong> un dessin généré par l’application à partir du numéro de l’employé. Ce n’est pas une photo et il ne dit rien de la personne.
@@ -88,7 +88,7 @@ export default function PrivacyPolicyPage() {
           <h2>4. Qui y a accès</h2>
           <ul>
             <li>
-              <strong>Le personnel de l’hôtel</strong>, selon son rôle (réception, ressources humaines, direction, responsable informatique, administrateur) : chacun ne voit et ne modifie que ce que son rôle permet,
+              <strong>Le personnel de l’hôtel</strong>, selon son rôle (réception, ressources humaines, direction, service technique, gouvernance, responsable informatique, administrateur) : chacun ne voit et ne modifie que ce que son rôle permet,
               règle appliquée par la base de données elle-même. Le détail figure dans les <Link href="/tos">conditions d’utilisation</Link>.
             </li>
             <li>

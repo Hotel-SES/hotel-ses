@@ -9,13 +9,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { randomInt } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
-export const ROLES = ["reception", "rh", "gm", "it", "admin"];
+export const ROLES = ["reception", "rh", "gm", "maintenance", "housekeeping", "it", "admin"];
 
 /** Job and service given to an employee record created for an account, by access role (HR corrects them in Personnel). */
 const DEFAULT_POSITION = {
   reception: { job: "receptionist", department: "RECEPTION" },
   rh: { job: "hr_specialist", department: "HUMAN_RESOURCES" },
   gm: { job: "manager", department: "MANAGEMENT" },
+  maintenance: { job: "maintenance", department: "TECHNICAL" },
+  housekeeping: { job: "housekeeper", department: "HOUSEKEEPING" },
   it: { job: "it_manager", department: "MANAGEMENT" },
   admin: { job: "manager", department: "MANAGEMENT" },
 };
@@ -58,7 +60,7 @@ export function temporaryPassword() {
  * named `displayName` is created. Returns { created: true, password } or
  * { created: false, reason }.
  */
-export async function createAccount(admin, { username, role, displayName, staffId = null }) {
+export async function createAccount(admin, { username, role, displayName, staffId = null, isSupervisor = false }) {
   username = username.trim().toLowerCase();
   if (!USERNAME_PATTERN.test(username)) return { created: false, reason: `invalid username "${username}"` };
   if (!ROLES.includes(role)) return { created: false, reason: `invalid role "${role}" (${ROLES.join(", ")})` };
@@ -104,7 +106,7 @@ export async function createAccount(admin, { username, role, displayName, staffI
 
   const { error: linkError } = await admin
     .from("staff")
-    .update({ user_id: data.user.id, username, app_role: role, is_active: true, must_change_password: true })
+    .update({ user_id: data.user.id, username, app_role: role, is_active: true, must_change_password: true, is_supervisor: isSupervisor })
     .eq("id", staffId);
   if (linkError) {
     await undo(data.user.id);

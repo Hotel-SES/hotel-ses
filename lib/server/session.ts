@@ -37,18 +37,30 @@ export const getSession = cache(async (): Promise<Session | null> => {
   };
 });
 
+export interface OwnStaff {
+  id: number;
+  fullName: string;
+  /** The employee's service (department code). */
+  department: string;
+  /** A team lead: may act on behalf of the members of their service. */
+  isSupervisor: boolean;
+}
+
 /**
  * The employee record of the signed-in account (an account is an employee with a
  * sign-in), or null if it has none. Cached per request.
  */
-export const getOwnStaffId = cache(async (): Promise<number | null> => {
+export const getOwnStaff = cache(async (): Promise<OwnStaff | null> => {
   const session = await getSession();
   if (!session) return null;
   const supabase = createClient(await cookies());
-  const { data, error } = await supabase.from("staff").select("id").eq("user_id", session.userId).maybeSingle();
+  const { data, error } = await supabase.from("staff").select("id, full_name, department, is_supervisor").eq("user_id", session.userId).maybeSingle();
   if (error) console.error("Failed to read the account's employee record:", error);
-  return data?.id ?? null;
+  return data ? { id: data.id, fullName: data.full_name, department: data.department, isSupervisor: data.is_supervisor === true } : null;
 });
+
+/** The number of the signed-in account's employee record, or null. */
+export const getOwnStaffId = async (): Promise<number | null> => (await getOwnStaff())?.id ?? null;
 
 /**
  * First line of every page in the app: the session, or a redirect (to /login, or to

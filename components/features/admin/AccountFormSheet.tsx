@@ -13,7 +13,9 @@ import { normalizeUsername, proposeUsername } from "@/lib/accounts";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import { INPUT_ICON } from "@/lib/styles";
 
-export type AccountFormInput = { username: string; role: Role; person: AccountPerson };
+export type AccountFormInput = { username: string; role: Role; person: AccountPerson; isSupervisor: boolean };
+
+const TEAM_ROLES: readonly Role[] = ["maintenance", "housekeeping"];
 
 const NEW_PERSON = "new";
 
@@ -58,6 +60,8 @@ export function AccountFormSheet({
   // Once typed by hand, the username is no longer rewritten from the name.
   const [usernameTyped, setUsernameTyped] = useState(false);
   const [role, setRole] = useState<Role>(account?.role ?? "reception");
+  const [isSupervisor, setIsSupervisor] = useState(account?.is_supervisor ?? false);
+  const teamRole = TEAM_ROLES.includes(role);
 
   // Employees who have no account yet, by name.
   const personOptions = useMemo(
@@ -122,7 +126,7 @@ export function AccountFormSheet({
         onSubmit={async (e) => {
           e.preventDefault();
           const person: AccountPerson = isNewPerson ? { fullName: fullName.trim(), department, job } : { staffId: Number(personId) };
-          await onSubmit({ username: normalizeUsername(username), role, person });
+          await onSubmit({ username: normalizeUsername(username), role, person, isSupervisor: teamRole && isSupervisor });
         }}
       >
         {!editing && (
@@ -174,6 +178,17 @@ export function AccountFormSheet({
         <Field label="Rôle d’accès" htmlFor={`${id}-role`} hint="Détermine les pages ouvertes à la connexion et les actions permises (voir Droits d’accès).">
           <Select id={`${id}-role`} value={role} options={roleOptions} onChange={setRole} />
         </Field>
+        {teamRole && (
+          <label htmlFor={`${id}-lead`} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
+            <input id={`${id}-lead`} type="checkbox" checked={isSupervisor} onChange={(e) => setIsSupervisor(e.target.checked)} className="focus-ring mt-0.5 size-5 shrink-0 rounded border-border-strong accent-brand" />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-fg">Responsable d’équipe</span>
+              <span className="block text-sm text-fg-muted">
+                Voit toutes les demandes de son service et peut les prendre en charge ou les résoudre pour le compte d’un collègue. Son nom reste enregistré à chaque fois.
+              </span>
+            </span>
+          </label>
+        )}
       </form>
     </ResponsiveSheet>
   );

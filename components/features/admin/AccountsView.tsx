@@ -19,7 +19,7 @@ import type { Tone } from "@/lib/rooms";
 /** In the URL (/admin/accounts?q=…&role=…): kept on refresh, Back and shared links. */
 const ACCOUNT_FILTERS = { q: "", role: "ALL" };
 
-const ROLE_TONE: Record<Role, Tone> = { admin: "special", it: "special", gm: "info", rh: "success", reception: "neutral" };
+const ROLE_TONE: Record<Role, Tone> = { admin: "special", it: "special", gm: "info", rh: "success", reception: "neutral", maintenance: "neutral", housekeeping: "neutral" };
 const ROLE_FILTER = [{ value: "ALL", label: "Tous les rôles" }, ...ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))];
 
 function status(a: Account): { label: string; tone: Tone } {
@@ -87,9 +87,14 @@ export const AccountsView = memo(function AccountsView({
       {
         key: "role",
         header: "Rôle",
-        minWidth: 11.5, // « Ressources humaines » badge + padding
+        minWidth: 13.5, // « Service technique · responsable » badge + padding
         accessor: (a) => ROLE_LABEL[a.role],
-        cell: (a) => <ToneBadge tone={ROLE_TONE[a.role]} dot={false}>{ROLE_LABEL[a.role]}</ToneBadge>,
+        cell: (a) => (
+          <ToneBadge tone={ROLE_TONE[a.role]} dot={false}>
+            {ROLE_LABEL[a.role]}
+            {a.is_supervisor && " · responsable"}
+          </ToneBadge>
+        ),
       },
       {
         key: "department",

@@ -14,6 +14,9 @@ const DEMO = [
   { username: "demo.reception", role: "reception", displayName: "Démo Réception", staffRole: "receptionist" },
   { username: "demo.rh", role: "rh", displayName: "Démo RH", staffRole: "hr_specialist" },
   { username: "demo.direction", role: "gm", displayName: "Démo Direction", staffRole: "manager" },
+  { username: "demo.technique", role: "maintenance", displayName: "Démo Technique", staffRole: "maintenance" },
+  { username: "demo.gouvernante", role: "housekeeping", displayName: "Démo Gouvernante", staffRole: "governance", isSupervisor: true },
+  { username: "demo.etage", role: "housekeeping", displayName: "Démo Étage", staffRole: "housekeeper" },
   { username: "demo.it", role: "it", displayName: "Démo Informatique", staffRole: null },
   { username: "demo.admin", role: "admin", displayName: "Démo Administration", staffRole: null },
 ];
@@ -26,7 +29,7 @@ for (const d of DEMO) {
     const { data } = await admin.from("staff").select("id").eq("role", d.staffRole).is("user_id", null).order("id").limit(1).maybeSingle();
     staffId = data?.id ?? null;
   }
-  const result = await createAccount(admin, { username: d.username, role: d.role, displayName: d.displayName, staffId });
+  const result = await createAccount(admin, { username: d.username, role: d.role, displayName: d.displayName, staffId, isSupervisor: d.isSupervisor === true });
   if (result.created) {
     lines.push(`${d.username}\t${d.role}\t${result.password}`);
     console.log(`created ${d.username} (${d.role})`);

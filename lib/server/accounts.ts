@@ -15,13 +15,15 @@ export interface Account {
   role: Role;
   department: string;
   job: string;
+  /** Team lead: may act on behalf of the members of their service. */
+  is_supervisor: boolean;
   is_active: boolean;
   must_change_password: boolean;
   last_sign_in_at: string | null;
 }
 
 /** The staff columns an account is read from. */
-export const ACCOUNT_COLUMNS = "id, user_id, username, full_name, app_role, department, role, is_active, must_change_password";
+export const ACCOUNT_COLUMNS = "id, user_id, username, full_name, app_role, department, role, is_active, must_change_password, is_supervisor";
 
 export interface AccountRow {
   id: number;
@@ -33,6 +35,7 @@ export interface AccountRow {
   role: string;
   is_active: boolean;
   must_change_password: boolean;
+  is_supervisor: boolean;
 }
 
 export function toAccount(row: AccountRow, lastSignIn: string | null): Account {
@@ -45,6 +48,7 @@ export function toAccount(row: AccountRow, lastSignIn: string | null): Account {
     role: isRole(row.app_role) ? row.app_role : "reception",
     department: row.department,
     job: row.role,
+    is_supervisor: row.is_supervisor === true,
     is_active: row.is_active,
     must_change_password: row.must_change_password,
     last_sign_in_at: lastSignIn,

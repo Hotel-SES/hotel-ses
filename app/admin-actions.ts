@@ -36,7 +36,10 @@ function temporaryPassword(): string {
 /** The person a new account is for: an employee already on file, or a new one. */
 export type AccountPerson = { staffId: number } | { fullName: string; department: string; job: string };
 
-export type NewAccountInput = { username: string; role: Role; person: AccountPerson };
+export type NewAccountInput = { username: string; role: Role; person: AccountPerson; isSupervisor?: boolean };
+
+/** A team lead exists only in a team role: the flag is dropped with any other. */
+const leads = (role: Role, isSupervisor: boolean | undefined) => isSupervisor === true && (role === "maintenance" || role === "housekeeping");
 
 /** Active admins other than the account `exceptUserId`: an admin must always remain. */
 async function otherActiveAdmins(admin: Admin, exceptUserId: string) {
@@ -128,7 +131,7 @@ export async function createAccount(input: NewAccountInput) {
 
   const { data: row, error: linkError } = await admin
     .from("staff")
-    .update({ user_id: created.user.id, username, app_role: input.role, is_active: true, must_change_password: true })
+    .update({ user_id: created.user.id, username, app_role: input.role, is_active: true, must_change_password: true, is_supervisor: leads(input.role, input.isSupervisor) })
     .eq("id", staffId)
     .select(ACCOUNT_COLUMNS)
     .single();
@@ -147,7 +150,7 @@ export async function createAccount(input: NewAccountInput) {
  * the database points to the employee's number, so a new username changes only what
  * the person types to sign in. Nobody removes their own admin role or the last admin's.
  */
-export async function updateAccount(id: string, input: { role: Role; username?: string }) {
+export async function updateAccount(id: string, input: { role: Role; username?: string; isSupervisor?: boolean }) {
   const denied = await deny("accounts.manage");
   if (denied) return denied;
   if (!isRole(input.role)) return refuse("Rôle non valide.");
@@ -176,15 +179,17 @@ export async function updateAccount(id: string, input: { role: Role; username?: 
   }
   const metaError = await setAppMetadata(admin, id, { role: input.role, username });
   if (metaError) return failed("update account role", metaError);
-  const { error } = await admin.from("staff").update({ app_role: input.role, username }).eq("user_id", id);
+  const isSupervisor = leads(input.role, input.isSupervisor ?? current.is_supervisor);
+  const { error } = await admin.from("staff").update({ app_role: input.role, username, is_supervisor: isSupervisor }).eq("user_id", id);
   if (error) return failed("update account", error);
   await record("account.edit", current.id, {
     username,
     role: input.role,
     previous_role: current.app_role,
+    ...(isSupervisor !== current.is_supervisor ? { team_lead: isSupervisor } : {}),
     ...(renamed ? { previous_username: current.username } : {}),
   });
-  return ok({ username });
+  return ok({ username, isSupervisor });
 }
 
 /** New temporary password (shown once); the person must change it at next sign-in. */

@@ -61,6 +61,11 @@ export default function TermsOfServicePage() {
               tendances par chambre.
             </li>
             <li>
+              <strong>Service technique et gouvernance :</strong> chaque membre de l’équipe voit les demandes de son propre service, les prend en charge et les marque résolues. La
+              gouvernance fait aussi avancer l’état de ménage des chambres. Un responsable d’équipe peut le faire pour le compte d’un collègue : l’application enregistre alors les deux
+              noms, celui qui a fait l’action et celui pour qui elle a été faite.
+            </li>
+            <li>
               <strong>Responsable informatique :</strong> comptes (création, rôle, mot de passe, désactivation), droits d’accès et journal d’activité. Il n’a accès ni aux chambres, ni aux
               demandes, ni aux clients, et ne gère pas le compte d’un administrateur.
             </li>

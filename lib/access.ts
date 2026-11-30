@@ -29,6 +29,9 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "requests.edit": { label: "Modifier une demande" },
   "requests.delete": { label: "Supprimer une demande" },
 
+  "maintenance.work": { label: "Prendre en charge et résoudre les demandes du service technique" },
+  "housekeeping.work": { label: "Prendre en charge et résoudre les demandes de la gouvernance" },
+
   "staff.manage": { label: "Gérer l’annuaire, les horaires et les absences" },
   "departments.manage": { label: "Gérer les services" },
 
@@ -52,6 +55,7 @@ export const SECTIONS: readonly AccessSection[] = [
     label: "Demandes",
     capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete"],
   },
+  { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work"] },
   { id: "staff", label: "Personnel", capabilities: ["staff.manage", "departments.manage"] },
   { id: "analytics", label: "Analyses", capabilities: ["analytics.view", "analytics.rooms", "analytics.staff"] },
   { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "audit.view"] },

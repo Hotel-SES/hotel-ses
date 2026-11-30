@@ -17,7 +17,7 @@ const RULES = {
   "rooms.view": ["reception", "rh", "gm"],
   "rooms.stay": ["reception"], // check-in / check-out
   "rooms.headcount": ["reception"],
-  "rooms.cleaning": ["reception", "rh", "gm"],
+  "rooms.cleaning": ["reception", "rh", "gm", "housekeeping"],
   "rooms.inventory": [], // add / renumber / delete rooms
 
   // requests
@@ -28,6 +28,10 @@ const RULES = {
   "requests.resolve": ["reception", "gm"],
   "requests.edit": ["reception", "gm"],
   "requests.delete": ["reception", "gm"],
+
+  // team workspaces: the requests of one's own service, to take in charge and resolve
+  "maintenance.work": ["maintenance"],
+  "housekeeping.work": ["housekeeping"],
 
   // people
   "staff.manage": ["rh"], // directory, shifts, absences

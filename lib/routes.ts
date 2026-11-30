@@ -7,7 +7,7 @@ import type { Role } from "./roles";
  * Plain data (no React): the proxy imports it.
  */
 
-export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity";
+export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping";
 
 export interface AppRoute {
   path: string;
@@ -20,6 +20,8 @@ export const ROUTES: AppRoute[] = [
   { path: "/dashboard", capability: "dashboard.view", nav: { label: "Tableau de bord", shortLabel: "Accueil", icon: "dashboard" } },
   { path: "/rooms", capability: "rooms.view", nav: { label: "Chambres", icon: "rooms", badge: "attention" } },
   { path: "/requests", capability: "requests.view", nav: { label: "Demandes", icon: "requests", badge: "open" } },
+  { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
+  { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff" } },
   { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
@@ -51,7 +53,7 @@ export function homeFor(role: Role): string {
   if (can(role, "dashboard.view")) return "/dashboard";
   if (can(role, "staff.manage")) return "/staff";
   if (can(role, "rooms.view")) return "/rooms";
-  // a role with none of the daily pages (the IT manager): its first page, else its settings
+  // a role with none of those (a team role, the IT manager): its first page, else its settings
   return ROUTES.find((r) => can(role, r.capability))?.path ?? "/settings";
 }
 

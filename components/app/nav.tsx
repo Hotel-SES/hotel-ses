@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BedDouble, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, ScrollText, ShieldCheck, Users, UsersRound } from "lucide-react";
+import { BedDouble, BrushCleaning, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
 import { navFor, routeFor, type NavIcon } from "@/lib/routes";
 import type { Role } from "@/lib/roles";
 
@@ -33,6 +33,8 @@ const ICONS: Record<NavIcon, ReactNode> = {
   inventory: <DoorOpen aria-hidden />,
   access: <ShieldCheck aria-hidden />,
   activity: <ScrollText aria-hidden />,
+  maintenance: <Wrench aria-hidden />,
+  housekeeping: <BrushCleaning aria-hidden />,
 };
 
 export type NavBadges = { attention: number; open: number };

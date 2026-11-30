@@ -3,6 +3,7 @@ import { SECTIONS, accessLevel, capabilityLabel } from "./access";
 import { can, type Capability } from "./permissions";
 import { ROLES, type Role } from "./roles";
 import { ROUTES, canOpenPath, homeFor, navFor } from "./routes";
+import { WORKSPACES, isTeamMember, workspaceForDepartment } from "./workspaces";
 
 const section = (id: string) => SECTIONS.find((s) => s.id === id)!;
 const listed = SECTIONS.flatMap((s) => s.capabilities);
@@ -23,6 +24,20 @@ describe("permissions", () => {
     expect(allowed("staff.manage")).toEqual(["rh", "admin"]);
     expect(allowed("requests.delete")).toEqual(["reception", "gm", "admin"]);
     expect(allowed("rooms.inventory")).toEqual(["admin"]);
+    // housekeeping moves a room's cleaning state from its workspace, without the room pages
+    expect(allowed("rooms.cleaning")).toEqual(["reception", "rh", "gm", "housekeeping", "admin"]);
+    expect(can("housekeeping", "rooms.view")).toBe(false);
+  });
+
+  it("pairs each team workspace with one service", () => {
+    expect(workspaceForDepartment("TECHNICAL")?.id).toBe("maintenance");
+    expect(workspaceForDepartment("HOUSEKEEPING")?.id).toBe("housekeeping");
+    expect(workspaceForDepartment("FOOD_AND_BEVERAGE")).toBeUndefined();
+    for (const workspace of Object.values(WORKSPACES)) {
+      expect(ROLES.filter((role) => can(role, workspace.capability))).toEqual([workspace.id, "admin"]);
+      expect(isTeamMember({ department: workspace.department }, workspace)).toBe(true);
+      expect(isTeamMember({ department: "RECEPTION" }, workspace)).toBe(false);
+    }
   });
 
   it("gives the IT manager the accounts, and nothing of daily operations", () => {
@@ -50,11 +65,13 @@ describe("sections", () => {
   it("tells view-only from partial and none", () => {
     const levels = (id: string) => Object.fromEntries(ROLES.map((role) => [role, accessLevel(role, section(id))])) as Record<Role, string>;
     // HR sees rooms and advances cleaning; management reads requests and closes them
-    expect(levels("rooms")).toEqual({ reception: "partial", rh: "partial", gm: "partial", it: "none", admin: "full" });
-    expect(levels("staff")).toEqual({ reception: "none", rh: "full", gm: "none", it: "none", admin: "full" });
-    expect(levels("analytics")).toEqual({ reception: "view", rh: "view", gm: "view", it: "none", admin: "full" });
-    expect(levels("dashboard")).toEqual({ reception: "full", rh: "none", gm: "full", it: "none", admin: "full" });
-    expect(levels("administration")).toEqual({ reception: "none", rh: "none", gm: "none", it: "full", admin: "full" });
+    const none = { maintenance: "none", housekeeping: "none", it: "none" };
+    expect(levels("rooms")).toEqual({ ...none, reception: "partial", rh: "partial", gm: "partial", housekeeping: "partial", admin: "full" });
+    expect(levels("staff")).toEqual({ ...none, reception: "none", rh: "full", gm: "none", admin: "full" });
+    expect(levels("analytics")).toEqual({ ...none, reception: "view", rh: "view", gm: "view", admin: "full" });
+    expect(levels("dashboard")).toEqual({ ...none, reception: "full", rh: "none", gm: "full", admin: "full" });
+    expect(levels("administration")).toEqual({ ...none, reception: "none", rh: "none", gm: "none", it: "full", admin: "full" });
+    expect(levels("work")).toEqual({ ...none, reception: "none", rh: "none", gm: "none", maintenance: "partial", housekeeping: "partial", admin: "full" });
   });
 });
 
@@ -69,6 +86,17 @@ describe("routes", () => {
     }
     for (const role of ROLES) expect(canOpenPath(role, "/admin/rooms")).toBe(role === "admin");
     for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics"]) expect(canOpenPath("it", path)).toBe(false);
+  });
+
+  it("gives each team role its own workspace and no other page", () => {
+    expect(ROLES.filter((role) => canOpenPath(role, "/maintenance"))).toEqual(["maintenance", "admin"]);
+    expect(ROLES.filter((role) => canOpenPath(role, "/housekeeping"))).toEqual(["housekeeping", "admin"]);
+    for (const role of ["maintenance", "housekeeping"] as const) {
+      expect(navFor(role).map((r) => r.path)).toEqual([role === "maintenance" ? "/maintenance" : "/housekeeping"]);
+      for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics", "/admin/accounts", "/admin/activity"]) expect(canOpenPath(role, path)).toBe(false);
+    }
+    expect(homeFor("maintenance")).toBe("/maintenance");
+    expect(homeFor("housekeeping")).toBe("/housekeeping");
   });
 
   it("lets every account open its settings and password pages", () => {

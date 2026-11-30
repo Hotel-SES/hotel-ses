@@ -37,10 +37,10 @@ export function useAccounts(
     runForResult(async () => {
       const account = form.account;
       if (account) {
-        const res = await updateAccount(account.id, { role: input.role, username: input.username });
+        const res = await updateAccount(account.id, { role: input.role, username: input.username, isSupervisor: input.isSupervisor });
         if (res.success) {
           const username = res.data.username;
-          patch(account.id, { role: input.role, username });
+          patch(account.id, { role: input.role, username, is_supervisor: res.data.isSupervisor });
           setFormOpen(false);
           flash(
             "success",

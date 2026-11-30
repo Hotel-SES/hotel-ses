@@ -1,6 +1,6 @@
 # Hotel SES
 
-Operations app for Hôtel Méditerranée Thalasso Golf Hammamet (340 rooms). Front desk, HR, management, the IT manager and the administrator track rooms, guest requests and staff in real time, from a phone or a desktop. The interface is in French.
+Operations app for Hôtel Méditerranée Thalasso Golf Hammamet (340 rooms). Front desk, HR, management, the technical and housekeeping teams, the IT manager and the administrator track rooms, guest requests and staff in real time, from a phone or a desktop. The interface is in French.
 
 Built with Next.js 16, React 19, Supabase and the [easyui](https://easyui.site) component set. Installable as a PWA.
 
@@ -15,6 +15,8 @@ Everyone signs in with a personal account (username + password). An account is a
 | `/rooms/[number]` | One room: stay, cleaning, requests, history, trends | all |
 | `/requests` | Requests list with filters | all |
 | `/requests/[id]` | One request: edit, or read-only without the right | all |
+| `/maintenance` | Technical team's workspace: its requests, to take in charge and resolve | maintenance, admin |
+| `/housekeeping` | Housekeeping's workspace: its requests, and the rooms to clean | housekeeping, admin |
 | `/staff` | Staff directory | rh, admin |
 | `/staff/shifts` | Weekly roster (saved) | rh, admin |
 | `/staff/services` | Services (departments) | rh, admin |
@@ -26,7 +28,7 @@ Everyone signs in with a personal account (username + password). An account is a
 | `/settings`, `/account/password` | Theme, account, password change | any signed-in account |
 | `/login`, `/privacy`, `/tos`, `/offline` | Public pages | everyone |
 
-Home after sign-in: `/dashboard` for reception, direction and admin; `/staff` for HR; `/admin/accounts` for the IT manager. A page the role may not open redirects to its home.
+Home after sign-in: `/dashboard` for reception, direction and admin; `/staff` for HR; `/maintenance` or `/housekeeping` for the team roles; `/admin/accounts` for the IT manager. A page the role may not open redirects to its home.
 
 **Details as URLs.** From a list, `/rooms/3077` and `/requests/291` open as a modal over the page (Back closes it); a refresh or a shared link shows the same detail as a full page (Next.js parallel and intercepting routes, `app/(app)/@modal`).
 
@@ -54,6 +56,8 @@ One table, `lib/permissions.ts`, drives the proxy, the pages, the menus, the but
 | Headcount by service | | yes | |
 | Staff, shifts, absences, services | | yes | |
 | Room inventory | admin only | | |
+
+**Team workspaces** (`lib/workspaces.ts`, `app/work-actions.ts`). The `maintenance` role works on the requests of the service `TECHNICAL`, the `housekeeping` role on those of `HOUSEKEEPING` and on the rooms' cleaning state. A member sees « Mes demandes » and « À prendre », takes a request in charge and resolves it, from a phone. A team lead (`staff.is_supervisor`, set in Comptes) also sees « Équipe » and can do either for a colleague: the request keeps who clicked and who it was done for, and the activity log says « pour le compte de ». The database enforces the pairing of role and service, and lets these roles change nothing else about a request or a room.
 
 The **IT manager** (`it`) has three capabilities and nothing else: manage accounts, see the access table, see the activity log. It opens no room, request or guest page, and cannot create, change or remove an administrator's account.
 
@@ -213,13 +217,14 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 6 | `supabase/migrations_realtime.sql` | Live updates: adds rooms, requests, staff and services to the realtime publication |
 | 7 | `supabase/migrations/20261130170000_platform_1.sql` | Applied 2026-11-30. `hotels` and a hotel on every row, sign-in fields on `staff` (filled from `profiles`), `activity_log` (insert-only), who took and who resolved each request. Only adds; safe with the current app |
 | 8 | `supabase/migrations/20261130180000_platform_2.sql` | Applied 2026-11-30. An employee record for each account that had none; while the previous release is still served, what it writes to `profiles` is copied onto `staff`. `profiles` is no longer read by the app and will be dropped by a later migration, once this release is confirmed in service |
+| 9 | `supabase/migrations/20261130190000_team_workspaces.sql` | Applied 2026-11-30. The team roles update the requests of their own service, and only the fields of taking, handing over and resolving; housekeeping changes a room's cleaning state and nothing else |
 
 ### Accounts
 
 | Item | Detail |
 | --- | --- |
 | Sign-in | Username + password (Supabase Auth). Usernames map to an internal address `<username>@staff.hotel-ses.local`; no email is ever sent |
-| Roles | `reception`, `rh`, `gm`, `it`, `admin`, stored in the signed session (`app_metadata.role`, writable only with the secret key) and on the employee (`staff.app_role`) |
+| Roles | `reception`, `rh`, `gm`, `maintenance`, `housekeeping`, `it`, `admin`, stored in the signed session (`app_metadata.role`, writable only with the secret key) and on the employee (`staff.app_role`) |
 | One record | An account is a `staff` row with `user_id`, `username` and `app_role`. Signed-in roles cannot write those columns (column privileges): only the server does |
 | New account | Created with a temporary password; the person must set their own at first sign-in before any page opens. The username is generated from the name as `prenom.nom` (accents removed, a number added when taken). It stays editable, then and later: everything points to the employee's number, so a rename only changes what the person types to sign in |
 | Forgotten password | The IT manager or the admin resets it (new temporary password) from Comptes |

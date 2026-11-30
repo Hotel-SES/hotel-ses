@@ -6,7 +6,7 @@ import { can } from "@/lib/permissions";
 import type { Role } from "@/lib/roles";
 
 /** Tickets with the relations every ticket list shows (room number, reporter, assignee, who took and who resolved it). */
-const TICKET_SELECT =
+export const TICKET_SELECT =
   "*, room:rooms(room_number), resident:residents(first_name, last_name), created_by:staff!created_by_staff_id(full_name, role), assigned_to:staff!assigned_staff_id(full_name, role), acknowledged_by:staff!acknowledged_by_staff_id(full_name), resolved_by:staff!resolved_by_staff_id(full_name)";
 
 type Result<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
