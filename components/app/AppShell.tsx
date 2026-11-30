@@ -8,6 +8,8 @@ import { Sidebar, useSidebar, type SidebarItem, type SidebarSection } from "@/co
 import { cn } from "@/lib/utils";
 import { signOutToLogin } from "@/lib/session";
 import { HOTEL_NAME, ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
+import { homeFor } from "@/lib/routes";
+import { NotificationButton } from "./NotificationBell";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { BottomNav } from "./BottomNav";
 import { useAppNav, type NavBadges, type NavTabItem } from "./nav";
@@ -27,8 +29,6 @@ interface AppShellProps {
   /** The signed-in role: decides the menu (lib/routes.ts) and the label under the name. */
   role: Role;
   user: ShellUser;
-  /** Shown at the right of the top bar on every screen size (the notification bell). */
-  tools?: ReactNode;
   /** Counts shown on the Rooms and Requests entries. */
   badges: NavBadges;
   children: ReactNode;
@@ -36,13 +36,21 @@ interface AppShellProps {
 
 /**
  * The app's one shell, for every role. Desktop (md+): collapsible easyui Sidebar +
- * top bar. Mobile: top bar + fixed bottom tab bar. Both say who is signed in: the
- * person's name with their role under it. Each menu entry is a page; the
+ * top bar with messages, the calendar and the bell. Phone: a top bar with the page's
+ * title, and a tab bar (BottomNav). Both say who is signed in: the person's name with
+ * their role under it (sidebar footer; on a phone, the menu drawer). Each menu entry is a page; the
  * active one follows the URL. The page itself scrolls; the sidebar is sticky, so
  * there is never a nested scroll container.
  */
-export default function AppShell({ role, user, tools, badges, children }: AppShellProps) {
-  const { items, title } = useAppNav(role, badges);
+export default function AppShell({ role, user, badges, children }: AppShellProps) {
+  const { items, barItems, title } = useAppNav(role, badges);
+
+  // Phone tab bar: « Accueil » (the role's home), « Messages », and a menu with
+  // everything else, the calendar included.
+  const home = homeFor(role);
+  const homeItem = [...items, ...barItems].find((i) => i.id === home);
+  const messagesItem = barItems.find((i) => i.id === "/messages");
+  const menuItems = useMemo(() => [...items, ...barItems.filter((i) => i.id !== "/messages")], [items, barItems]);
 
   // Latest items behind a ref so the sidebar callback never changes identity.
   const itemsRef = useRef(items);
@@ -72,19 +80,16 @@ export default function AppShell({ role, user, tools, badges, children }: AppShe
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md">
-          <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-3 px-4 md:px-6 lg:px-8">
-            <Brand className="md:hidden" />
-            <Link href="/settings" aria-label={`Votre compte : ${user.name}, ${ROLE_LABEL[role]}`} className="focus-ring -my-1 flex min-w-0 flex-1 items-center justify-end gap-2 rounded-lg py-1 pl-2 md:hidden">
-              <WhoIsSignedIn role={role} user={user} className="items-end text-right" />
-              <Avatar src={user.avatar} name={user.name} />
-            </Link>
-            <h1 className="hidden min-w-0 flex-1 truncate text-base font-semibold tracking-tight md:block">{title}</h1>
+          <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-2 px-4 sm:gap-3 md:px-6 lg:px-8">
+            <Brand className="md:hidden" wordmarkClassName="sr-only" />
+            <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
 
-            <div className="flex shrink-0 items-center gap-1">
-              {tools}
-              <GhostIconButton label="Se déconnecter" onClick={signOut} className="hover:bg-danger-subtle hover:text-danger md:hidden">
-                <LogOut aria-hidden />
-              </GhostIconButton>
+            {/* computer: messages, the calendar and the bell; a phone has them in its tab bar */}
+            <div className="hidden shrink-0 items-center gap-1 md:flex">
+              {barItems.map((item) => (
+                <BarLink key={item.id} item={item} />
+              ))}
+              <NotificationButton />
             </div>
           </div>
         </header>
@@ -97,7 +102,14 @@ export default function AppShell({ role, user, tools, badges, children }: AppShe
         </main>
       </div>
 
-      <BottomNav items={items} />
+      <BottomNav
+        home={homeItem}
+        messages={messagesItem}
+        menu={menuItems}
+        user={user}
+        who={<WhoIsSignedIn role={role} user={user} />}
+        onSignOut={signOut}
+      />
     </div>
   );
 }
@@ -133,11 +145,12 @@ const ShellSidebar = memo(function ShellSidebar({
 });
 
 /** Logo and "Hotel SES": sidebar header and mobile top bar. */
-export const Brand = memo(function Brand({ className }: { className?: string }) {
+/** `wordmarkClassName` lets the phone top bar keep only the logo, to leave room for the name. */
+export const Brand = memo(function Brand({ className, wordmarkClassName }: { className?: string; wordmarkClassName?: string }) {
   return (
     <div className={cn("flex min-w-0 shrink-0 items-center gap-2.5", className)}>
       <img src="/hotel-logo.png" alt={HOTEL_NAME} className="size-8 shrink-0 rounded-lg object-cover ring-1 ring-border" />
-      <p className="truncate text-sm font-semibold tracking-tight">Hotel SES</p>
+      <p className={cn("truncate text-sm font-semibold tracking-tight", wordmarkClassName)}>Hotel SES</p>
     </div>
   );
 });
@@ -221,6 +234,32 @@ function FooterRow({
     <button type="button" onClick={onClick} className={cls} {...a11y}>
       {content}
     </button>
+  );
+}
+
+/** A top-bar page (messages, the calendar): an icon with its unread count, marked when open. */
+function BarLink({ item }: { item: NavTabItem }) {
+  const count = item.badge ?? 0;
+  const label = count ? `${item.label} : ${count} non lu${count > 1 ? "s" : ""}` : item.label;
+  return (
+    <Link
+      href={item.id}
+      aria-label={label}
+      title={item.label}
+      aria-current={item.isActive ? "page" : undefined}
+      className={cn(
+        "focus-ring relative grid size-10 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-5",
+        "after:absolute after:-inset-0.5 after:content-['']",
+        item.isActive ? "bg-surface-hover text-fg" : "text-fg-muted"
+      )}
+    >
+      {item.icon}
+      {count > 0 && (
+        <span className="absolute right-1 top-1 grid min-w-[1.125rem] place-items-center rounded-full bg-danger-solid px-1 text-[10px] font-semibold leading-[1.125rem] text-white tabular-nums" aria-hidden>
+          {count > 9 ? "9+" : count}
+        </span>
+      )}
+    </Link>
   );
 }
 

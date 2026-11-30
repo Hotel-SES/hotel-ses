@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BedDouble, BrushCleaning, CalendarDays, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, MessagesSquare, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
-import { navFor, routeFor, type NavIcon } from "@/lib/routes";
+import { barFor, navFor, routeFor, type AppRoute, type NavIcon } from "@/lib/routes";
 import type { Role } from "@/lib/roles";
 
 export interface NavTabItem {
@@ -42,35 +42,37 @@ const ICONS: Record<NavIcon, ReactNode> = {
 export type NavBadges = { attention: number; open: number; messages: number };
 
 /**
- * The menu of a role, from the route table (lib/routes.ts): each entry is a page,
- * active when the URL is in it (detail pages included). Pages are prefetched so
- * switching is instant.
+ * The menu and the top-bar pages of a role, from the route table (lib/routes.ts):
+ * each entry is a page, active when the URL is in it (detail pages included). Pages
+ * are prefetched so switching is instant.
  */
 export function useAppNav(role: Role, badges: NavBadges) {
   const pathname = usePathname();
   const router = useRouter();
-  const routes = useMemo(() => navFor(role), [role]);
+  const menu = useMemo(() => navFor(role), [role]);
+  const bar = useMemo(() => barFor(role), [role]);
   const active = routeFor(pathname)?.path;
 
   useEffect(() => {
-    routes.forEach((r) => router.prefetch(r.path));
-  }, [routes, router]);
+    [...menu, ...bar].forEach((r) => router.prefetch(r.path));
+  }, [menu, bar, router]);
 
-  const items = useMemo<NavTabItem[]>(
-    () =>
-      routes.map((r) => ({
-        id: r.path,
-        label: r.nav!.label,
-        shortLabel: r.nav!.shortLabel,
-        icon: ICONS[r.nav!.icon],
-        badge: r.nav!.badge ? badges[r.nav!.badge] : undefined,
-        badgeTone: "alert" as const,
-        group: r.nav!.group,
-        isActive: r.path === active,
-        onClick: () => router.push(r.path),
-      })),
-    [routes, badges, active, router]
+  const toItem = useCallback(
+    (r: AppRoute): NavTabItem => ({
+      id: r.path,
+      label: r.nav!.label,
+      shortLabel: r.nav!.shortLabel,
+      icon: ICONS[r.nav!.icon],
+      badge: r.nav!.badge ? badges[r.nav!.badge] : undefined,
+      badgeTone: "alert" as const,
+      group: r.nav!.group,
+      isActive: r.path === active,
+      onClick: () => router.push(r.path),
+    }),
+    [badges, active, router]
   );
+  const items = useMemo(() => menu.map(toItem), [menu, toItem]);
+  const barItems = useMemo(() => bar.map(toItem), [bar, toItem]);
 
-  return { items, title: routes.find((r) => r.path === active)?.nav?.label ?? "" };
+  return { items, barItems, title: [...menu, ...bar].find((r) => r.path === active)?.nav?.label ?? "" };
 }

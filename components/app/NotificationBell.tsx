@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellOff, CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,32 @@ import { markNotificationsRead } from "@/app/notification-actions";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useFlash } from "./notice";
 
+interface NotificationsApi {
+  unread: number;
+  /** Opens the drawer. */
+  show: () => void;
+  isOpen: boolean;
+}
+
+const NotificationsContext = createContext<NotificationsApi | null>(null);
+
+/** The unread count and the drawer opener, for any button that opens the notifications. */
+export function useNotifications(): NotificationsApi {
+  const api = useContext(NotificationsContext);
+  if (!api) throw new Error("useNotifications needs <NotificationsProvider>");
+  return api;
+}
+
+const unreadLabel = (unread: number) => (unread ? `Notifications : ${unread} non lue${unread > 1 ? "s" : ""}` : "Notifications");
+
 /**
- * The bell in the top bar: the signed-in person's notifications, with the count of
- * unread ones. New ones arrive live (the database sends each person only their own)
- * and show as a short message. Opening one marks it read and goes to its page.
+ * The signed-in person's notifications, once for the whole shell: the list, the
+ * count of unread ones and the drawer. Several buttons open it (the top bar on a
+ * computer, the tab bar on a phone) without each one listening on its own. New ones
+ * arrive live (the database sends each person only their own) and show as a short
+ * message. Opening one marks it read and goes to its page.
  */
-export function NotificationBell({ staffId, notifications: fromServer }: { staffId: number | null; notifications: NotificationLine[] }) {
+export function NotificationsProvider({ staffId, notifications: fromServer, children }: { staffId: number | null; notifications: NotificationLine[]; children: ReactNode }) {
   const router = useRouter();
   const flash = useFlash();
   const [notifications, setNotifications] = useSyncedState(fromServer);
@@ -35,7 +55,7 @@ export function NotificationBell({ staffId, notifications: fromServer }: { staff
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `staff_id=eq.${staffId}` }, (payload) => {
         const line = payload.new as NotificationLine;
         setNotifications((prev) => (prev.some((n) => n.id === line.id) ? prev : [line, ...prev].slice(0, NOTIFICATIONS_SHOWN)));
-        flash("success", line.body ? `${line.title} : ${line.body}` : line.title);
+        flash("success", line.body ? `${line.title} : ${line.body}` : line.title);
       })
       .subscribe();
     return () => {
@@ -58,25 +78,15 @@ export function NotificationBell({ staffId, notifications: fromServer }: { staff
     if (link) router.push(link);
   };
 
+  const show = useCallback(() => {
+    setNow(Date.now());
+    setOpen(true);
+  }, []);
+  const api = useMemo(() => ({ unread, show, isOpen: open }), [unread, show, open]);
+
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setNow(Date.now());
-          setOpen(true);
-        }}
-        aria-label={unread ? `Notifications : ${unread} non lue${unread > 1 ? "s" : ""}` : "Notifications"}
-        title="Notifications"
-        className="focus-ring relative grid size-10 shrink-0 place-items-center rounded-lg text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-5"
-      >
-        <Bell aria-hidden />
-        {unread > 0 && (
-          <span className="absolute right-1 top-1 grid min-w-[1.125rem] place-items-center rounded-full bg-danger-solid px-1 text-[10px] font-semibold leading-[1.125rem] text-white tabular-nums" aria-hidden>
-            {unread > 9 ? "9+" : unread}
-          </span>
-        )}
-      </button>
+    <NotificationsContext.Provider value={api}>
+      {children}
 
       {/* A drawer from the right edge: the page stays in view beside it. */}
       <Sheet open={open} onOpenChange={setOpen}>
@@ -86,31 +96,31 @@ export function NotificationBell({ staffId, notifications: fromServer }: { staff
             <SheetDescription className="text-fg-muted">{unread ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est lu."}</SheetDescription>
           </SheetHeader>
           <SheetBody className="px-3 py-3">
-        {notifications.length === 0 ? (
-          <EmptyState icon={<BellOff />} title="Aucune notification" description="Ce qui vous concerne apparaît ici : une demande qu’on vous confie, un changement de vos horaires, un message." />
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {notifications.map((line) => (
-              <li key={line.id}>
-                <button
-                  type="button"
-                  onClick={() => openOne(line)}
-                  className={cn("focus-ring flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-hover", !line.read_at && "bg-brand-subtle/50")}
-                >
-                  <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", line.read_at ? "bg-transparent" : "bg-brand")} aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className={cn("block text-sm text-fg", !line.read_at && "font-semibold")}>
-                      {line.title}
-                      {!line.read_at && <span className="sr-only"> (non lue)</span>}
-                    </span>
-                    {line.body && <span className="block text-sm text-fg-secondary">{line.body}</span>}
-                    <span className="mt-0.5 block text-xs text-fg-muted">{now ? timeAgo(line.created_at, now) : ""}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+            {notifications.length === 0 ? (
+              <EmptyState icon={<BellOff />} title="Aucune notification" description="Ce qui vous concerne apparaît ici : une demande qu’on vous confie, un changement de vos horaires, un message." />
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {notifications.map((line) => (
+                  <li key={line.id}>
+                    <button
+                      type="button"
+                      onClick={() => openOne(line)}
+                      className={cn("focus-ring flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-hover", !line.read_at && "bg-brand-subtle/50")}
+                    >
+                      <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", line.read_at ? "bg-transparent" : "bg-brand")} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className={cn("block text-sm text-fg", !line.read_at && "font-semibold")}>
+                          {line.title}
+                          {!line.read_at && <span className="sr-only"> (non lue)</span>}
+                        </span>
+                        {line.body && <span className="block text-sm text-fg-secondary">{line.body}</span>}
+                        <span className="mt-0.5 block text-xs text-fg-muted">{now ? timeAgo(line.created_at, now) : ""}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </SheetBody>
           {unread > 0 && (
             <SheetFooter className="border-border px-4 pb-[calc(1rem+var(--safe-bottom))]">
@@ -121,6 +131,30 @@ export function NotificationBell({ staffId, notifications: fromServer }: { staff
           )}
         </SheetContent>
       </Sheet>
-    </>
+    </NotificationsContext.Provider>
   );
 }
+
+/** The bell of the top bar (computer). */
+export function NotificationButton({ className }: { className?: string }) {
+  const { unread, show } = useNotifications();
+  return (
+    <button
+      type="button"
+      onClick={show}
+      aria-label={unreadLabel(unread)}
+      aria-haspopup="dialog"
+      title="Notifications"
+      className={cn("focus-ring relative grid size-10 shrink-0 place-items-center rounded-lg text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-5", className)}
+    >
+      <Bell aria-hidden />
+      {unread > 0 && (
+        <span className="absolute right-1 top-1 grid min-w-[1.125rem] place-items-center rounded-full bg-danger-solid px-1 text-[10px] font-semibold leading-[1.125rem] text-white tabular-nums" aria-hidden>
+          {unread > 9 ? "9+" : unread}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export { unreadLabel as notificationsLabel };

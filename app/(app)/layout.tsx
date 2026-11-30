@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/app/AppShell";
-import { NotificationBell } from "@/components/app/NotificationBell";
+import { NotificationsProvider } from "@/components/app/NotificationBell";
 import { NoticeProvider } from "@/components/app/notice";
 import { QuickDispatchProvider } from "@/components/app/QuickDispatch";
 import { RealtimeRefresh } from "@/components/app/RealtimeRefresh";
@@ -41,10 +41,12 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const badges = { attention: countRoomsNeedingAttention(rooms, reclamationsList), open: countOpenTickets(reclamationsList), messages: unreadMessages };
 
   const page = (
-    <AppShell role={session.role} user={user} badges={badges} tools={<NotificationBell staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]} />}>
-      {children}
-      {modal}
-    </AppShell>
+    <NotificationsProvider staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]}>
+      <AppShell role={session.role} user={user} badges={badges}>
+        {children}
+        {modal}
+      </AppShell>
+    </NotificationsProvider>
   );
 
   return (

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SECTIONS, accessLevel, capabilityLabel } from "./access";
 import { can, type Capability } from "./permissions";
 import { ROLES, type Role } from "./roles";
-import { ROUTES, canOpenPath, homeFor, navFor } from "./routes";
+import { ROUTES, barFor, canOpenPath, homeFor, navFor } from "./routes";
 import { WORKSPACES, isTeamMember, workspaceForDepartment } from "./workspaces";
 
 const section = (id: string) => SECTIONS.find((s) => s.id === id)!;
@@ -92,7 +92,7 @@ describe("routes", () => {
     expect(ROLES.filter((role) => canOpenPath(role, "/maintenance"))).toEqual(["maintenance", "admin"]);
     expect(ROLES.filter((role) => canOpenPath(role, "/housekeeping"))).toEqual(["housekeeping", "admin"]);
     for (const role of ["maintenance", "housekeeping"] as const) {
-      expect(navFor(role).map((r) => r.path)).toEqual([role === "maintenance" ? "/maintenance" : "/housekeeping", "/messages", "/calendar"]);
+      expect(navFor(role).map((r) => r.path)).toEqual([role === "maintenance" ? "/maintenance" : "/housekeeping"]);
       for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics", "/admin/accounts", "/admin/activity"]) expect(canOpenPath(role, path)).toBe(false);
     }
     expect(homeFor("maintenance")).toBe("/maintenance");
@@ -101,22 +101,32 @@ describe("routes", () => {
 
   it("gives the basic role its messages and its own calendar, nothing else", () => {
     expect(listed.filter((capability) => can("staff", capability))).toEqual(["calendar.view", "messages.use"]);
-    expect(navFor("staff").map((r) => r.path)).toEqual(["/messages", "/calendar"]);
-    expect(homeFor("staff")).toBe("/messages");
+    expect(navFor("staff")).toEqual([]);
+    expect(barFor("staff").map((r) => r.path)).toEqual(["/messages", "/calendar"]);
+    expect(homeFor("staff")).toBe("/calendar");
     for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/maintenance", "/housekeeping", "/analytics", "/admin/accounts"]) expect(canOpenPath("staff", path)).toBe(false);
   });
 
   it("gives everyone the calendar, and the whole hotel's only to HR, management and the admin", () => {
     for (const role of ROLES) expect(canOpenPath(role, "/calendar")).toBe(true);
     expect(ROLES.filter((role) => can(role, "calendar.hotel"))).toEqual(["rh", "gm", "admin"]);
-    for (const role of ROLES) expect(homeFor(role)).not.toBe("/calendar");
+    // only the basic role, which has no working page, lands on its own week
+    for (const role of ROLES) expect(homeFor(role) === "/calendar").toBe(role === "staff");
   });
 
   it("gives everyone messaging, and channel creation to management, the IT manager and the admin", () => {
     for (const role of ROLES) expect(canOpenPath(role, "/messages/12")).toBe(true);
     expect(ROLES.filter((role) => can(role, "channels.manage"))).toEqual(["gm", "it", "admin"]);
-    // only the basic role, which has no working page, lands on its messages
-    for (const role of ROLES) expect(homeFor(role) === "/messages").toBe(role === "staff");
+    for (const role of ROLES) expect(homeFor(role)).not.toBe("/messages");
+  });
+
+  it("puts messages and the calendar in the top bar for everyone, never in the menu", () => {
+    for (const role of ROLES) {
+      expect(barFor(role).map((r) => r.path)).toEqual(["/messages", "/calendar"]);
+      const menu = navFor(role).map((r) => r.path);
+      expect(menu).not.toContain("/messages");
+      expect(menu).not.toContain("/calendar");
+    }
   });
 
   it("lets every account open its settings and password pages", () => {
@@ -132,7 +142,9 @@ describe("routes", () => {
     expect(homeFor("it")).toBe("/admin/accounts");
     for (const role of ROLES) {
       const menu = navFor(role).map((r) => r.path);
-      expect(menu[0]).toBe(homeFor(role));
+      // the basic role has no menu: its home (the calendar) is in the top bar
+      if (menu.length) expect(menu[0]).toBe(homeFor(role));
+      else expect(barFor(role).map((r) => r.path)).toContain(homeFor(role));
       for (const path of menu) expect(canOpenPath(role, path)).toBe(true);
     }
   });

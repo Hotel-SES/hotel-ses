@@ -12,10 +12,14 @@ export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics"
 export interface AppRoute {
   path: string;
   capability: Capability;
-  /** False for a page everyone has but nobody works from (messages, the calendar): where a role lands only if it has nothing else. */
+  /** False for a page everyone has but nobody works from (messages, the calendar): a role lands there only if it has nothing else (the calendar, then). */
   home?: false;
-  /** In the menu when set. `group: "admin"` puts it under « Administration », apart from daily work. */
-  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages"; group?: "admin" };
+  /**
+   * In the menu when set. `group: "admin"` puts it under « Administration », apart from
+   * daily work. `bar: true` puts it in the top bar instead, as an icon beside the bell,
+   * on every screen size: pages everyone has, reached from anywhere.
+   */
+  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages"; group?: "admin"; bar?: true };
 }
 
 export const ROUTES: AppRoute[] = [
@@ -25,8 +29,8 @@ export const ROUTES: AppRoute[] = [
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff" } },
-  { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages" } },
-  { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar" } },
+  { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages", bar: true } },
+  { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", bar: true } },
   { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
   { path: "/admin/rooms", capability: "rooms.inventory", nav: { label: "Parc des chambres", shortLabel: "Parc", icon: "inventory", group: "admin" } },
@@ -58,14 +62,22 @@ export function homeFor(role: Role): string {
   if (can(role, "staff.manage")) return "/staff";
   if (can(role, "rooms.view")) return "/rooms";
   // a role with none of those (a team role, the IT manager): its first working page;
-  // the basic role has only the calendar
+  // the basic role has no working page: its own week, on the calendar, is its home
   const mine = ROUTES.filter((r) => can(role, r.capability));
-  return (mine.find((r) => r.home !== false) ?? mine[0])?.path ?? "/settings";
+  return (mine.find((r) => r.home !== false) ?? mine.find((r) => r.path === "/calendar") ?? mine[0])?.path ?? "/settings";
 }
 
-/** The menu of a role: allowed pages in table order, its home page first (RH lands on Personnel). */
+/**
+ * The menu of a role (sidebar, phone tab bar): allowed pages in table order, its home
+ * page first (RH lands on Personnel). Top-bar pages are not in it (barFor).
+ */
 export function navFor(role: Role): AppRoute[] {
   const home = homeFor(role);
-  const routes = ROUTES.filter((r) => r.nav && can(role, r.capability));
+  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && can(role, r.capability));
   return [...routes.filter((r) => r.path === home), ...routes.filter((r) => r.path !== home)];
+}
+
+/** The pages of a role shown in the top bar, beside the bell (messages, the calendar). */
+export function barFor(role: Role): AppRoute[] {
+  return ROUTES.filter((r) => r.nav?.bar && can(role, r.capability));
 }
