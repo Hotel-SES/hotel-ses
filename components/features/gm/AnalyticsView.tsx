@@ -2,7 +2,7 @@
 
 import { memo, useMemo } from "react";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import { BedDouble, ChartColumn, ClipboardList, Clock, Repeat } from "lucide-react";
+import { BedDouble, ChartColumn, Clock, Repeat, RotateCcw } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Panel } from "@/components/features/Panel";
@@ -10,7 +10,6 @@ import { Kpi, KpiGrid } from "@/components/features/Kpi";
 import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
 import { ProblemBars } from "@/components/features/RoomDetail";
 import { ToneBadge } from "@/components/features/StatusBadges";
-import { countOpenTickets } from "@/lib/tickets";
 import { blockOptions, floorOptions as floorOptionsFor, roomHeadline, roomLocation, ticketStatsByRoom } from "@/lib/rooms";
 import { formatMinutes, plural } from "@/lib/format";
 import { computeAllRoomsAnalytics, type RoomAnalyticsSummary } from "@/utils/roomAnalytics";
@@ -27,8 +26,9 @@ const SORT_OPTIONS = [
 ] as const satisfies readonly { value: AnalyticsSort; label: string }[];
 
 /**
- * GM analytics tab: peak hours and repeated problems per room. Analytics are
- * computed only while `active`; filters persist across tab switches.
+ * Room trends on /analytics: peak hours and repeated problems per room, over the
+ * requests it is given (the page passes the chosen period). Computed only while
+ * `active`; filters persist in the address.
  */
 export const AnalyticsView = memo(function AnalyticsView({
   active,
@@ -54,7 +54,6 @@ export const AnalyticsView = memo(function AnalyticsView({
 
   const analytics = useMemo(() => (active ? computeAllRoomsAnalytics(rooms, tickets) : null), [active, rooms, tickets]);
   const roomStats = useMemo(() => ticketStatsByRoom(tickets), [tickets]);
-  const openCount = useMemo(() => countOpenTickets(tickets), [tickets]);
   const floorOptions = useMemo(() => floorOptionsFor(rooms), [rooms]);
   const blockOptionsList = useMemo(() => blockOptions(rooms), [rooms]);
 
@@ -79,15 +78,17 @@ export const AnalyticsView = memo(function AnalyticsView({
     if (!analytics) return null;
     let withIssues = 0;
     let withRush = 0;
+    let repeated = 0;
     let top: { room: string; count: number } | null = null;
     analytics.forEach((s) => {
       if (s.totalTickets > 0) {
         withIssues++;
+        if (s.totalTickets >= 2) repeated++;
         if (!top || s.totalTickets > top.count) top = { room: s.roomNumber, count: s.totalTickets };
       }
       if (s.rushHour) withRush++;
     });
-    return { withIssues, withRush, top: top as { room: string; count: number } | null };
+    return { withIssues, withRush, repeated, top: top as { room: string; count: number } | null };
   }, [analytics]);
 
   if (!analytics || !summary) return null;
@@ -104,7 +105,7 @@ export const AnalyticsView = memo(function AnalyticsView({
           tone={summary.top ? "warning" : "neutral"}
           icon={<Repeat />}
         />
-        <Kpi label="Total des demandes" value={tickets.length} hint={plural(openCount, "ouverte")} icon={<ClipboardList />} />
+        <Kpi label="Chambres à demandes répétées" value={summary.repeated} hint="2 demandes ou plus" icon={<RotateCcw />} />
       </KpiGrid>
 
       <Panel title="Tendances par chambre" description="Heures de pointe des réclamations et problèmes récurrents par chambre" icon={<ChartColumn />}>
