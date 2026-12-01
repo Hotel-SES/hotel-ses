@@ -27,7 +27,7 @@ export default async function AccessPage() {
     <PageStack>
       <Panel
         title="Droits d’accès"
-        description="Ce que chaque rôle peut voir et faire. Les droits suivent le rôle : pour changer ceux d’une personne, changez son rôle dans Comptes."
+        description="Ce que chaque rôle peut voir et faire. Les droits suivent le rôle : pour changer ceux d’une personne, le responsable informatique change son rôle dans Comptes."
         icon={<ShieldCheck />}
         bodyClassName="p-0 md:p-0"
       >

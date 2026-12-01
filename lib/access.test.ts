@@ -43,9 +43,14 @@ describe("permissions", () => {
   it("gives the IT manager the accounts, and nothing of daily operations", () => {
     const held = listed.filter((capability) => can("it", capability));
     expect(held).toEqual(["calendar.view", "planning.view", "messages.use", "channels.manage", "accounts.manage", "access.view", "audit.view"]);
-    for (const capability of ["accounts.manage", "access.view", "audit.view"] as const) {
-      expect(ROLES.filter((role) => can(role, capability))).toEqual(["it", "admin"]);
+    expect(ROLES.filter((role) => can(role, "accounts.manage"))).toEqual(["it", "admin"]);
+  });
+
+  it("lets management read the access table and the activity log, not change accounts", () => {
+    for (const capability of ["access.view", "audit.view"] as const) {
+      expect(ROLES.filter((role) => can(role, capability))).toEqual(["gm", "it", "admin"]);
     }
+    expect(can("gm", "accounts.manage")).toBe(false);
   });
 });
 
@@ -70,7 +75,7 @@ describe("sections", () => {
     expect(levels("staff")).toEqual({ ...none, reception: "none", rh: "full", gm: "none", admin: "full" });
     expect(levels("analytics")).toEqual({ ...none, reception: "view", rh: "view", gm: "view", admin: "full" });
     expect(levels("dashboard")).toEqual({ ...none, reception: "full", rh: "none", gm: "full", admin: "full" });
-    expect(levels("administration")).toEqual({ ...none, reception: "none", rh: "none", gm: "none", it: "full", admin: "full" });
+    expect(levels("administration")).toEqual({ ...none, reception: "none", rh: "none", gm: "view", it: "full", admin: "full" });
     expect(levels("work")).toEqual({ ...none, reception: "none", rh: "none", gm: "none", maintenance: "partial", housekeeping: "partial", admin: "full" });
   });
 });
@@ -81,8 +86,9 @@ describe("routes", () => {
     expect(canOpenPath("reception", "/staff")).toBe(false);
     expect(canOpenPath("rh", "/staff/shifts")).toBe(true);
     expect(canOpenPath("rh", "/dashboard")).toBe(false);
-    for (const path of ["/admin/accounts", "/admin/access", "/admin/activity"]) {
-      for (const role of ROLES) expect(canOpenPath(role, path)).toBe(role === "admin" || role === "it");
+    for (const role of ROLES) expect(canOpenPath(role, "/admin/accounts")).toBe(role === "admin" || role === "it");
+    for (const path of ["/admin/access", "/admin/activity"]) {
+      for (const role of ROLES) expect(canOpenPath(role, path)).toBe(role === "admin" || role === "it" || role === "gm");
     }
     for (const role of ROLES) expect(canOpenPath(role, "/admin/rooms")).toBe(role === "admin");
     for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics"]) expect(canOpenPath("it", path)).toBe(false);
