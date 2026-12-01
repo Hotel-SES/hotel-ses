@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { isRole, type Role } from "@/lib/roles";
 import { can, type Capability } from "@/lib/permissions";
-import { canOpenPath, homeFor } from "@/lib/routes";
+import { PASSWORD_PATH, canOpenPath, homeFor } from "@/lib/routes";
 
 export interface Session {
   userId: string;
@@ -63,13 +63,23 @@ export const getOwnStaff = cache(async (): Promise<OwnStaff | null> => {
 export const getOwnStaffId = async (): Promise<number | null> => (await getOwnStaff())?.id ?? null;
 
 /**
- * First line of every page in the app: the session, or a redirect (to /login, or to
- * the role's home when the role may not open `path`). The proxy does the same
- * check; this keeps each page safe on its own.
+ * A signed-in account that may use the app: the session, or a redirect to /login,
+ * or to the password page while the password is still a temporary one. The proxy
+ * does the same; this keeps each page safe on its own.
  */
-export async function requireRoute(path: string): Promise<Session> {
+export async function requireSession(): Promise<Session> {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.mustChangePassword) redirect(PASSWORD_PATH);
+  return session;
+}
+
+/**
+ * First line of every page in the app: requireSession, then a redirect to the role's
+ * home when the role may not open `path`.
+ */
+export async function requireRoute(path: string): Promise<Session> {
+  const session = await requireSession();
   if (!canOpenPath(session.role, path)) redirect(homeFor(session.role));
   return session;
 }

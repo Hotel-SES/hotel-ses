@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
-import { redirect } from "next/navigation";
 import AppShell from "@/components/app/AppShell";
 import { NotificationsProvider } from "@/components/app/NotificationBell";
 import { NoticeProvider } from "@/components/app/notice";
 import { QuickDispatchProvider } from "@/components/app/QuickDispatch";
 import { RealtimeRefresh } from "@/components/app/RealtimeRefresh";
-import { getOwnStaffId, getSession } from "@/lib/server/session";
+import { getOwnStaffId, requireSession } from "@/lib/server/session";
 import { avatarSrc } from "@/lib/avatar";
 import { NOTIFICATIONS_SHOWN, type NotificationLine } from "@/lib/notifications";
 import { loadUnreadMessages } from "@/lib/server/messages";
@@ -25,8 +24,7 @@ export const dynamic = "force-dynamic";
  * opened over the current page.
  */
 export default async function AppLayout({ children, modal }: { children: ReactNode; modal: ReactNode }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireSession();
 
   // Menu badges (and the room list the quick forms look numbers up in).
   const [{ rooms, reclamationsList, isLiveSupabase }, staffId, notifications, unreadMessages] = await Promise.all([
