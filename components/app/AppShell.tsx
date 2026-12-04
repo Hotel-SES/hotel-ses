@@ -54,12 +54,12 @@ export default function AppShell({ role, chef, user, badges: pageBadges, childre
   const badges = useMemo<NavBadges>(() => ({ ...pageBadges, ...live }), [pageBadges, live]);
   const { items, barItems, title } = useAppNav(role, chef, badges);
 
-  // Phone tab bar: « Accueil » (the role's home) and a menu with everything else, the
-  // calendar included; messages and the bell are in the top bar.
+  // Phone tab bar: « Accueil » (the role's home) and a menu with everything else.
+  // Messages, the calendar and the bell are in the top bar, on every screen: not repeated in the menu.
   const home = homeFor(role);
   const homeItem = [...items, ...barItems].find((i) => i.id === home);
   const messagesItem = barItems.find((i) => i.id === "/messages");
-  const menuItems = useMemo(() => [...items, ...barItems.filter((i) => i.id !== "/messages")], [items, barItems]);
+  const menuItems = items;
 
   // Latest items behind a ref so the sidebar callback never changes identity.
   const itemsRef = useRef(items);

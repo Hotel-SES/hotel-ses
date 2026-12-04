@@ -31,7 +31,7 @@ export function BottomNav({
 }: {
   /** The role's home page. */
   home?: NavTabItem;
-  /** Listed in the menu drawer: the role's pages and the calendar. */
+  /** Listed in the menu drawer: the role's pages (messages and the calendar are in the top bar). */
   menu: NavTabItem[];
   user: { name: string; avatar: string | null };
   /** Name and role, at the top of the drawer. */
