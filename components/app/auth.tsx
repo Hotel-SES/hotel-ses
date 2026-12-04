@@ -6,6 +6,7 @@ import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { HOTEL_NAME } from "@/lib/roles";
 import { INPUT_ICON } from "@/lib/styles";
 import { cn } from "@/lib/utils";
+import { VERSION_LABEL } from "@/lib/version";
 
 /** Centred card with the hotel's logo: the sign-in and password pages. */
 export function AuthLayout({ title, description, children }: { title: string; description: string; children: ReactNode }) {
@@ -35,6 +36,7 @@ export function AuthLayout({ title, description, children }: { title: string; de
               Conditions d’utilisation
             </Link>
           </p>
+          <p className="mt-1 tabular-nums">{VERSION_LABEL}</p>
         </footer>
       </div>
     </main>

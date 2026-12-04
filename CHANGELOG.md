@@ -1,0 +1,48 @@
+# Journal des versions
+
+Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX.Y.Z` et une publication sur GitHub avec ces notes. Le numéro s’affiche sur la page de connexion et dans **Paramètres › À propos** : indiquez-le en signalant un problème.
+
+- **Y** augmente avec un lot de nouveautés, **Z** avec des corrections seules.
+- La version **1.0.0** sera celle validée par l’hôtel pour un usage réel.
+
+## 0.2.0 — 04/12/2026
+
+Première version numérotée : elle regroupe tout ce que l’application fait aujourd’hui.
+
+### Comptes et accès
+- Un compte personnel par employé (`prenom.nom`), créé par le responsable informatique ; mot de passe temporaire à changer à la première connexion, fiche de remise imprimable.
+- Chaque rôle voit sa partie : réception, RH, direction, service technique, gouvernance, responsable informatique, administrateur.
+- **Droits d’accès** : qui peut faire quoi, en lecture (informatique, direction).
+- **Journal d’activité** : qui a fait quoi, et quand, y compris « pour le compte de ».
+
+### Demandes et chambres
+- Plan des 340 chambres par étage, bloc et côté ; fiche de chambre avec séjour, ménage, demandes, historique et tendances.
+- Demandes envoyées au premier employé disponible du service ; espaces **Service technique** et **Gouvernance** pour les prendre en charge et les résoudre.
+- **Listes** : l’hôtel gère lui-même la liste des problèmes de chaque service (ajouter, renommer, ordonner, archiver).
+- « Autre » demande un nom court, affiché partout où le problème apparaît.
+
+### Équipe
+- **Planning** : horaires exacts par jour, absences, total de la semaine.
+- **Calendrier** : agenda de rappels, pour soi ou pour un collègue.
+
+### Communication
+- **Messages** : conversations directes, groupes et canaux ; fichiers joints, accusés de lecture, compteurs en direct.
+- **Notifications** : la cloche, et les alertes sur le téléphone (sur iPhone, une fois l’application ajoutée à l’écran d’accueil).
+
+### Analyses
+- Une période au choix, comparée à la précédente : demandes, services, heures, occupation (direction), effectif (RH).
+- Problèmes les plus signalés, et chaque « Autre » sous son nom ; un clic ouvre les demandes concernées.
+- **Exporter en PDF** : un rapport officiel de 2 pages, en tableaux, avec qui l’a exporté, quand, les numéros de page et une ligne de visa.
+
+### Application
+- S’installe sur téléphone et ordinateur ; les mises à jour s’installent seules.
+- Thème clair ou sombre ; le numéro de version est affiché (connexion, Paramètres).
+
+### Base de données
+- Aucune migration à appliquer pour cette version : les 19 migrations listées dans le README sont déjà sur la base de production (15, 17 et 18 vérifiées le 04/12/2026 ; la 16, la tâche planifiée des rappels, ne se vérifie pas par l’API).
+
+### Pas encore disponible
+- Appels vidéo et vocaux, réunions et messages vocaux (boutons « Bientôt disponible »).
+- Suggérer d’ajouter à la liste un « Autre » qui revient souvent.
+- Choisir, dans les Listes, les services qui reçoivent des demandes (aujourd’hui fixés dans le code).
+- Non vérifié : l’export PDF depuis un téléphone ou l’application installée sur iPhone.

@@ -322,6 +322,12 @@ There are no demo accounts: to sign in as someone for a demonstration, reset tha
 | `node scripts/tunisian_names.mjs` | Rename existing staff, guests and heads of service with Tunisian names, in place |
 | `node scripts/test_compliance_endpoints.js [url]` | Security headers, legal pages and sign-in redirects of a running instance; exits 1 on failure |
 
+### Versions
+
+Each release has a number `X.Y.Z` in `package.json`, a git tag `vX.Y.Z` and a GitHub Release whose notes, in French for the hotel, are the version's section of [`CHANGELOG.md`](CHANGELOG.md). `Y` goes up with a batch of features, `Z` with fixes alone; `1.0.0` is the version the hotel signs off for real use. The app shows the version and the commit it was built from (`lib/version.ts`, set at build time by `next.config.ts` from `package.json` and Vercel's `VERCEL_GIT_COMMIT_SHA`) on the sign-in pages and in Paramètres › À propos.
+
+To release: add the version's section to `CHANGELOG.md` (what is new, by area; the migrations to apply, or none; what is not done yet), run `npm version X.Y.Z --no-git-tag-version`, commit, tag `vX.Y.Z`, push both, then publish the release from the tag with that section as its notes (`gh release create vX.Y.Z --notes-file …`). Apply the migrations it lists before pushing. Every push to `main` still deploys to production on Vercel: the tag marks a version, it does not hold one back.
+
 ## Design
 
 | Area | Choice |

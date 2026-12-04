@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowLeft, AtSign, BellRing, KeyRound, LogOut, Monitor, Moon, Palette, Sun, UserRound } from "lucide-react";
+import { ArrowLeft, AtSign, BellRing, Info, KeyRound, LogOut, Monitor, Moon, Palette, Sun, UserRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -13,6 +13,7 @@ import { ROLE_LABEL, type Role } from "@/lib/roles";
 import { homeFor } from "@/lib/routes";
 import { signOutToLogin } from "@/lib/session";
 import { setThemePreference, THEME_OPTIONS, useThemePreference, type ThemePreference } from "@/lib/theme";
+import { APP_COMMIT, APP_VERSION } from "@/lib/version";
 
 const THEME_ICONS: Record<ThemePreference, ReactNode> = {
   system: <Monitor aria-hidden />,
@@ -78,6 +79,15 @@ export function SettingsView({ role, username, displayName, avatar }: { role: Ro
               Se déconnecter
             </Button>
           </div>
+        </Panel>
+
+        <Panel title="À propos" description="Utile pour signaler un problème : indiquez cette version." icon={<Info />}>
+          <SettingRow label="Version">
+            <span className="text-sm tabular-nums text-fg">
+              {APP_VERSION}
+              {APP_COMMIT && <span className="ml-2 font-mono text-fg-muted">{APP_COMMIT}</span>}
+            </span>
+          </SettingRow>
         </Panel>
       </main>
     </div>

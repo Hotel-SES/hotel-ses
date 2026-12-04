@@ -1,7 +1,24 @@
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { withSerwist } from "@serwist/turbopack";
 
+/** The release (package.json) and the commit it was built from, shown in the app (lib/version.ts). */
+const version: string = JSON.parse(readFileSync("package.json", "utf8")).version;
+function buildCommit(): string {
+  // Vercel sets it on its builds; a local build asks git; neither: no commit shown
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA;
+  if (sha) return sha.slice(0, 7);
+  try {
+    return execSync("git rev-parse --short=7 HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  } catch {
+    return "";
+  }
+}
+
 const nextConfig: NextConfig = {
+  // fixed at build time, in the server and the browser bundles alike
+  env: { APP_VERSION: version, APP_COMMIT: buildCommit() },
   // Dev server only: also serve dev assets (scripts, HMR) to http://127.0.0.1:3000,
   // not just localhost. Without it the page renders but never hydrates there.
   allowedDevOrigins: ["127.0.0.1"],
