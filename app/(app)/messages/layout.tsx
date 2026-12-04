@@ -1,6 +1,5 @@
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { MessengerShell } from "@/components/features/messages/MessagesView";
-import { MessagesSkeleton } from "@/components/features/messages/MessagesSkeleton";
 import { EmptyState, Panel } from "@/components/features/Panel";
 import { departmentLabel } from "@/lib/format";
 import { can } from "@/lib/permissions";
@@ -14,16 +13,9 @@ import { loadHotelData } from "@/utils/loadHotelData";
  * moves between conversations: the rail and the list, loaded once and kept current
  * by the live updates. Each conversation is its own page, the only part that loads
  * again (/messages/[id]). Everything comes from the database as the signed-in person.
+ * While it loads, the app's loading state draws the messenger's shape ((app)/loading.tsx).
  */
-export default function MessagesLayout({ children }: { children: ReactNode }) {
-  return (
-    <Suspense fallback={<MessagesSkeleton thread={false} />}>
-      <Messenger>{children}</Messenger>
-    </Suspense>
-  );
-}
-
-async function Messenger({ children }: { children: ReactNode }) {
+export default async function MessagesLayout({ children }: { children: ReactNode }) {
   const session = await requireRoute("/messages");
   const me = await getOwnStaff();
   if (!me) {

@@ -82,13 +82,15 @@ export default function AppShell({ role, user, badges: pageBadges, children }: A
   );
 
   // Messages take the whole screen, like a messenger: no menu, no bars. The page has
-  // its own way back (MessagesView).
+  // its own way back (MessagesView). Pinned to the visible screen (fixed, inset 0), not
+  // sized in dvh: in the installed app on Android, 100dvh came out taller than the
+  // screen, so the page scrolled and hid the header or the tabs under the system bars.
   if (messagesItem?.isActive) {
     return (
-      <div className="flex h-dvh flex-col">
+      <div className="fixed inset-0 flex flex-col overflow-hidden">
         <AppBadge messages={badges.messages} />
         <ConnectionBanner />
-        <main id="main" className="min-h-0 flex-1">
+        <main id="main" className="min-h-0 flex-1 overflow-hidden">
           {children}
         </main>
       </div>
