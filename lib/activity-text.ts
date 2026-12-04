@@ -120,6 +120,13 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
     case "list.service":
       parts.push(`${serviceName(text(d.previous_department))} → ${serviceName(text(d.department))}`);
       break;
+    case "event.create":
+    case "event.edit":
+    case "event.delete":
+      parts.push(text(d.title));
+      parts.push(d.layer === "service" ? serviceName(text(d.department)) : "tout l’hôtel");
+      if (typeof d.day === "string") parts.push(`le ${d.day.slice(8)}/${d.day.slice(5, 7)}/${d.day.slice(0, 4)}`);
+      break;
     case "list.create":
     case "list.move":
     case "list.archive":

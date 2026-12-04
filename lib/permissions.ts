@@ -41,6 +41,10 @@ const RULES = {
   "calendar.view": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it"],
   // leaving a reminder in a colleague's agenda (also checked by the database)
   "reminders.assign": ["rh", "gm"],
+  // shared events (lib/events.ts): on the hotel layer, and on any service's layer; a
+  // chef de service writes those of their own service (also checked by the database)
+  "events.hotel": ["rh", "gm"],
+  "events.services": ["rh", "gm"],
 
   // planning (work time), one per service: these roles see every service; a chef de
   // service (staff.is_supervisor, any role) sees and plans their own (lib/routes.ts

@@ -14,7 +14,9 @@ export type NotificationKind =
   | "message.new" // a message in one of your conversations
   | "conversation.added" // you were added to a conversation
   | "reminder.left" // a colleague left you a reminder
-  | "reminder"; // one of your reminders is due (written by the database)
+  | "reminder" // one of your reminders is due (written by the database)
+  | "event.invited" // you were added to the people concerned by an event
+  | "event.soon"; // an event you are concerned by is coming (written by the database)
 
 /** A notification as the bell reads it. */
 export interface NotificationLine {

@@ -136,6 +136,9 @@ describe("routes", () => {
     expect(ROLES.filter((role) => can(role, "planning.edit"))).toEqual(["rh", "admin"]);
     // leaving a reminder for a colleague is a right of management and HR
     expect(ROLES.filter((role) => can(role, "reminders.assign"))).toEqual(["rh", "gm", "admin"]);
+    // shared events: management and HR (and the admin), as the database (calendar_layer_writable)
+    expect(ROLES.filter((role) => can(role, "events.hotel"))).toEqual(["rh", "gm", "admin"]);
+    expect(ROLES.filter((role) => can(role, "events.services"))).toEqual(["rh", "gm", "admin"]);
     // nobody lands on the planning; only the basic role, which has no working page, on its calendar
     for (const role of ROLES) expect(homeFor(role)).not.toBe("/planning");
     for (const role of ROLES) expect(homeFor(role) === "/calendar").toBe(role === "staff");

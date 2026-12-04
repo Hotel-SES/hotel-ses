@@ -34,6 +34,8 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
 
   "calendar.view": { label: "Son agenda : réunions et rappels, les siens ou laissés par un collègue" },
   "reminders.assign": { label: "Laisser un rappel dans l’agenda d’un collègue" },
+  "events.hotel": { label: "Ajouter un événement pour tout l’hôtel" },
+  "events.services": { label: "Ajouter un événement pour un service (un chef de service : le sien)" },
 
   "planning.view": { label: "Voir l’emploi du temps de tous les services (un chef de service : le sien)", read: true },
   "planning.edit": { label: "Planifier tous les services : horaires et absences (un chef de service : le sien)" },
@@ -66,7 +68,7 @@ export const SECTIONS: readonly AccessSection[] = [
     capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete"],
   },
   { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work"] },
-  { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign"] },
+  { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign", "events.hotel", "events.services"] },
   { id: "planning", label: "Emploi du temps", capabilities: ["planning.view", "planning.edit"] },
   { id: "messages", label: "Messages", capabilities: ["messages.use", "channels.manage"] },
   { id: "staff", label: "Personnel", capabilities: ["staff.manage"] },

@@ -2,20 +2,21 @@ import type { Metadata } from "next";
 import { AgendaView, type AgendaViewId } from "@/components/features/calendar/AgendaView";
 import { isDate, monthDates, weekDates } from "@/lib/calendar";
 import { hotelParts, pad2 } from "@/lib/datetime";
+import { canWriteEvents, eventRights, parseLayers } from "@/lib/events";
 import { can } from "@/lib/permissions";
 import { loadAgenda } from "@/lib/server/agenda";
 import { loadChatPeople } from "@/lib/server/messages";
-import { requireRoute } from "@/lib/server/session";
+import { getOwnStaff, requireRoute } from "@/lib/server/session";
 
 export const metadata: Metadata = { title: "Calendrier · Hotel SES" };
 
 const VIEWS: readonly AgendaViewId[] = ["week", "month"];
 
 /**
- * The agenda at /calendar?view=week|month&date=YYYY-MM-DD, for everyone: one's own
- * work time (hours, day off, absence), reminders, one's own and those left by or for a
- * colleague (meetings will join them). The service's planning is /planning (chefs, HR,
- * management, IT).
+ * The calendar at /calendar?view=week|month&date=YYYY-MM-DD&layers=mine,service,hotel,
+ * for everyone: one's own work time (hours, day off, absence) and reminders, the events
+ * of one's service and of the hotel (lib/events.ts). `event=<id>` opens one (the link of
+ * its notification). The service's planning is /planning (chefs, HR, management, IT).
  */
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireRoute("/calendar");
@@ -25,8 +26,27 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const date = isDate(params.date) ? params.date : today;
   const view = VIEWS.includes(params.view as AgendaViewId) ? (params.view as AgendaViewId) : "week";
   const dates = view === "week" ? weekDates(date) : monthDates(date);
+  const rights = eventRights(session.role, await getOwnStaff());
   const canAssign = can(session.role, "reminders.assign");
-  const [agenda, people] = await Promise.all([loadAgenda(dates[0], dates[dates.length - 1]), canAssign ? loadChatPeople() : Promise.resolve([])]);
+  const [agenda, directory] = await Promise.all([
+    loadAgenda(dates[0], dates[dates.length - 1]),
+    canAssign || canWriteEvents(rights) ? loadChatPeople() : Promise.resolve([]),
+  ]);
+  const everyone = directory.map((p) => ({ id: p.id, full_name: p.full_name }));
+  const opened = Number(params.event);
 
-  return <AgendaView view={view} date={date} dates={dates} today={today} agenda={agenda} people={people.map((p) => ({ id: p.id, full_name: p.full_name }))} />;
+  return (
+    <AgendaView
+      view={view}
+      date={date}
+      dates={dates}
+      today={today}
+      agenda={agenda}
+      people={canAssign ? everyone : []}
+      colleagues={canWriteEvents(rights) ? everyone : []}
+      layers={parseLayers(params.layers)}
+      rights={rights}
+      openEvent={Number.isInteger(opened) && opened > 0 ? opened : null}
+    />
+  );
 }

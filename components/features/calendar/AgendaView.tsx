@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, Briefcase, CalendarDays, Check, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Trash2 } from "lucide-react";
+import { Bell, Briefcase, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Trash2 } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/features/DateTimeField";
@@ -14,8 +14,18 @@ import { formatTime, toHotelDateTimeValue } from "@/lib/datetime";
 import { REMINDER_NOTE_MAX, REMINDER_TITLE_MAX, reminderDay, type Reminder } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 import { addReminder, deleteReminder, setReminderDone, updateReminder } from "@/app/reminder-actions";
+import { addEvent, deleteEvent, updateEvent } from "@/app/event-actions";
+import { useServices } from "@/components/app/HotelLists";
+import { CALENDAR_LAYERS, CALENDAR_LAYER_LABEL, canWriteEvents, eventDays, type CalendarEvent, type CalendarLayer, type EventRights } from "@/lib/events";
+import { EventSheet } from "./EventSheet";
 
 export type AgendaViewId = "week" | "month";
+
+/** How each shared layer is drawn: hotel events and service events apart at a glance. */
+const LAYER_TONE = {
+  hotel: { dot: "bg-special", chip: "bg-special-subtle text-special" },
+  service: { dot: "bg-info", chip: "bg-info-subtle text-info" },
+} as const;
 
 const VIEW_OPTIONS: { value: AgendaViewId; label: string }[] = [
   { value: "week", label: "Semaine" },
@@ -25,10 +35,11 @@ const VIEW_OPTIONS: { value: AgendaViewId; label: string }[] = [
 const firstName = (name: string | null) => name?.split(" ")[0] ?? "un ancien collaborateur";
 
 /**
- * The agenda, for everyone: one's own work time each day (hours, day off, absence, as
- * the service's planning has it), reminders, one's own or left by a colleague, and
- * those left for others (meetings will join them), by week or month. A reminder
- * becomes a notification when it falls due.
+ * The calendar, for everyone, by week or month, in layers one switches on and off:
+ * « Moi » (one's own work time, as the service's planning has it, and reminders, one's
+ * own, left by a colleague or left for one), « Services » (events of one's service;
+ * every service for HR and management) and « Hôtel » (events for everyone). A reminder
+ * becomes a notification when it falls due; an event, at the alerts chosen for it.
  */
 export function AgendaView({
   view,
@@ -37,14 +48,25 @@ export function AgendaView({
   today,
   agenda,
   people,
+  colleagues,
+  layers,
+  rights,
+  openEvent,
 }: {
   view: AgendaViewId;
   date: string;
   dates: string[];
   today: string;
-  agenda: { staffId: number | null; reminders: Reminder[]; work: Record<string, DayPlan> };
+  agenda: { staffId: number | null; reminders: Reminder[]; events: CalendarEvent[]; work: Record<string, DayPlan> };
   /** Colleagues one may leave a reminder for; empty when the role may not. */
   people: { id: number; full_name: string }[];
+  /** Colleagues an event may concern; empty when one may write no event. */
+  colleagues: { id: number; full_name: string }[];
+  /** The layers shown (URL `layers`). */
+  layers: CalendarLayer[];
+  rights: EventRights;
+  /** An event to open (from a notification's link). */
+  openEvent: number | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -52,26 +74,52 @@ export function AgendaView({
   const { run, flash, isPending } = useActions();
   const [loading, startLoading] = useTransition();
   const [form, setForm] = useState<{ reminder: Reminder | null; at: string } | null>(null);
+  const [eventForm, setEventForm] = useState<{ event: CalendarEvent | null; day: string } | null>(() => {
+    const event = openEvent ? agenda.events.find((e) => e.id === openEvent) : undefined;
+    return event ? { event, day: date } : null;
+  });
+  const serviceName = useServices().name;
   const me = agenda.staffId;
+  const mine = layers.includes("mine");
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const e of agenda.events) {
+      if (!layers.includes(e.layer)) continue;
+      for (const day of eventDays(e)) map.set(day, [...(map.get(day) ?? []), e]);
+    }
+    return map;
+  }, [agenda.events, layers]);
   const byDay = useMemo(() => {
     const map = new Map<string, Reminder[]>();
     for (const r of agenda.reminders) map.set(reminderDay(r), [...(map.get(reminderDay(r)) ?? []), r]);
     return map;
   }, [agenda.reminders]);
 
-  const go = (change: { view?: AgendaViewId; date?: string }) => {
+  const go = (change: { view?: AgendaViewId; date?: string; layers?: string }) => {
     const next = new URLSearchParams(searchParams);
-    for (const [key, value] of Object.entries(change)) next.set(key, value);
+    next.delete("event");
+    for (const [key, value] of Object.entries(change)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
     startLoading(() => router.push(`${pathname}?${next.toString()}`, { scroll: false }));
   };
   const step = (direction: 1 | -1) => go({ date: view === "week" ? addDays(date, 7 * direction) : addMonths(date, direction) });
   const title = view === "week" ? `Semaine du ${formatDay(dates[0])} au ${formatDay(dates[6])}` : `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
+
+  // a layer on or off; all of them on: no parameter. At least one stays on.
+  const toggleLayer = (layer: CalendarLayer) => {
+    const next = layers.includes(layer) ? layers.filter((l) => l !== layer) : [...layers, layer];
+    if (!next.length) return;
+    go({ layers: next.length === CALENDAR_LAYERS.length ? "" : CALENDAR_LAYERS.filter((l) => next.includes(l)).join(",") });
+  };
 
   const save = (action: () => Promise<{ success: boolean; error?: string }>, done?: string) =>
     run(async () => {
       const res = await action();
       if (!res.success) return flash("danger", res.error || "Impossible d’enregistrer.");
       setForm(null);
+      setEventForm(null);
       if (done) flash("success", done);
       router.refresh();
     });
@@ -86,7 +134,7 @@ export function AgendaView({
     <PageStack>
       <Panel
         title={<span className="first-letter:uppercase">{title}</span>}
-        description={people.length ? "Vos horaires, vos rappels, ceux qu’on vous laisse et ceux que vous laissez à vos collègues." : "Vos horaires, vos rappels, et ceux qu’on vous laisse."}
+        description="Vos horaires et vos rappels, les événements de votre service et ceux de l’hôtel."
         icon={<CalendarDays />}
         actions={
           <div className="flex flex-wrap items-center gap-1">
@@ -99,14 +147,42 @@ export function AgendaView({
             <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-2.5">
               <ChevronRight className="size-4" aria-hidden />
             </Button>
+            {canWriteEvents(rights) && (
+              <Button variant="secondary" size="touch" onClick={() => setEventForm({ event: null, day: dates.includes(today) ? today : dates[0] })} leftIcon={<CalendarPlus className="size-4" aria-hidden />}>
+                Événement
+              </Button>
+            )}
             <Button variant="primary" size="touch" onClick={() => setForm({ reminder: null, at: newAt(dates.includes(today) ? today : dates[0]) })} leftIcon={<Plus className="size-4" aria-hidden />}>
               Rappel
             </Button>
           </div>
         }
       >
-        <div className="mb-4 w-full sm:w-56">
-          <Segmented label="Vue" hideLabel value={view} onChange={(v) => go({ view: v })} options={VIEW_OPTIONS} />
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full sm:w-56">
+            <Segmented label="Vue" hideLabel value={view} onChange={(v) => go({ view: v })} options={VIEW_OPTIONS} />
+          </div>
+          <div role="group" aria-label="Afficher" className="flex flex-wrap gap-1.5">
+            {CALENDAR_LAYERS.map((layer) => {
+              const on = layers.includes(layer);
+              return (
+                <button
+                  key={layer}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  onClick={() => toggleLayer(layer)}
+                  className={cn(
+                    "focus-ring flex h-9 items-center gap-2 rounded-full border px-3 text-sm transition-colors",
+                    on ? "border-border-strong bg-surface-raised font-medium text-fg" : "border-border text-fg-muted hover:text-fg"
+                  )}
+                >
+                  <span className={cn("size-2.5 rounded-full", layer === "mine" ? "bg-brand" : LAYER_TONE[layer].dot, !on && "opacity-40")} aria-hidden />
+                  {CALENDAR_LAYER_LABEL[layer]}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* another period or view on its way: a bar along the top, the current one dims */}
@@ -120,7 +196,8 @@ export function AgendaView({
         {view === "week" ? (
           <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
             {dates.map((day) => {
-              const reminders = byDay.get(day) ?? [];
+              const reminders = mine ? (byDay.get(day) ?? []) : [];
+              const events = eventsByDay.get(day) ?? [];
               return (
                 <li key={day} className={cn("flex gap-4 p-3 sm:p-4", day === today && "bg-surface-hover/50")}>
                   <div className="w-12 shrink-0 text-center">
@@ -128,7 +205,10 @@ export function AgendaView({
                     <p className={cn("mx-auto mt-0.5 grid size-9 place-items-center rounded-full text-lg font-semibold tabular-nums", day === today ? "bg-brand text-brand-foreground" : "text-fg")}>{Number(day.slice(8))}</p>
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-                    {agenda.work[day] && <WorkLine plan={agenda.work[day]} />}
+                    {events.map((e) => (
+                      <EventLine key={e.id} event={e} day={day} serviceName={serviceName} onOpen={() => setEventForm({ event: e, day })} />
+                    ))}
+                    {mine && agenda.work[day] && <WorkLine plan={agenda.work[day]} />}
                     {reminders.map((r) => (
                       <ReminderLine
                         key={r.id}
@@ -146,7 +226,7 @@ export function AgendaView({
                       className="focus-ring flex h-8 w-fit items-center gap-1.5 rounded-md px-2 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
                     >
                       <Plus className="size-3.5" aria-hidden />
-                      {reminders.length ? "Ajouter un rappel" : "Rien de prévu · ajouter un rappel"}
+                      {reminders.length || events.length ? "Ajouter un rappel" : "Rien de prévu · ajouter un rappel"}
                     </button>
                   </div>
                 </li>
@@ -154,11 +234,42 @@ export function AgendaView({
             })}
           </ul>
         ) : (
-          <MonthGrid dates={dates} month={date.slice(0, 7)} today={today} remindersOf={(day) => byDay.get(day) ?? []} workOf={(day) => agenda.work[day]} onPick={(day) => go({ view: "week", date: day })} />
+          <MonthGrid
+            dates={dates}
+            month={date.slice(0, 7)}
+            today={today}
+            eventsOf={(day) => eventsByDay.get(day) ?? []}
+            remindersOf={(day) => (mine ? (byDay.get(day) ?? []) : [])}
+            workOf={(day) => (mine ? agenda.work[day] : undefined)}
+            onPick={(day) => go({ view: "week", date: day })}
+          />
         )}
           </div>
         </div>
       </Panel>
+
+      {eventForm && (
+        <EventSheet
+          key={eventForm.event?.id ?? "new"}
+          event={eventForm.event}
+          day={eventForm.day}
+          rights={rights}
+          people={colleagues}
+          me={me}
+          pending={isPending}
+          onClose={() => setEventForm(null)}
+          onDelete={() => {
+            const gone = eventForm.event;
+            if (gone) save(() => deleteEvent(gone.id), "Événement supprimé.");
+          }}
+          onSave={(input) =>
+            save(
+              () => (eventForm.event ? updateEvent(eventForm.event.id, input) : addEvent(input)),
+              eventForm.event ? "Événement modifié." : input.people.length ? "Événement ajouté : les personnes concernées sont prévenues." : "Événement ajouté."
+            )
+          }
+        />
+      )}
 
       {form && (
         <ReminderSheet
@@ -199,6 +310,27 @@ function WorkLine({ plan }: { plan: DayPlan }) {
       {plan.changed && !plan.absence && <span className="text-xs font-normal opacity-80">· modifié</span>}
       {plan.note && <span className="text-xs font-normal opacity-80">· {plan.note}</span>}
     </p>
+  );
+}
+
+/** A shared event on one of its days: its time (or « Toute la journée »), its title, its layer. */
+function EventLine({ event: e, day, serviceName, onOpen }: { event: CalendarEvent; day: string; serviceName: (code: string) => string; onOpen: () => void }) {
+  const first = eventDays(e)[0] === day;
+  const when = e.all_day ? "Toute la journée" : first ? `${formatTime(e.starts_at)} – ${formatTime(e.ends_at)}` : `jusqu’à ${formatTime(e.ends_at)}`;
+  return (
+    <button type="button" onClick={onOpen} className="focus-ring flex w-full items-start gap-2.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-left transition-colors hover:bg-surface-hover">
+      <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", LAYER_TONE[e.layer].dot)} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-fg">
+          <span className="mr-2 font-medium tabular-nums">{when}</span>
+          {e.title}
+        </span>
+        <span className="mt-0.5 block text-xs text-fg-muted">
+          {e.layer === "service" && e.department ? serviceName(e.department) : "Tout l’hôtel"}
+          {e.people.length > 0 && ` · ${e.people.length} personne${e.people.length > 1 ? "s" : ""} concernée${e.people.length > 1 ? "s" : ""}`}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -275,6 +407,7 @@ function MonthGrid({
   dates,
   month,
   today,
+  eventsOf,
   remindersOf,
   workOf,
   onPick,
@@ -282,6 +415,7 @@ function MonthGrid({
   dates: string[];
   month: string;
   today: string;
+  eventsOf: (day: string) => CalendarEvent[];
   remindersOf: (day: string) => Reminder[];
   workOf: (day: string) => DayPlan | undefined;
   onPick: (day: string) => void;
@@ -298,14 +432,20 @@ function MonthGrid({
       <div className="grid grid-cols-7">
         {dates.map((day) => {
           const open = remindersOf(day).filter((r) => !r.done_at);
+          const events = eventsOf(day);
           const work = workOf(day);
+          // events first, then reminders: two lines at most, then « +n »
+          const lines = [
+            ...events.map((e) => ({ key: `e${e.id}`, text: e.all_day ? e.title : `${formatTime(e.starts_at)} ${e.title}`, tone: LAYER_TONE[e.layer].chip })),
+            ...open.map((r) => ({ key: `r${r.id}`, text: `${formatTime(r.remind_at)} ${r.title}`, tone: "bg-surface-hover text-fg-secondary" })),
+          ];
           const outside = !day.startsWith(month);
           return (
             <button
               key={day}
               type="button"
               onClick={() => onPick(day)}
-              aria-label={`${formatDay(day)}${work ? ` : ${workShort(work)}` : ""}${open.length ? ` : ${open.length} rappel${open.length > 1 ? "s" : ""}` : ""}. Voir la semaine`}
+              aria-label={`${formatDay(day)}${work ? ` : ${workShort(work)}` : ""}${events.length ? ` : ${events.length} événement${events.length > 1 ? "s" : ""}` : ""}${open.length ? ` : ${open.length} rappel${open.length > 1 ? "s" : ""}` : ""}. Voir la semaine`}
               className={cn("focus-ring flex min-h-20 flex-col gap-1 border-b border-r border-border p-1.5 text-left transition-colors hover:bg-surface-hover [&:nth-child(7n)]:border-r-0", outside && "opacity-45")}
             >
               <span className={cn("grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums", day === today ? "bg-brand text-brand-foreground" : "text-fg")}>{Number(day.slice(8))}</span>
@@ -314,12 +454,16 @@ function MonthGrid({
                   {workShort(work)}
                 </span>
               )}
-              {open.slice(0, 2).map((r) => (
-                <span key={r.id} className="truncate rounded bg-surface-hover px-1 text-[11px] text-fg-secondary">
-                  {formatTime(r.remind_at)} {r.title}
+              {lines.slice(0, 2).map((line) => (
+                <span key={line.key} className={cn("truncate rounded px-1 text-[11px]", line.tone)} aria-hidden>
+                  {line.text}
                 </span>
               ))}
-              {open.length > 2 && <span className="text-[11px] text-fg-muted">+{open.length - 2}</span>}
+              {lines.length > 2 && (
+                <span className="text-[11px] text-fg-muted" aria-hidden>
+                  +{lines.length - 2}
+                </span>
+              )}
             </button>
           );
         })}
