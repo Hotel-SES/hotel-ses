@@ -11,10 +11,10 @@ Everyone signs in with a personal account (username + password). Every employee 
 | Route | Page | Roles |
 | --- | --- | --- |
 | `/dashboard` | Front desk (reception) or management (direction) overview | reception, gm, admin |
-| `/rooms` | Room plan by floor, block and side, with filters | all |
-| `/rooms/[number]` | One room: stay, cleaning, requests, history, trends | all |
-| `/requests` | Requests list with filters | all |
-| `/requests/[id]` | One request: edit, or read-only without the right | all |
+| `/rooms` | Room plan by floor, block and side, with filters | reception, rh, gm, admin |
+| `/rooms/[number]` | One room: stay, cleaning, requests, history, trends (each « Autre » problem under its own name) | reception, rh, gm, admin |
+| `/requests` | Requests list with filters; `?problem=…&from=…&to=…` (the links from Analyses) shows one problem over a period | reception, rh, gm, admin |
+| `/requests/[id]` | One request: edit, or read-only without the right | reception, rh, gm, admin |
 | `/maintenance` | Technical team's workspace: its requests, to take in charge and resolve | maintenance, admin |
 | `/housekeeping` | Housekeeping's workspace: its requests, and the rooms to clean | housekeeping, admin |
 | `/staff` | Staff directory | rh, admin |
@@ -23,11 +23,12 @@ Everyone signs in with a personal account (username + password). Every employee 
 | `/calendar` | Agenda by week or month: reminders, one's own and those left by or for a colleague (meetings later). No work time | all (leaving a reminder for a colleague: rh, gm, admin) |
 | `/planning` | Work time by day, week or month: who works, who is available, who is away; HR edits a date and records absences | all (own hours); a team lead: their service; rh, gm, admin: the hotel |
 | `/staff/services` | Services (departments) | rh, admin |
-| `/analytics` | Rooms and requests charts; room trends (gm); headcount (rh) | all |
+| `/analytics` | Requests charts, by service, the problems reported (« Autre » by name); occupancy and room trends (gm); headcount (rh) | reception, rh, gm, admin |
 | `/admin/accounts` | Accounts: add a person, username, access role, password reset, disable | it, admin |
 | `/admin/rooms` | Room inventory (« Parc des chambres ») | admin |
-| `/admin/access` | Who can do what (« Droits d’accès »), read-only | it, admin |
-| `/admin/activity` | Activity log (« Journal d’activité »): who did what, when | it, admin |
+| `/admin/lists` | The hotel's own lists (« Listes »): today the problems reception picks from, per service | it, admin |
+| `/admin/access` | Who can do what (« Droits d’accès »), read-only | it, gm, admin |
+| `/admin/activity` | Activity log (« Journal d’activité »): who did what, when | it, gm, admin |
 | `/settings`, `/account/password` | Theme, account, password change | any signed-in account |
 | `/login`, `/privacy`, `/tos`, `/offline` | Public pages | everyone |
 
@@ -55,16 +56,18 @@ One table, `lib/permissions.ts`, drives the proxy, the pages, the menus, the but
 | Resolve a request | yes | | yes |
 | Edit or delete a request | yes | | yes |
 | Analytics | yes | yes | yes |
+| Problems reported, « Autre » by name | yes | yes | yes |
 | Room trends (rush hour, repeat problems) | | | yes |
 | Headcount by service | | yes | |
 | Staff, shifts, absences, services | | yes | |
 | Room inventory | admin only | | |
+| Problem lists (« Listes ») | IT manager and admin only | | |
 
 **Team workspaces** (`lib/workspaces.ts`, `app/work-actions.ts`). The `maintenance` role works on the requests of the service `TECHNICAL`, the `housekeeping` role on those of `HOUSEKEEPING` and on the rooms' cleaning state. A member sees « Mes demandes » and « À prendre », takes a request in charge and resolves it, from a phone. A team lead (`staff.is_supervisor`, set in Comptes) also sees « Équipe » and can do either for a colleague: the request keeps who clicked and who it was done for, and the activity log says « pour le compte de ». The database enforces the pairing of role and service, and lets these roles change nothing else about a request or a room.
 
 **One account per person** (`lib/server/people.ts`). Adding an employee, from Personnel (HR) or from Comptes (IT manager), creates the record and the account together. The form shows the username and access the person will get before saving; afterwards a temporary password is shown once, to copy or print as a slip for the person. HR gives no rights beyond the service's usual ones (`defaultAccessRole`: the front desk and the two team services have their role, everyone else the basic `staff` role, which opens their own calendar); the IT manager changes the access role. A person leaves from Personnel: the account goes with the record. Comptes can disable an account, not delete one.
 
-The **IT manager** (`it`) has three capabilities and nothing else: manage accounts, see the access table, see the activity log. It opens no room, request or guest page, and cannot create, change or remove an administrator's account.
+The **IT manager** (`it`) has four capabilities and nothing else: manage accounts, manage the hotel's lists, see the access table, see the activity log. It opens no room, request or guest page, and cannot create, change or remove an administrator's account.
 
 Every server action starts with `deny("capability")` (`lib/server/session.ts`), so a hidden button is never the only guard.
 
@@ -113,14 +116,42 @@ stateDiagram-v2
 
 A request counts as open until it is resolved. `ACKNOWLEDGED` exists in the schema; acknowledging moves a request straight to `IN_PROGRESS`.
 
-**Assignment.** A new request goes to the first staff member of its service who is present; failing that, for Technical and Housekeeping, to a present member with the service's fallback role (`maintenance`, `governance`). Otherwise it stays unassigned until someone edits it.
+**Assignment.** A new request goes to the first employee of its service who is present, not absent that day and on shift (database function `first_available_staff`). Otherwise it stays unassigned, visible to the whole team, until someone takes it or edits it.
 
 | Field | Values |
 | --- | --- |
 | Priority | Normale, Haute, Urgente (`STANDARD`, `HIGH`, `EMERGENCY`) |
 | Status | Ouverte, En cours, Résolue |
 
+**Problems** (`lib/problems.ts`, `app/list-actions.ts`, `/admin/lists`). What a request is about comes from the hotel's own list, table `list_items` (list `problem`): one list per service, in the order the IT manager sets on « Listes ». They add, rename, reorder, archive and restore; each change goes to the activity log. An archived problem is no longer offered, and old requests keep it. Nothing is deleted. A request stores the problem's code (`reclamations.category`), never its words, so a rename shows everywhere at once.
+
+« Autre » is always offered last, under every service, and is not an item of the list: it needs a short name (2 to 60 characters, `reclamations.other_problem`), checked by the form, the server action and a database constraint. The name shows wherever the problem does: « Autre · Odeur d’humidité » in Demandes, search, the room, the request, notifications and the activity log.
+
+**Seeing them.** Analyses has two panels for everyone who opens it: the most reported problems over the period, each « Autre » name counted on its own, and every « Autre » name with its services and last date. A line opens Demandes with that problem and period. A room's « Tendances » ranks its problems the same way. « Autre » names are grouped whatever their case, accents or apostrophes (`problemKey`).
+
+Not built yet: suggesting to the IT manager an « Autre » name that keeps coming back (3 times in 30 days) as a new item, with the option of moving its past requests onto it; services and job titles managed as lists too.
+
 **Room tiles** show the one thing that needs action first: an urgent request, then other open requests, then cleaning (dirty, cleaning, inspecting), then occupied or ready.
+
+## Services (departments)
+
+The hotel's services are the table `departments`, managed by HR on `/staff/services`. Every employee belongs to one (`staff.department`, by code). On 2026-12-04 the live database had these 11:
+
+| Code | Service | Covers | Employees | Requests go to it | Problems in its list |
+| --- | --- | --- | ---: | :---: | ---: |
+| `RECEPTION` | Réception | Arrivals and departures, switchboard, information, welcome | 5 | | |
+| `HOUSEKEEPING` | Gouvernance | Room cleaning, linen, guest amenities, floor checks | 10 | yes | 5 |
+| `TECHNICAL` | Service technique | Plumbing, electricity, air conditioning, preventive maintenance | 5 | yes | 5 |
+| `FOOD_AND_BEVERAGE` | Restauration | Kitchen, restaurants, banquets, room service, bars | 5 | yes | 5 |
+| `MANAGEMENT` | Direction | Running the hotel, strategy, VIP relations | 4 | | |
+| `SECURITY` | Sécurité | Surveillance, access control, key cards, guest safety | 3 | yes | 5 |
+| `CONCIERGE` | Conciergerie | Valet, luggage, excursions, transfers, VIP welcome | 4 | yes | 3 |
+| `SPA_AND_WELLNESS` | Spa & thalasso | Treatments, thalassotherapy, hammam, sauna, gym | 2 | | |
+| `SALES_AND_MARKETING` | Commercial & marketing | Groups, seminars, weddings, digital marketing, press | 1 | | |
+| `FINANCE_AND_ACCOUNTING` | Finance & comptabilité | Night audit, billing, purchasing, payroll, revenue management | 1 | | |
+| `HUMAN_RESOURCES` | Ressources humaines | Recruitment, onboarding, schedules, payroll, training | 1 | | |
+
+« Requests go to it » marks the five services a request can be sent to (`DISPATCH_DEPARTMENTS` in `lib/constants.ts`), each with its problem list and « Autre ». That set is still fixed in code, and the request form calls Conciergerie « Conciergerie & réception »; reading it from `departments` is the next step. Employee counts move as HR edits the directory: query the table for today's figures.
 
 ## Data model
 
@@ -134,6 +165,8 @@ erDiagram
   staff ||--o{ activity_log : "acts"
   hotels ||--o{ rooms : has
   hotels ||--o{ staff : employs
+  departments ||..o{ list_items : "offers (by code)"
+  list_items ||..o{ reclamations : "names (by code)"
 
   rooms {
     bigint id PK
@@ -149,7 +182,8 @@ erDiagram
     bigint id PK
     bigint room_id FK
     text department
-    text category
+    text category "problem code, or Other"
+    text other_problem "the name given with Autre"
     text priority
     text status
     timestamptz created_at
@@ -190,6 +224,15 @@ erDiagram
     text code
     text name
   }
+  list_items {
+    bigint id PK
+    text list "problem"
+    text department
+    text code
+    text label
+    int position
+    timestamptz archived_at
+  }
 ```
 
 ## Getting started
@@ -197,7 +240,7 @@ erDiagram
 Requirements: Node.js 20.9 or newer (Next.js 16) and a Supabase project.
 
 ```bash
-git clone https://github.com/Qirto/hotel-ses.git
+git clone https://github.com/Hotel-SES/hotel-ses.git
 cd hotel-ses
 npm install
 cp .env.example .env.local   # then fill in the values
@@ -238,6 +281,7 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 16 | `supabase/migrations/20261201090100_reminders_schedule.sql` | Enables `pg_cron` and runs `send_due_reminders()` every minute |
 | 17 | `supabase/migrations/20261201100000_reminders_for_others.sql` | A reminder's author and the person it is for; leaving one for a colleague reserved to gm, rh, admin; the notification names the author |
 | 18 | `supabase/migrations/20261201110000_conversation_viewers.sql` | `conversation_viewers`: who has a conversation open on screen right now (renewed every 30 s by the page); a new message sends them no phone alert |
+| 19 | `supabase/migrations/20261204100000_problem_list.sql` | Applied 2026-12-04. `list_items` (read by every account of the hotel, written by it and admin, never deleted) with each service's problems, Sécurité's included; `reclamations.other_problem`, required with « Autre » and only then |
 
 ### Accounts
 
@@ -265,7 +309,7 @@ There are no demo accounts: to sign in as someone for a demonstration, reset tha
 | --- | --- |
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Production build (includes the type check) |
-| `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, activity-log wording, hours and calendar arithmetic, notifications, messaging |
+| `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, activity-log wording, hours and calendar arithmetic, notifications, messaging, problem lists and their counts |
 | `npm run start` | Serve the production build |
 | `npm run seed` | Add any missing rooms of the hotel plan (`scripts/room_layout.js`) |
 | `npm run seed:demo` | Demo staff and their usual week, guests and ~90 days of requests (additive; `--reset` to start over). Needs the secret key |
