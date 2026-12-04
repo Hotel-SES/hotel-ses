@@ -7,7 +7,7 @@ import { TicketEditSheet } from "@/components/features/TicketEditSheet";
 import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
-import { ROLE_LABEL, type Role } from "@/lib/roles";
+import { ROLE_BADGE, type Role } from "@/lib/roles";
 
 const NO_ROOMS: never[] = [];
 
@@ -19,7 +19,7 @@ const NO_ROOMS: never[] = [];
 export function RequestDetailView({ role, ticket, staff, frame }: { role: Role; ticket: Reclamation; staff: Staff[]; frame: "sheet" | "page" }) {
   const router = useRouter();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: useMemo(() => [ticket], [ticket]) });
-  const { editTicket, deleteTicket } = useTicketMutations(p, ROLE_LABEL[role]);
+  const { editTicket, deleteTicket } = useTicketMutations(p, ROLE_BADGE[role].code);
   const close = () => (frame === "sheet" ? router.back() : router.push("/requests"));
 
   return (

@@ -6,21 +6,19 @@ import { useAccounts } from "@/hooks/useAccounts";
 import { useActions } from "@/hooks/useActions";
 import { useConfirm } from "@/hooks/useConfirm";
 
-/** Accounts: add a person, change the username or access role, reset the password, disable / re-enable. */
+/** Accounts: change the username or access, reset the password, disable / re-enable. People are added in Personnel. */
 export function AccountsClient({
   accounts,
-  departments,
   currentUserId,
   isAdmin,
 }: {
   accounts: Account[];
-  departments: { value: string; label: string }[];
   currentUserId: string;
   isAdmin: boolean;
 }) {
   const actions = useActions();
   const confirm = useConfirm(actions);
-  const list = useAccounts(actions, accounts, departments, isAdmin, confirm.ask);
+  const list = useAccounts(actions, accounts, isAdmin, confirm.ask);
   return (
     <>
       <AccountsView
@@ -28,7 +26,6 @@ export function AccountsClient({
         currentUserId={currentUserId}
         canManageAdmins={isAdmin}
         pending={actions.isPending}
-        onAdd={list.openCreate}
         onEdit={list.openEdit}
         onReset={list.reset}
         onToggleActive={list.toggleActive}

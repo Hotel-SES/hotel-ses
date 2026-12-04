@@ -70,7 +70,7 @@ export default async function TermsOfServicePage() {
               <strong>Employé :</strong> son propre calendrier (horaires prévus, heures faites, absences).
             </li>
             <li>
-              <strong>Responsable informatique :</strong> comptes (création, rôle, mot de passe, désactivation), droits d’accès et journal d’activité. Il n’a accès ni aux chambres, ni aux
+              <strong>Responsable informatique :</strong> comptes (identifiant, accès, mot de passe, désactivation), droits d’accès et journal d’activité. Il n’a accès ni aux chambres, ni aux
               demandes, ni aux clients, et ne gère pas le compte d’un administrateur.
             </li>
             <li>

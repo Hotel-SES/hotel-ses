@@ -21,7 +21,7 @@ type Outcome = { success: boolean; error?: string; data?: { id: number } };
 
 const CHANNEL_FOR: { value: ChannelFor; label: string }[] = [
   { value: "everyone", label: "Public" },
-  { value: "role", label: "Un rôle" },
+  { value: "role", label: "Un accès" },
   { value: "department", label: "Un service" },
 ];
 const ROLE_OPTIONS = ROLES.map((r) => ({ value: r as string, label: ROLE_LABEL[r] }));
@@ -248,7 +248,7 @@ export function NewChannelPanel({
           </Field>
           <Segmented label="Pour qui" value={channelFor} onChange={setChannelFor} options={CHANNEL_FOR} />
           {channelFor === "role" && (
-            <Field label="Rôle" htmlFor={`${id}-role`} hint="Toutes les personnes ayant ce rôle en font partie, automatiquement.">
+            <Field label="Accès" htmlFor={`${id}-role`} hint="Toutes les personnes ayant cet accès en font partie, automatiquement.">
               <Select id={`${id}-role`} value={role} options={ROLE_OPTIONS} onChange={setRole} />
             </Field>
           )}

@@ -2,7 +2,7 @@
 
 import { memo, useMemo } from "react";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import { KeyRound, Pencil, Power, UserPlus, UsersRound } from "lucide-react";
+import { KeyRound, Pencil, Power, UsersRound } from "lucide-react";
 import type { Account } from "@/lib/server/accounts";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import type { Tone } from "@/lib/rooms";
 const ACCOUNT_FILTERS = { q: "", role: "ALL" };
 
 const ROLE_TONE: Record<Role, Tone> = { admin: "special", it: "special", gm: "info", rh: "success", reception: "neutral", maintenance: "neutral", housekeeping: "neutral", staff: "neutral" };
-const ROLE_FILTER = [{ value: "ALL", label: "Tous les rôles" }, ...ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))];
+const ROLE_FILTER = [{ value: "ALL", label: "Tous les accès" }, ...ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))];
 
 function status(a: Account): { label: string; tone: Tone } {
   if (!a.is_active) return { label: "Désactivé", tone: "danger" };
@@ -30,13 +30,12 @@ function status(a: Account): { label: string; tone: Tone } {
   return { label: "Actif", tone: "success" };
 }
 
-/** Accounts: every employee, with their username, access role, service, status and last sign-in. */
+/** Accounts: every employee's sign-in (username, access, status, last sign-in). People are added in Personnel. */
 export const AccountsView = memo(function AccountsView({
   accounts,
   currentUserId,
   canManageAdmins,
   pending,
-  onAdd,
   onEdit,
   onReset,
   onToggleActive,
@@ -46,7 +45,6 @@ export const AccountsView = memo(function AccountsView({
   /** False for the IT manager: an administrator's account is shown, not managed. */
   canManageAdmins: boolean;
   pending: boolean;
-  onAdd: () => void;
   onEdit: (a: Account) => void;
   onReset: (a: Account) => void;
   onToggleActive: (a: Account) => void;
@@ -86,8 +84,8 @@ export const AccountsView = memo(function AccountsView({
       },
       {
         key: "role",
-        header: "Rôle",
-        minWidth: 13.5, // « Service technique · responsable » badge + padding
+        header: "Accès",
+        minWidth: 13.5, // « Accès gouvernance · responsable » badge + padding
         accessor: (a) => ROLE_LABEL[a.role],
         cell: (a) => (
           <ToneBadge tone={ROLE_TONE[a.role]} dot={false}>
@@ -167,17 +165,12 @@ export const AccountsView = memo(function AccountsView({
   return (
     <Panel
       title="Comptes"
-      description={`${rows.length} sur ${plural(accounts.length, "compte")}`}
+      description={`${rows.length} sur ${plural(accounts.length, "compte")}. Une personne s’ajoute dans Personnel, avec son compte ; ici se règlent son identifiant et son accès.`}
       icon={<UsersRound />}
-      actions={
-        <Button variant="primary" size="touch" onClick={onAdd} leftIcon={<UserPlus className="size-4" aria-hidden />}>
-          Ajouter une personne
-        </Button>
-      }
     >
       <FilterBar className="mb-4">
         <SearchInput label="Rechercher un compte" placeholder="Nom ou identifiant" value={search} onChange={setSearch} />
-        <SelectField label="Rôle" value={role} onChange={setRole} options={ROLE_FILTER} />
+        <SelectField label="Accès" value={role} onChange={setRole} options={ROLE_FILTER} />
       </FilterBar>
       <DataTable<Account>
         rows={rows}

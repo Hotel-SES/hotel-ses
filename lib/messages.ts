@@ -77,7 +77,7 @@ export function conversationKindLabel(c: Pick<ConversationSummary, "kind" | "is_
   if (c.kind === "direct") return "Message direct";
   const people = `${c.member_count} membre${c.member_count > 1 ? "s" : ""}`;
   if (c.kind === "group") return `Groupe privé · ${people}`;
-  if (c.scope_role) return `Canal du rôle ${isRole(c.scope_role) ? ROLE_LABEL[c.scope_role] : c.scope_role} · ${people}`;
+  if (c.scope_role) return `Canal ${isRole(c.scope_role) ? ROLE_LABEL[c.scope_role] : c.scope_role} · ${people}`;
   if (c.scope_department) return `Canal du service ${departmentLabel(c.scope_department)} · ${people}`;
   return `Canal public · ${people}`;
 }

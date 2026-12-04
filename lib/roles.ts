@@ -13,13 +13,13 @@ export const isRole = (value: unknown): value is Role => typeof value === "strin
 
 /** Role for people (account lists, settings). */
 export const ROLE_LABEL: Record<Role, string> = {
-  reception: "Réception",
-  rh: "Ressources humaines",
-  gm: "Direction",
-  maintenance: "Service technique",
-  housekeeping: "Gouvernance",
-  staff: "Employé",
-  it: "Responsable informatique",
+  reception: "Accès réception",
+  rh: "Accès RH",
+  gm: "Accès direction",
+  maintenance: "Accès technique",
+  housekeeping: "Accès gouvernance",
+  staff: "Accès employé",
+  it: "Accès informatique",
   admin: "Administrateur",
 };
 

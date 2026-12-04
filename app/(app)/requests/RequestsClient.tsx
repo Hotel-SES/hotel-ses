@@ -9,7 +9,7 @@ import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
 import { departmentLabel } from "@/lib/format";
-import { ROLE_LABEL, type Role } from "@/lib/roles";
+import { ROLE_BADGE, type Role } from "@/lib/roles";
 
 const NO_ROOMS: never[] = [];
 
@@ -17,7 +17,7 @@ const NO_ROOMS: never[] = [];
 export function RequestsClient({ role, tickets, departments }: { role: Role; tickets: Reclamation[]; departments: Department[] }) {
   const router = useRouter();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: tickets });
-  const mutations = useTicketMutations(p, ROLE_LABEL[role]);
+  const mutations = useTicketMutations(p, ROLE_BADGE[role].code);
   const actions = useTicketActions({
     pending: p.isPending,
     onAcknowledge: can(role, "requests.acknowledge") ? mutations.acknowledge : undefined,

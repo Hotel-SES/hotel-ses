@@ -10,7 +10,7 @@ import { useHotelState } from "@/hooks/useHotelState";
 import { useRoomControls } from "@/hooks/useRoomControls";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
-import { ROLE_LABEL, type Role } from "@/lib/roles";
+import { ROLE_BADGE, type Role } from "@/lib/roles";
 
 /**
  * One room at /rooms/<number>: a modal over the current page (`frame="sheet"`, closed
@@ -20,7 +20,7 @@ import { ROLE_LABEL, type Role } from "@/lib/roles";
 export function RoomDetailView({ role, room, tickets, frame }: { role: Role; room: HotelRoom; tickets: Reclamation[]; frame: "sheet" | "page" }) {
   const router = useRouter();
   const p = useHotelState({ rooms: useMemo(() => [room], [room]), reclamations: tickets, selectedRoomId: room.id });
-  const mutations = useTicketMutations(p, ROLE_LABEL[role]);
+  const mutations = useTicketMutations(p, ROLE_BADGE[role].code);
   const controls = useRoomControls(p, { stay: can(role, "rooms.stay"), cleaning: can(role, "rooms.cleaning") });
   const ticketActions = useTicketActions({
     pending: p.isPending,

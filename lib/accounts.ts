@@ -8,7 +8,7 @@
 
 /** 3–32 characters: lowercase letters, digits, dot, dash, underscore; starts with a letter or digit. */
 export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
-export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MIN_LENGTH = 6;
 
 const AUTH_EMAIL_DOMAIN = "staff.hotel-ses.local";
 

@@ -14,7 +14,7 @@ describe("conversations", () => {
     expect(conversationKindLabel({ ...base, kind: "group" })).toBe("Groupe privé · 3 membres");
     expect(conversationKindLabel({ ...base, kind: "channel", is_public: true, member_count: 1 })).toBe("Canal public · 1 membre");
     expect(conversationKindLabel({ ...base, kind: "channel", scope_department: "HOUSEKEEPING" })).toBe("Canal du service Gouvernance · 3 membres");
-    expect(conversationKindLabel({ ...base, kind: "channel", scope_role: "it" })).toBe("Canal du rôle Responsable informatique · 3 membres");
+    expect(conversationKindLabel({ ...base, kind: "channel", scope_role: "it" })).toBe("Canal Accès informatique · 3 membres");
   });
 
   it("previews the last message with who said it", () => {

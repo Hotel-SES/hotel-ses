@@ -81,7 +81,7 @@ export function SettingsView({
                 <AtSign className="size-4 text-fg-muted" aria-hidden /> {username}
               </span>
             </SettingRow>
-            <SettingRow label="Rôle" description="Fixé par l’administrateur.">
+            <SettingRow label="Accès" description="Les pages et les actions permises. Modifié par le responsable informatique ou l’administrateur.">
               <span className="text-sm text-fg">{ROLE_LABEL[role]}</span>
             </SettingRow>
             <SettingRow label="Mot de passe" description="Changez-le régulièrement, et tout de suite si vous pensez qu’il est connu.">

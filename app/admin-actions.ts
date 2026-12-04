@@ -3,19 +3,19 @@
 import { createHash } from "node:crypto";
 import { authEmail, isValidUsername, normalizeUsername, temporaryPasswordExpiry } from "@/lib/accounts";
 import { isRole, type Role } from "@/lib/roles";
-import { blockRefusal, db, failed, jobRefusal, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
+import { blockRefusal, db, failed, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { floorProblem, rangeNumbers, roomNumberProblem, type RoomRange } from "@/lib/rooms";
 import { loadHotel } from "@/lib/server/hotel";
 import { deny, getSession } from "@/lib/server/session";
 import { ACCOUNT_COLUMNS, toAccount, type AccountRow } from "@/lib/server/accounts";
-import { createPerson, otherActiveAdmins, temporaryPassword } from "@/lib/server/people";
+import { otherActiveAdmins, temporaryPassword } from "@/lib/server/people";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
  * Administration: accounts (capability accounts.manage: the IT manager and the admin)
  * and the room inventory (rooms.inventory: the admin only). Every employee has one
- * account, on their own record (staff): a person is added here or in Personnel, and
- * leaves from Personnel. Accounts go through the secret-key client: creating Auth users,
+ * account, on their own record (staff): a person is added and leaves in Personnel;
+ * here only the username and access change. Accounts go through the secret-key client:
  * writing app_metadata (the role inside the signed session) and the employee's sign-in
  * fields, which no signed-in role can write.
  */
@@ -27,7 +27,6 @@ import { createAdminClient } from "@/utils/supabase/admin";
 type Admin = ReturnType<typeof createAdminClient>;
 
 /** A new person, as the account form sends it. */
-export type NewAccountInput = { fullName: string; department: string; job: string; username: string; role: Role; isSupervisor?: boolean };
 
 /** A team lead exists only in a team role: the flag is dropped with any other. */
 const leads = (role: Role, isSupervisor: boolean | undefined) => isSupervisor === true && (role === "maintenance" || role === "housekeeping");
@@ -50,34 +49,6 @@ async function setAppMetadata(admin: Admin, id: string, patch: Record<string, un
 const ADMIN_ONLY = "Seul un administrateur peut gérer le compte d’un administrateur.";
 
 /**
- * Adds a person with their account (lib/server/people.ts): the temporary password is
- * shown once and changed at first sign-in.
- */
-export async function createAccount(input: NewAccountInput) {
-  const denied = await deny("accounts.manage");
-  if (denied) return denied;
-  const session = await getSession();
-  if (!isRole(input.role)) return refuse("Rôle non valide.");
-  if (input.role === "admin" && session?.role !== "admin") return refuse(ADMIN_ONLY);
-  const jobProblem = await jobRefusal(await db(), input.job);
-  if (jobProblem) return refuse(jobProblem);
-
-  const created = await createPerson(createAdminClient(), {
-    fullName: input.fullName,
-    department: input.department,
-    job: input.job,
-    role: input.role,
-    username: input.username,
-    isSupervisor: leads(input.role, input.isSupervisor),
-  });
-  if (!created.ok) return created.message ? failed("create account", { message: created.message }) : refuse(created.error);
-
-  await record("account.create", created.row.id, { username: created.row.username, role: input.role, full_name: created.row.full_name });
-  revalidateApp();
-  return ok({ account: toAccount(created.row, null, created.expiresAt), temporaryPassword: created.temporaryPassword, expiresAt: created.expiresAt });
-}
-
-/**
  * Changes an account's access role and, if asked, its username. Everything else in
  * the database points to the employee's number, so a new username changes only what
  * the person types to sign in. Nobody removes their own admin role or the last admin's.
@@ -85,7 +56,7 @@ export async function createAccount(input: NewAccountInput) {
 export async function updateAccount(id: string, input: { role: Role; username?: string; isSupervisor?: boolean }) {
   const denied = await deny("accounts.manage");
   if (denied) return denied;
-  if (!isRole(input.role)) return refuse("Rôle non valide.");
+  if (!isRole(input.role)) return refuse("Accès non valide.");
   const session = await getSession();
   const admin = createAdminClient();
 
@@ -100,7 +71,7 @@ export async function updateAccount(id: string, input: { role: Role; username?: 
   }
   if ((current.app_role === "admin" || input.role === "admin") && session?.role !== "admin") return refuse(ADMIN_ONLY);
   if (current.app_role === "admin" && input.role !== "admin") {
-    if (id === session?.userId) return refuse("Vous ne pouvez pas retirer votre propre rôle d’administrateur.");
+    if (id === session?.userId) return refuse("Vous ne pouvez pas retirer votre propre accès administrateur.");
     if ((await otherActiveAdmins(admin, id)) === 0) return refuse("Il doit toujours rester au moins un administrateur actif.");
   }
 

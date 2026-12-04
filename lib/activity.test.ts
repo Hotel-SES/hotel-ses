@@ -33,8 +33,8 @@ describe("activityDetail", () => {
   });
 
   it("shows a role change as before and after", () => {
-    expect(activityDetail({ action: "account.edit", details: { role: "it", previous_role: "reception" } })).toBe("Réception → Responsable informatique");
-    expect(activityDetail({ action: "account.create", details: { role: "rh", employee_added: true } })).toBe("Ressources humaines · employé ajouté");
+    expect(activityDetail({ action: "account.edit", details: { role: "it", previous_role: "reception" } })).toBe("Accès réception → Accès informatique");
+    expect(activityDetail({ action: "account.create", details: { role: "rh", employee_added: true } })).toBe("Accès RH · employé ajouté");
   });
 
   it("lists the fields of an edited employee in words", () => {
