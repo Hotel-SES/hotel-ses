@@ -43,7 +43,7 @@ export const ProblemsReport = memo(function ProblemsReport({
   const otherTotal = others.reduce((n, c) => n + c.count, 0);
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:gap-6 xl:grid-cols-2 print:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:gap-6 xl:grid-cols-2">
       <Panel
         title="Problèmes les plus signalés"
         description={`Sur ${plural(tickets.length, "demande")} reçue${tickets.length > 1 ? "s" : ""}. Chaque « ${OTHER_PROBLEM_LABEL} » compte à part, sous son nom.`}
@@ -70,11 +70,10 @@ export const ProblemsReport = memo(function ProblemsReport({
                   className="flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="min-w-0 flex-1">
-                    {/* one line on screen (the whole name on hover); on paper, the whole name */}
-                    <span className="block truncate text-sm print:whitespace-normal" title={c.other_problem ?? undefined}>
+                    <span className="block truncate text-sm" title={c.other_problem ?? undefined}>
                       {c.other_problem}
                     </span>
-                    <span className="block truncate text-xs text-fg-muted print:whitespace-normal">
+                    <span className="block truncate text-xs text-fg-muted">
                       {c.departments.map(departmentName).join(", ")}
                       {c.lastAt && ` · dernière le ${formatDay(hotelDay(c.lastAt))}`}
                     </span>

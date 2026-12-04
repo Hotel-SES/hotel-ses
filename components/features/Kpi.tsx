@@ -51,6 +51,5 @@ export function Kpi({
 
 /** Grid for Kpi cards (they sit on its subgrid). `columns={2}` inside a half-width panel. */
 export function KpiGrid({ children, className, columns = 4 }: { children: ReactNode; className?: string; columns?: 2 | 4 }) {
-  // printed, the row stays on one page: a tile cut across two pages loses its number
-  return <div className={cn("grid grid-cols-2 gap-3 md:gap-4 print:break-inside-avoid",columns === 4 && "lg:grid-cols-4 print:grid-cols-4", className)}>{children}</div>;
+  return <div className={cn("grid grid-cols-2 gap-3 md:gap-4", columns === 4 && "lg:grid-cols-4", className)}>{children}</div>;
 }

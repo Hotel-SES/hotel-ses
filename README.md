@@ -23,7 +23,7 @@ Everyone signs in with a personal account (username + password). Every employee 
 | `/calendar` | Agenda by week or month: reminders, one's own and those left by or for a colleague (meetings later). No work time | all (leaving a reminder for a colleague: rh, gm, admin) |
 | `/planning` | Work time by day, week or month: who works, who is available, who is away; HR edits a date and records absences | all (own hours); a team lead: their service; rh, gm, admin: the hotel |
 | `/staff/services` | Services (departments) | rh, admin |
-| `/analytics` | Requests charts, by service, the problems reported (« Autre » by name); occupancy and room trends (gm); headcount (rh). « Exporter en PDF »: the period's report, light theme, A4, through the browser's print dialog (`components/features/PrintReport.tsx`) | reception, rh, gm, admin |
+| `/analytics` | Requests charts, by service, the problems reported (« Autre » by name); occupancy and room trends (gm); headcount (rh). « Exporter en PDF »: the period's official report, not the screen: tables (indicators against the previous period, services, problems with « Autre » marked « Hors liste », the 12 rooms with most requests for gm, headcount for rh), two small charts, who exported it and when, page numbers and a line to sign; A4 through the browser's print dialog (`components/features/AnalyticsReport.tsx`) | reception, rh, gm, admin |
 | `/admin/accounts` | Accounts: add a person, username, access role, password reset, disable | it, admin |
 | `/admin/rooms` | Room inventory (« Parc des chambres ») | admin |
 | `/admin/lists` | The hotel's own lists (« Listes »): today the problems reception picks from, per service | it, admin |

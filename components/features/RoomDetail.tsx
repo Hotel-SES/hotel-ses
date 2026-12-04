@@ -305,8 +305,7 @@ export function ProblemBars({ problems, href }: { problems: readonly ProblemBar[
               <span className="inline-flex min-w-0 items-center gap-2">
                 <span className="w-5 shrink-0 text-xs tabular-nums text-fg-muted">{i + 1}.</span>
                 <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
-                {/* one line on screen (the whole name on hover); on paper, the whole name */}
-                <span className="truncate print:whitespace-normal" title={label}>
+                <span className="truncate" title={label}>
                   {label}
                 </span>
               </span>

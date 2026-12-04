@@ -12,7 +12,8 @@ import { headcountByDepartment } from "@/components/features/hr/staff";
 import { Field, Segmented, TextInput } from "@/components/features/Forms";
 import { Kpi, KpiGrid } from "@/components/features/Kpi";
 import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
-import { ExportPdfButton, PrintHeader, usePrintReport } from "@/components/features/PrintReport";
+import { AnalyticsReport } from "@/components/features/AnalyticsReport";
+import { ExportPdfButton, usePrintReport } from "@/components/features/PrintReport";
 import {
   PERIOD_OPTIONS,
   byDepartment,
@@ -47,10 +48,11 @@ const count = (n: number) => String(n);
  * for everyone who has the page; occupancy
  * and room trends for management; the current headcount for HR. Right now is the
  * dashboard. The period is in the address, so a view can be shared. « Exporter en PDF »
- * prints the period's report (components/features/PrintReport.tsx).
+ * prints the period's official report instead of the screen (components/features/AnalyticsReport.tsx).
  */
 export function AnalyticsClient({
   role,
+  exportedBy,
   today,
   rooms,
   tickets,
@@ -59,6 +61,8 @@ export function AnalyticsClient({
   stays,
 }: {
   role: Role;
+  /** Who is signed in, for the report: « Mohamed Ben Ali, Direction ». */
+  exportedBy: string;
   today: string;
   rooms: HotelRoom[];
   tickets: Reclamation[];
@@ -101,24 +105,37 @@ export function AnalyticsClient({
   const openRoom = useCallback((room: HotelRoom) => router.push(`/rooms/${room.room_number}`, { scroll: false }), [router]);
   const versus = `${period.days.length} jours précédents`;
   // the PDF's suggested name: ISO dates, which survive as a file name
-  const exportedAt = usePrintReport(`Analyses Hotel SES ${period.from} au ${period.to}`);
+  const exportedAt = usePrintReport(`Rapport d'analyse Hotel SES ${period.from} au ${period.to}`);
   // a label under every column for a week; about eight across a longer period
   const step = Math.max(1, Math.ceil(period.days.length / 8));
   const dayTicks = period.days.map((d, i) => (i % step === 0 ? (period.days.length <= 7 ? WEEKDAY_NAMES[weekdayOf(d) - 1].slice(0, 3) + " " + Number(d.slice(8)) : formatDay(d).slice(0, 5)) : ""));
 
   return (
-    <PageStack>
-      <PrintHeader title={`Analyses du ${formatDay(period.from)} au ${formatDay(period.to)}`} exportedAt={exportedAt}>
-        Comparé aux {versus} (du {formatDay(period.prevFrom)} au {formatDay(period.prevTo)}).
-      </PrintHeader>
-
-      {/* the period: one row above everything it drives; on paper, the header above says it */}
+    <>
+      {/* on paper, the report instead of the screen */}
+      <AnalyticsReport
+        period={period}
+        exportedBy={exportedBy}
+        exportedAt={exportedAt}
+        now={now}
+        before={before}
+        perDay={perDay}
+        perHour={perHour}
+        departmentsRows={departmentsRows}
+        periodTickets={periodTickets}
+        departmentName={deptName}
+        occupancy={withRooms ? { now: mean(occupancy), before: mean(occupancyBefore) } : null}
+        rooms={withRooms ? rooms : null}
+        staff={can(role, "analytics.staff") ? staff : null}
+        departments={departments}
+      />
+    <PageStack className="print:hidden">
+      {/* the period: one row above everything it drives */}
       <Panel
         title={`Du ${formatDay(period.from)} au ${formatDay(period.to)}`}
         description={`Comparé aux ${versus} (du ${formatDay(period.prevFrom)} au ${formatDay(period.prevTo)}).`}
         icon={<ChartColumn />}
         actions={<ExportPdfButton />}
-        className="print:hidden"
       >
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-full sm:w-auto sm:min-w-96">
@@ -159,7 +176,7 @@ export function AnalyticsClient({
           )}
         </KpiGrid>
 
-        <div className="grid grid-cols-1 gap-4 md:gap-6 xl:grid-cols-2 print:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:gap-6 xl:grid-cols-2">
           <Panel title="Demandes reçues par jour" description={plural(now.received, "demande") + " sur la période"} icon={<ClipboardList />}>
             {now.received ? (
               <ColumnChart values={perDay} labels={period.days.map(longDay)} ticks={dayTicks} format={count} label="Demandes reçues par jour" />
@@ -230,6 +247,7 @@ export function AnalyticsClient({
         {can(role, "analytics.staff") && <Headcount staff={staff} departments={departments} />}
       </div>
     </PageStack>
+    </>
   );
 }
 

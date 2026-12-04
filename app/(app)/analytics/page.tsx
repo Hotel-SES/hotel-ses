@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { requireRoute } from "@/lib/server/session";
 import { can } from "@/lib/permissions";
+import { ROLE_LABEL } from "@/lib/roles";
 import { hotelParts, pad2 } from "@/lib/datetime";
 import type { StayFacts } from "@/lib/analytics";
 import { createClient } from "@/utils/supabase/server";
@@ -29,6 +30,7 @@ export default async function AnalyticsPage() {
   return (
     <AnalyticsClient
       role={session.role}
+      exportedBy={`${session.displayName}, ${ROLE_LABEL[session.role]}`}
       today={`${now.year}-${pad2(now.month)}-${pad2(now.day)}`}
       rooms={data.rooms}
       tickets={data.reclamationsList}
