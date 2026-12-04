@@ -26,7 +26,7 @@ Everyone signs in with a personal account (username + password). Every employee 
 | `/analytics` | Requests charts, by service, the problems reported (« Autre » by name); occupancy and room trends (gm); headcount (rh). « Exporter en PDF »: the period's official report, not the screen: tables (indicators against the previous period, services, problems with « Autre » marked « Hors liste », the 12 rooms with most requests for gm, headcount for rh), two small charts, who exported it and when, page numbers and a line to sign; A4 through the browser's print dialog (`components/features/AnalyticsReport.tsx`) | reception, rh, gm, admin |
 | `/admin/accounts` | Accounts: add a person, username, access role, password reset, disable | it, admin |
 | `/admin/rooms` | Room inventory (« Parc des chambres ») | admin |
-| `/admin/lists` | The hotel's own lists (« Listes »): today the problems reception picks from, per service | it, admin |
+| `/admin/lists` | The hotel's own lists (« Listes »): which services receive requests and the problems of each, the « Autre » worth adding to them, the job titles (« Fonctions ») | it, admin |
 | `/admin/access` | Who can do what (« Droits d’accès »), read-only | it, gm, admin |
 | `/admin/activity` | Activity log (« Journal d’activité »): who did what, when | it, gm, admin |
 | `/settings`, `/account/password` | Theme, account, password change | any signed-in account |
@@ -129,7 +129,9 @@ A request counts as open until it is resolved. `ACKNOWLEDGED` exists in the sche
 
 **Seeing them.** Analyses has two panels for everyone who opens it: the most reported problems over the period, each « Autre » name counted on its own, and every « Autre » name with its services and last date. A line opens Demandes with that problem and period. A room's « Tendances » ranks its problems the same way. « Autre » names are grouped whatever their case, accents or apostrophes (`problemKey`).
 
-Not built yet: suggesting to the IT manager an « Autre » name that keeps coming back (3 times in 30 days) as a new item, with the option of moving its past requests onto it; services and job titles managed as lists too.
+**Hors liste.** A room's « Tendances » also lists every « Autre » name of the room, with how often and when last.
+
+**Suggestions** (`suggestOtherProblems` in `lib/problems.ts`). « Listes » proposes an « Autre » name given 3 times or more in 30 days. Names that say the same thing are counted together: small words, case, accents and spacing do not count (« au niveau de / du plafond » are one), other words do (`sameProblem`). The IT manager sets the name and the service, ticks which spellings belong to it, and adds it to the list, or moves the requests onto the item already named so. Moving the past requests is optional: they take the item's code and lose their words, which the activity log keeps (`list.adopt`). The IT manager reads no request: the page gets names and counts only, from the database function `other_problem_names()`, and the move goes through `move_other_problems()`; both refuse every role but it and admin.
 
 **Room tiles** show the one thing that needs action first: an urgent request, then other open requests, then cleaning (dirty, cleaning, inspecting), then occupied or ready.
 
@@ -151,7 +153,9 @@ The hotel's services are the table `departments`, managed by HR on `/staff/servi
 | `FINANCE_AND_ACCOUNTING` | Finance & comptabilité | Night audit, billing, purchasing, payroll, revenue management | 1 | | |
 | `HUMAN_RESOURCES` | Ressources humaines | Recruitment, onboarding, schedules, payroll, training | 1 | | |
 
-« Requests go to it » marks the five services a request can be sent to (`DISPATCH_DEPARTMENTS` in `lib/constants.ts`), each with its problem list and « Autre ». That set is still fixed in code, and the request form calls Conciergerie « Conciergerie & réception »; reading it from `departments` is the next step. Employee counts move as HR edits the directory: query the table for today's figures.
+« Requests go to it » is `departments.receives_requests`: the services the request forms offer, by their name in the table, each with its problem list and « Autre ». The IT manager and the admin switch it on « Listes » (function `set_department_receives_requests()`; HR, who edits the services, cannot write that column). A service switched off keeps its requests and gets no new one: the server action and a trigger on `reclamations` refuse it. At least one service stays on. Employee counts move as HR edits the directory: query the table for today's figures.
+
+**Job titles** (« Fonctions », `lib/lists.ts`) are the list `job` of `list_items`, managed on « Listes » like the problems. `staff.role` holds the code, so a rename shows everywhere; an archived job stays with the employees who have it, and nobody is given one (server actions, and the trigger `staff_job_offered`).
 
 ## Data model
 
@@ -223,10 +227,11 @@ erDiagram
     bigint id PK
     text code
     text name
+    boolean receives_requests
   }
   list_items {
     bigint id PK
-    text list "problem"
+    text list "problem | job"
     text department
     text code
     text label
@@ -282,6 +287,9 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 17 | `supabase/migrations/20261201100000_reminders_for_others.sql` | A reminder's author and the person it is for; leaving one for a colleague reserved to gm, rh, admin; the notification names the author |
 | 18 | `supabase/migrations/20261201110000_conversation_viewers.sql` | `conversation_viewers`: who has a conversation open on screen right now (renewed every 30 s by the page); a new message sends them no phone alert |
 | 19 | `supabase/migrations/20261204100000_problem_list.sql` | Applied 2026-12-04. `list_items` (read by every account of the hotel, written by it and admin, never deleted) with each service's problems, Sécurité's included; `reclamations.other_problem`, required with « Autre » and only then |
+| 20 | `supabase/migrations/20261204110000_services_receive_requests.sql` | Applied 2026-12-04. `departments.receives_requests` (the 5 services of the forms switched on), switched by it and admin only through `set_department_receives_requests()`; a new or moved request must go to a service that receives requests |
+| 21 | `supabase/migrations/20261204120000_job_list.sql` | Applied 2026-12-04. Job titles as the list `job` (the 17 of the app's code); an employee is given a job of the list still offered |
+| 22 | `supabase/migrations/20261204130000_other_problem_to_list.sql` | Applied 2026-12-04. `other_problem_names()` (« Autre » names and counts, no request) and `move_other_problems()` (requests onto a list item), it and admin only |
 
 ### Accounts
 
@@ -309,7 +317,8 @@ There are no demo accounts: to sign in as someone for a demonstration, reset tha
 | --- | --- |
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Production build (includes the type check) |
-| `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, activity-log wording, hours and calendar arithmetic, notifications, messaging, problem lists and their counts |
+| `npm run typecheck` | Type check alone: `next typegen` writes the route types (`PageProps`…), then `tsc` |
+| `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, activity-log wording, hours and calendar arithmetic, notifications, messaging, problem, job and service lists, « Autre » suggestions |
 | `npm run start` | Serve the production build |
 | `npm run seed` | Add any missing rooms of the hotel plan (`scripts/room_layout.js`) |
 | `npm run seed:demo` | Demo staff and their usual week, guests and ~90 days of requests (additive; `--reset` to start over). Needs the secret key |
@@ -321,6 +330,10 @@ There are no demo accounts: to sign in as someone for a demonstration, reset tha
 | `node scripts/sync_account_names.mjs` | Makes every sign-in show its employee's name |
 | `node scripts/tunisian_names.mjs` | Rename existing staff, guests and heads of service with Tunisian names, in place |
 | `node scripts/test_compliance_endpoints.js [url]` | Security headers, legal pages and sign-in redirects of a running instance; exits 1 on failure |
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request: `npm ci`, `npm run typecheck`, `npm test`, `npm run build`. It needs no secret (every page renders on request; the build reads no database). It does not deploy and holds nothing back: Vercel deploys `main` on its own, so a red run means production may already serve a broken commit.
 
 ### Versions
 

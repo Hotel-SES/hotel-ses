@@ -4,7 +4,7 @@ import { ActivityView, type ActivityRow } from "@/components/features/admin/Acti
 import type { ActivityLine } from "@/lib/activity";
 import { activityDetail } from "@/lib/activity-text";
 import { requireRoute } from "@/lib/server/session";
-import { loadProblemCatalog } from "@/lib/server/problems";
+import { loadProblemCatalog } from "@/lib/server/lists";
 import { createClient } from "@/utils/supabase/server";
 
 export const metadata: Metadata = { title: "Journal d’activité · Hotel SES" };

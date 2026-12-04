@@ -20,7 +20,7 @@ import { formatDuration } from "@/lib/hours";
 import { cn } from "@/lib/utils";
 import { copyUsualWeek, setUsualHours } from "@/app/schedule-actions";
 import { HoursFields } from "./HoursFields";
-import { roleLabel } from "./staff";
+import { useJobs } from "@/components/app/HotelLists";
 
 const HOURS_FILTERS = { q: "", service: "ALL" };
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -41,6 +41,7 @@ export const HoursView = memo(function HoursView({
   usual: UsualDay[];
   departmentOptions: readonly { value: string; label: string }[];
 }) {
+  const jobs = useJobs();
   const { run, flash, isPending } = useActions();
   const [usual, setUsual] = useSyncedState(serverUsual);
   const [filters, setFilters] = useUrlFilters(HOURS_FILTERS);
@@ -51,9 +52,9 @@ export const HoursView = memo(function HoursView({
   const rows = useMemo(() => {
     const q = filters.q.trim().toLowerCase();
     return staff.filter(
-      (s) => (filters.service === "ALL" || s.department === filters.service) && (!q || s.full_name.toLowerCase().includes(q) || roleLabel(s.role).toLowerCase().includes(q))
+      (s) => (filters.service === "ALL" || s.department === filters.service) && (!q || s.full_name.toLowerCase().includes(q) || jobs.label(s.role).toLowerCase().includes(q))
     );
-  }, [staff, filters.service, filters.q]);
+  }, [staff, filters.service, filters.q, jobs]);
 
   const summary = useMemo(() => {
     const known = new Set(staff.map((s) => s.id));
@@ -107,7 +108,7 @@ export const HoursView = memo(function HoursView({
             <Avatar src={avatarSrc({ username: m.username, staffId: m.id })} name={m.full_name} />
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg">{m.full_name}</span>
-              <span className="block truncate text-xs font-normal text-fg-muted">{roleLabel(m.role)}</span>
+              <span className="block truncate text-xs font-normal text-fg-muted">{jobs.label(m.role)}</span>
             </span>
           </span>
         ),
@@ -169,7 +170,7 @@ export const HoursView = memo(function HoursView({
         ),
       },
     ],
-    [index, isPending]
+    [index, isPending, jobs]
   );
 
   return (
@@ -198,7 +199,7 @@ export const HoursView = memo(function HoursView({
         <DataTable<Staff>
           rows={rows}
           columns={columns}
-          getRowLabel={(m) => `${m.full_name}, ${roleLabel(m.role)}`}
+          getRowLabel={(m) => `${m.full_name}, ${jobs.label(m.role)}`}
           selectable={false}
           searchable={false}
           maxHeight={null}
@@ -354,6 +355,7 @@ function CopyWeekSheet({
   onClose: () => void;
   onCopy: (staffIds: number[]) => void;
 }) {
+  const jobs = useJobs();
   const [chosen, setChosen] = useState<number[]>([]);
   const others = useMemo(
     () =>
@@ -385,7 +387,7 @@ function CopyWeekSheet({
               <input type="checkbox" checked={chosen.includes(s.id)} onChange={() => toggle(s.id)} className="focus-ring size-5 shrink-0 rounded border-border-strong accent-brand" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-fg">{s.full_name}</span>
-                <span className="block truncate text-xs text-fg-muted">{roleLabel(s.role)}</span>
+                <span className="block truncate text-xs text-fg-muted">{jobs.label(s.role)}</span>
               </span>
             </label>
           </li>

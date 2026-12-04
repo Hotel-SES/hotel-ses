@@ -33,6 +33,9 @@ const FIELDS: Record<string, string> = {
 
 const NO_PROBLEMS = problemCatalog([]);
 
+/** Which list an item belongs to: a job title, or the problems of a service. */
+const listOf = (d: Record<string, unknown>) => (d.list === "job" ? "Fonctions" : d.department ? departmentLabel(text(d.department)) : "");
+
 export function activityDetail(line: Pick<ActivityLine, "action" | "details">, problems: ProblemCatalog = NO_PROBLEMS): string {
   const d = line.details ?? {};
   const parts: string[] = [];
@@ -93,15 +96,23 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
     case "account.delete":
       parts.push(roleText(d.role));
       break;
+    case "service.requests":
+      parts.push(d.receives_requests === true ? "reçoit des demandes" : "ne reçoit plus de demandes");
+      break;
     case "list.create":
     case "list.move":
     case "list.archive":
     case "list.restore":
-      if (d.department) parts.push(departmentLabel(text(d.department)));
+      parts.push(listOf(d));
       break;
     case "list.rename":
-      if (d.department) parts.push(departmentLabel(text(d.department)));
+      parts.push(listOf(d));
       if (d.previous_label) parts.push(`avant : ${text(d.previous_label)}`);
+      break;
+    case "list.adopt":
+      parts.push(listOf(d));
+      if (typeof d.moved === "number") parts.push(d.moved > 0 ? `${d.moved} demande(s) déplacée(s)` : "demandes laissées en « Autre »");
+      if (Array.isArray(d.names) && d.names.length) parts.push(`noms : ${(d.names as unknown[]).map(text).join(" ; ")}`);
       break;
   }
   return parts.filter(Boolean).join(" · ");

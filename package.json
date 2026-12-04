@@ -9,6 +9,7 @@
     "seed": "node scripts/seed_supabase_rooms.js",
     "seed:demo": "node scripts/seed_demo_data.mjs",
     "account:create": "node scripts/create_account.mjs",
+    "typecheck": "next typegen && tsc --noEmit -p .",
     "test": "vitest run"
   },
   "dependencies": {

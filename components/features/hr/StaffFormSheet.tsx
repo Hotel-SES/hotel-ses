@@ -9,7 +9,8 @@ import type { Staff } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { Field, Select, TextInput } from "@/components/features/Forms";
-import { ROLE_OPTIONS, staffDepartment, type NewStaffInput } from "./staff";
+import { staffDepartment, type NewStaffInput } from "./staff";
+import { useJobs } from "@/components/app/HotelLists";
 
 /**
  * Create or edit an employee record: one form for both. Pass `member` to edit it.
@@ -43,7 +44,10 @@ export function StaffFormSheet({
   const id = useId();
   const editing = Boolean(member);
   const [fullName, setFullName] = useState(member?.full_name ?? "");
-  const [role, setRole] = useState(member?.role ?? "receptionist");
+  const jobs = useJobs();
+  // the jobs of « Listes », first one by default; an employee keeps an archived job
+  const jobOptions = jobs.options(member?.role);
+  const [role, setRole] = useState(member?.role ?? jobOptions[0]?.value ?? "");
   const [department, setDepartment] = useState(member ? staffDepartment(member) : "RECEPTION");
   const [phone, setPhone] = useState(member?.phone_number ?? "");
   const username = editing ? "" : proposeUsername(fullName, takenUsernames);
@@ -91,7 +95,7 @@ export function StaffFormSheet({
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Fonction" htmlFor={`${id}-role`}>
-            <Select id={`${id}-role`} value={role} options={ROLE_OPTIONS} onChange={setRole} />
+            <Select id={`${id}-role`} value={role} options={jobOptions} onChange={setRole} />
           </Field>
           <Field label="Service" htmlFor={`${id}-dept`}>
             <Select id={`${id}-dept`} value={department} options={departments} onChange={setDepartment} />

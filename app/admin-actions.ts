@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { authEmail, isValidUsername, normalizeUsername, temporaryPasswordExpiry } from "@/lib/accounts";
 import { isRole, type Role } from "@/lib/roles";
-import { db, failed, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
+import { db, failed, jobRefusal, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { deny, getSession } from "@/lib/server/session";
 import { ACCOUNT_COLUMNS, toAccount, type AccountRow } from "@/lib/server/accounts";
 import { createPerson, otherActiveAdmins, temporaryPassword } from "@/lib/server/people";
@@ -57,6 +57,8 @@ export async function createAccount(input: NewAccountInput) {
   const session = await getSession();
   if (!isRole(input.role)) return refuse("Rôle non valide.");
   if (input.role === "admin" && session?.role !== "admin") return refuse(ADMIN_ONLY);
+  const jobProblem = await jobRefusal(await db(), input.job);
+  if (jobProblem) return refuse(jobProblem);
 
   const created = await createPerson(createAdminClient(), {
     fullName: input.fullName,

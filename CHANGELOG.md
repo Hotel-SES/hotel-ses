@@ -5,6 +5,26 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Y** augmente avec un lot de nouveautés, **Z** avec des corrections seules.
 - La version **1.0.0** sera celle validée par l’hôtel pour un usage réel.
 
+## Non publié
+
+### Listes
+- **Services qui reçoivent des demandes** : le responsable informatique choisit, d’un interrupteur, les services proposés dans les formulaires de demande. Un service coupé garde ses demandes mais n’en reçoit plus. Les formulaires affichent désormais le vrai nom du service (« Conciergerie »).
+- **À ajouter à la liste ?** : un problème écrit en « Autre » 3 fois ou plus en 30 jours est proposé, ses variantes presque identiques réunies (« de / du plafond »). Un clic l’ajoute à la liste du service et, au choix, y déplace ses anciennes demandes ; les mots d’origine restent dans le journal d’activité.
+- **Fonctions** : la liste des fonctions des employés se gère comme les problèmes (ajouter, renommer, ordonner, archiver). Les RH la retrouvent dans la fiche employé.
+
+### Chambres
+- **Hors liste** (onglet Tendances) : chaque problème signalé en « Autre » pour la chambre, avec combien de fois et la dernière date.
+
+### Application
+- Chaque envoi sur GitHub est vérifié automatiquement : types, tests et compilation.
+
+### Base de données
+- 3 migrations (20, 21 et 22 du README), appliquées sur la base de production le 04/12/2026 et vérifiées le même jour.
+
+### Pas encore disponible
+- Appels vidéo et vocaux, réunions et messages vocaux (boutons « Bientôt disponible »).
+- Non vérifié : l’export PDF depuis un téléphone ou l’application installée sur iPhone.
+
 ## 0.2.0 — 04/12/2026
 
 Première version numérotée : elle regroupe tout ce que l’application fait aujourd’hui.

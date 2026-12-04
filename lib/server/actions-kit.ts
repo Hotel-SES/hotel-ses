@@ -62,3 +62,15 @@ export async function record(
 export function revalidateApp() {
   revalidatePath("/", "layout");
 }
+
+/**
+ * Why an employee may not be given this job, or null: it must be a job title of
+ * « Listes » still offered. `keep`: the job they already have stays allowed, even
+ * archived. The database checks the same (trigger staff_job_offered).
+ */
+export async function jobRefusal(supabase: Db, job: string, keep?: string | null): Promise<string | null> {
+  if (job === keep) return null;
+  const { data, error } = await supabase.from("list_items").select("id").eq("list", "job").eq("code", job).is("archived_at", null).maybeSingle();
+  if (error) console.error("Failed to check the job title:", error);
+  return data ? null : "Cette fonction n’est pas dans la liste des fonctions.";
+}

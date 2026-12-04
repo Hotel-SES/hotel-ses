@@ -12,7 +12,7 @@ import {
   updateReclamation,
 } from "@/app/actions";
 import type { HotelState } from "./useHotelState";
-import { useProblems } from "@/components/app/ProblemsProvider";
+import { useProblems } from "@/components/app/HotelLists";
 
 /**
  * Every ticket write a portal can make, implemented once (was copied in all three

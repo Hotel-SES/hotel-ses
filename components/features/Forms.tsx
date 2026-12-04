@@ -4,13 +4,11 @@ import { useId, useState, type ReactNode } from "react";
 import { History, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SpringSelect, type SpringSelectProps } from "@/components/ui/spring-select";
-import { DISPATCH_DEPARTMENTS } from "@/lib/constants";
 import { OTHER_PROBLEM, PROBLEM_LABEL_MAX, PROBLEM_LABEL_MIN, tidyLabel } from "@/lib/problems";
-import { useProblems } from "@/components/app/ProblemsProvider";
+import { useProblems, useServices } from "@/components/app/HotelLists";
 import { cn } from "@/lib/utils";
 import { DAY_MS, toHotelDateTimeValue } from "@/lib/datetime";
 import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
-import { departmentLabel } from "@/lib/format";
 import type { Reclamation } from "@/utils/roomsData";
 import { DateTimeField } from "./DateTimeField";
 
@@ -117,17 +115,17 @@ export const PRIORITIES = (["STANDARD", "HIGH", "EMERGENCY"] as const).map((valu
 
 /* ───────────── shared ticket-form parts ───────────── */
 
-const DEFAULT_DEPARTMENT = "TECHNICAL";
-
 /**
  * Service + problem state: changing the service resets the problem to its first
- * choice. `initial` keeps an existing request's problem (and its « Autre » words) when
- * editing it.
+ * choice. The services offered are those that receive requests (« Listes »); without
+ * `defaultDepartment` the form starts on the first of them. `initial` keeps an existing
+ * request's problem (and its « Autre » words) when editing it.
  */
-export function useTicketSubject(defaultDepartment = DEFAULT_DEPARTMENT, initial?: { category: string; otherProblem?: string | null }) {
+export function useTicketSubject(defaultDepartment?: string, initial?: { category: string; otherProblem?: string | null }) {
   const problems = useProblems();
-  const [department, setDepartment] = useState(defaultDepartment);
-  const [category, setCategory] = useState(() => initial?.category ?? problems.first(defaultDepartment));
+  const services = useServices();
+  const [department, setDepartment] = useState(() => defaultDepartment || services.first());
+  const [category, setCategory] = useState(() => initial?.category ?? problems.first(department));
   const [otherProblem, setOtherProblem] = useState(initial?.otherProblem ?? "");
   const changeDepartment = (dept: string) => {
     setDepartment(dept);
@@ -138,7 +136,20 @@ export function useTicketSubject(defaultDepartment = DEFAULT_DEPARTMENT, initial
   const choice = (): ProblemChoice => ({ department, category, otherProblem: isOther ? tidyLabel(otherProblem) : null });
   /** Clears the « Autre » words after a send. */
   const reset = () => setOtherProblem("");
-  return { department, category, setCategory, changeDepartment, otherProblem, setOtherProblem, isOther, choice, reset, options: problems.options(department, initial?.category) };
+  return {
+    department,
+    category,
+    setCategory,
+    changeDepartment,
+    otherProblem,
+    setOtherProblem,
+    isOther,
+    choice,
+    reset,
+    options: problems.options(department, initial?.category),
+    // an edited request keeps its service, even one that no longer receives requests
+    services: services.options(defaultDepartment),
+  };
 }
 
 export function DepartmentIssueFields({ id, subject }: { id: string; subject: ReturnType<typeof useTicketSubject> }) {
@@ -146,7 +157,7 @@ export function DepartmentIssueFields({ id, subject }: { id: string; subject: Re
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Service" htmlFor={`${id}-dept`}>
-          <Select id={`${id}-dept`} value={subject.department} options={withCurrent(DISPATCH_DEPARTMENTS, subject.department, departmentLabel)} onChange={subject.changeDepartment} />
+          <Select id={`${id}-dept`} value={subject.department} options={subject.services} onChange={subject.changeDepartment} />
         </Field>
         <Field label="Problème" htmlFor={`${id}-cat`}>
           <Select id={`${id}-cat`} value={subject.category} options={subject.options} onChange={subject.setCategory} />
@@ -167,11 +178,6 @@ export function DepartmentIssueFields({ id, subject }: { id: string; subject: Re
       )}
     </>
   );
-}
-
-/** Options with `value` guaranteed present (an older request may use a value no longer offered). */
-function withCurrent(options: readonly { value: string; label: string }[], value: string, label: (v: string) => string) {
-  return options.some((o) => o.value === value) ? options : [...options, { value, label: label(value) }];
 }
 
 function RoomNumberField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {

@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
-import { useProblems } from "@/components/app/ProblemsProvider";
+import { useProblems } from "@/components/app/HotelLists";
 import { headcountByDepartment } from "@/components/features/hr/staff";
 import { change, formatDuration, type DepartmentRow, type Period, type RequestSummary } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";

@@ -1,0 +1,50 @@
+import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { createClient } from "@/utils/supabase/server";
+import { PROBLEM_COLUMNS, problemCatalog, type ProblemCatalog, type ProblemItem } from "@/lib/problems";
+import { SERVICE_COLUMNS, type JobItem, type Service } from "@/lib/lists";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/**
+ * The hotel's lists (lib/lists.ts), read with the signed-in person's rights and cached
+ * per request. A failed read throws: an empty list would be shown as the truth (« no
+ * service receives requests »). Callers that can do without a list catch it (`orEmpty`).
+ */
+
+async function listItems(supabase: SupabaseClient, list: "problem" | "job"): Promise<ProblemItem[]> {
+  const { data, error } = await supabase.from("list_items").select(PROBLEM_COLUMNS).eq("list", list);
+  if (error) throw new Error(`Could not load the list ${list}: ${error.message}`);
+  return (data ?? []) as ProblemItem[];
+}
+
+/** The problem list, archived items included (old requests still name them). */
+export const loadProblems = cache(async (): Promise<ProblemItem[]> => readProblems(createClient(await cookies())));
+
+/** The problem list through a given client (the server's secret key, for notifications). */
+export const readProblems = (supabase: SupabaseClient) => listItems(supabase, "problem");
+
+export const loadProblemCatalog = async (): Promise<ProblemCatalog> => problemCatalog(await loadProblems());
+
+/** The job titles, archived ones included (employees may still have them). */
+export const loadJobs = cache(async (): Promise<JobItem[]> => listItems(createClient(await cookies()), "job"));
+
+/** Every service of the hotel, in the order they were created, and whether it receives requests. */
+export const loadServices = cache(async (): Promise<Service[]> => {
+  const { data, error } = await createClient(await cookies()).from("departments").select(SERVICE_COLUMNS).order("id", { ascending: true });
+  if (error) throw new Error(`Could not load the services: ${error.message}`);
+  return (data ?? []) as Service[];
+});
+
+/**
+ * A list for a screen that can do without it (the app's shell: labels then show codes,
+ * forms offer less), the failure logged. Never for a screen that edits the list.
+ */
+export async function orEmpty<T>(load: Promise<T[]>): Promise<T[]> {
+  try {
+    return await load;
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}

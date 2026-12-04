@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, CircleCheck, ClipboardPlus, Clock, History, ListChecks, Pencil, Repeat, Timer } from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleHelp, ClipboardPlus, Clock, History, ListChecks, Pencil, Repeat, Timer } from "lucide-react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,8 @@ import { isOpenTicket } from "@/lib/tickets";
 import { CLEANING_LABEL, CLEANING_TONE, isTicketForRoom, roomHeadline, roomLocation, ticketStatsByRoom } from "@/lib/rooms";
 import { categoryIcon, departmentIcon } from "@/lib/icons";
 import { departmentLabel, formatIncidentDate, formatMinutes, plural } from "@/lib/format";
-import { useProblems } from "@/components/app/ProblemsProvider";
+import { useProblems } from "@/components/app/HotelLists";
+import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
 import { EmptyState } from "./Panel";
 import { PriorityBadge, TicketStatusBadge, ToneBadge } from "./StatusBadges";
 
@@ -80,6 +81,8 @@ export function RoomDetail({
   const roomTickets = useMemo(() => (room ? tickets.filter((t) => isTicketForRoom(t, room)).sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")) : []), [room, tickets]);
   const open = useMemo(() => roomTickets.filter(isOpenTicket), [roomTickets]);
   const analytics = useMemo(() => (room ? computeRoomAnalytics(room, roomTickets as Reclamation[]) : null), [room, roomTickets]);
+  // every « Autre » of the room by its words: what the list does not name yet
+  const unlisted = useMemo(() => countProblems(roomTickets).filter((p) => p.category === OTHER_PROBLEM), [roomTickets]);
 
   if (!room) return null;
   const head = roomHeadline(room, ticketStatsByRoom(roomTickets).get(room.id) ?? undefined);
@@ -206,6 +209,25 @@ export function RoomDetail({
                   <Repeat className="size-4 text-fg-muted" aria-hidden /> Problèmes les plus récurrents
                 </p>
                 {analytics && analytics.topProblems.length > 0 ? <ProblemBars problems={analytics.topProblems} /> : <p className="text-sm text-fg-muted">Aucun problème récurrent.</p>}
+              </div>
+              <div>
+                <p className="flex items-center gap-2 text-sm font-medium">
+                  <CircleHelp className="size-4 text-fg-muted" aria-hidden /> Hors liste
+                </p>
+                <p className="mb-2 mt-0.5 text-xs text-fg-muted">Signalés en « {OTHER_PROBLEM_LABEL} », sous leur nom : ce que la liste des problèmes ne propose pas encore.</p>
+                {unlisted.length > 0 ? (
+                  <ul className="flex flex-col">
+                    {unlisted.map((p) => (
+                      <li key={p.key} className="flex min-h-11 items-center gap-3 border-b border-border-subtle text-sm last:border-b-0">
+                        <span className="min-w-0 flex-1">{p.other_problem}</span>
+                        <span className="shrink-0 text-xs text-fg-muted">{p.lastAt ? `dernier le ${formatIncidentDate(p.lastAt).formatted}` : ""}</span>
+                        <span className="w-8 shrink-0 text-right tabular-nums text-fg-secondary">{p.count}×</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-fg-muted">Aucun problème hors liste pour cette chambre.</p>
+                )}
               </div>
             </div>
           )}

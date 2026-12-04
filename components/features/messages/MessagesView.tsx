@@ -44,7 +44,7 @@ import { AnchoredPopover } from "@/components/ui/anchored-popover";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/features/Forms";
-import { roleLabel } from "@/components/features/hr/staff";
+import { useJobs } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 import { formatDate, formatTime } from "@/lib/datetime";
@@ -450,11 +450,11 @@ function ConversationAvatar({ conversation, size }: { conversation: Conversation
  * The line under a conversation's name: for a person, their job and service; for a
  * group, who is in it ("Amira, Sami, Vous"); for a channel, what it is for.
  */
-function headerLine(thread: Thread, me: Me): string {
+function headerLine(thread: Thread, me: Me, jobLabel: (code: string) => string): string {
   const { conversation, members } = thread;
   if (conversation.kind === "direct") {
     const other = members.find((m) => m.id !== me.staffId);
-    return other ? `${roleLabel(other.role)} · ${departmentLabel(other.department)}` : conversationKindLabel(conversation);
+    return other ? `${jobLabel(other.role)} · ${departmentLabel(other.department)}` : conversationKindLabel(conversation);
   }
   if (conversation.kind === "group") {
     const names = members
@@ -507,6 +507,7 @@ export function NoConversation() {
 }
 
 function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernames: Map<number, string | null> }) {
+  const jobs = useJobs();
   const router = useRouter();
   const { run, flash } = useActions();
   const { conversation, messages } = thread;
@@ -762,7 +763,7 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
         <ConversationAvatar conversation={conversation} size="md" />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-medium leading-tight text-fg">{conversationTitle(conversation)}</h2>
-          <p className="truncate text-[13px] leading-tight text-fg-muted">{headerLine(thread, me)}</p>
+          <p className="truncate text-[13px] leading-tight text-fg-muted">{headerLine(thread, me, jobs.label)}</p>
         </div>
         <SoonButton
           label={isGroup ? "Appel de groupe" : "Appeler"}

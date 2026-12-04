@@ -35,6 +35,7 @@ export const ACTIVITY_LABEL = {
   "service.create": "Service créé",
   "service.edit": "Service modifié",
   "service.delete": "Service supprimé",
+  "service.requests": "Réception des demandes changée",
 
   "account.create": "Compte créé",
   "account.edit": "Compte modifié",
@@ -49,6 +50,7 @@ export const ACTIVITY_LABEL = {
   "list.move": "Liste réordonnée",
   "list.archive": "Élément de liste archivé",
   "list.restore": "Élément de liste rétabli",
+  "list.adopt": "« Autre » ajouté à la liste",
 } as const;
 
 export type ActivityAction = keyof typeof ACTIVITY_LABEL;

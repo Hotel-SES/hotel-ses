@@ -10,7 +10,7 @@ import { staffDepartment } from "@/components/features/hr/staff";
 import { TicketTrail } from "@/components/features/TicketTrail";
 import type { TicketEditInput } from "@/hooks/useTicketMutations";
 import { departmentLabel } from "@/lib/format";
-import { useProblems } from "@/components/app/ProblemsProvider";
+import { useProblems } from "@/components/app/HotelLists";
 import { TICKET_STATUS } from "@/lib/tickets";
 
 type Assignee = Pick<Staff, "id" | "full_name" | "role">;

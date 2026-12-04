@@ -5,7 +5,7 @@ import { ArrowLeft, Check, LoaderCircle, Search, UsersRound } from "lucide-react
 import { Avatar } from "@/components/ui/avatar";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, Segmented, Select, TextInput } from "@/components/features/Forms";
-import { roleLabel } from "@/components/features/hr/staff";
+import { useJobs } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 import { departmentLabel } from "@/lib/format";
@@ -67,6 +67,7 @@ export function NewChatPanel({
   onOpened: (conversationId: number) => void;
 }) {
   const id = useId();
+  const jobs = useJobs();
   const [search, setSearch] = useState("");
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<number[]>([]);
@@ -80,9 +81,9 @@ export function NewChatPanel({
     const q = search.trim().toLocaleLowerCase("fr");
     return people
       .filter((p) => p.id !== meId)
-      .filter((p) => !q || p.full_name.toLocaleLowerCase("fr").includes(q) || departmentLabel(p.department).toLocaleLowerCase("fr").includes(q) || roleLabel(p.role).toLocaleLowerCase("fr").includes(q))
+      .filter((p) => !q || p.full_name.toLocaleLowerCase("fr").includes(q) || departmentLabel(p.department).toLocaleLowerCase("fr").includes(q) || jobs.label(p.role).toLocaleLowerCase("fr").includes(q))
       .sort((a, b) => a.full_name.localeCompare(b.full_name, "fr"));
-  }, [people, meId, search]);
+  }, [people, meId, search, jobs]);
 
   const back = () => {
     setSearch("");
@@ -303,13 +304,14 @@ function PeopleAZ({ people, empty, children }: { people: ChatPerson[]; empty: st
 }
 
 function PersonLine({ person }: { person: ChatPerson }) {
+  const jobs = useJobs();
   return (
     <>
       <Avatar src={avatarSrc({ username: person.username })} name={person.full_name} size="md" className="size-12" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] text-fg">{person.full_name}</span>
         <span className="block truncate text-sm text-fg-muted">
-          {roleLabel(person.role)} · {departmentLabel(person.department)}
+          {jobs.label(person.role)} · {departmentLabel(person.department)}
         </span>
       </span>
     </>

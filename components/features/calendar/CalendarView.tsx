@@ -11,7 +11,7 @@ import { Segmented } from "@/components/features/Forms";
 import { Kpi, KpiGrid } from "@/components/features/Kpi";
 import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
 import { ToneBadge } from "@/components/features/StatusBadges";
-import { roleLabel } from "@/components/features/hr/staff";
+import { useJobs } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 import {
@@ -201,12 +201,13 @@ export function CalendarView({
 /* ───────────── shared pieces ───────────── */
 
 function Person({ person, detail }: { person: CalendarPerson; detail?: ReactNode }) {
+  const jobs = useJobs();
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <Avatar src={avatarSrc({ username: person.username, staffId: person.id })} name={person.full_name} />
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium text-fg">{person.full_name}</span>
-        <span className="block truncate text-xs text-fg-muted">{detail ?? roleLabel(person.role)}</span>
+        <span className="block truncate text-xs text-fg-muted">{detail ?? jobs.label(person.role)}</span>
       </span>
     </span>
   );

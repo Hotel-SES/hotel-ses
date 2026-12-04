@@ -1,0 +1,44 @@
+# Checks every push and pull request: types, tests, production build.
+# It does not deploy: Vercel deploys main on its own. A red run here means the
+# pushed commit is broken; Vercel may already be serving it.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      # next typegen writes the route types (PageProps…) a fresh checkout lacks
+      - name: Types
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      # No secret needed: every page renders on request, nothing reads the database
+      # while building. NEXT_TELEMETRY_DISABLED keeps the build from reporting usage.
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"

@@ -13,9 +13,8 @@ import { ToneBadge } from "@/components/features/StatusBadges";
 import { departmentIcon } from "@/lib/icons";
 import { avatarSrc } from "@/lib/avatar";
 import { plural } from "@/lib/format";
-import { roleLabel, SHIFT_STATUS, staffDepartment } from "./staff";
-
-const rowLabel = (s: Staff) => `${s.full_name}, ${roleLabel(s.role)}`;
+import { SHIFT_STATUS, staffDepartment } from "./staff";
+import { useJobs } from "@/components/app/HotelLists";
 
 /**
  * HR "Directory" sub-tab: headcount KPIs and the staff table with row
@@ -57,6 +56,7 @@ export const DirectoryView = memo(function DirectoryView({
   onEdit: (member: Staff) => void;
   onAdd: () => void;
 }) {
+  const jobs = useJobs();
   const columns = useMemo<DataTableColumn<Staff>[]>(
     () => [
       {
@@ -77,8 +77,8 @@ export const DirectoryView = memo(function DirectoryView({
         header: "Fonction",
         minWidth: 8,
         priority: 3,
-        accessor: (s) => roleLabel(s.role),
-        cell: (s) => <span className="block min-w-0 truncate text-fg-secondary">{roleLabel(s.role)}</span>,
+        accessor: (s) => jobs.label(s.role),
+        cell: (s) => <span className="block min-w-0 truncate text-fg-secondary">{jobs.label(s.role)}</span>,
       },
       {
         key: "department",
@@ -150,7 +150,7 @@ export const DirectoryView = memo(function DirectoryView({
         },
       },
     ],
-    [departmentName, onToggleShift, onMarkAbsent, onRemove, onEdit, pending]
+    [departmentName, jobs, onToggleShift, onMarkAbsent, onRemove, onEdit, pending]
   );
 
   return (
@@ -181,7 +181,7 @@ export const DirectoryView = memo(function DirectoryView({
         <DataTable<Staff>
           rows={rows}
           columns={columns}
-          getRowLabel={rowLabel}
+          getRowLabel={(s) => `${s.full_name}, ${jobs.label(s.role)}`}
           selectable={false}
           searchable={false}
           maxHeight={null}

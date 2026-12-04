@@ -11,7 +11,7 @@ import { TicketTable } from "@/components/features/TicketTable";
 import { countOpenTickets, DATE_RANGES, inDateRange, matchesTicketQuery, TICKET_STATUS_OPTIONS, type DateRange, type TicketStatusFilter } from "@/lib/tickets";
 import { departmentLabel, plural } from "@/lib/format";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import { useProblems } from "@/components/app/ProblemsProvider";
+import { useProblems } from "@/components/app/HotelLists";
 import { hotelDay } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";
 import { countProblems, problemKey } from "@/lib/problems";

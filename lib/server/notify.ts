@@ -3,7 +3,7 @@ import { sendNotification, setVapidDetails } from "web-push";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requestLabel, requestLinkForAssignee, type NotificationKind } from "@/lib/notifications";
 import { problemCatalog } from "@/lib/problems";
-import { readProblems } from "./problems";
+import { orEmpty, readProblems } from "./lists";
 import { getOwnStaffId } from "./session";
 
 /**
@@ -92,7 +92,8 @@ async function requestRow(requestId: number): Promise<RequestRow | null> {
 
 /** "Chambre 1204 · Climatisation inefficace", with the hotel's words for the problem. */
 async function requestText(request: RequestRow): Promise<string> {
-  const problems = problemCatalog(await readProblems(createAdminClient()));
+  // a notification with the problem's code beats none
+  const problems = problemCatalog(await orEmpty(readProblems(createAdminClient())));
   return requestLabel(request.room?.room_number, problems.label(request));
 }
 

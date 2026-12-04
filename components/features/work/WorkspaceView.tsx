@@ -10,11 +10,10 @@ import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
 import { PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/features/StatusBadges";
-import { roleLabel } from "@/components/features/hr/staff";
 import { useActions, useSyncedState } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 import { formatIncidentDate, plural } from "@/lib/format";
-import { useProblems } from "@/components/app/ProblemsProvider";
+import { useJobs, useProblems } from "@/components/app/HotelLists";
 import { categoryIcon } from "@/lib/icons";
 import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, roomLocation } from "@/lib/rooms";
 import { TICKET_PRIORITY } from "@/lib/tickets";
@@ -51,6 +50,7 @@ export function WorkspaceView({
 }) {
   const { run, flash, isPending } = useActions();
   const catalog = useProblems();
+  const jobs = useJobs();
   const [tickets, setTickets] = useSyncedState(serverTickets);
   const [rooms, setRooms] = useSyncedState(serverRooms);
   const [tab, setTab] = useState<TabId>(me.staffId ? "mine" : "team");
@@ -266,7 +266,7 @@ export function WorkspaceView({
                     {member.id === me.staffId && " (vous)"}
                   </span>
                   <span className="block truncate text-xs text-fg-muted">
-                    {roleLabel(member.role)} · {member.is_present ? "présent" : "absent"}
+                    {jobs.label(member.role)} · {member.is_present ? "présent" : "absent"}
                   </span>
                 </span>
               </button>

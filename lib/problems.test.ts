@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OTHER_PROBLEM, codeFor, countProblems, labelProblem, problemCatalog, problemKey, tidyLabel, type ProblemItem } from "./problems";
+import { OTHER_PROBLEM, codeFor, countProblems, labelProblem, problemCatalog, problemKey, sameProblem, suggestOtherProblems, tidyLabel, type ProblemItem } from "./problems";
 
 const item = (code: string, label: string, department: string | null, position: number, archived = false): ProblemItem => ({
   id: position,
@@ -77,5 +77,41 @@ describe("problem counts", () => {
     expect(counts[0].departments).toEqual(["SECURITY", "HOUSEKEEPING"]);
     expect(counts[0].lastAt).toBe("2026-12-03T10:00:00Z");
     expect(catalog.label(counts[0])).toBe("Autre · Odeur de fumée");
+  });
+});
+
+describe("« Autre » suggestions", () => {
+  const name = (other_problem: string, department: string, recent: number, total = recent, last_at = "2026-12-01T10:00:00Z") => ({ other_problem, department, recent, total, last_at });
+
+  it("treats small words, case and accents as the same problem, not other words", () => {
+    expect(sameProblem("beaucoup de bruit au niveau du plafond", "Beaucoup de bruit au niveau de plafond")).toBe(true);
+    expect(sameProblem("Odeur d’humidité", "odeur d'HUMIDITE")).toBe(true);
+    expect(sameProblem("Odeur de fumée", "Odeur d’humidité")).toBe(false);
+    expect(sameProblem("Bruit", "Bruit au plafond")).toBe(false);
+  });
+
+  it("proposes a name given 3 times in the window, its near spellings counted with it", () => {
+    const out = suggestOtherProblems(
+      [
+        name("beaucoup de bruit au niveau du plafond", "TECHNICAL", 2, 2, "2026-12-03T10:00:00Z"),
+        name("beaucoup de bruit au niveau de plafond", "HOUSEKEEPING", 1, 3),
+        name("Odeur de fumée", "SECURITY", 2, 9),
+      ],
+      []
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ label: "Beaucoup de bruit au niveau du plafond", department: "TECHNICAL", recent: 3, total: 5, existing: null });
+    // exact stored spellings, for the move
+    expect(out[0].names.map((n) => n.text)).toEqual(["beaucoup de bruit au niveau du plafond", "beaucoup de bruit au niveau de plafond"]);
+  });
+
+  it("points at an item of that service already named so", () => {
+    const listed = item("odeur", "Odeur d’humidité", "HOUSEKEEPING", 10);
+    const out = suggestOtherProblems([name("odeur d'humidite", "HOUSEKEEPING", 4)], [listed]);
+    expect(out[0].existing).toBe(listed);
+  });
+
+  it("leaves out names under the threshold and ignores blank words", () => {
+    expect(suggestOtherProblems([name("Fuite", "TECHNICAL", 2, 40), name("  ", "TECHNICAL", 9)], [])).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ import type { Account } from "@/lib/server/accounts";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { Field, Select, TextInput } from "@/components/features/Forms";
-import { ROLE_OPTIONS as JOB_OPTIONS } from "@/components/features/hr/staff";
+import { useJobs } from "@/components/app/HotelLists";
 import { defaultAccessRole, normalizeUsername, proposeUsername } from "@/lib/accounts";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import { INPUT_ICON } from "@/lib/styles";
@@ -49,7 +49,8 @@ export function AccountFormSheet({
   const editing = Boolean(account);
   const [fullName, setFullName] = useState(account?.display_name ?? "");
   const [department, setDepartment] = useState(account?.department ?? departments[0]?.value ?? "");
-  const [job, setJob] = useState(account?.job ?? JOB_OPTIONS[0]?.value ?? "");
+  const jobOptions = useJobs().options(account?.job ?? undefined);
+  const [job, setJob] = useState(account?.job ?? jobOptions[0]?.value ?? "");
   const [username, setUsername] = useState(account?.username ?? "");
   // Once typed by hand, the username is no longer rewritten from the name.
   const [usernameTyped, setUsernameTyped] = useState(false);
@@ -117,7 +118,7 @@ export function AccountFormSheet({
                 <Select id={`${id}-dept`} value={department} options={departments} onChange={changeDepartment} />
               </Field>
               <Field label="Fonction" htmlFor={`${id}-job`}>
-                <Select id={`${id}-job`} value={job} options={JOB_OPTIONS} onChange={setJob} />
+                <Select id={`${id}-job`} value={job} options={jobOptions} onChange={setJob} />
               </Field>
             </div>
           </>

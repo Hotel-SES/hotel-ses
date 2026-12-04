@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 import AppShell from "@/components/app/AppShell";
 import { NotificationsProvider } from "@/components/app/NotificationBell";
 import { NoticeProvider } from "@/components/app/notice";
-import { ProblemsProvider } from "@/components/app/ProblemsProvider";
+import { HotelListsProvider } from "@/components/app/HotelLists";
 import { QuickDispatchProvider } from "@/components/app/QuickDispatch";
 import { RealtimeRefresh } from "@/components/app/RealtimeRefresh";
 import { getOwnStaffId, requireSession } from "@/lib/server/session";
 import { avatarSrc } from "@/lib/avatar";
 import { NOTIFICATIONS_SHOWN, type NotificationLine } from "@/lib/notifications";
 import { loadUnreadMessages } from "@/lib/server/messages";
-import { loadProblems } from "@/lib/server/problems";
+import { loadJobs, loadProblems, loadServices, orEmpty } from "@/lib/server/lists";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { can } from "@/lib/permissions";
@@ -22,20 +22,23 @@ export const dynamic = "force-dynamic";
  * The app for every role: one shell (menu from lib/routes.ts, the signed-in person's
  * name and role), messages that survive
  * navigation, one live-updates subscription, and the front desk's quick forms for
- * roles that dispatch, and the hotel's problem list (labels and form choices). `modal` is the parallel slot for room and request details
+ * roles that dispatch, and the hotel's lists (problems, job titles, services: labels and form choices). `modal` is the parallel slot for room and request details
  * opened over the current page.
  */
 export default async function AppLayout({ children, modal }: { children: ReactNode; modal: ReactNode }) {
   const session = await requireSession();
 
   // Menu badges (and the room list the quick forms look numbers up in).
-  const [{ rooms, reclamationsList, isLiveSupabase }, staffId, notifications, unreadMessages, problems] = await Promise.all([
+  const [{ rooms, reclamationsList, isLiveSupabase }, staffId, notifications, unreadMessages, problems, jobs, services] = await Promise.all([
     loadHotelData({ rooms: true, tickets: true }),
     getOwnStaffId(),
     // the person's own, by the database's rule; a failure leaves the bell empty rather than the app down
     createClient(await cookies()).from("notifications").select("id, kind, title, body, link, created_at, read_at").order("created_at", { ascending: false }).limit(NOTIFICATIONS_SHOWN),
     loadUnreadMessages(),
-    loadProblems(),
+    // the shell does without a list rather than fail every page (orEmpty logs it)
+    orEmpty(loadProblems()),
+    orEmpty(loadJobs()),
+    orEmpty(loadServices()),
   ]);
   if (notifications.error) console.error("Failed to load notifications:", notifications.error);
   const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
@@ -52,9 +55,9 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
 
   return (
     <NoticeProvider>
-      <ProblemsProvider items={problems}>
+      <HotelListsProvider problems={problems} jobs={jobs} services={services}>
         {can(session.role, "requests.dispatch") ? <QuickDispatchProvider rooms={rooms}>{page}</QuickDispatchProvider> : page}
-      </ProblemsProvider>
+      </HotelListsProvider>
       <RealtimeRefresh enabled={isLiveSupabase} />
     </NoticeProvider>
   );

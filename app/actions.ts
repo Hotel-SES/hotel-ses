@@ -1,7 +1,7 @@
 "use server";
 
 import { hotelWallTimeToISO } from "@/lib/datetime";
-import { db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
+import { db, failed, jobRefusal, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
 import { deny, getOwnStaffId, getSession } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { defaultAccessRole } from "@/lib/accounts";
@@ -34,21 +34,28 @@ async function findAvailableStaffId(supabase: Db, department: string): Promise<n
 }
 
 /**
- * The problem a request may be saved with: an item of the list offered under its
- * service, or « Autre » with its words (2 to 60 characters). `keep`: an edited
- * request's current code stays allowed, even archived.
+ * The service and problem a request may be saved with: a service that receives
+ * requests (« Listes »), and an item of the list offered under it, or « Autre » with
+ * its words (2 to 60 characters). `keep`: an edited request's current service and
+ * problem stay allowed, even switched off or archived. The database checks the
+ * service again (trigger reclamations_service_receives).
  */
 async function checkProblem(
   supabase: Db,
   input: { department: string; category: string; otherProblem?: string | null },
-  keep?: string
+  keep?: { department?: string | null; category?: string | null }
 ): Promise<{ ok: true; category: string; other_problem: string | null } | { ok: false; error: string }> {
+  if (input.department !== keep?.department) {
+    const { data, error } = await supabase.from("departments").select("code").eq("code", input.department).eq("receives_requests", true).maybeSingle();
+    if (error) console.error("Failed to check the service:", error);
+    if (!data) return { ok: false, error: "Ce service ne reçoit pas de demandes." };
+  }
   if (input.category === OTHER_PROBLEM) {
     const words = tidyLabel(input.otherProblem ?? "");
     const problem = labelProblem(words);
     return problem ? { ok: false, error: `Précisez le problème : ${problem.charAt(0).toLowerCase()}${problem.slice(1)}` } : { ok: true, category: OTHER_PROBLEM, other_problem: words };
   }
-  if (input.category !== keep) {
+  if (input.category !== keep?.category) {
     const { data, error } = await supabase
       .from("list_items")
       .select("id")
@@ -260,8 +267,8 @@ export async function updateReclamation(
   if (!data.department.trim() || !data.category.trim()) return { success: false as const, error: "Service et problème sont obligatoires." };
   if (!(PRIORITIES as readonly string[]).includes(data.priority)) return { success: false as const, error: "Priorité non valide." };
   const supabase = await db();
-  const { data: before } = await supabase.from("reclamations").select("assigned_staff_id, category").eq("id", reclamationId).maybeSingle();
-  const problem = await checkProblem(supabase, data, before?.category);
+  const { data: before } = await supabase.from("reclamations").select("assigned_staff_id, category, department").eq("id", reclamationId).maybeSingle();
+  const problem = await checkProblem(supabase, data, { department: before?.department, category: before?.category });
   if (!problem.ok) return refuse(problem.error);
 
   const { error } = await supabase
@@ -482,6 +489,8 @@ export async function createStaffMember(data: {
 }) {
   const denied = await deny("staff.manage");
   if (denied) return denied;
+  const jobProblem = await jobRefusal(await db(), data.role);
+  if (jobProblem) return refuse(jobProblem);
 
   // A person is added with their own account. HR gives no rights beyond the service's
   // usual ones: the IT manager changes the access role afterwards if needed.
@@ -517,6 +526,11 @@ export async function updateStaffMember(
   const denied = await deny("staff.manage");
   if (denied) return denied;
   const supabase = await db();
+  if (data.role !== undefined) {
+    const { data: current } = await supabase.from("staff").select("role").eq("id", staffId).maybeSingle();
+    const jobProblem = await jobRefusal(supabase, data.role, current?.role);
+    if (jobProblem) return refuse(jobProblem);
+  }
 
   const updatePayload: Record<string, unknown> = {};
   if (data.full_name !== undefined) updatePayload.full_name = data.full_name;
