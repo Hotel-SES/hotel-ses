@@ -54,11 +54,10 @@ const RULES = {
 
   // people
   "staff.manage": ["rh"], // directory, shifts, absences
-  "departments.manage": ["rh"],
   "accounts.manage": ["it"], // sign-ins and access roles; only the admin touches an admin
   "access.view": ["it", "gm"], // the permissions table (lib/access.ts), read-only
   "audit.view": ["it", "gm"], // the activity log, read-only (the database lets gm read it too)
-  "lists.manage": ["it"], // the hotel's own lists (the problems of a request…), also enforced by the database
+  "lists.manage": ["it"], // « Configuration »: services, fonctions (and the access each gives), problems; also enforced by the database
 } as const satisfies Record<string, readonly Exclude<Role, "admin">[]>;
 
 export type Capability = keyof typeof RULES;

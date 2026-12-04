@@ -14,7 +14,7 @@
  * usernames beside the passwords it already held. Needs SUPABASE_SECRET_KEY in .env.local.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { adminClient, authEmail, defaultAccessRole, giveSignIn, proposeUsername } from "./accounts_lib.mjs";
+import { adminClient, authEmail, giveSignIn, jobAccess, proposeUsername } from "./accounts_lib.mjs";
 import { FIRST_NAMES, LAST_NAMES } from "./tunisian_names_data.mjs";
 
 const PLACEHOLDER = /^Démo\b/i;
@@ -59,7 +59,7 @@ const taken = new Set(staff.map((s) => s.username).filter(Boolean));
 let created = 0;
 for (const person of staff.filter((s) => !s.user_id && s.full_name !== GONE)) {
   const username = proposeUsername(person.full_name, taken);
-  const result = await giveSignIn(admin, { staffId: person.id, username, role: defaultAccessRole(person.department), displayName: person.full_name });
+  const result = await giveSignIn(admin, { staffId: person.id, username, role: await jobAccess(admin, person.role), displayName: person.full_name });
   if (!result.created) throw new Error(`account for ${person.full_name}: ${result.reason}`);
   taken.add(username);
   created++;

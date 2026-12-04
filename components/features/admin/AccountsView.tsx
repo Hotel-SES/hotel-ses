@@ -13,7 +13,8 @@ import { ToneBadge } from "@/components/features/StatusBadges";
 import { formatDateTime } from "@/lib/datetime";
 import { avatarSrc } from "@/lib/avatar";
 import { temporaryPasswordExpired } from "@/lib/accounts";
-import { departmentLabel, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
+import { useServices } from "@/components/app/HotelLists";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import type { Tone } from "@/lib/rooms";
 
@@ -60,6 +61,7 @@ export const AccountsView = memo(function AccountsView({
       (a) => (role === "ALL" || a.role === role) && (!q || a.username.includes(q) || a.display_name.toLowerCase().includes(q))
     );
   }, [accounts, search, role]);
+  const serviceName = useServices().name;
 
   const columns = useMemo<DataTableColumn<Account>[]>(
     () => [
@@ -99,9 +101,9 @@ export const AccountsView = memo(function AccountsView({
         header: "Service",
         minWidth: 9,
         priority: 3,
-        accessor: (a) => departmentLabel(a.department),
+        accessor: (a) => serviceName(a.department),
         // one line: the phone list writes each value beside its label (the job is in Personnel)
-        cell: (a) => <span className="truncate text-fg-secondary">{departmentLabel(a.department)}</span>,
+        cell: (a) => <span className="truncate text-fg-secondary">{serviceName(a.department)}</span>,
       },
       {
         key: "status",
@@ -159,7 +161,7 @@ export const AccountsView = memo(function AccountsView({
         },
       },
     ],
-    [currentUserId, canManageAdmins, pending, onEdit, onReset, onToggleActive]
+    [currentUserId, canManageAdmins, pending, onEdit, onReset, onToggleActive, serviceName]
   );
 
   return (

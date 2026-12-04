@@ -92,8 +92,11 @@ describe("routes", () => {
     for (const path of ["/admin/access", "/admin/activity"]) {
       for (const role of ROLES) expect(canOpenPath(role, path)).toBe(role === "admin" || role === "it" || role === "gm");
     }
-    for (const role of ROLES) expect(canOpenPath(role, "/admin/rooms")).toBe(role === "admin");
-    for (const role of ROLES) expect(canOpenPath(role, "/admin/lists")).toBe(role === "admin" || role === "it");
+    // one « Configuration » page: services, fonctions and problems for IT and the admin; rooms and blocks are the admin's tabs
+    for (const role of ROLES) expect(canOpenPath(role, "/admin/config")).toBe(role === "admin" || role === "it");
+    expect(ROLES.filter((role) => can(role, "rooms.inventory"))).toEqual(["admin"]);
+    // HR adds people but no longer edits the services
+    expect(ROLES.filter((role) => can(role, "lists.manage"))).not.toContain("rh");
     for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics"]) expect(canOpenPath("it", path)).toBe(false);
   });
 

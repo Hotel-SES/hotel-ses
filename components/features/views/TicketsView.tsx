@@ -9,9 +9,9 @@ import { Panel } from "@/components/features/Panel";
 import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
 import { TicketTable } from "@/components/features/TicketTable";
 import { countOpenTickets, DATE_RANGES, inDateRange, matchesTicketQuery, TICKET_STATUS_OPTIONS, type DateRange, type TicketStatusFilter } from "@/lib/tickets";
-import { departmentLabel, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import { useProblems } from "@/components/app/HotelLists";
+import { useProblems, useServices } from "@/components/app/HotelLists";
 import { hotelDay } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";
 import { countProblems, problemKey } from "@/lib/problems";
@@ -28,7 +28,7 @@ export const TicketsView = memo(function TicketsView({
   tickets,
   actions,
   departments,
-  departmentName = departmentLabel,
+  departmentName: nameProp,
   onOpenTicket,
   canEdit = false,
 }: {
@@ -45,6 +45,9 @@ export const TicketsView = memo(function TicketsView({
   canEdit?: boolean;
 }) {
   const problems = useProblems();
+  // the hotel's service names (« Configuration ») unless the page gives its own
+  const services = useServices();
+  const departmentName = nameProp ?? services.name;
   // Filters live in the URL (`/requests?status=OPEN&service=TECHNICAL`): refresh, Back and links keep them.
   const [filters, setFilters] = useUrlFilters(REQUEST_FILTERS);
   const department = filters.service;
@@ -82,9 +85,9 @@ export const TicketsView = memo(function TicketsView({
         inDateRange(t, range, now) &&
         (!problem || problemKey(t) === problem) &&
         inDays(t, from, to) &&
-        matchesTicketQuery(t, query, problems.label(t))
+        matchesTicketQuery(t, query, problems.label(t), departmentName)
     );
-  }, [tickets, department, status, range, problem, from, to, query, problems]);
+  }, [tickets, department, status, range, problem, from, to, query, problems, departmentName]);
 
   // the problem as the requests name it (« Autre · … » spelled as last written)
   const problemName = useMemo(() => {

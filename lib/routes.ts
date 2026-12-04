@@ -37,8 +37,8 @@ export const ROUTES: AppRoute[] = [
   { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", badge: "calendar", bar: true } },
   { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
-  { path: "/admin/rooms", capability: "rooms.inventory", nav: { label: "Parc des chambres", shortLabel: "Parc", icon: "inventory", group: "admin" } },
-  { path: "/admin/lists", capability: "lists.manage", nav: { label: "Listes", icon: "lists", group: "admin" } },
+  // rooms and blocks (rooms.inventory: the admin) are tabs of it; the admin has lists.manage too
+  { path: "/admin/config", capability: "lists.manage", nav: { label: "Configuration", shortLabel: "Config.", icon: "lists", group: "admin" } },
   { path: "/admin/access", capability: "access.view", nav: { label: "Droits d’accès", shortLabel: "Droits", icon: "access", group: "admin" } },
   { path: "/admin/activity", capability: "audit.view", nav: { label: "Journal d’activité", shortLabel: "Journal", icon: "activity", group: "admin" } },
 ];

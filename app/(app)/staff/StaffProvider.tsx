@@ -1,19 +1,27 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, CalendarDays, Users } from "lucide-react";
-import type { Department, Staff } from "@/utils/roomsData";
+import { CalendarDays, Users } from "lucide-react";
+import type { Staff } from "@/utils/roomsData";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
+import { useServices } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
 import { useConfirm } from "@/hooks/useConfirm";
-import { useDepartmentsCrud } from "@/hooks/useDepartmentsCrud";
 import { useStaffDirectory } from "@/hooks/useStaffDirectory";
 import type { UsualDay } from "@/lib/calendar";
 
+/** The services as the staff pages show them (names and filters); they are edited in « Configuration ». */
+export type StaffServices = {
+  name: (code?: string | null) => string;
+  /** Open services, in « Configuration » order. */
+  active: { value: string; label: string }[];
+  filterOptions: { value: string; label: string }[];
+};
+
 type StaffSection = {
   people: ReturnType<typeof useStaffDirectory>;
-  services: ReturnType<typeof useDepartmentsCrud>;
+  services: StaffServices;
   pending: boolean;
   /** Everyone's usual week (work_schedule). */
   usual: UsualDay[];
@@ -30,19 +38,26 @@ export function useStaffSection(): StaffSection {
 const TABS = [
   { href: "/staff", label: "Annuaire", icon: <Users className="size-4" aria-hidden /> },
   { href: "/staff/shifts", label: "Horaires", icon: <CalendarDays className="size-4" aria-hidden /> },
-  { href: "/staff/services", label: "Services", icon: <Building2 className="size-4" aria-hidden /> },
 ];
 
-/** Staff, services and the usual working week, shared by the three staff pages, plus their tabs (links). */
-export function StaffProvider({ staff, departments, usual, children }: { staff: Staff[]; departments: Department[]; usual: UsualDay[]; children: ReactNode }) {
+/** Staff and the usual working week, shared by the two staff pages, plus their tabs (links). */
+export function StaffProvider({ staff, usual, isAdmin, children }: { staff: Staff[]; usual: UsualDay[]; isAdmin: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const actions = useActions();
   const confirm = useConfirm(actions);
-  const services = useDepartmentsCrud(actions, departments, confirm.ask);
-  const people = useStaffDirectory(actions, staff, confirm.ask, services.options);
+  const catalog = useServices();
+  const services = useMemo<StaffServices>(
+    () => ({
+      name: (code) => (code ? catalog.name(code) : ""),
+      active: catalog.staffOptions(),
+      filterOptions: [{ value: "ALL", label: "Tous les services" }, ...catalog.all.map((s) => ({ value: s.code, label: s.name }))],
+    }),
+    [catalog]
+  );
+  const people = useStaffDirectory(actions, staff, confirm.ask, isAdmin);
 
-  const badges: Record<string, number> = { "/staff": people.staff.length, "/staff/services": services.departments.length };
+  const badges: Record<string, number> = { "/staff": people.staff.length };
 
   return (
     <StaffContext.Provider value={{ people, services, pending: actions.isPending, usual }}>
@@ -55,7 +70,6 @@ export function StaffProvider({ staff, departments, usual, children }: { staff: 
       />
       {children}
       {people.formElement}
-      {services.formElement}
       {confirm.element}
     </StaffContext.Provider>
   );

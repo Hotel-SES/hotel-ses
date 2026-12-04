@@ -1,14 +1,17 @@
 "use server";
 
 import { hotelWallTimeToISO } from "@/lib/datetime";
-import { db, failed, jobRefusal, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
+import { db, failed, offeredJob, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
 import { deny, getOwnStaffId, getSession } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
-import { defaultAccessRole } from "@/lib/accounts";
 import { workspaceForDepartment } from "@/lib/workspaces";
-import { createPerson, removalProblem, removeSignIn } from "@/lib/server/people";
+import { createPerson, otherActiveAdmins, removalProblem, removeSignIn, setAppMetadata } from "@/lib/server/people";
 import { notify, notifyRequestAssigned, notifyRequestResolved, staffWithRole } from "@/lib/server/notify";
 import { OTHER_PROBLEM, labelProblem, tidyLabel } from "@/lib/problems";
+import type { Role } from "@/lib/roles";
+
+/** Only an administrator makes someone an administrator, or changes an administrator. */
+const ADMIN_ONLY = "Seul un administrateur peut gérer la fiche d’un administrateur.";
 
 /**
  * Hotel operations. Every action starts with `deny(capability)` (lib/permissions.ts): the caller's
@@ -35,7 +38,7 @@ async function findAvailableStaffId(supabase: Db, department: string): Promise<n
 
 /**
  * The service and problem a request may be saved with: a service that receives
- * requests (« Listes »), and an item of the list offered under it, or « Autre » with
+ * requests (« Configuration »), and an item of the list offered under it, or « Autre » with
  * its words (2 to 60 characters). `keep`: an edited request's current service and
  * problem stay allowed, even switched off or archived. The database checks the
  * service again (trigger reclamations_service_receives).
@@ -491,12 +494,12 @@ export async function createStaffMember(data: {
 }) {
   const denied = await deny("staff.manage");
   if (denied) return denied;
-  const jobProblem = await jobRefusal(await db(), data.role);
-  if (jobProblem) return refuse(jobProblem);
-
-  // A person is added with their own account. HR gives no rights beyond the service's
-  // usual ones: the IT manager changes the access role afterwards if needed.
-  const role = defaultAccessRole(data.department);
+  const job = await offeredJob(await db(), data.role, data.department);
+  if ("refusal" in job) return refuse(job.refusal);
+  // A person is added with their own account and the access of their fonction
+  // (« Configuration »). Only an administrator makes an administrator.
+  const role = job.access;
+  if (role === "admin" && (await getSession())?.role !== "admin") return refuse(ADMIN_ONLY);
   const created = await createPerson(createAdminClient(), {
     fullName: data.full_name,
     department: data.department,
@@ -531,10 +534,26 @@ export async function updateStaffMember(
   const denied = await deny("staff.manage");
   if (denied) return denied;
   const supabase = await db();
-  if (data.role !== undefined) {
-    const { data: current } = await supabase.from("staff").select("role").eq("id", staffId).maybeSingle();
-    const jobProblem = await jobRefusal(supabase, data.role, current?.role);
-    if (jobProblem) return refuse(jobProblem);
+  const admin = createAdminClient();
+  const session = await getSession();
+  const { data: current } = await admin.from("staff").select("role, department, user_id, app_role").eq("id", staffId).maybeSingle();
+  if (!current || !session) return refuse("Employé introuvable.");
+  if (current.app_role === "admin" && session.role !== "admin") return refuse(ADMIN_ONLY);
+
+  // A new fonction or service: the fonction must be one of that service, and it brings
+  // its access (« Configuration »). The same fonction kept: the access is left as it is
+  // (Comptes may have given another).
+  const role = data.role ?? current.role;
+  const department = data.department ?? current.department;
+  let access: Role | null = null;
+  if (role !== current.role || department !== current.department) {
+    const job = await offeredJob(supabase, role, department);
+    if ("refusal" in job) return refuse(job.refusal);
+    if (role !== current.role) access = job.access;
+  }
+  if (access === "admin" && session.role !== "admin") return refuse(ADMIN_ONLY);
+  if (access && current.app_role === "admin" && access !== "admin" && (await otherActiveAdmins(admin, current.user_id)) === 0) {
+    return refuse("Il doit toujours rester au moins un administrateur actif.");
   }
 
   const updatePayload: Record<string, unknown> = {};
@@ -557,13 +576,24 @@ export async function updateStaffMember(
     return failed("update staff member", error);
   }
 
+  // The access follows the new fonction: the row and the signed session. Like the
+  // sign-in fields, only the server writes it.
+  const accessChanged = access !== null && access !== current.app_role;
+  if (accessChanged) {
+    const { error: accessError } = await admin.from("staff").update({ app_role: access }).eq("id", staffId);
+    if (accessError) return failed("set the fonction's access", accessError);
+    if (current.user_id) {
+      const metaError = await setAppMetadata(admin, current.user_id, { role: access });
+      if (metaError) return failed("set the fonction's access on the session", metaError);
+    }
+  }
+
   // chef de service decides what the person may do, like the sign-in fields: only the
   // server writes it (the column is not granted to signed-in roles)
   let chefChanged = false;
   if (data.is_supervisor !== undefined) {
-    const admin = createAdminClient();
-    const { data: current } = await admin.from("staff").select("is_supervisor").eq("id", staffId).maybeSingle();
-    if (current && current.is_supervisor !== data.is_supervisor) {
+    const { data: chef } = await admin.from("staff").select("is_supervisor").eq("id", staffId).maybeSingle();
+    if (chef && chef.is_supervisor !== data.is_supervisor) {
       const { error: chefError } = await admin.from("staff").update({ is_supervisor: data.is_supervisor }).eq("id", staffId);
       if (chefError) return failed("set chef de service", chefError);
       chefChanged = true;
@@ -574,11 +604,11 @@ export async function updateStaffMember(
   if (data.full_name !== undefined) {
     const { data: person } = await supabase.from("staff").select("user_id").eq("id", staffId).maybeSingle();
     if (person?.user_id) {
-      const { error: nameError } = await createAdminClient().auth.admin.updateUserById(person.user_id, { user_metadata: { display_name: data.full_name } });
+      const { error: nameError } = await admin.auth.admin.updateUserById(person.user_id, { user_metadata: { display_name: data.full_name } });
       if (nameError) console.error("Failed to update the account's display name:", nameError);
     }
   }
-  await record("staff.edit", staffId, { fields: Object.keys(updatePayload), ...(chefChanged ? { chef: data.is_supervisor } : {}) });
+  await record("staff.edit", staffId, { fields: Object.keys(updatePayload), ...(chefChanged ? { chef: data.is_supervisor } : {}), ...(accessChanged ? { access_role: access, previous_access_role: current.app_role } : {}) });
   revalidateApp();
   return ok();
 }
@@ -614,122 +644,6 @@ export async function deleteStaffMember(staffId: number) {
 
 
   await record("staff.delete", staffId, { full_name: leaving.full_name, department: leaving.department, username: leaving.username });
-  revalidateApp();
-  return ok();
-}
-
-// =====================================================================
-// DEPARTMENT CRUD ACTIONS
-// =====================================================================
-
-/** Stable department code from its name: « Spa & thalasso » -> "SPA_THALASSO". */
-function departmentCode(name: string) {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-}
-
-/** Creates a department. Its code (stored on staff and requests) comes from the name and never changes. */
-export async function createDepartment(data: { name: string; description?: string; head_of_department?: string }) {
-  const denied = await deny("departments.manage");
-  if (denied) return denied;
-  const name = data.name.trim();
-  const code = departmentCode(name);
-  if (!code) return { success: false as const, error: "Le nom du service est obligatoire." };
-  const supabase = await db();
-
-  // Explicit check: does not rely on a unique constraint existing on departments.code.
-  const { data: existing, error: existsError } = await supabase.from("departments").select("id").eq("code", code).maybeSingle();
-  if (existsError) return failed("check department code", existsError);
-  if (existing) return { success: false as const, error: "Un service portant ce nom existe déjà." };
-
-  const { data: row, error } = await supabase
-    .from("departments")
-    .insert([
-      {
-        code,
-        name,
-        icon: "building-2",
-        description: data.description?.trim() || null,
-        head_of_department: data.head_of_department?.trim() || null,
-      },
-    ])
-    .select("*")
-    .single();
-
-  // 23505 = unique violation: a department with this code already exists
-  if (error?.code === "23505") return { success: false as const, error: "Un service portant ce nom existe déjà." };
-  if (error) return failed("create department", error);
-
-  await record("service.create", row.id, { name: row.name, code: row.code });
-  revalidateApp();
-  return ok(row);
-}
-
-export async function updateDepartment(
-  departmentId: number,
-  data: {
-    name?: string;
-    icon?: string;
-    description?: string;
-    head_of_department?: string;
-  }
-) {
-  const denied = await deny("departments.manage");
-  if (denied) return denied;
-  const supabase = await db();
-
-  const updatePayload: Record<string, unknown> = {
-    updated_at: new Date().toISOString(),
-  };
-  if (data.name !== undefined) updatePayload.name = data.name.trim();
-  if (data.icon !== undefined) updatePayload.icon = data.icon.trim() || "building-2";
-  if (data.description !== undefined) updatePayload.description = data.description.trim() || null;
-  if (data.head_of_department !== undefined) updatePayload.head_of_department = data.head_of_department.trim() || null;
-
-  const { error } = await supabase
-    .from("departments")
-    .update(updatePayload)
-    .eq("id", departmentId);
-
-  if (error) {
-    return failed("update department", error);
-  }
-
-  await record("service.edit", departmentId, { name: data.name });
-  revalidateApp();
-  return ok();
-}
-
-/** Deletes a department, refused while employees are still attached to it. */
-export async function deleteDepartment(departmentId: number) {
-  const denied = await deny("departments.manage");
-  if (denied) return denied;
-  const supabase = await db();
-
-  const { data: dept, error: readError } = await supabase.from("departments").select("code").eq("id", departmentId).single();
-  if (readError || !dept) return failed("read department", readError ?? { message: "Service introuvable" });
-  const { count, error: countError } = await supabase.from("staff").select("id", { count: "exact", head: true }).eq("department", dept.code);
-  if (countError) return failed("count department staff", countError);
-  if (count)
-    return {
-      success: false as const,
-      error: `${count} ${count < 2 ? "employé est rattaché" : "employés sont rattachés"} à ce service : réaffectez-${count < 2 ? "le" : "les"} d’abord.`,
-    };
-
-  const { error } = await supabase
-    .from("departments")
-    .delete()
-    .eq("id", departmentId);
-
-  if (error) {
-    return failed("delete department", error);
-  }
-
-  await record("service.delete", departmentId, { code: dept.code });
   revalidateApp();
   return ok();
 }

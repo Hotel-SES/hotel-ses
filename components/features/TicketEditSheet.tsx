@@ -9,8 +9,7 @@ import { DepartmentIssueFields, Field, PRIORITIES, Segmented, Select, TextArea, 
 import { staffDepartment } from "@/components/features/hr/staff";
 import { TicketTrail } from "@/components/features/TicketTrail";
 import type { TicketEditInput } from "@/hooks/useTicketMutations";
-import { departmentLabel } from "@/lib/format";
-import { useProblems } from "@/components/app/HotelLists";
+import { useProblems, useServices } from "@/components/app/HotelLists";
 import { TICKET_STATUS } from "@/lib/tickets";
 
 type Assignee = Pick<Staff, "id" | "full_name" | "role">;
@@ -45,6 +44,7 @@ export function TicketEditSheet({
 }) {
   const id = useId();
   const catalog = useProblems();
+  const serviceName = useServices().name;
   const subject = useTicketSubject(ticket.department, { category: ticket.category, otherProblem: ticket.other_problem });
   const [priority, setPriority] = useState<Reclamation["priority"]>(ticket.priority);
   const [details, setDetails] = useState(ticket.description ?? "");
@@ -70,11 +70,11 @@ export function TicketEditSheet({
       if (current)
         options.push({
           value: assigneeId,
-          label: `${current.full_name} · ${departmentLabel(current.department)}`,
+          label: `${current.full_name} · ${serviceName(current.department)}`,
         });
     }
     return options;
-  }, [staff, subject.department, assigneeId]);
+  }, [staff, subject.department, assigneeId, serviceName]);
 
   const room = ticket.room?.room_number ?? ticket.room_id;
   const status = TICKET_STATUS[ticket.status]?.label ?? ticket.status;

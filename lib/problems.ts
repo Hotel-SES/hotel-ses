@@ -1,6 +1,6 @@
 /**
  * The problems a request is about: the hotel's own list (table list_items, list
- * 'problem'), managed on the « Listes » page, plus « Autre », always offered, which
+ * 'problem'), managed on the « Configuration » page, plus « Autre », always offered, which
  * then needs its own words (reclamations.other_problem).
  * A request stores the problem's code, never its words: labels come from here.
  * Plain module: the server, the pages and the tests.

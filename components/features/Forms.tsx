@@ -117,7 +117,7 @@ export const PRIORITIES = (["STANDARD", "HIGH", "EMERGENCY"] as const).map((valu
 
 /**
  * Service + problem state: changing the service resets the problem to its first
- * choice. The services offered are those that receive requests (« Listes »); without
+ * choice. The services offered are those that receive requests (« Configuration »); without
  * `defaultDepartment` the form starts on the first of them. `initial` keeps an existing
  * request's problem (and its « Autre » words) when editing it.
  */

@@ -11,7 +11,7 @@ import { Segmented } from "@/components/features/Forms";
 import { Kpi, KpiGrid } from "@/components/features/Kpi";
 import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
 import { ToneBadge } from "@/components/features/StatusBadges";
-import { useJobs } from "@/components/app/HotelLists";
+import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 import {
@@ -36,7 +36,7 @@ import {
   type CalendarIndex,
   type DayPlan,
 } from "@/lib/calendar";
-import { departmentLabel, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { formatDifference, formatDuration, parseTime } from "@/lib/hours";
 import { cn } from "@/lib/utils";
 import { addAbsence, removeAbsence, setDay, type DayInput } from "@/app/schedule-actions";
@@ -100,7 +100,8 @@ export function CalendarView({
   };
   const step = (direction: 1 | -1) => go({ date: view === "day" ? addDays(date, direction) : view === "week" ? addDays(date, 7 * direction) : addMonths(date, direction) });
 
-  const services = useMemo(() => [...new Set(people.map((p) => p.department))].sort((a, b) => departmentLabel(a).localeCompare(departmentLabel(b), "fr")), [people]);
+  const serviceName = useServices().name;
+  const services = useMemo(() => [...new Set(people.map((p) => p.department))].sort((a, b) => serviceName(a).localeCompare(serviceName(b), "fr")), [people, serviceName]);
   const shown = useMemo(() => (service === "ALL" ? people : people.filter((p) => p.department === service)), [people, service]);
 
   const title =
@@ -153,7 +154,7 @@ export function CalendarView({
               label="Service"
               value={service}
               onChange={(value) => go({ service: value })}
-              options={[{ value: "ALL", label: "Tous les services" }, ...services.map((code) => ({ value: code, label: departmentLabel(code) }))]}
+              options={[{ value: "ALL", label: "Tous les services" }, ...services.map((code) => ({ value: code, label: serviceName(code) }))]}
             />
           )}
         </div>
@@ -267,6 +268,7 @@ function DayView({
   showKind: boolean;
   onOpen?: (person: CalendarPerson, date: string) => void;
 }) {
+  const serviceName = useServices().name;
   const nowMinute = isToday ? parseTime(now) : null;
   const rows = useMemo(
     () =>
@@ -283,8 +285,8 @@ function DayView({
   const byService = useMemo(() => {
     const groups = new Map<string, typeof rows>();
     for (const row of rows) groups.set(row.person.department, [...(groups.get(row.person.department) ?? []), row]);
-    return [...groups.entries()].sort((a, b) => departmentLabel(a[0]).localeCompare(departmentLabel(b[0]), "fr"));
-  }, [rows]);
+    return [...groups.entries()].sort((a, b) => serviceName(a[0]).localeCompare(serviceName(b[0]), "fr"));
+  }, [rows, serviceName]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -297,10 +299,10 @@ function DayView({
         </KpiGrid>
       )}
       {byService.map(([code, group]) => (
-        <section key={code} aria-label={departmentLabel(code)}>
+        <section key={code} aria-label={serviceName(code)}>
           {people.length > 1 && (
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">
-              {departmentLabel(code)} · {plural(group.filter((r) => r.working).length, "prévu")}
+              {serviceName(code)} · {plural(group.filter((r) => r.working).length, "prévu")}
             </h3>
           )}
           <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border">

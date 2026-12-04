@@ -38,6 +38,8 @@ export const ACTIVITY_LABEL = {
   "service.edit": "Service modifié",
   "service.delete": "Service supprimé",
   "service.requests": "Réception des demandes changée",
+  "service.archive": "Service archivé",
+  "service.restore": "Service rétabli",
 
   "account.create": "Compte créé",
   "account.edit": "Compte modifié",
@@ -53,6 +55,8 @@ export const ACTIVITY_LABEL = {
   "list.archive": "Élément de liste archivé",
   "list.restore": "Élément de liste rétabli",
   "list.adopt": "« Autre » ajouté à la liste",
+  "list.access": "Accès d’une fonction changé",
+  "list.service": "Fonction changée de service",
 
   "hotel.edit": "Fiche de l’hôtel modifiée",
   "hotel.logo": "Logo de l’hôtel changé",

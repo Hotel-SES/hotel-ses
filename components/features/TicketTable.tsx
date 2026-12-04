@@ -7,8 +7,8 @@ import { DataTable, DataTableActions, ROW_ICON_BUTTON, type DataTableColumn } fr
 import { Button } from "@/components/ui/button";
 import type { Reclamation } from "@/utils/roomsData";
 import { categoryIcon, departmentIcon } from "@/lib/icons";
-import { departmentLabel, formatIncidentDate } from "@/lib/format";
-import { useProblems } from "@/components/app/HotelLists";
+import { formatIncidentDate } from "@/lib/format";
+import { useProblems, useServices } from "@/components/app/HotelLists";
 import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
 import { EmptyState } from "./Panel";
 import { PriorityBadge, TicketStatusBadge } from "./StatusBadges";
@@ -40,6 +40,7 @@ export const TicketTable = memo(function TicketTable({
   ariaLabel?: string;
 }) {
   const problems = useProblems();
+  const serviceName = useServices().name;
   const columns = useMemo<DataTableColumn<Reclamation>[]>(() => {
     const cols: DataTableColumn<Reclamation>[] = [
       {
@@ -78,13 +79,13 @@ export const TicketTable = memo(function TicketTable({
         minWidth: 8,
         grow: 1.1,
         priority: 3,
-        accessor: (t) => departmentLabel(t.department),
+        accessor: (t) => serviceName(t.department),
         cell: (t) => {
           const Icon = departmentIcon(t.department);
           return (
             <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-fg-secondary">
               <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
-              <span className="min-w-0 truncate">{departmentLabel(t.department)}</span>
+              <span className="min-w-0 truncate">{serviceName(t.department)}</span>
             </span>
           );
         },
@@ -158,7 +159,7 @@ export const TicketTable = memo(function TicketTable({
       });
     }
     return cols;
-  }, [actions, onEdit, problems]);
+  }, [actions, onEdit, problems, serviceName]);
 
   return (
     <DataTable<Reclamation>

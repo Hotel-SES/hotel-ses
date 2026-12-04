@@ -19,7 +19,7 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "rooms.stay": { label: "Enregistrer une arrivée ou un départ" },
   "rooms.headcount": { label: "Modifier le nombre d’occupants" },
   "rooms.cleaning": { label: "Changer l’état de ménage" },
-  "rooms.inventory": { label: "Ajouter, renuméroter ou supprimer une chambre ; régler le plan" },
+  "rooms.inventory": { label: "Ajouter, renuméroter ou supprimer une chambre ; les blocs ; régler le plan" },
 
   "requests.view": { label: "Voir les demandes", read: true },
   "requests.create": { label: "Créer une demande" },
@@ -42,12 +42,11 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "channels.manage": { label: "Créer un canal (public, ou pour un rôle ou un service)" },
 
   "staff.manage": { label: "Gérer l’annuaire, les horaires et les absences" },
-  "departments.manage": { label: "Gérer les services" },
 
   "accounts.manage": { label: "Gérer les comptes" },
   "access.view": { label: "Voir les droits d’accès", read: true },
   "audit.view": { label: "Voir le journal d’activité", read: true },
-  "lists.manage": { label: "Gérer les listes (problèmes, fonctions, blocs)" },
+  "lists.manage": { label: "Configurer les services, les fonctions (et l’accès que chacune donne) et les problèmes" },
   "hotel.manage": { label: "Modifier la fiche de l’hôtel (nom, description, lieu, logo)" },
 };
 
@@ -70,7 +69,7 @@ export const SECTIONS: readonly AccessSection[] = [
   { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign"] },
   { id: "planning", label: "Emploi du temps", capabilities: ["planning.view", "planning.edit"] },
   { id: "messages", label: "Messages", capabilities: ["messages.use", "channels.manage"] },
-  { id: "staff", label: "Personnel", capabilities: ["staff.manage", "departments.manage"] },
+  { id: "staff", label: "Personnel", capabilities: ["staff.manage"] },
   { id: "analytics", label: "Analyses", capabilities: ["analytics.view", "analytics.rooms", "analytics.staff"] },
   { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "audit.view", "lists.manage", "hotel.manage"] },
 ];

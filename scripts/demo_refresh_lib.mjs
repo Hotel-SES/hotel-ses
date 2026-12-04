@@ -10,7 +10,7 @@
  * Demo data only: it invents phone numbers, picks who took a request, and moves
  * guests' departure dates. Never run it on a hotel's real data.
  */
-import { createAccount, defaultAccessRole, giveSignIn, proposeUsername } from "./accounts_lib.mjs";
+import { createAccount, giveSignIn, jobAccess, proposeUsername } from "./accounts_lib.mjs";
 import { scheduleRows, startingWeek, writeSchedule } from "./schedule_lib.mjs";
 import { FIRST_NAMES, LAST_NAMES } from "./tunisian_names_data.mjs";
 
@@ -60,7 +60,7 @@ export async function refreshDemoData(db, log = console.log) {
   const usernames = new Set(staff.map((s) => s.username).filter(Boolean));
   for (const person of staff.filter((s) => !s.user_id && s.full_name !== "Ancien collaborateur")) {
     const username = proposeUsername(person.full_name, usernames);
-    const result = await giveSignIn(db, { staffId: person.id, username, role: defaultAccessRole(person.department), displayName: person.full_name });
+    const result = await giveSignIn(db, { staffId: person.id, username, role: await jobAccess(db, person.role), displayName: person.full_name });
     if (!result.created) throw new Error(`account for ${person.full_name}: ${result.reason}`);
     usernames.add(username);
     count("employees given their account");
@@ -89,7 +89,7 @@ export async function refreshDemoData(db, log = console.log) {
       // a service with a head named but nobody in it: the head becomes its first employee
       const name = service.head_of_department && !staff.some((s) => s.full_name === service.head_of_department) ? service.head_of_department : null;
       if (!name) continue;
-      const result = await createAccount(db, { role: defaultAccessRole(service.code), displayName: name, job: FIRST_JOB[service.code] ?? "manager", department: service.code });
+      const result = await createAccount(db, { role: await jobAccess(db, FIRST_JOB[service.code] ?? "manager"), displayName: name, job: FIRST_JOB[service.code] ?? "manager", department: service.code });
       if (!result.created) throw new Error(`first employee of ${service.code}: ${result.reason}`);
       count("services given their first employee");
       staff = await all(db, "staff", STAFF_COLUMNS);

@@ -23,12 +23,11 @@ const DEFAULT_POSITION = {
   admin: { job: "manager", department: "MANAGEMENT" },
 };
 
-/** The access role an employee gets from their service (same rule as lib/accounts.ts defaultAccessRole). */
-export function defaultAccessRole(department) {
-  if (department === "RECEPTION") return "reception";
-  if (department === "TECHNICAL") return "maintenance";
-  if (department === "HOUSEKEEPING") return "housekeeping";
-  return "staff";
+/** The access a fonction gives (« Configuration »: list_items.access_role), as the app gives it; "staff" for an unknown one. */
+export async function jobAccess(db, job) {
+  const { data, error } = await db.from("list_items").select("access_role").eq("list", "job").eq("code", job).maybeSingle();
+  if (error) throw new Error(`read the access of ${job}: ${error.message}`);
+  return data?.access_role ?? "staff";
 }
 
 /** "Sami Ben Salah" -> "sami.bensalah", with a number when taken (same rule as lib/accounts.ts proposeUsername). */

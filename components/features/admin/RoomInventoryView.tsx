@@ -14,7 +14,7 @@ import { blockOptions, CLEANING_LABEL, CLEANING_TONE, floorLabel, floorOptions, 
 import { useBlocks, useHotel } from "@/components/app/HotelLists";
 import { plural } from "@/lib/format";
 
-/** In the URL (/admin/rooms?q=…&floor=…&block=…): kept on refresh, Back and shared links. */
+/** In the URL (/admin/config?tab=rooms&q=…&floor=…&block=…): kept on refresh, Back and shared links. */
 const INVENTORY_FILTERS = { q: "", floor: "ALL", block: "ALL" };
 
 /** Administration: the room inventory (add one or a series, renumber, move, delete) and how the plan draws corridors. */

@@ -22,6 +22,14 @@ const nextConfig: NextConfig = {
   // Dev server only: also serve dev assets (scripts, HMR) to http://127.0.0.1:3000,
   // not just localhost. Without it the page renders but never hydrates there.
   allowedDevOrigins: ["127.0.0.1"],
+  // « Parc des chambres » and « Listes » became tabs of « Configuration » (2026-12-04)
+  async redirects() {
+    return [
+      { source: "/admin/rooms", destination: "/admin/config?tab=rooms", permanent: false },
+      { source: "/admin/lists", destination: "/admin/config?tab=problems", permanent: false },
+      { source: "/staff/services", destination: "/admin/config?tab=services", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

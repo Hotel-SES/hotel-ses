@@ -8,7 +8,7 @@ import { floorProblem, rangeNumbers, roomNumberProblem, type RoomRange } from "@
 import { loadHotel } from "@/lib/server/hotel";
 import { deny, getSession } from "@/lib/server/session";
 import { ACCOUNT_COLUMNS, toAccount, type AccountRow } from "@/lib/server/accounts";
-import { otherActiveAdmins, temporaryPassword } from "@/lib/server/people";
+import { otherActiveAdmins, setAppMetadata, temporaryPassword } from "@/lib/server/people";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
@@ -35,13 +35,6 @@ async function accountRow(admin: Admin, userId: string) {
 }
 
 /** Writes the fields the session carries (role, username, flag) where only the server can. */
-async function setAppMetadata(admin: Admin, id: string, patch: Record<string, unknown>) {
-  const { data, error } = await admin.auth.admin.getUserById(id);
-  if (error || !data.user) return error ?? { message: "Compte introuvable" };
-  const { error: updateError } = await admin.auth.admin.updateUserById(id, { app_metadata: { ...data.user.app_metadata, ...patch } });
-  return updateError;
-}
-
 /** Only an administrator touches an administrator's account, or makes someone one. */
 const ADMIN_ONLY = "Seul un administrateur peut gérer le compte d’un administrateur.";
 

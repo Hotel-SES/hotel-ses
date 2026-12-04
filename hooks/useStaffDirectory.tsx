@@ -28,7 +28,8 @@ export function useStaffDirectory(
   p: PortalRunner,
   staffList: Staff[],
   ask: (r: ConfirmRequest) => void,
-  departmentOptions: { value: string; label: string }[]
+  /** The signed-in person is an administrator (may give the « Administrateur » fonction). */
+  isAdmin: boolean
 ) {
   const { run, runForResult, flash, isPending } = p;
   const [staff, setStaff] = useSyncedState<Staff[]>(staffList);
@@ -173,7 +174,7 @@ export function useStaffDirectory(
         open={form.open}
         onOpenChange={setFormOpen}
         member={form.member}
-        departments={departmentOptions}
+        isAdmin={isAdmin}
         takenUsernames={takenUsernames}
         pending={isPending}
         onSubmit={save}

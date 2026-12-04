@@ -2,19 +2,21 @@
 
 import { INPUT_ICON } from "@/lib/styles";
 import { useId, useState } from "react";
-import { defaultAccessRole, proposeUsername } from "@/lib/accounts";
+import { proposeUsername } from "@/lib/accounts";
 import { ROLE_LABEL } from "@/lib/roles";
-import { EyeOff, KeyRound, Phone, Save, UserPlus } from "lucide-react";
+import { EyeOff, KeyRound, Phone, Save, ShieldCheck, UserPlus } from "lucide-react";
 import type { Staff } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { Field, Select, TextInput } from "@/components/features/Forms";
 import { staffDepartment, type NewStaffInput } from "./staff";
-import { useJobs } from "@/components/app/HotelLists";
+import { useJobs, useServices } from "@/components/app/HotelLists";
 
 /**
  * Create or edit an employee record: one form for both. Pass `member` to edit it.
- * Creating one also creates the person's account: the form shows the username and
+ * The service comes first, then one of its fonctions (« Configuration »); the fonction
+ * gives the access, shown read-only. « Administrateur » is offered to an administrator
+ * only. Creating a person also creates their account: the form shows the username and
  * access it will get before anything is saved.
  * Owns its form state (typing never re-renders the portal); render it with
  * `key={member?.id ?? "new"}` so each record opens with its own values.
@@ -23,7 +25,7 @@ export function StaffFormSheet({
   open,
   onOpenChange,
   member,
-  departments,
+  isAdmin,
   takenUsernames = [],
   pending,
   onSubmit,
@@ -33,7 +35,8 @@ export function StaffFormSheet({
   onOpenChange: (open: boolean) => void;
   /** The employee being edited; null or omitted to create one. */
   member?: Staff | null;
-  departments: { value: string; label: string }[];
+  /** The person filling the form is an administrator: they may give the « Administrateur » fonction. */
+  isAdmin: boolean;
   /** Usernames in use, to preview the one a new person gets (the server decides). */
   takenUsernames?: readonly string[];
   pending: boolean;
@@ -45,10 +48,17 @@ export function StaffFormSheet({
   const editing = Boolean(member);
   const [fullName, setFullName] = useState(member?.full_name ?? "");
   const jobs = useJobs();
-  // the jobs of « Listes », first one by default; an employee keeps an archived job
-  const jobOptions = jobs.options(member?.role);
-  const [role, setRole] = useState(member?.role ?? jobOptions[0]?.value ?? "");
-  const [department, setDepartment] = useState(member ? staffDepartment(member) : "RECEPTION");
+  const services = useServices();
+  const serviceOptions = services.staffOptions(member ? staffDepartment(member) : undefined);
+  const [department, setDepartment] = useState(member ? staffDepartment(member) : (serviceOptions[0]?.value ?? ""));
+  // the service's fonctions; « Administrateur » for an administrator only; an employee
+  // keeps their own (archived, or of another service) while it stays chosen
+  const keep = member && staffDepartment(member) === department ? member.role : undefined;
+  const jobOptions = jobs.of(department, keep).filter((o) => isAdmin || o.value === keep || jobs.access(o.value) !== "admin");
+  const [chosenRole, setRole] = useState(member?.role ?? "");
+  const role = jobOptions.some((o) => o.value === chosenRole) ? chosenRole : (jobOptions[0]?.value ?? "");
+  const access = jobs.access(role);
+  const accessText = member && role === member.role ? (member.app_role && member.app_role in ROLE_LABEL ? ROLE_LABEL[member.app_role as keyof typeof ROLE_LABEL] : "inchangé") : access ? ROLE_LABEL[access] : "—";
   const [phone, setPhone] = useState(member?.phone_number ?? "");
   const [chef, setChef] = useState(member?.is_supervisor === true);
   const username = editing ? "" : proposeUsername(fullName, takenUsernames);
@@ -83,7 +93,7 @@ export function StaffFormSheet({
         onSubmit={async (e) => {
           e.preventDefault();
           const name = fullName.trim();
-          if (!name) return;
+          if (!name || !role) return;
           const ok = await onSubmit({ full_name: name, role, department, phone_number: phone.trim() || undefined, is_supervisor: chef });
           if (ok && !editing) {
             setFullName("");
@@ -96,13 +106,20 @@ export function StaffFormSheet({
           <TextInput id={`${id}-name`} required autoComplete="off" placeholder="ex. Sami Ben Ali" value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Fonction" htmlFor={`${id}-role`}>
-            <Select id={`${id}-role`} value={role} options={jobOptions} onChange={setRole} />
-          </Field>
           <Field label="Service" htmlFor={`${id}-dept`}>
-            <Select id={`${id}-dept`} value={department} options={departments} onChange={setDepartment} />
+            <Select id={`${id}-dept`} value={department} options={serviceOptions} onChange={setDepartment} />
+          </Field>
+          <Field label="Fonction" htmlFor={`${id}-role`} hint={jobOptions.length ? undefined : "Aucune fonction dans ce service : ajoutez-en une dans Configuration."}>
+            <Select id={`${id}-role`} value={role} options={jobOptions} onChange={setRole} disabled={!jobOptions.length} />
           </Field>
         </div>
+        <p className="-mt-1 flex items-center gap-2 text-sm text-fg-secondary" aria-live="polite">
+          <ShieldCheck className="size-4 shrink-0 text-fg-muted" aria-hidden />
+          <span>
+            Accès : <span className="font-medium text-fg">{accessText}</span>
+            {member && role !== member.role && access && <span className="text-fg-muted"> (celui de la nouvelle fonction)</span>}
+          </span>
+        </p>
         <Field label="Numéro de téléphone" htmlFor={`${id}-phone`} hint="Facultatif">
           <div className="relative">
             <Phone className={INPUT_ICON} aria-hidden />
@@ -127,9 +144,9 @@ export function StaffFormSheet({
                 <dt className="text-fg-muted">Identifiant</dt>
                 <dd className="truncate font-mono text-fg">{username || "d’après le nom"}</dd>
                 <dt className="text-fg-muted">Accès</dt>
-                <dd className="text-fg">{ROLE_LABEL[defaultAccessRole(department)]}</dd>
+                <dd className="text-fg">{accessText}</dd>
               </dl>
-              <p className="mt-2 text-xs text-fg-muted">Un mot de passe temporaire s’affiche ensuite, à remettre à la personne. Le responsable informatique peut modifier l’accès.</p>
+              <p className="mt-2 text-xs text-fg-muted">Un mot de passe temporaire s’affiche ensuite, à remettre à la personne. L’accès vient de la fonction ; le responsable informatique peut le changer pour une personne (Comptes).</p>
             </div>
           </div>
         )}

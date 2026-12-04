@@ -63,7 +63,8 @@ export const TICKET_STATUS_OPTIONS: { value: TicketStatusFilter; label: string }
 export function matchesTicketQuery(
   ticket: Pick<Reclamation, "category" | "description"> & Partial<Pick<Reclamation, "department">> & { room?: { room_number?: string | null } | null; assigned_to?: { full_name?: string | null } | null },
   query: string,
-  problem: string
+  problem: string,
+  serviceName: (code: string) => string = departmentLabel
 ): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -71,7 +72,7 @@ export function matchesTicketQuery(
     ticket.room?.room_number,
     ticket.category,
     problem,
-    ticket.department ? departmentLabel(ticket.department) : undefined,
+    ticket.department ? serviceName(ticket.department) : undefined,
     ticket.description,
     ticket.assigned_to?.full_name,
   ].some((v) => v?.toLowerCase().includes(q));
@@ -93,7 +94,8 @@ export function inDateRange(ticket: Pick<Reclamation, "created_at">, range: Date
 /** Open and resolved counts per department, busiest first. */
 export function ticketsByDepartment(
   tickets: readonly Pick<Reclamation, "department" | "status">[],
-  limit = 6
+  limit = 6,
+  serviceName: (code: string) => string = departmentLabel
 ): { label: string; open: number; resolved: number }[] {
   const counts = new Map<string, { open: number; resolved: number }>();
   for (const t of tickets) {
@@ -105,7 +107,7 @@ export function ticketsByDepartment(
   return [...counts.entries()]
     .sort((a, b) => b[1].open + b[1].resolved - (a[1].open + a[1].resolved))
     .slice(0, limit)
-    .map(([dept, c]) => ({ label: departmentLabel(dept), open: c.open, resolved: c.resolved }));
+    .map(([dept, c]) => ({ label: serviceName(dept), open: c.open, resolved: c.resolved }));
 }
 
 /** Time from creation to resolution, in ms; null when unknown or inconsistent. */

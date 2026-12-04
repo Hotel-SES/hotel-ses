@@ -34,16 +34,18 @@ const FIELDS: Record<string, string> = {
 const NO_PROBLEMS = problemCatalog([]);
 
 /** Which list an item belongs to: a job title, or the problems of a service. */
-const listOf = (d: Record<string, unknown>) => (d.list === "job" ? "Fonctions" : d.list === "block" ? "Blocs" : d.department ? departmentLabel(text(d.department)) : "");
+const listOf = (d: Record<string, unknown>, serviceName: (code: string) => string) =>
+  d.list === "job" ? "Fonctions" : d.list === "block" ? "Blocs" : d.department ? serviceName(text(d.department)) : "";
 
-export function activityDetail(line: Pick<ActivityLine, "action" | "details">, problems: ProblemCatalog = NO_PROBLEMS): string {
+/** `serviceName`: the hotel's service names (« Configuration »); the app's own names for codes it knows otherwise. */
+export function activityDetail(line: Pick<ActivityLine, "action" | "details">, problems: ProblemCatalog = NO_PROBLEMS, serviceName: (code: string) => string = departmentLabel): string {
   const d = line.details ?? {};
   const parts: string[] = [];
   switch (line.action) {
     case "request.create":
     case "request.create_past":
     case "request.edit":
-      if (d.department) parts.push(departmentLabel(text(d.department)));
+      if (d.department) parts.push(serviceName(text(d.department)));
       if (d.category) parts.push(problems.label({ category: text(d.category), other_problem: text(d.other_problem) || null }));
       if (d.priority && d.priority !== "STANDARD") parts.push(TICKET_PRIORITY[d.priority as keyof typeof TICKET_PRIORITY]?.label ?? text(d.priority));
       break;
@@ -92,7 +94,7 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       if (typeof d.chef === "boolean") parts.push(d.chef ? "devient chef de service" : "n’est plus chef de service");
       break;
     case "staff.create":
-      if (d.department) parts.push(departmentLabel(text(d.department)));
+      if (d.department) parts.push(serviceName(text(d.department)));
       if (d.chef === true) parts.push("chef de service");
       break;
     case "account.create":
@@ -108,18 +110,28 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
     case "service.requests":
       parts.push(d.receives_requests === true ? "reçoit des demandes" : "ne reçoit plus de demandes");
       break;
+    case "service.edit":
+      if (d.previous_name) parts.push(`avant : ${text(d.previous_name)}`);
+      break;
+    case "list.access":
+      parts.push(listOf(d, serviceName));
+      parts.push(d.previous_access_role ? `${roleText(d.previous_access_role)} → ${roleText(d.access_role)}` : roleText(d.access_role));
+      break;
+    case "list.service":
+      parts.push(`${serviceName(text(d.previous_department))} → ${serviceName(text(d.department))}`);
+      break;
     case "list.create":
     case "list.move":
     case "list.archive":
     case "list.restore":
-      parts.push(listOf(d));
+      parts.push(listOf(d, serviceName));
       break;
     case "list.rename":
-      parts.push(listOf(d));
+      parts.push(listOf(d, serviceName));
       if (d.previous_label) parts.push(`avant : ${text(d.previous_label)}`);
       break;
     case "list.adopt":
-      parts.push(listOf(d));
+      parts.push(listOf(d, serviceName));
       if (typeof d.moved === "number") parts.push(d.moved > 0 ? `${d.moved} demande(s) déplacée(s)` : "demandes laissées en « Autre »");
       if (Array.isArray(d.names) && d.names.length) parts.push(`noms : ${(d.names as unknown[]).map(text).join(" ; ")}`);
       break;

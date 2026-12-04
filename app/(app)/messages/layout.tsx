@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { MessengerShell } from "@/components/features/messages/MessagesView";
 import { EmptyState, Panel } from "@/components/features/Panel";
-import { departmentLabel } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { homeFor } from "@/lib/routes";
 import { loadChatPeople, loadConversations, loadOpenChannels } from "@/lib/server/messages";
@@ -35,7 +34,7 @@ export default async function MessagesLayout({ children }: { children: ReactNode
       conversations={conversations}
       people={people}
       openChannels={openChannels}
-      departments={departmentsList.map((d) => ({ value: d.code, label: departmentLabel(d.code) }))}
+      departments={departmentsList.map((d) => ({ value: d.code, label: d.name }))}
       canCreateChannels={can(session.role, "channels.manage")}
       backHref={homeFor(session.role)}
     >

@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { PROBLEM_COLUMNS, problemCatalog, type ProblemCatalog, type ProblemItem } from "@/lib/problems";
-import { SERVICE_COLUMNS, type BlockItem, type JobItem, type Service } from "@/lib/lists";
+import { JOB_COLUMNS, SERVICE_COLUMNS, type BlockItem, type JobItem, type Service } from "@/lib/lists";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -12,7 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * service receives requests »). Callers that can do without a list catch it (`orEmpty`).
  */
 
-async function listItems(supabase: SupabaseClient, list: "problem" | "job" | "block"): Promise<ProblemItem[]> {
+async function listItems(supabase: SupabaseClient, list: "problem" | "block"): Promise<ProblemItem[]> {
   const { data, error } = await supabase.from("list_items").select(PROBLEM_COLUMNS).eq("list", list);
   if (error) throw new Error(`Could not load the list ${list}: ${error.message}`);
   return (data ?? []) as ProblemItem[];
@@ -27,12 +27,16 @@ export const readProblems = (supabase: SupabaseClient) => listItems(supabase, "p
 export const loadProblemCatalog = async (): Promise<ProblemCatalog> => problemCatalog(await loadProblems());
 
 /** The job titles, archived ones included (employees may still have them). */
-export const loadJobs = cache(async (): Promise<JobItem[]> => listItems(createClient(await cookies()), "job"));
+export const loadJobs = cache(async (): Promise<JobItem[]> => {
+  const { data, error } = await createClient(await cookies()).from("list_items").select(JOB_COLUMNS).eq("list", "job");
+  if (error) throw new Error(`Could not load the list job: ${error.message}`);
+  return (data ?? []) as JobItem[];
+});
 
 /** The blocks of the building, archived ones included (rooms may still be in them). */
 export const loadBlocks = cache(async (): Promise<BlockItem[]> => listItems(createClient(await cookies()), "block"));
 
-/** Every service of the hotel, in the order they were created, and whether it receives requests. */
+/** Every service of the hotel, archived ones included, in the order they were created. */
 export const loadServices = cache(async (): Promise<Service[]> => {
   const { data, error } = await createClient(await cookies()).from("departments").select(SERVICE_COLUMNS).order("id", { ascending: true });
   if (error) throw new Error(`Could not load the services: ${error.message}`);

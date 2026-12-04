@@ -1,14 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
-import type { Staff } from "@/utils/roomsData";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import type { useDepartmentsCrud } from "@/hooks/useDepartmentsCrud";
 import type { useStaffDirectory } from "@/hooks/useStaffDirectory";
-import { DepartmentsView } from "./DepartmentsView";
+import type { StaffServices } from "@/app/(app)/staff/StaffProvider";
 import { DirectoryView } from "./DirectoryView";
 
-/* The staff and services screens, wired to the hooks the staff layout holds. */
+/* The staff screen, wired to the hooks the staff layout holds. */
 
 /** In the URL (/staff?q=…&service=…). Kept here, not in the layout's hook: the roster page has its own `q`. */
 const DIRECTORY_FILTERS = { q: "", service: "ALL" };
@@ -20,7 +18,7 @@ export function StaffDirectoryPanel({
   pending,
 }: {
   people: ReturnType<typeof useStaffDirectory>;
-  services: ReturnType<typeof useDepartmentsCrud>;
+  services: StaffServices;
   pending: boolean;
 }) {
   const [filters, setFilters] = useUrlFilters(DIRECTORY_FILTERS);
@@ -51,9 +49,4 @@ export function StaffDirectoryPanel({
       onAdd={people.openCreate}
     />
   );
-}
-
-/** The services list, wired to the layout's services hook. */
-export function ServicesPanel({ services, staff, pending }: { services: ReturnType<typeof useDepartmentsCrud>; staff: readonly Staff[]; pending: boolean }) {
-  return <DepartmentsView departments={services.departments} staff={staff} pending={pending} onAdd={services.openCreate} onEdit={services.openEdit} onRemove={services.askRemove} />;
 }

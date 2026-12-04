@@ -42,18 +42,6 @@ export function proposeUsername(fullName: string, taken: Iterable<string> = []):
   for (let n = 2; ; n++) if (!used.has(`${base}${n}`)) return `${base}${n}`;
 }
 
-/**
- * The access role a new employee gets from their service, until the IT manager
- * gives another: the front desk and the two team services have their own, everyone
- * else the basic one. Never a role that manages people, accounts or the hotel.
- */
-export function defaultAccessRole(department: string): "reception" | "maintenance" | "housekeeping" | "staff" {
-  if (department === "RECEPTION") return "reception";
-  if (department === "TECHNICAL") return "maintenance";
-  if (department === "HOUSEKEEPING") return "housekeeping";
-  return "staff";
-}
-
 /** A temporary password not used to sign in within this many days stops working. */
 export const TEMPORARY_PASSWORD_DAYS = 7;
 

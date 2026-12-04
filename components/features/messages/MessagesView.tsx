@@ -44,11 +44,11 @@ import { AnchoredPopover } from "@/components/ui/anchored-popover";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/features/Forms";
-import { useJobs } from "@/components/app/HotelLists";
+import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 import { formatDate, formatTime } from "@/lib/datetime";
-import { departmentLabel } from "@/lib/format";
+
 import {
   ATTACHMENTS_PER_MESSAGE,
   ATTACHMENT_MAX_BYTES,
@@ -450,11 +450,11 @@ function ConversationAvatar({ conversation, size }: { conversation: Conversation
  * The line under a conversation's name: for a person, their job and service; for a
  * group, who is in it ("Amira, Sami, Vous"); for a channel, what it is for.
  */
-function headerLine(thread: Thread, me: Me, jobLabel: (code: string) => string): string {
+function headerLine(thread: Thread, me: Me, jobLabel: (code: string) => string, serviceName: (code: string) => string): string {
   const { conversation, members } = thread;
   if (conversation.kind === "direct") {
     const other = members.find((m) => m.id !== me.staffId);
-    return other ? `${jobLabel(other.role)} · ${departmentLabel(other.department)}` : conversationKindLabel(conversation);
+    return other ? `${jobLabel(other.role)} · ${serviceName(other.department)}` : conversationKindLabel(conversation, serviceName);
   }
   if (conversation.kind === "group") {
     const names = members
@@ -463,7 +463,7 @@ function headerLine(thread: Thread, me: Me, jobLabel: (code: string) => string):
       .sort((a, b) => a.localeCompare(b, "fr"));
     return [...names, "Vous"].join(", ");
   }
-  return conversationKindLabel(conversation);
+  return conversationKindLabel(conversation, serviceName);
 }
 
 /* ───────────── the open conversation ───────────── */
@@ -508,6 +508,7 @@ export function NoConversation() {
 
 function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernames: Map<number, string | null> }) {
   const jobs = useJobs();
+  const services = useServices();
   const router = useRouter();
   const { run, flash } = useActions();
   const { conversation, messages } = thread;
@@ -763,7 +764,7 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
         <ConversationAvatar conversation={conversation} size="md" />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-medium leading-tight text-fg">{conversationTitle(conversation)}</h2>
-          <p className="truncate text-[13px] leading-tight text-fg-muted">{headerLine(thread, me, jobs.label)}</p>
+          <p className="truncate text-[13px] leading-tight text-fg-muted">{headerLine(thread, me, jobs.label, services.name)}</p>
         </div>
         <SoonButton
           label={isGroup ? "Appel de groupe" : "Appeler"}

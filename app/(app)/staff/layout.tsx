@@ -5,15 +5,15 @@ import { loadHotelData } from "@/utils/loadHotelData";
 import { StaffProvider } from "./StaffProvider";
 
 /**
- * Staff section (/staff, /staff/shifts, /staff/services): staff, services and the usual
- * working week, shared by the three pages. The layout stays mounted across them, so open
+ * Staff section (/staff, /staff/shifts): staff and the usual working week, shared by the
+ * two pages. The services and fonctions are edited in « Configuration » (/admin/config). The layout stays mounted across them, so open
  * forms survive switching tabs.
  */
 export default async function StaffLayout({ children }: { children: ReactNode }) {
-  await requireRoute("/staff");
-  const [{ staffList, departmentsList }, usual] = await Promise.all([loadHotelData({ staff: true, departments: true }), loadUsualWeek()]);
+  const session = await requireRoute("/staff");
+  const [{ staffList }, usual] = await Promise.all([loadHotelData({ staff: true }), loadUsualWeek()]);
   return (
-    <StaffProvider staff={staffList} departments={departmentsList} usual={usual}>
+    <StaffProvider staff={staffList} usual={usual} isAdmin={session.role === "admin"}>
       {children}
     </StaffProvider>
   );

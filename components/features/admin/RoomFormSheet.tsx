@@ -21,7 +21,7 @@ export const floorHint = (floor: number | null) =>
 
 /**
  * Add or edit a room of the inventory: its number, floor and block, as the hotel names
- * them. Blocks come from « Listes ». Render with `key={room?.id ?? "new"}`.
+ * them. Blocks come from « Configuration ». Render with `key={room?.id ?? "new"}`.
  */
 export function RoomFormSheet({
   open,
@@ -87,7 +87,7 @@ export function RoomFormSheet({
         <Field label="Étage" htmlFor={`${id}-floor`} hint={floorHint(floor)}>
           <TextInput id={`${id}-floor`} required type="number" inputMode="numeric" min={FLOOR_MIN} max={FLOOR_MAX} step={1} value={floorText} onChange={(e) => setFloorText(e.target.value)} />
         </Field>
-        <Field label="Bloc" htmlFor={`${id}-block`} hint={blockChoices.length ? undefined : "Aucun bloc : ajoutez-en un dans Listes › Blocs."}>
+        <Field label="Bloc" htmlFor={`${id}-block`} hint={blockChoices.length ? undefined : "Aucun bloc : ajoutez-en un dans Configuration › Blocs."}>
           <Select id={`${id}-block`} value={block} options={blockChoices} onChange={setBlock} placeholder="Choisir un bloc" disabled={!blockChoices.length} />
         </Field>
       </form>

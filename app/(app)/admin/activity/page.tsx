@@ -4,7 +4,9 @@ import { ActivityView, type ActivityRow } from "@/components/features/admin/Acti
 import type { ActivityLine } from "@/lib/activity";
 import { activityDetail } from "@/lib/activity-text";
 import { requireRoute } from "@/lib/server/session";
-import { loadProblemCatalog } from "@/lib/server/lists";
+import { loadProblemCatalog, loadServices, orEmpty } from "@/lib/server/lists";
+import { serviceCatalog } from "@/lib/lists";
+import { departmentLabel } from "@/lib/format";
 import { createClient } from "@/utils/supabase/server";
 
 export const metadata: Metadata = { title: "Journal d’activité · Hotel SES" };
@@ -31,7 +33,7 @@ function subject(line: ActivityLine, roomNumbers: Map<string, string>, staffName
     case "account":
       return { text: named(d.username) ? `@${named(d.username)}` : staffNames.get(id) ?? "Compte" };
     case "list":
-      return { text: named(d.label) || `Élément n° ${id}`, href: "/admin/lists" };
+      return { text: named(d.label) || `Élément n° ${id}`, href: `/admin/config?tab=${d.list === "job" ? "jobs" : d.list === "block" ? "blocks" : "problems"}` };
     default:
       return { text: id };
   }
@@ -44,12 +46,14 @@ function subject(line: ActivityLine, roomNumbers: Map<string, string>, staffName
 export default async function ActivityPage() {
   await requireRoute("/admin/activity");
   const supabase = createClient(await cookies());
-  const [log, rooms, staff, problems] = await Promise.all([
+  const [log, rooms, staff, problems, serviceRows] = await Promise.all([
     supabase.from("activity_log").select("id, occurred_at, actor_staff_id, actor_name, on_behalf_of_staff_id, on_behalf_of_name, action, entity, entity_id, details").order("occurred_at", { ascending: false }).limit(LIMIT),
     supabase.from("rooms").select("id, room_number"),
     supabase.from("staff").select("id, full_name, username"),
     loadProblemCatalog(),
+    orEmpty(loadServices()),
   ]);
+  const services = serviceCatalog(serviceRows, departmentLabel);
   const failed = log.error ?? rooms.error ?? staff.error;
   if (failed) throw new Error(`Could not load the activity log: ${failed.message}`);
 
@@ -66,7 +70,7 @@ export default async function ActivityPage() {
     action: line.action,
     entity: line.entity,
     subject: subject(line, roomNumbers, staffNames),
-    detail: activityDetail(line, problems),
+    detail: activityDetail(line, problems, services.name),
   }));
   return <ActivityView rows={rows} limit={LIMIT} />;
 }

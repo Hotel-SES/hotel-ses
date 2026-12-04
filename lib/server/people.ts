@@ -101,6 +101,14 @@ export async function createPerson(admin: Admin, person: NewPerson): Promise<Cre
   return { ok: true, row: row as AccountRow, temporaryPassword: password, expiresAt };
 }
 
+/** Merges into an account's signed session data (role, username…): read by the proxy and the pages. */
+export async function setAppMetadata(admin: Admin, id: string, patch: Record<string, unknown>) {
+  const { data, error } = await admin.auth.admin.getUserById(id);
+  if (error || !data.user) return error ?? { message: "Compte introuvable" };
+  const { error: updateError } = await admin.auth.admin.updateUserById(id, { app_metadata: { ...data.user.app_metadata, ...patch } });
+  return updateError;
+}
+
 /** Active admins other than the account `exceptUserId`: an admin must always remain. */
 export async function otherActiveAdmins(admin: Admin, exceptUserId: string | null) {
   let query = admin.from("staff").select("id", { count: "exact", head: true }).eq("app_role", "admin").eq("is_active", true).not("user_id", "is", null);
