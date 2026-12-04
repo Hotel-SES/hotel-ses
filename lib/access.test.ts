@@ -76,7 +76,8 @@ describe("sections", () => {
     expect(levels("staff")).toEqual({ ...none, reception: "none", rh: "full", gm: "none", admin: "full" });
     expect(levels("analytics")).toEqual({ ...none, reception: "view", rh: "view", gm: "view", admin: "full" });
     expect(levels("dashboard")).toEqual({ ...none, reception: "full", rh: "none", gm: "full", admin: "full" });
-    expect(levels("administration")).toEqual({ ...none, reception: "none", rh: "none", gm: "view", it: "full", admin: "full" });
+    // the hotel's identity (hotel.manage) is the admin's alone: the IT manager has the rest of the section
+    expect(levels("administration")).toEqual({ ...none, reception: "none", rh: "none", gm: "view", it: "partial", admin: "full" });
     expect(levels("work")).toEqual({ ...none, reception: "none", rh: "none", gm: "none", maintenance: "partial", housekeeping: "partial", admin: "full" });
   });
 });

@@ -4,22 +4,31 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { HotelRoom } from "@/utils/roomsData";
 import { RoomFormSheet, type RoomFormInput } from "@/components/features/admin/RoomFormSheet";
-import { createRoom, deleteRoom, updateRoom } from "@/app/admin-actions";
+import { RoomRangeSheet, type RoomRangeInput } from "@/components/features/admin/RoomRangeSheet";
+import { createRoom, createRoomRange, deleteRoom, setRoomSidesByParity, updateRoom } from "@/app/admin-actions";
+import { plural } from "@/lib/format";
 import type { ConfirmRequest, PortalRunner } from "./useConfirm";
 
 /**
- * Room inventory for the Administration portal: add, edit, delete. Rooms come from
- * the server page, so after a change the page data is refreshed: the room plan,
- * counts and every portal see the same inventory. Render `formElement` once.
+ * Room inventory for the Administration portal: add one room or a series, edit,
+ * delete, and how the plan draws corridors. Rooms come from the server page, so after
+ * a change the page data is refreshed: the room plan, counts and every portal see the
+ * same inventory. Render `formElement` once.
  */
 export function useRoomInventory(p: PortalRunner, ask: (r: ConfirmRequest) => void) {
-  const { runForResult, flash, isPending } = p;
+  const { run, runForResult, flash, isPending } = p;
   const router = useRouter();
   const [form, setForm] = useState<{ open: boolean; room: HotelRoom | null }>({ open: false, room: null });
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [rangeKey, setRangeKey] = useState(0);
 
   const openCreate = useCallback(() => setForm({ open: true, room: null }), []);
   const openEdit = useCallback((room: HotelRoom) => setForm({ open: true, room }), []);
   const setFormOpen = useCallback((open: boolean) => setForm((f) => ({ ...f, open })), []);
+  const openRange = useCallback(() => {
+    setRangeKey((k) => k + 1);
+    setRangeOpen(true);
+  }, []);
 
   const save = (input: RoomFormInput) =>
     runForResult(async () => {
@@ -33,11 +42,35 @@ export function useRoomInventory(p: PortalRunner, ask: (r: ConfirmRequest) => vo
       return Boolean(res.success);
     });
 
+  const saveRange = (input: RoomRangeInput) =>
+    runForResult(async () => {
+      const res = await createRoomRange(input);
+      if (res.success && res.data) {
+        setRangeOpen(false);
+        router.refresh();
+        const { created, skipped } = res.data;
+        flash("success", `${plural(created, "chambre ajoutée", "chambres ajoutées")}${skipped ? ` (${plural(skipped, "numéro déjà pris", "numéros déjà pris")}, inchangés)` : ""}.`);
+      } else flash("danger", res.error || "Impossible d’ajouter ces chambres.");
+      return Boolean(res.success);
+    });
+
+  const setSidesByParity = useCallback(
+    (on: boolean) =>
+      run(async () => {
+        const res = await setRoomSidesByParity(on);
+        if (res.success) {
+          router.refresh();
+          flash("success", on ? "Le plan sépare désormais les impairs et les pairs de chaque couloir." : "Le plan montre désormais chaque couloir sur une seule rangée.");
+        } else flash("danger", res.error || "Impossible de changer le plan.");
+      }),
+    [run, router, flash]
+  );
+
   const askRemove = useCallback(
     (room: HotelRoom) =>
       ask({
         title: "Supprimer la chambre",
-        description: `Supprimer la chambre ${room.room_number} du parc ? Refusé si elle a des demandes ou des clients. Cette action est irréversible.`,
+        description: `Supprimer la chambre ${room.room_number} du parc ? Refusé si elle a des demandes ou des clients. Cette action est irréversible.`,
         confirmLabel: "Supprimer",
         pendingLabel: "Suppression",
         tone: "danger",
@@ -52,7 +85,12 @@ export function useRoomInventory(p: PortalRunner, ask: (r: ConfirmRequest) => vo
     [ask, router, flash]
   );
 
-  const formElement = <RoomFormSheet key={`room-${form.room?.id ?? "new"}`} open={form.open} onOpenChange={setFormOpen} room={form.room} pending={isPending} onSubmit={save} />;
+  const formElement = (
+    <>
+      <RoomFormSheet key={`room-${form.room?.id ?? "new"}`} open={form.open} onOpenChange={setFormOpen} room={form.room} pending={isPending} onSubmit={save} />
+      <RoomRangeSheet key={`range-${rangeKey}`} open={rangeOpen} onOpenChange={setRangeOpen} pending={isPending} onSubmit={saveRange} />
+    </>
+  );
 
-  return { openCreate, openEdit, askRemove, formElement };
+  return { openCreate, openRange, openEdit, askRemove, setSidesByParity, formElement };
 }

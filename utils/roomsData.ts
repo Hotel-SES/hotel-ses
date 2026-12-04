@@ -3,8 +3,10 @@ import type { ShiftType } from "@/lib/constants";
 export interface HotelRoom {
   id: number;
   room_number: string;
-  floor: 1 | 2 | 3;
-  block: "BLOCK_A" | "BLOCK_B";
+  /** 0: ground floor; below 0: basements (lib/rooms.ts floorLabel). */
+  floor: number;
+  /** A block's code: an item of the list 'block' (« Listes »). */
+  block: string;
   is_occupied: boolean;
   cleaning_status: "DIRTY" | "CLEANING" | "INSPECTING" | "CLEAN";
   qr_code_hash?: string;

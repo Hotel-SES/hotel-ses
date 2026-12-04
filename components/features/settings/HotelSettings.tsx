@@ -1,0 +1,140 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Building2, ImageUp, Save, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/features/Panel";
+import { Field, TextArea, TextInput } from "@/components/features/Forms";
+import { HotelLogo } from "@/components/app/HotelLogo";
+import { prepareHotelLogo, removeHotelLogo, setHotelLogo, updateHotelIdentity } from "@/app/hotel-actions";
+import { useActions } from "@/hooks/useActions";
+import { isOffline, OFFLINE_MESSAGE } from "@/lib/connection";
+import { HOTEL_BUCKET, HOTEL_DESCRIPTION_MAX, HOTEL_NAME_MAX, HOTEL_PLACE_MAX, LOGO_TYPES, logoProblem, type HotelIdentity } from "@/lib/hotel";
+import { createClient } from "@/utils/supabase/client";
+
+/**
+ * Paramètres › Hôtel (the admin): the hotel's name, description, city and country, and
+ * its logo. They show on the sign-in page, in the menu, on printed slips and reports,
+ * and in the privacy and terms pages. « Hotel SES » stays the product's name.
+ * Render with a key from the saved values, so a save shows them as stored.
+ */
+export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
+  const id = useId();
+  const router = useRouter();
+  const { run, runForResult, flash, isPending } = useActions();
+  const [name, setName] = useState(hotel.name);
+  const [description, setDescription] = useState(hotel.description);
+  const [city, setCity] = useState(hotel.city);
+  const [country, setCountry] = useState(hotel.country);
+  const file = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const changed = name !== hotel.name || description !== hotel.description || city !== hotel.city || country !== hotel.country;
+  const busy = isPending || uploading;
+
+  const save = () =>
+    runForResult(async () => {
+      const res = await updateHotelIdentity({ name, description, city, country });
+      if (!res.success) {
+        flash("danger", res.error || "La fiche de l’hôtel n’a pas été enregistrée.");
+        return false;
+      }
+      router.refresh();
+      flash("success", "Fiche de l’hôtel enregistrée.");
+      return true;
+    });
+
+  const upload = async (picked: File) => {
+    const problem = logoProblem(picked.type, picked.size);
+    if (problem) return flash("danger", problem);
+    if (isOffline()) return flash("danger", OFFLINE_MESSAGE);
+    setUploading(true);
+    try {
+      const ticket = await prepareHotelLogo({ type: picked.type, size: picked.size });
+      if (!ticket.success) return flash("danger", ticket.error || "Impossible d’envoyer le logo.");
+      const { error } = await createClient().storage.from(HOTEL_BUCKET).uploadToSignedUrl(ticket.data.path, ticket.data.token, picked, { contentType: picked.type });
+      if (error) return flash("danger", "Impossible d’envoyer le logo. Réessayez.");
+      const res = await setHotelLogo(ticket.data.path);
+      if (!res.success) return flash("danger", res.error || "Le logo n’a pas été enregistré.");
+      router.refresh();
+      flash("success", "Logo changé.");
+    } catch {
+      flash("danger", "Connexion perdue : le logo n’a peut-être pas été changé.");
+      router.refresh();
+    } finally {
+      setUploading(false);
+      if (file.current) file.current.value = "";
+    }
+  };
+
+  const remove = () =>
+    run(async () => {
+      const res = await removeHotelLogo();
+      if (!res.success) return flash("danger", res.error || "Le logo n’a pas été retiré.");
+      router.refresh();
+      flash("success", "Logo retiré : l’initiale de l’hôtel s’affiche à sa place.");
+    });
+
+  return (
+    <Panel title="Hôtel" description="Ce que le personnel voit de l’hôtel : à la connexion, dans le menu, sur les fiches imprimées et les rapports." icon={<Building2 />}>
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center gap-4">
+          <HotelLogo hotel={hotel} className="size-16 rounded-2xl text-2xl" />
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="text-sm text-fg-muted">PNG, JPEG ou WebP, 1 Mo au plus. Une image carrée s’affiche le mieux.</p>
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={file}
+                id={`${id}-logo`}
+                type="file"
+                accept={Object.keys(LOGO_TYPES).join(",")}
+                className="sr-only"
+                tabIndex={-1}
+                onChange={(e) => {
+                  const picked = e.target.files?.[0];
+                  if (picked) void upload(picked);
+                }}
+              />
+              <Button type="button" variant="outline" size="touch" isLoading={uploading} loadingText="Envoi" disabled={busy} onClick={() => file.current?.click()} leftIcon={<ImageUp className="size-4" aria-hidden />}>
+                {hotel.logo_path ? "Changer le logo" : "Ajouter un logo"}
+              </Button>
+              {hotel.logo_path && (
+                <Button type="button" variant="ghost" size="touch" disabled={busy} onClick={remove} leftIcon={<Trash2 className="size-4 text-danger" aria-hidden />}>
+                  Retirer
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <Field label="Nom" htmlFor={`${id}-name`}>
+            <TextInput id={`${id}-name`} required minLength={2} maxLength={HOTEL_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label="Description" htmlFor={`${id}-description`} hint={`Facultatif. ${description.length} / ${HOTEL_DESCRIPTION_MAX} caractères.`}>
+            <TextArea id={`${id}-description`} maxLength={HOTEL_DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </Field>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Ville" htmlFor={`${id}-city`}>
+              <TextInput id={`${id}-city`} maxLength={HOTEL_PLACE_MAX} autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} />
+            </Field>
+            <Field label="Pays" htmlFor={`${id}-country`}>
+              <TextInput id={`${id}-country`} required minLength={2} maxLength={HOTEL_PLACE_MAX} autoComplete="country-name" value={country} onChange={(e) => setCountry(e.target.value)} />
+            </Field>
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" variant="primary" size="touch" isLoading={isPending && !uploading} loadingText="Enregistrement" disabled={!changed || busy} leftIcon={<Save className="size-4" aria-hidden />}>
+              Enregistrer
+            </Button>
+          </div>
+        </form>
+      </div>
+    </Panel>
+  );
+}

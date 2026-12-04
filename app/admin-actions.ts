@@ -3,7 +3,9 @@
 import { createHash } from "node:crypto";
 import { authEmail, isValidUsername, normalizeUsername, temporaryPasswordExpiry } from "@/lib/accounts";
 import { isRole, type Role } from "@/lib/roles";
-import { db, failed, jobRefusal, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
+import { blockRefusal, db, failed, jobRefusal, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
+import { floorProblem, rangeNumbers, roomNumberProblem, type RoomRange } from "@/lib/rooms";
+import { loadHotel } from "@/lib/server/hotel";
 import { deny, getSession } from "@/lib/server/session";
 import { ACCOUNT_COLUMNS, toAccount, type AccountRow } from "@/lib/server/accounts";
 import { createPerson, otherActiveAdmins, temporaryPassword } from "@/lib/server/people";
@@ -167,20 +169,18 @@ export async function setAccountActive(id: string, active: boolean) {
 // ROOM INVENTORY
 // =====================================================================
 
-const BLOCKS = ["BLOCK_A", "BLOCK_B"] as const;
-export type RoomInput = { room_number: string; block: (typeof BLOCKS)[number] };
+export type RoomInput = { room_number: string; floor: number; block: string };
 
-/** Door QR code: same rule as scripts/room_layout.js, so codes match the seed. */
+/** Door QR code: same rule as scripts/room_layout.js, so codes match the seed. Made with the number; kept while the number stays. */
 const roomQrCode = (number: string, block: string) =>
   `QR-${number}-${createHash("sha256").update(`HOTEL_DOOR_${number}_${block}`).digest("hex").slice(0, 16)}`;
 
-/** Floor from the number (1xxx = floor 1…), checked against the hotel's three floors. */
+/** Number and floor as typed (rules in lib/rooms.ts); the block is checked against the list by the caller. */
 function checkRoom(input: RoomInput) {
   const number = input.room_number.trim();
-  if (!/^[1-3]\d{3}$/.test(number)) return { valid: false as const, refusal: refuse("Numéro non valide : 4 chiffres, le premier est l’étage (1 à 3).") };
-  if (number.endsWith("13")) return { valid: false as const, refusal: refuse("L’hôtel n’a pas de chambre se terminant par 13.") };
-  if (!BLOCKS.includes(input.block)) return { valid: false as const, refusal: refuse("Bloc non valide.") };
-  return { valid: true as const, number, floor: Number(number[0]) };
+  const problem = roomNumberProblem(number) ?? floorProblem(input.floor);
+  if (problem) return { valid: false as const, refusal: refuse(problem) };
+  return { valid: true as const, number, floor: input.floor };
 }
 
 export async function createRoom(input: RoomInput) {
@@ -189,6 +189,8 @@ export async function createRoom(input: RoomInput) {
   const checked = checkRoom(input);
   if (!checked.valid) return checked.refusal;
   const supabase = await db();
+  const blockProblem = await blockRefusal(supabase, input.block);
+  if (blockProblem) return refuse(blockProblem);
   const { data: taken } = await supabase.from("rooms").select("id").eq("room_number", checked.number).maybeSingle();
   if (taken) return refuse(`La chambre ${checked.number} existe déjà.`);
   const { data, error } = await supabase
@@ -197,9 +199,39 @@ export async function createRoom(input: RoomInput) {
     .select("*")
     .single();
   if (error) return failed("create room", error);
-  await record("room.create", data.id, { room_number: checked.number, block: input.block });
+  await record("room.create", data.id, { room_number: checked.number, floor: checked.floor, block: input.block });
   revalidateApp();
   return ok(data);
+}
+
+/**
+ * Adds a run of rooms on one floor and in one block (« Ajouter une série »), free and
+ * clean. Numbers already in use are left as they are and counted as skipped.
+ */
+export async function createRoomRange(input: RoomRange & { floor: number; block: string }) {
+  const denied = await deny("rooms.inventory");
+  if (denied) return denied;
+  const floor = floorProblem(input.floor);
+  if (floor) return refuse(floor);
+  const run = rangeNumbers(input);
+  if ("problem" in run) return refuse(run.problem);
+  const supabase = await db();
+  const blockProblem = await blockRefusal(supabase, input.block);
+  if (blockProblem) return refuse(blockProblem);
+
+  const { data: existing, error: readError } = await supabase.from("rooms").select("room_number").in("room_number", run.numbers);
+  if (readError) return failed("read existing rooms", readError);
+  const taken = new Set((existing ?? []).map((r) => r.room_number as string));
+  const fresh = run.numbers.filter((n) => !taken.has(n));
+  if (!fresh.length) return refuse("Toutes ces chambres existent déjà.");
+
+  const { error } = await supabase
+    .from("rooms")
+    .insert(fresh.map((n) => ({ room_number: n, floor: input.floor, block: input.block, is_occupied: false, cleaning_status: "CLEAN", qr_code_hash: roomQrCode(n, input.block) })));
+  if (error) return failed("create rooms", error);
+  await record("room.create_range", null, { floor: input.floor, block: input.block, first: fresh[0], last: fresh[fresh.length - 1], created: fresh.length, skipped: taken.size });
+  revalidateApp();
+  return ok({ created: fresh.length, skipped: taken.size });
 }
 
 export async function updateRoom(id: number, input: RoomInput) {
@@ -208,14 +240,33 @@ export async function updateRoom(id: number, input: RoomInput) {
   const checked = checkRoom(input);
   if (!checked.valid) return checked.refusal;
   const supabase = await db();
+  const { data: current, error: readError } = await supabase.from("rooms").select("room_number, block").eq("id", id).maybeSingle();
+  if (readError) return failed("read room", readError);
+  if (!current) return refuse("Chambre introuvable.");
+  const blockProblem = await blockRefusal(supabase, input.block, current.block);
+  if (blockProblem) return refuse(blockProblem);
   const { data: taken } = await supabase.from("rooms").select("id").eq("room_number", checked.number).neq("id", id).maybeSingle();
   if (taken) return refuse(`La chambre ${checked.number} existe déjà.`);
+  // the door's QR code changes only with the number: a printed code stays valid otherwise
+  const renumbered = current.room_number !== checked.number;
   const { error } = await supabase
     .from("rooms")
-    .update({ room_number: checked.number, floor: checked.floor, block: input.block, qr_code_hash: roomQrCode(checked.number, input.block) })
+    .update({ room_number: checked.number, floor: checked.floor, block: input.block, ...(renumbered ? { qr_code_hash: roomQrCode(checked.number, input.block) } : {}) })
     .eq("id", id);
   if (error) return failed("update room", error);
-  await record("room.edit", id, { room_number: checked.number, block: input.block });
+  await record("room.edit", id, { room_number: checked.number, floor: checked.floor, block: input.block });
+  revalidateApp();
+  return ok();
+}
+
+/** How the plan draws a corridor: odd numbers on one side and even on the other, or one row. */
+export async function setRoomSidesByParity(on: boolean) {
+  const denied = await deny("rooms.inventory");
+  if (denied) return denied;
+  const hotel = await loadHotel();
+  const { error } = await (await db()).from("hotels").update({ room_sides_by_parity: on }).eq("id", hotel.id);
+  if (error) return failed("set the room plan", error);
+  await record("room.layout", hotel.id, { sides_by_parity: on });
   revalidateApp();
   return ok();
 }

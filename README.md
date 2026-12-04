@@ -25,8 +25,8 @@ Everyone signs in with a personal account (username + password). Every employee 
 | `/staff/services` | Services (departments) | rh, admin |
 | `/analytics` | Requests charts, by service, the problems reported (« Autre » by name); occupancy and room trends (gm); headcount (rh). « Exporter en PDF »: the period's official report, not the screen: tables (indicators against the previous period, services, problems with « Autre » marked « Hors liste », the 12 rooms with most requests for gm, headcount for rh), two small charts, who exported it and when, page numbers and a line to sign; A4 through the browser's print dialog (`components/features/AnalyticsReport.tsx`) | reception, rh, gm, admin |
 | `/admin/accounts` | Accounts: add a person, username, access role, password reset, disable | it, admin |
-| `/admin/rooms` | Room inventory (« Parc des chambres ») | admin |
-| `/admin/lists` | The hotel's own lists (« Listes »): which services receive requests and the problems of each, the « Autre » worth adding to them, the job titles (« Fonctions ») | it, admin |
+| `/admin/rooms` | Room inventory (« Parc des chambres »): add a room or a series (« Ajouter une série »), renumber, move, delete; whether the plan splits each corridor into odd and even numbers | admin |
+| `/admin/lists` | The hotel's own lists (« Listes »): which services receive requests and the problems of each, the « Autre » worth adding to them, the job titles (« Fonctions »), the blocks of the building (« Blocs ») | it, admin |
 | `/admin/access` | Who can do what (« Droits d’accès »), read-only | it, gm, admin |
 | `/admin/activity` | Activity log (« Journal d’activité »): who did what, when | it, gm, admin |
 | `/settings`, `/account/password` | Theme, account, password change | any signed-in account |
@@ -61,7 +61,8 @@ One table, `lib/permissions.ts`, drives the proxy, the pages, the menus, the but
 | Headcount by service | | yes | |
 | Staff, shifts, absences, services | | yes | |
 | Room inventory | admin only | | |
-| Problem lists (« Listes ») | IT manager and admin only | | |
+| Lists (« Listes »: problems, job titles, blocks) | IT manager and admin only | | |
+| Hotel identity (Paramètres › Hôtel) | admin only | | |
 
 **Team workspaces** (`lib/workspaces.ts`, `app/work-actions.ts`). The `maintenance` role works on the requests of the service `TECHNICAL`, the `housekeeping` role on those of `HOUSEKEEPING` and on the rooms' cleaning state. A member sees « Mes demandes » and « À prendre », takes a request in charge and resolves it, from a phone. A team lead (`staff.is_supervisor`, set in Comptes) also sees « Équipe » and can do either for a colleague: the request keeps who clicked and who it was done for, and the activity log says « pour le compte de ». The database enforces the pairing of role and service, and lets these roles change nothing else about a request or a room.
 
@@ -157,6 +158,18 @@ The hotel's services are the table `departments`, managed by HR on `/staff/servi
 
 **Job titles** (« Fonctions », `lib/lists.ts`) are the list `job` of `list_items`, managed on « Listes » like the problems. `staff.role` holds the code, so a rename shows everywhere; an archived job stays with the employees who have it, and nobody is given one (server actions, and the trigger `staff_job_offered`).
 
+## Rooms and the hotel
+
+Nothing about the building or the hotel is in the code: the admin sets it in the app.
+
+**Blocks** (« Blocs », `lib/lists.ts`) are the list `block` of `list_items`, managed on « Listes » like the job titles. Their order is the plan's order. `rooms.block` holds the code; an archived block stays with the rooms in it, and no room is put in one (server actions, and the trigger `rooms_block_offered`). At least one block stays offered.
+
+**Rooms** (`lib/rooms.ts`, `app/admin-actions.ts`, `/admin/rooms`). A room has a number as written on its door (1 to 10 letters, digits or dashes: « 1005 », « 12A »), a floor (a whole number from -5 to 200: 0 is « Rez-de-chaussée », below 0 « Sous-sol ») and a block. « Ajouter une série » creates rooms on one floor and in one block, from a first to a last number, every number or every other one, leaving out an ending such as 13 (500 at most); numbers already in use are skipped and counted. The door's QR code is made with the number and changes only when the number does.
+
+**The plan** (`roomLayout` in `lib/rooms.ts`) goes floor by floor, then block by block in the list's order. When `hotels.room_sides_by_parity` is on (the switch on « Parc des chambres »; on for this hotel) each corridor shows odd numbers on the left and even on the right, by the digits of the number; off, one row in number order.
+
+**The hotel's identity** (`lib/hotel.ts`, `app/hotel-actions.ts`, Paramètres › « Hôtel », admin only: `hotel.manage`) is `hotels.name`, `description`, `city`, `country` and `logo_path`. It shows on the sign-in and password pages, in the menu, on the printed password slip, in the PDF report and in the privacy and terms pages. Those pages read it before anyone signs in: the database lets a signed-out visitor read these columns and nothing else of `hotels`. The logo is a PNG, JPEG or WebP of 1 MB at most in the public Storage bucket `hotel-public` (`<hotel id>/logo-<random>.<ext>`), uploaded through a short-lived link the server signs; a new logo gets a new name and the old file is deleted. Without a logo the app shows the hotel's initial. « Hotel SES » (the product, the page titles, the app icon) and the time zone (Africa/Tunis, `lib/datetime.ts`) stay in the code.
+
 ## Data model
 
 ```mermaid
@@ -175,8 +188,8 @@ erDiagram
   rooms {
     bigint id PK
     text room_number
-    int floor
-    text block
+    int floor "-5 to 200, 0 ground floor"
+    text block "a code of the list block"
     bool is_occupied
     text cleaning_status
     int adult_count
@@ -216,6 +229,11 @@ erDiagram
   hotels {
     bigint id PK
     text name
+    text description
+    text city
+    text country
+    text logo_path "in the bucket hotel-public"
+    boolean room_sides_by_parity
   }
   residents {
     bigint id PK
@@ -231,7 +249,7 @@ erDiagram
   }
   list_items {
     bigint id PK
-    text list "problem | job"
+    text list "problem | job | block"
     text department
     text code
     text label
@@ -290,6 +308,8 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 20 | `supabase/migrations/20261204110000_services_receive_requests.sql` | Applied 2026-12-04. `departments.receives_requests` (the 5 services of the forms switched on), switched by it and admin only through `set_department_receives_requests()`; a new or moved request must go to a service that receives requests |
 | 21 | `supabase/migrations/20261204120000_job_list.sql` | Applied 2026-12-04. Job titles as the list `job` (the 17 of the app's code); an employee is given a job of the list still offered |
 | 22 | `supabase/migrations/20261204130000_other_problem_to_list.sql` | Applied 2026-12-04. `other_problem_names()` (« Autre » names and counts, no request) and `move_other_problems()` (requests onto a list item), it and admin only |
+| 23 | `supabase/migrations/20261204140000_room_layout.sql` | Applied 2026-12-04. Blocks as the list `block` (Bloc A and Bloc B, from the rooms); any floor from -5 to 200 and any block of the list instead of floors 1–3 and blocks A and B; `hotels.room_sides_by_parity` (on for this hotel), changed by the admin of the hotel only |
+| 24 | `supabase/migrations/20261204150000_hotel_identity.sql` | Applied 2026-12-04. `hotels.description`, `city` (Hammamet), `country` (Tunisie), `logo_path`, changed by the admin; signed-out visitors read these and the name only; the public bucket `hotel-public` (PNG, JPEG, WebP, 1 MB) |
 
 ### Accounts
 

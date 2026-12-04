@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlocks } from "@/components/app/HotelLists";
 import { memo, useMemo } from "react";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { BedDouble, ChartColumn, Clock, Repeat, RotateCcw } from "lucide-react";
@@ -55,7 +56,8 @@ export const AnalyticsView = memo(function AnalyticsView({
   const analytics = useMemo(() => (active ? computeAllRoomsAnalytics(rooms, tickets) : null), [active, rooms, tickets]);
   const roomStats = useMemo(() => ticketStatsByRoom(tickets), [tickets]);
   const floorOptions = useMemo(() => floorOptionsFor(rooms), [rooms]);
-  const blockOptionsList = useMemo(() => blockOptions(rooms), [rooms]);
+  const blockList = useBlocks();
+  const blockOptionsList = useMemo(() => blockOptions(rooms, blockList.label, blockList.order), [rooms, blockList]);
 
   const listed = useMemo(() => {
     if (!analytics) return [];
@@ -149,6 +151,7 @@ const RoomPatternCard = memo(function RoomPatternCard({
   headline: ReturnType<typeof roomHeadline>;
   onOpen: (room: HotelRoom) => void;
 }) {
+  const blockList = useBlocks();
   const figures: [string, string | number][] = [
     ["Total", s.totalTickets],
     ["Résolues", s.resolvedTickets],
@@ -161,7 +164,7 @@ const RoomPatternCard = memo(function RoomPatternCard({
         <div className="min-w-0">
           <p className="text-lg font-semibold tabular-nums tracking-tight">Chambre {room.room_number}</p>
           <p className="text-xs text-fg-muted">
-            {roomLocation(room)}
+            {roomLocation(room, blockList.label)}
           </p>
         </div>
         <ToneBadge tone={headline.tone}>{headline.label}</ToneBadge>

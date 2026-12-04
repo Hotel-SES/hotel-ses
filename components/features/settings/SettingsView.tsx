@@ -9,6 +9,8 @@ import { GhostIconButton } from "@/components/app/AppShell";
 import { Panel } from "@/components/features/Panel";
 import { Segmented } from "@/components/features/Forms";
 import { PushToggle } from "./PushToggle";
+import { HotelSettings } from "./HotelSettings";
+import type { HotelIdentity } from "@/lib/hotel";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
 import { homeFor } from "@/lib/routes";
 import { signOutToLogin } from "@/lib/session";
@@ -23,10 +25,24 @@ const THEME_ICONS: Record<ThemePreference, ReactNode> = {
 const THEME_CHOICES = THEME_OPTIONS.map((o) => ({ ...o, icon: THEME_ICONS[o.value] }));
 
 /**
- * Settings page: per-device preferences and the signed-in account.
+ * Settings page: per-device preferences, the signed-in account, and for the admin the
+ * hotel's identity.
  * Sections are Panels of SettingRows, so new settings slot in without new layout.
  */
-export function SettingsView({ role, username, displayName, avatar }: { role: Role; username: string; displayName: string; avatar: string | null }) {
+export function SettingsView({
+  role,
+  username,
+  displayName,
+  avatar,
+  hotel,
+}: {
+  role: Role;
+  username: string;
+  displayName: string;
+  avatar: string | null;
+  /** Given to whoever may change the hotel's identity (hotel.manage). */
+  hotel: HotelIdentity | null;
+}) {
   const theme = useThemePreference();
 
   return (
@@ -80,6 +96,8 @@ export function SettingsView({ role, username, displayName, avatar }: { role: Ro
             </Button>
           </div>
         </Panel>
+
+        {hotel && <HotelSettings key={JSON.stringify(hotel)} hotel={hotel} />}
 
         <Panel title="À propos" description="Utile pour signaler un problème : indiquez cette version." icon={<Info />}>
           <SettingRow label="Version">

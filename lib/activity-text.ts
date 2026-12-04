@@ -34,7 +34,7 @@ const FIELDS: Record<string, string> = {
 const NO_PROBLEMS = problemCatalog([]);
 
 /** Which list an item belongs to: a job title, or the problems of a service. */
-const listOf = (d: Record<string, unknown>) => (d.list === "job" ? "Fonctions" : d.department ? departmentLabel(text(d.department)) : "");
+const listOf = (d: Record<string, unknown>) => (d.list === "job" ? "Fonctions" : d.list === "block" ? "Blocs" : d.department ? departmentLabel(text(d.department)) : "");
 
 export function activityDetail(line: Pick<ActivityLine, "action" | "details">, problems: ProblemCatalog = NO_PROBLEMS): string {
   const d = line.details ?? {};
@@ -55,6 +55,13 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       break;
     case "room.headcount":
       parts.push(`${text(d.adults) || 0} adulte(s), ${text(d.children) || 0} enfant(s)`);
+      break;
+    case "room.create_range":
+      parts.push(`${text(d.created)} chambre(s), ${text(d.first)} à ${text(d.last)}`);
+      if (Number(d.skipped) > 0) parts.push(`${text(d.skipped)} déjà présente(s)`);
+      break;
+    case "room.layout":
+      parts.push(d.sides_by_parity === true ? "impairs et pairs de chaque côté" : "une seule rangée");
       break;
     case "staff.shift":
       parts.push(SHIFT[text(d.shift)] ?? text(d.shift));

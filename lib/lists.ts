@@ -50,20 +50,24 @@ export function serviceCatalog(services: readonly Service[], fallback: (code: st
   };
 }
 
-/** Job titles: items of the list 'job' (department unused). */
+/** Items of a list without services: job titles ('job'), blocks of the building ('block'). */
 export type JobItem = ProblemItem;
+export type BlockItem = ProblemItem;
 
-export interface JobCatalog {
+export interface ItemCatalog {
   items: readonly JobItem[];
   /** "Réceptionniste"; an unknown code title-cased ("night_auditor" -> "Night auditor"). */
   label: (code: string) => string;
-  /** The jobs offered, in order; `current` stays offered (an employee's archived job). */
+  /** The items offered, in order; `current` stays offered (an employee's archived job, a room's archived block). */
   options: (current?: string) => { value: string; label: string }[];
-  /** Whether an employee may be given this job now. */
+  /** Whether it may be given now (not archived). */
   offered: (code: string) => boolean;
+  /** Its place in the list's order (archived and unknown ones last). */
+  order: (code: string) => number;
 }
+export type JobCatalog = ItemCatalog;
 
-export function jobCatalog(items: readonly JobItem[]): JobCatalog {
+export function jobCatalog(items: readonly JobItem[]): ItemCatalog {
   const labels = new Map(items.map((i) => [i.code, i.label]));
   const active = items.filter((i) => !i.archived_at).sort(byPosition);
   const label = (code: string) => {
@@ -81,5 +85,12 @@ export function jobCatalog(items: readonly JobItem[]): JobCatalog {
       return options;
     },
     offered: (code) => active.some((i) => i.code === code),
+    order: (code) => {
+      const n = active.findIndex((i) => i.code === code);
+      return n < 0 ? Number.MAX_SAFE_INTEGER : n;
+    },
   };
 }
+
+/** The blocks of the building: same rules as the job titles. */
+export const blockCatalog = jobCatalog;

@@ -19,7 +19,7 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "rooms.stay": { label: "Enregistrer une arrivée ou un départ" },
   "rooms.headcount": { label: "Modifier le nombre d’occupants" },
   "rooms.cleaning": { label: "Changer l’état de ménage" },
-  "rooms.inventory": { label: "Ajouter, renuméroter ou supprimer une chambre" },
+  "rooms.inventory": { label: "Ajouter, renuméroter ou supprimer une chambre ; régler le plan" },
 
   "requests.view": { label: "Voir les demandes", read: true },
   "requests.create": { label: "Créer une demande" },
@@ -47,7 +47,8 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "accounts.manage": { label: "Gérer les comptes" },
   "access.view": { label: "Voir les droits d’accès", read: true },
   "audit.view": { label: "Voir le journal d’activité", read: true },
-  "lists.manage": { label: "Gérer les listes (problèmes des demandes)" },
+  "lists.manage": { label: "Gérer les listes (problèmes, fonctions, blocs)" },
+  "hotel.manage": { label: "Modifier la fiche de l’hôtel (nom, description, lieu, logo)" },
 };
 
 export interface AccessSection {
@@ -71,7 +72,7 @@ export const SECTIONS: readonly AccessSection[] = [
   { id: "messages", label: "Messages", capabilities: ["messages.use", "channels.manage"] },
   { id: "staff", label: "Personnel", capabilities: ["staff.manage", "departments.manage"] },
   { id: "analytics", label: "Analyses", capabilities: ["analytics.view", "analytics.rooms", "analytics.staff"] },
-  { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "audit.view", "lists.manage"] },
+  { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "audit.view", "lists.manage", "hotel.manage"] },
 ];
 
 export const capabilityLabel = (capability: Capability) => CAPABILITY_INFO[capability].label;

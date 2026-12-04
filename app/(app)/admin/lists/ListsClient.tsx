@@ -1,30 +1,31 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, BriefcaseBusiness, Check, CircleHelp, Inbox, ListChecks, Pencil, Plus, Sparkles, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, BriefcaseBusiness, Building2, Check, CircleHelp, Inbox, ListChecks, Pencil, Plus, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { Switch } from "@/components/ui/switch";
 import { PageStack, Panel } from "@/components/features/Panel";
 import { Field, Select, TextInput } from "@/components/features/Forms";
-import { addJob, addProblem, adoptOtherProblem, moveListItem, renameListItem, setListItemArchived, setServiceReceivesRequests } from "@/app/list-actions";
+import { addBlock, addJob, addProblem, adoptOtherProblem, moveListItem, renameListItem, setListItemArchived, setServiceReceivesRequests } from "@/app/list-actions";
 import { useActions } from "@/hooks/useActions";
 import { departmentIcon } from "@/lib/icons";
 import { plural } from "@/lib/format";
-import type { JobItem, Service } from "@/lib/lists";
+import type { BlockItem, JobItem, Service } from "@/lib/lists";
 import { OTHER_PROBLEM_LABEL, PROBLEM_LABEL_MAX, PROBLEM_LABEL_MIN, byPosition, type OtherSuggestion, type ProblemItem } from "@/lib/problems";
 
 type Result = { success: boolean; error?: string };
 /** Runs one change, says how it went, and on success runs `after`. */
 type Change = (send: () => Promise<Result>, done: string, after?: () => void) => void;
 
-type TabId = "problems" | "jobs";
+type TabId = "problems" | "jobs" | "blocks";
 
 /**
  * « Listes »: what the hotel's forms offer, managed by the IT manager and the admin.
  * - Problèmes: which services receive requests; the problems reception picks from,
  *   per service; the « Autre » that keep coming back, to add to the list.
  * - Fonctions: the job titles HR gives an employee.
+ * - Blocs: the blocks (wings, buildings) rooms belong to, in the plan's order.
  * Items are added, renamed, reordered, archived (no longer offered; what already names
  * them keeps them) and restored. Each change is a server action; the page then shows
  * the saved lists.
@@ -32,6 +33,7 @@ type TabId = "problems" | "jobs";
 export function ListsClient({
   problems,
   jobs,
+  blocks,
   services,
   suggestions,
   suggestDays,
@@ -39,6 +41,7 @@ export function ListsClient({
 }: {
   problems: ProblemItem[];
   jobs: JobItem[];
+  blocks: BlockItem[];
   services: Service[];
   suggestions: OtherSuggestion[];
   suggestDays: number;
@@ -62,6 +65,7 @@ export function ListsClient({
         tabs={[
           { id: "problems", label: "Problèmes", icon: <ListChecks className="size-4" aria-hidden />, badge: suggestions.length || undefined },
           { id: "jobs", label: "Fonctions", icon: <BriefcaseBusiness className="size-4" aria-hidden /> },
+          { id: "blocks", label: "Blocs", icon: <Building2 className="size-4" aria-hidden /> },
         ]}
         activeTab={tab}
         onChange={(id) => setTab(id as TabId)}
@@ -126,6 +130,16 @@ export function ListsClient({
             )}
           </Panel>
         </>
+      ) : tab === "blocks" ? (
+        <Panel
+          title="Blocs"
+          description="Les blocs (ailes, bâtiments) où se trouvent les chambres, dans l’ordre du plan. Un bloc archivé n’est plus proposé pour une chambre ; les chambres qui y sont le gardent."
+          icon={<Building2 />}
+        >
+          <div className="max-w-2xl">
+            <ItemList title="Blocs de l’hôtel" icon={<Building2 className="size-4" aria-hidden />} items={blocks} noun={["bloc", "Nouveau bloc"]} add={addBlock} pending={pending} change={change} />
+          </div>
+        </Panel>
       ) : (
         <Panel
           title="Fonctions"

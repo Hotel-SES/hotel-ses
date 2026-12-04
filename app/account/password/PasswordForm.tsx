@@ -5,16 +5,18 @@ import Link from "next/link";
 import { Save } from "lucide-react";
 import { changePassword } from "@/app/auth-actions";
 import { AuthLayout, PasswordField } from "@/components/app/auth";
+import type { HotelIdentity } from "@/lib/hotel";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PASSWORD_MIN_LENGTH } from "@/lib/accounts";
 
-export function PasswordForm({ temporary, username }: { temporary: boolean; username: string }) {
+export function PasswordForm({ hotel, temporary, username }: { hotel: HotelIdentity; temporary: boolean; username: string }) {
   const [state, action, pending] = useActionState(changePassword, null);
   const error = state?.error ?? null;
 
   return (
     <AuthLayout
+      hotel={hotel}
       title={temporary ? "Choisissez votre mot de passe" : "Changer le mot de passe"}
       description={
         temporary

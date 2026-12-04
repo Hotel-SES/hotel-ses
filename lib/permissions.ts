@@ -19,7 +19,10 @@ const RULES = {
   "rooms.stay": ["reception"], // check-in / check-out
   "rooms.headcount": ["reception"],
   "rooms.cleaning": ["reception", "rh", "gm", "housekeeping"],
-  "rooms.inventory": [], // add / renumber / delete rooms
+  "rooms.inventory": [], // add / renumber / delete rooms; how the plan draws corridors
+
+  // the hotel's identity: name, description, city, country, logo (Paramètres › Hôtel)
+  "hotel.manage": [],
 
   // requests
   "requests.view": ["reception", "rh", "gm"],

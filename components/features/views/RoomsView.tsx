@@ -1,5 +1,6 @@
 "use client";
 
+import { useBlocks } from "@/components/app/HotelLists";
 import { memo, useMemo } from "react";
 import { BedDouble } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
@@ -42,7 +43,8 @@ export const RoomsView = memo(function RoomsView({
   const attention = useMemo(() => countRoomsNeedingAttention(rooms, tickets), [rooms, tickets]);
 
   const floorOptions = useMemo(() => floorOptionsFor(rooms), [rooms]);
-  const blockOptions = useMemo(() => blockOptionsFor(rooms), [rooms]);
+  const blockList = useBlocks();
+  const blockOptions = useMemo(() => blockOptionsFor(rooms, blockList.label, blockList.order), [rooms, blockList]);
 
   const statusOptions = useMemo(
     () =>

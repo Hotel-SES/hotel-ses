@@ -6,19 +6,21 @@ import { deny } from "@/lib/server/session";
 
 /**
  * The hotel's own lists (« Listes »): the problems a request can be about, per service;
- * the job titles (« Fonctions »); and which services receive requests. The IT manager
+ * the job titles (« Fonctions »); the blocks of the building (« Blocs »); and which
+ * services receive requests. The IT manager
  * and the admin manage them (capability lists.manage; the database checks the same).
  * Items are archived, never deleted, and keep their code: old requests and employees
  * keep their label, and a renamed item is renamed everywhere.
  */
 
-type List = "problem" | "job";
+type List = "problem" | "job" | "block";
 type Item = ProblemItem & { list: List };
 
 const STEP = 10;
 const NOUN: Record<List, { already: string; archived: string; fallback: string }> = {
   problem: { already: "Ce problème est déjà dans la liste.", archived: "Ce problème existe déjà, archivé : rétablissez-le.", fallback: "probleme" },
   job: { already: "Cette fonction est déjà dans la liste.", archived: "Cette fonction existe déjà, archivée : rétablissez-la.", fallback: "fonction" },
+  block: { already: "Ce bloc est déjà dans la liste.", archived: "Ce bloc existe déjà, archivé : rétablissez-le.", fallback: "bloc" },
 };
 
 async function itemsOf(supabase: Db, list: List): Promise<Item[] | { error: { message: string } }> {
@@ -29,7 +31,7 @@ async function itemsOf(supabase: Db, list: List): Promise<Item[] | { error: { me
 /** The list an item belongs to, read from the item itself. */
 async function listOfItem(supabase: Db, id: number): Promise<List | null> {
   const { data } = await supabase.from("list_items").select("list").eq("id", id).maybeSingle();
-  return data?.list === "problem" || data?.list === "job" ? data.list : null;
+  return data?.list === "problem" || data?.list === "job" || data?.list === "block" ? data.list : null;
 }
 
 const sameLabel = (a: string, b: string) => tidyLabel(a).localeCompare(tidyLabel(b), "fr", { sensitivity: "base" }) === 0;
@@ -92,7 +94,22 @@ export async function addJob(label: string) {
   return added;
 }
 
-/** Renames an item: every request or employee that names it shows the new words. */
+/** Adds a block of the building, last. Rooms can then be put in it (« Parc des chambres »). */
+export async function addBlock(label: string) {
+  const denied = await deny("lists.manage");
+  if (denied) return denied;
+  const words = tidyLabel(label);
+  const problem = labelProblem(words);
+  if (problem) return refuse(problem);
+
+  const added = await insertItem(await db(), "block", null, words);
+  if (!added.success) return added;
+  await record("list.create", added.data.id, { list: "block", code: added.data.code, label: words });
+  revalidateApp();
+  return added;
+}
+
+/** Renames an item: every request, employee or room that names it shows the new words. */
 export async function renameListItem(id: number, label: string) {
   const denied = await deny("lists.manage");
   if (denied) return denied;
@@ -159,6 +176,7 @@ export async function setListItemArchived(id: number, archived: boolean) {
   if (!item) return refuse("Élément introuvable.");
   if (Boolean(item.archived_at) === archived) return ok();
   if (archived && list === "job" && items.filter((i) => !i.archived_at).length === 1) return refuse("Il faut au moins une fonction.");
+  if (archived && list === "block" && items.filter((i) => !i.archived_at).length === 1) return refuse("Il faut au moins un bloc.");
 
   const last = Math.max(0, ...items.filter((i) => i.department === item.department && !i.archived_at).map((i) => i.position));
   const change = archived ? { archived_at: new Date().toISOString() } : { archived_at: null, position: last + STEP };

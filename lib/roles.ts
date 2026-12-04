@@ -34,5 +34,3 @@ export const ROLE_BADGE: Record<Role, { code: string; tone: "muted" | "success" 
   it: { code: "IT", tone: "special" },
   admin: { code: "Admin", tone: "special" },
 };
-
-export const HOTEL_NAME = "Hôtel Méditerranée Thalasso Golf Hammamet";

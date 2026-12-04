@@ -1,9 +1,10 @@
 "use client";
 
+import { useBlocks, useRoomLayout } from "@/components/app/HotelLists";
 import { memo, useMemo } from "react";
 import { BedDouble } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
-import { blockLabel, roomHeadline, roomLayout, ticketStatsByRoom, type RoomBlock, type RoomTicketStats, type Tone } from "@/lib/rooms";
+import { roomHeadline, roomLayout, ticketStatsByRoom, type RoomBlock, type RoomTicketStats, type Tone, floorLabel } from "@/lib/rooms";
 import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "./Panel";
@@ -40,7 +41,8 @@ export const RoomGrid = memo(function RoomGrid({
   onSelect: (room: HotelRoom) => void;
 }) {
   const stats = useMemo(() => ticketStatsByRoom(tickets), [tickets]);
-  const floors = useMemo(() => roomLayout(rooms), [rooms]);
+  const layout = useRoomLayout();
+  const floors = useMemo(() => roomLayout(rooms, layout), [rooms, layout]);
 
   if (rooms.length === 0) {
     return <EmptyState icon={<BedDouble />} title="Aucune chambre ne correspond" description="Essayez un autre étage, un autre bloc ou une autre recherche." />;
@@ -57,9 +59,9 @@ export const RoomGrid = memo(function RoomGrid({
         ))}
       </ul>
       {floors.map((f) => (
-        <section key={f.floor} className="[contain-intrinsic-size:auto_640px] [content-visibility:auto]" aria-label={`Étage ${f.floor}`}>
+        <section key={f.floor} className="[contain-intrinsic-size:auto_640px] [content-visibility:auto]" aria-label={floorLabel(f.floor)}>
           <h3 className="mb-3 flex items-baseline gap-2 text-sm font-semibold">
-            Étage {f.floor}
+            {floorLabel(f.floor)}
             <span className="text-xs font-normal text-fg-muted">{plural(f.rooms.length, "chambre")}</span>
           </h3>
           {/* one block fills the row; two sit side by side once each has 28rem (laptop widths) */}
@@ -134,6 +136,7 @@ const RoomTile = memo(function RoomTile({
   stats?: RoomTicketStats;
   onSelect: (room: HotelRoom) => void;
 }) {
+  const blocks = useBlocks();
   const head = roomHeadline(room, stats);
   return (
     <button
@@ -143,7 +146,7 @@ const RoomTile = memo(function RoomTile({
         "focus-ring group flex h-full w-full flex-col gap-1 rounded-lg border bg-surface px-2.5 py-2 text-left transition-colors hover:bg-surface-hover",
         head.tone === "danger" ? "border-danger/50" : head.tone === "warning" ? "border-warning/40" : "border-border hover:border-border-hover"
       )}
-      aria-label={`Chambre ${room.room_number}, ${head.label}, ${room.is_occupied ? "occupée" : "libre"}, ${blockLabel(room.block)}`}
+      aria-label={`Chambre ${room.room_number}, ${head.label}, ${room.is_occupied ? "occupée" : "libre"}, ${blocks.label(room.block)}`}
     >
       <span className="flex items-center justify-between gap-2">
         <span className="text-[15px] font-semibold tabular-nums tracking-tight">{room.room_number}</span>

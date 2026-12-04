@@ -11,15 +11,23 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Services qui reçoivent des demandes** : le responsable informatique choisit, d’un interrupteur, les services proposés dans les formulaires de demande. Un service coupé garde ses demandes mais n’en reçoit plus. Les formulaires affichent désormais le vrai nom du service (« Conciergerie »).
 - **À ajouter à la liste ?** : un problème écrit en « Autre » 3 fois ou plus en 30 jours est proposé, ses variantes presque identiques réunies (« de / du plafond »). Un clic l’ajoute à la liste du service et, au choix, y déplace ses anciennes demandes ; les mots d’origine restent dans le journal d’activité.
 - **Fonctions** : la liste des fonctions des employés se gère comme les problèmes (ajouter, renommer, ordonner, archiver). Les RH la retrouvent dans la fiche employé.
+- **Blocs** : les blocs de l’hôtel (ailes, bâtiments) deviennent une liste, dans l’ordre du plan. Bloc A et Bloc B y sont déjà.
 
 ### Chambres
 - **Hors liste** (onglet Tendances) : chaque problème signalé en « Autre » pour la chambre, avec combien de fois et la dernière date.
+- **Parc des chambres** : une chambre a le numéro inscrit sur sa porte (« 12A » compris), un étage choisi de -5 à 200 (rez-de-chaussée, sous-sols) et un bloc de la liste. Plus de règle sur le premier chiffre ni sur les numéros en 13.
+- **Ajouter une série** : des chambres sur un même étage et un même bloc, d’un premier à un dernier numéro, tous ou un sur deux, en excluant une fin (13). Les numéros déjà pris sont laissés tels quels.
+- **Couloirs** : un interrupteur choisit si le plan sépare chaque couloir en impairs et pairs (activé pour cet hôtel) ou l’affiche sur une seule rangée.
+- Le QR code d’une porte ne change plus que si son numéro change : les codes imprimés restent valables.
+
+### Hôtel
+- **Paramètres › Hôtel** (administrateur) : nom, description, ville, pays et logo de l’hôtel. Ils s’affichent à la connexion, dans le menu, sur la fiche de remise d’un compte, dans le rapport PDF et dans les pages de confidentialité et de conditions. Sans logo, l’initiale de l’hôtel s’affiche.
 
 ### Application
 - Chaque envoi sur GitHub est vérifié automatiquement : types, tests et compilation.
 
 ### Base de données
-- 3 migrations (20, 21 et 22 du README), appliquées sur la base de production le 04/12/2026 et vérifiées le même jour.
+- 5 migrations (20 à 24 du README), appliquées sur la base de production le 04/12/2026 et vérifiées le même jour.
 
 ### Pas encore disponible
 - Appels vidéo et vocaux, réunions et messages vocaux (boutons « Bientôt disponible »).

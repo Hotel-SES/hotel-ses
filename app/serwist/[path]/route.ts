@@ -24,7 +24,7 @@ export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } =
   globPatterns: [
     ".next/static/**/*.{js,css}",
     ".next/static/media/*.p.*.woff2",
-    "public/{favicon.ico,hotel-logo.png,manifest.webmanifest}",
+    "public/{favicon.ico,manifest.webmanifest}",
     "public/icons/{icon-192x192,icon-512x512,apple-touch-icon}.png",
   ],
 });

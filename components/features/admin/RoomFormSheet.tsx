@@ -5,20 +5,23 @@ import { DoorOpen, Hash, Save } from "lucide-react";
 import type { HotelRoom } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
-import { Field, Segmented, TextInput } from "@/components/features/Forms";
+import { Field, Select, TextInput } from "@/components/features/Forms";
+import { useBlocks } from "@/components/app/HotelLists";
+import { FLOOR_MAX, FLOOR_MIN, floorLabel, floorProblem, roomNumberProblem } from "@/lib/rooms";
 import { INPUT_ICON } from "@/lib/styles";
 
-export type RoomFormInput = { room_number: string; block: "BLOCK_A" | "BLOCK_B" };
+export type RoomFormInput = { room_number: string; floor: number; block: string };
 
-const BLOCKS = [
-  { value: "BLOCK_A", label: "Bloc A" },
-  { value: "BLOCK_B", label: "Bloc B" },
-] as const;
+/** A floor typed in a number field: the number, or null while it is empty or not a whole number. */
+export const typedFloor = (text: string) => (/^-?\d+$/.test(text.trim()) ? Number(text.trim()) : null);
+
+/** The floor field's hint: what the typed floor means, or what is wrong with it. */
+export const floorHint = (floor: number | null) =>
+  floor === null ? `De ${FLOOR_MIN} à ${FLOOR_MAX} : 0 pour le rez-de-chaussée, moins pour un sous-sol.` : (floorProblem(floor) ?? floorLabel(floor));
 
 /**
- * Add or edit a room of the inventory. The floor is the number's first digit and the
- * corridor side its parity, so only the number and the block are asked.
- * Render with `key={room?.id ?? "new"}`.
+ * Add or edit a room of the inventory: its number, floor and block, as the hotel names
+ * them. Blocks come from « Listes ». Render with `key={room?.id ?? "new"}`.
  */
 export function RoomFormSheet({
   open,
@@ -35,10 +38,13 @@ export function RoomFormSheet({
 }) {
   const id = useId();
   const editing = Boolean(room);
+  const blocks = useBlocks();
+  const blockChoices = blocks.options(room?.block);
   const [number, setNumber] = useState(room?.room_number ?? "");
-  const [block, setBlock] = useState<RoomFormInput["block"]>(room?.block ?? "BLOCK_A");
-  const digits = number.trim();
-  const preview = /^[1-3]\d{3}$/.test(digits) ? `Étage ${digits[0]} · côté ${Number(digits) % 2 ? "gauche (impairs)" : "droit (pairs)"}` : "Le premier chiffre donne l’étage (1 à 3).";
+  const [floorText, setFloorText] = useState(room ? String(room.floor) : "");
+  const [block, setBlock] = useState(room?.block ?? blockChoices[0]?.value ?? "");
+  const floor = typedFloor(floorText);
+  const numberProblem = number.trim() ? roomNumberProblem(number.trim()) : null;
 
   return (
     <ResponsiveSheet
@@ -54,6 +60,7 @@ export function RoomFormSheet({
             variant="primary"
             isLoading={pending}
             loadingText="Enregistrement"
+            disabled={!blockChoices.length}
             leftIcon={editing ? <Save className="size-4" aria-hidden /> : <DoorOpen className="size-4" aria-hidden />}
             className="justify-center"
           >
@@ -67,16 +74,22 @@ export function RoomFormSheet({
         className="flex flex-col gap-4"
         onSubmit={async (e) => {
           e.preventDefault();
-          await onSubmit({ room_number: digits, block });
+          if (floor === null) return;
+          await onSubmit({ room_number: number.trim(), floor, block });
         }}
       >
-        <Field label="Numéro" htmlFor={`${id}-number`} hint={preview}>
+        <Field label="Numéro" htmlFor={`${id}-number`} hint={numberProblem ?? "Tel qu’il est sur la porte : chiffres, lettres ou tirets."}>
           <div className="relative">
             <Hash className={INPUT_ICON} aria-hidden />
-            <TextInput id={`${id}-number`} required inputMode="numeric" maxLength={4} autoComplete="off" placeholder="ex. 3077" value={number} onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} className="pl-9" />
+            <TextInput id={`${id}-number`} required maxLength={10} autoComplete="off" placeholder="ex. 3077" value={number} onChange={(e) => setNumber(e.target.value)} aria-invalid={Boolean(numberProblem)} className="pl-9" />
           </div>
         </Field>
-        <Segmented label="Bloc" value={block} onChange={setBlock} options={BLOCKS} />
+        <Field label="Étage" htmlFor={`${id}-floor`} hint={floorHint(floor)}>
+          <TextInput id={`${id}-floor`} required type="number" inputMode="numeric" min={FLOOR_MIN} max={FLOOR_MAX} step={1} value={floorText} onChange={(e) => setFloorText(e.target.value)} />
+        </Field>
+        <Field label="Bloc" htmlFor={`${id}-block`} hint={blockChoices.length ? undefined : "Aucun bloc : ajoutez-en un dans Listes › Blocs."}>
+          <Select id={`${id}-block`} value={block} options={blockChoices} onChange={setBlock} placeholder="Choisir un bloc" disabled={!blockChoices.length} />
+        </Field>
       </form>
     </ResponsiveSheet>
   );

@@ -7,7 +7,7 @@ import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatTime } from "@/lib/datetime";
-import { HOTEL_NAME } from "@/lib/roles";
+import { useHotel } from "@/components/app/HotelLists";
 
 /** What a new or reset account hands over to its person. */
 export interface HandOver {
@@ -90,9 +90,10 @@ export function TemporaryPasswordSheet({ credentials, onClose }: { credentials: 
 
 /** The paper slip: hidden on screen, the only thing printed while it exists (globals.css). */
 function Slip({ credentials, address }: { credentials: HandOver; address: string }) {
+  const hotel = useHotel();
   return (
     <div className="print-slip" aria-hidden>
-      <p className="print-slip__hotel">{HOTEL_NAME}</p>
+      <p className="print-slip__hotel">{hotel.name}</p>
       <h1>Votre accès à Hotel SES</h1>
       <p>Bonjour {credentials.fullName},</p>
       <dl>

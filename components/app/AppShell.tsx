@@ -7,9 +7,11 @@ import { Avatar } from "@/components/ui/avatar";
 import { Sidebar, useSidebar, type SidebarItem, type SidebarSection } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { signOutToLogin } from "@/lib/session";
-import { HOTEL_NAME, ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
+import { ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
 import { homeFor } from "@/lib/routes";
 import { NotificationButton } from "./NotificationBell";
+import { HotelLogo } from "./HotelLogo";
+import { useHotel } from "./HotelLists";
 import { AppBadge } from "./AppBadge";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { BottomNav } from "./BottomNav";
@@ -159,12 +161,13 @@ const ShellSidebar = memo(function ShellSidebar({
   );
 });
 
-/** Logo and "Hotel SES": sidebar header and mobile top bar. */
+/** The hotel's logo and "Hotel SES": sidebar header and mobile top bar. */
 /** `wordmarkClassName` lets the phone top bar keep only the logo, to leave room for the name. */
 export const Brand = memo(function Brand({ className, wordmarkClassName }: { className?: string; wordmarkClassName?: string }) {
+  const hotel = useHotel();
   return (
-    <div className={cn("flex min-w-0 shrink-0 items-center gap-2.5", className)}>
-      <img src="/hotel-logo.png" alt={HOTEL_NAME} className="size-8 shrink-0 rounded-lg object-cover ring-1 ring-border" />
+    <div className={cn("flex min-w-0 shrink-0 items-center gap-2.5", className)} title={hotel.name}>
+      <HotelLogo hotel={hotel} className="size-8 rounded-lg text-sm" />
       <p className={cn("truncate text-sm font-semibold tracking-tight", wordmarkClassName)}>Hotel SES</p>
     </div>
   );

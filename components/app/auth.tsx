@@ -3,20 +3,21 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
-import { HOTEL_NAME } from "@/lib/roles";
+import type { HotelIdentity } from "@/lib/hotel";
+import { HotelLogo } from "./HotelLogo";
 import { INPUT_ICON } from "@/lib/styles";
 import { cn } from "@/lib/utils";
 import { VERSION_LABEL } from "@/lib/version";
 
-/** Centred card with the hotel's logo: the sign-in and password pages. */
-export function AuthLayout({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+/** Centred card under the hotel's logo and name: the sign-in and password pages. */
+export function AuthLayout({ hotel, title, description, children }: { hotel: HotelIdentity; title: string; description: string; children: ReactNode }) {
   return (
     <main id="main" className="flex min-h-dvh flex-col items-center justify-center px-4 py-10 pt-[calc(2.5rem+var(--safe-top))]">
       <div className="w-full max-w-sm">
         <header className="mb-8 flex flex-col items-center text-center">
-          <img src="/hotel-logo.png" alt={HOTEL_NAME} className="mb-4 size-16 rounded-2xl object-cover shadow-float ring-1 ring-border" />
+          <HotelLogo hotel={hotel} className="mb-4 size-16 rounded-2xl text-2xl shadow-float" />
           <h1 className="text-2xl font-semibold tracking-tight">Hotel SES</h1>
-          <p className="mt-1 text-sm text-fg-muted">{HOTEL_NAME}</p>
+          <p className="mt-1 text-sm text-fg-muted">{hotel.name}</p>
         </header>
 
         <section className="rounded-2xl border border-border bg-surface p-5 shadow-float sm:p-6">

@@ -13,7 +13,7 @@ import { PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/featur
 import { useActions, useSyncedState } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 import { formatIncidentDate, plural } from "@/lib/format";
-import { useJobs, useProblems } from "@/components/app/HotelLists";
+import { useBlocks, useJobs, useProblems } from "@/components/app/HotelLists";
 import { categoryIcon } from "@/lib/icons";
 import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, roomLocation } from "@/lib/rooms";
 import { TICKET_PRIORITY } from "@/lib/tickets";
@@ -51,6 +51,7 @@ export function WorkspaceView({
   const { run, flash, isPending } = useActions();
   const catalog = useProblems();
   const jobs = useJobs();
+  const blocks = useBlocks();
   const [tickets, setTickets] = useSyncedState(serverTickets);
   const [rooms, setRooms] = useSyncedState(serverRooms);
   const [tab, setTab] = useState<TabId>(me.staffId ? "mine" : "team");
@@ -221,7 +222,7 @@ export function WorkspaceView({
                         <ToneBadge tone={CLEANING_TONE[room.cleaning_status]}>{CLEANING_LABEL[room.cleaning_status]}</ToneBadge>
                       </p>
                       <p className="mt-0.5 text-sm text-fg-muted">
-                        {roomLocation(room)} · {room.is_occupied ? "Occupée" : "Libre"}
+                        {roomLocation(room, blocks.label)} · {room.is_occupied ? "Occupée" : "Libre"}
                       </p>
                     </div>
                     <Button variant={next === "CLEAN" ? "primary" : "secondary"} size="touch" className="w-full justify-center sm:w-auto" disabled={isPending} onClick={() => advanceRoom(room)}>

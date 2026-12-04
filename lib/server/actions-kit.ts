@@ -74,3 +74,11 @@ export async function jobRefusal(supabase: Db, job: string, keep?: string | null
   if (error) console.error("Failed to check the job title:", error);
   return data ? null : "Cette fonction n’est pas dans la liste des fonctions.";
 }
+
+/** Why a room may not go in this block, or null: a block of « Listes » still offered (`keep`: its current one). The database checks the same (trigger rooms_block_offered). */
+export async function blockRefusal(supabase: Db, block: string, keep?: string | null): Promise<string | null> {
+  if (block === keep) return null;
+  const { data, error } = await supabase.from("list_items").select("id").eq("list", "block").eq("code", block).is("archived_at", null).maybeSingle();
+  if (error) console.error("Failed to check the block:", error);
+  return data ? null : "Ce bloc n’est pas dans la liste des blocs.";
+}

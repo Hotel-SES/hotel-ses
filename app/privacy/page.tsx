@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/app/LegalLayout";
-import { HOTEL_NAME } from "@/lib/roles";
+import { hotelPlace } from "@/lib/hotel";
+import { loadHotelIdentity } from "@/lib/server/hotel";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité | Hotel SES",
@@ -11,7 +12,9 @@ export const metadata: Metadata = {
 /* Describes what the app does today: keep in step with the database (supabase/*.sql),
    the session cookie (utils/supabase) and browser storage (lib/theme.ts, InstallCard). */
 
-export default function PrivacyPolicyPage() {
+export default async function PrivacyPolicyPage() {
+  const hotel = await loadHotelIdentity();
+  const place = hotelPlace(hotel);
   return (
     <LegalLayout>
       <p className="legal-meta">En vigueur depuis le 30 novembre 2026 • Version 2.2</p>
@@ -20,7 +23,7 @@ export default function PrivacyPolicyPage() {
         <p className="legal-eyebrow">Protection des données personnelles</p>
         <h1>Politique de confidentialité</h1>
         <p>
-          Cette politique décrit les données personnelles que Hotel SES, l’outil interne de l’{HOTEL_NAME}, enregistre sur le personnel et sur les clients, pourquoi, qui y a accès et
+          Cette politique décrit les données personnelles que Hotel SES, l’outil interne de l’établissement {hotel.name}, enregistre sur le personnel et sur les clients, pourquoi, qui y a accès et
           comment exercer vos droits.
         </p>
       </header>
@@ -30,7 +33,8 @@ export default function PrivacyPolicyPage() {
           <h2>1. Responsable du traitement</h2>
           <div className="legal-callout">
             <p>
-              <strong>Responsable :</strong> {HOTEL_NAME}, Hammamet, Tunisie
+              <strong>Responsable :</strong> {hotel.name}
+              {place && `, ${place}`}
             </p>
             <p>
               <strong>Contact :</strong> la direction de l’hôtel, sur place ou par l’intermédiaire de la réception
@@ -185,7 +189,7 @@ export default function PrivacyPolicyPage() {
 
       <footer className="legal-footer">
         <div>
-          &copy; {new Date().getFullYear()} {HOTEL_NAME} • Hotel SES
+          &copy; {new Date().getFullYear()} {hotel.name} • Hotel SES
         </div>
         <div>
           <Link href="/tos">Conditions d’utilisation</Link>

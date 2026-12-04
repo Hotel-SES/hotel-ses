@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/app/LegalLayout";
-import { HOTEL_NAME } from "@/lib/roles";
+import { loadHotelIdentity } from "@/lib/server/hotel";
 
 export const metadata: Metadata = {
   title: "Conditions d’utilisation | Hotel SES",
@@ -10,7 +10,8 @@ export const metadata: Metadata = {
 
 /* Keep in step with the app: roles and what they may do come from lib/permissions.ts. */
 
-export default function TermsOfServicePage() {
+export default async function TermsOfServicePage() {
+  const hotel = await loadHotelIdentity();
   return (
     <LegalLayout>
       <p className="legal-meta">En vigueur depuis le 30 novembre 2026 • Version 2.1</p>
@@ -19,7 +20,7 @@ export default function TermsOfServicePage() {
         <p className="legal-eyebrow">Charte d’utilisation</p>
         <h1>Conditions d’utilisation de Hotel SES</h1>
         <p>
-          Hotel SES est l’outil interne de l’{HOTEL_NAME} pour suivre l’état des chambres, traiter les demandes des clients et organiser le personnel. Ces conditions s’appliquent à
+          Hotel SES est l’outil interne de l’établissement {hotel.name} pour suivre l’état des chambres, traiter les demandes des clients et organiser le personnel. Ces conditions s’appliquent à
           toute personne qui s’y connecte. Se connecter vaut acceptation.
         </p>
       </header>
@@ -136,7 +137,7 @@ export default function TermsOfServicePage() {
 
       <footer className="legal-footer">
         <div>
-          &copy; {new Date().getFullYear()} {HOTEL_NAME} • Hotel SES
+          &copy; {new Date().getFullYear()} {hotel.name} • Hotel SES
         </div>
         <div>
           <Link href="/privacy">Politique de confidentialité</Link>

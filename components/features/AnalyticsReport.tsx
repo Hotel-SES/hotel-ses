@@ -2,13 +2,13 @@
 
 import { useMemo, type ReactNode } from "react";
 import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
-import { useProblems } from "@/components/app/HotelLists";
+import { useBlocks, useHotel, useProblems } from "@/components/app/HotelLists";
+import { HotelLogo } from "@/components/app/HotelLogo";
 import { headcountByDepartment } from "@/components/features/hr/staff";
 import { change, formatDuration, type DepartmentRow, type Period, type RequestSummary } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";
 import { percent } from "@/lib/format";
 import { OTHER_PROBLEM, countProblems } from "@/lib/problems";
-import { HOTEL_NAME } from "@/lib/roles";
 import { computeAllRoomsAnalytics } from "@/utils/roomAnalytics";
 
 /** Problems ranked by name before the rest is summed up; every « Autre » name is still listed. */
@@ -20,7 +20,8 @@ const signed = (pct: number | null) => (pct === null ? "—" : `${pct > 0 ? "+" 
 const duration = (minutes: number | null) => (minutes === null ? "—" : formatDuration(minutes));
 const share = (part: number, total: number) => (total ? percent(part, total) : "—");
 /** « 2 · B »: floor and block, short enough for a column. */
-const place = (room: HotelRoom) => `${room.floor} · ${room.block ? room.block.replace("BLOCK_", "") : "—"}`;
+/** "2 · Bloc B": short, the column stays on one line. */
+const place = (room: HotelRoom, blockName: (code: string) => string) => `${room.floor} · ${blockName(room.block)}`;
 
 /**
  * Analyses on paper: the period's report as an official document, not the screen.
@@ -67,6 +68,8 @@ export function AnalyticsReport({
   departments: Department[];
 }) {
   const catalog = useProblems();
+  const blocks = useBlocks();
+  const hotel = useHotel();
   const peakHour = perHour.some((v) => v > 0) ? perHour.indexOf(Math.max(...perHour)) : null;
 
   const problems = useMemo(() => {
@@ -311,7 +314,7 @@ export function AnalyticsReport({
                 return (
                   <tr key={room.id}>
                     <td>{room.room_number}</td>
-                    <td className="nw">{place(room)}</td>
+                    <td className="nw">{place(room, blocks.label)}</td>
                     <td className="r">{s.totalTickets}</td>
                     <td className="r">{s.resolvedTickets}</td>
                     <td className="r">{s.openTickets}</td>
@@ -382,7 +385,10 @@ export function AnalyticsReport({
   return (
     <article className="print-report hidden print:block">
       <header>
-        <p className="hotel">{HOTEL_NAME}</p>
+        <p className="hotel">
+          <HotelLogo hotel={hotel} className="logo" />
+          {hotel.name}
+        </p>
         <h1>Rapport d’analyse des demandes</h1>
         <dl>
           <dt>Période</dt>

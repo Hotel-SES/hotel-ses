@@ -9,7 +9,9 @@ import { getOwnStaffId, requireSession } from "@/lib/server/session";
 import { avatarSrc } from "@/lib/avatar";
 import { NOTIFICATIONS_SHOWN, type NotificationLine } from "@/lib/notifications";
 import { loadUnreadMessages } from "@/lib/server/messages";
-import { loadJobs, loadProblems, loadServices, orEmpty } from "@/lib/server/lists";
+import { loadBlocks, loadJobs, loadProblems, loadServices, orEmpty } from "@/lib/server/lists";
+import { loadHotel } from "@/lib/server/hotel";
+import { NO_HOTEL } from "@/lib/hotel";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { can } from "@/lib/permissions";
@@ -29,7 +31,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const session = await requireSession();
 
   // Menu badges (and the room list the quick forms look numbers up in).
-  const [{ rooms, reclamationsList, isLiveSupabase }, staffId, notifications, unreadMessages, problems, jobs, services] = await Promise.all([
+  const [{ rooms, reclamationsList, isLiveSupabase }, staffId, notifications, unreadMessages, problems, jobs, blocks, services, hotel] = await Promise.all([
     loadHotelData({ rooms: true, tickets: true }),
     getOwnStaffId(),
     // the person's own, by the database's rule; a failure leaves the bell empty rather than the app down
@@ -38,7 +40,12 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
     // the shell does without a list rather than fail every page (orEmpty logs it)
     orEmpty(loadProblems()),
     orEmpty(loadJobs()),
+    orEmpty(loadBlocks()),
     orEmpty(loadServices()),
+    loadHotel().catch((error) => {
+      console.error(error);
+      return NO_HOTEL;
+    }),
   ]);
   if (notifications.error) console.error("Failed to load notifications:", notifications.error);
   const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
@@ -55,7 +62,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
 
   return (
     <NoticeProvider>
-      <HotelListsProvider problems={problems} jobs={jobs} services={services}>
+      <HotelListsProvider hotel={hotel} problems={problems} jobs={jobs} blocks={blocks} services={services}>
         {can(session.role, "requests.dispatch") ? <QuickDispatchProvider rooms={rooms}>{page}</QuickDispatchProvider> : page}
       </HotelListsProvider>
       <RealtimeRefresh enabled={isLiveSupabase} />

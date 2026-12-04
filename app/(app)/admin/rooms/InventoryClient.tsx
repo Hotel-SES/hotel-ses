@@ -6,14 +6,14 @@ import { useActions } from "@/hooks/useActions";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useRoomInventory } from "@/hooks/useRoomInventory";
 
-/** Room inventory: add, renumber, change block, delete. */
+/** Room inventory: add one or a series, renumber, move, delete; corridors by parity or not. */
 export function InventoryClient({ rooms }: { rooms: HotelRoom[] }) {
   const actions = useActions();
   const confirm = useConfirm(actions);
   const inventory = useRoomInventory(actions, confirm.ask);
   return (
     <>
-      <RoomInventoryView rooms={rooms} pending={actions.isPending} onAdd={inventory.openCreate} onEdit={inventory.openEdit} onRemove={inventory.askRemove} />
+      <RoomInventoryView rooms={rooms} pending={actions.isPending} onAdd={inventory.openCreate} onAddRange={inventory.openRange} onEdit={inventory.openEdit} onRemove={inventory.askRemove} onSidesByParity={inventory.setSidesByParity} />
       {inventory.formElement}
       {confirm.element}
     </>

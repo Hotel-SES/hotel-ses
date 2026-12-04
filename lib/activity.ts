@@ -18,6 +18,8 @@ export const ACTIVITY_LABEL = {
   "room.create": "Chambre ajoutée",
   "room.edit": "Chambre modifiée",
   "room.delete": "Chambre supprimée",
+  "room.create_range": "Chambres ajoutées",
+  "room.layout": "Plan des chambres changé",
 
   "staff.create": "Employé ajouté",
   "staff.edit": "Employé modifié",
@@ -51,12 +53,15 @@ export const ACTIVITY_LABEL = {
   "list.archive": "Élément de liste archivé",
   "list.restore": "Élément de liste rétabli",
   "list.adopt": "« Autre » ajouté à la liste",
+
+  "hotel.edit": "Fiche de l’hôtel modifiée",
+  "hotel.logo": "Logo de l’hôtel changé",
 } as const;
 
 export type ActivityAction = keyof typeof ACTIVITY_LABEL;
 
 /** What an action is about: the part before the dot. */
-export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list";
+export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list" | "hotel";
 
 export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   request: "Demandes",
@@ -65,6 +70,7 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   service: "Services",
   account: "Comptes",
   list: "Listes",
+  hotel: "Hôtel",
 };
 
 export const activityEntity = (action: ActivityAction) => action.slice(0, action.indexOf(".")) as ActivityEntity;

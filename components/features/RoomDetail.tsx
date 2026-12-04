@@ -13,7 +13,7 @@ import { isOpenTicket } from "@/lib/tickets";
 import { CLEANING_LABEL, CLEANING_TONE, isTicketForRoom, roomHeadline, roomLocation, ticketStatsByRoom } from "@/lib/rooms";
 import { categoryIcon, departmentIcon } from "@/lib/icons";
 import { departmentLabel, formatIncidentDate, formatMinutes, plural } from "@/lib/format";
-import { useProblems } from "@/components/app/HotelLists";
+import { useBlocks, useProblems } from "@/components/app/HotelLists";
 import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
 import { EmptyState } from "./Panel";
 import { PriorityBadge, TicketStatusBadge, ToneBadge } from "./StatusBadges";
@@ -46,6 +46,7 @@ export function RoomDetail({
   frame?: "sheet" | "page";
 }) {
   const catalog = useProblems();
+  const blocks = useBlocks();
   const [tab, setTab] = useState<TabId>("overview");
   const [logging, setLogging] = useState(false);
 
@@ -101,7 +102,7 @@ export function RoomDetail({
   const showLog = logging && Boolean(logForm);
 
   const title = showLog ? `Signaler un problème · Chambre ${room.room_number}` : `Chambre ${room.room_number}`;
-  const description = showLog ? "Créez une demande maintenant ou saisissez un incident passé." : roomLocation(room);
+  const description = showLog ? "Créez une demande maintenant ou saisissez un incident passé." : roomLocation(room, blocks.label);
   const footer =
     logForm && !showLog ? (
       <Button ref={logButton} type="button" variant="primary" size="lg" onClick={() => setLogging(true)} leftIcon={<ClipboardPlus className="size-4" aria-hidden />} className="w-full justify-center">
