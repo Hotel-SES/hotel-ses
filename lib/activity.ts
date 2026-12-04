@@ -43,12 +43,18 @@ export const ACTIVITY_LABEL = {
   "account.enable": "Compte réactivé",
   "account.delete": "Compte supprimé",
   "account.password_change": "Mot de passe changé",
+
+  "list.create": "Élément de liste ajouté",
+  "list.rename": "Élément de liste renommé",
+  "list.move": "Liste réordonnée",
+  "list.archive": "Élément de liste archivé",
+  "list.restore": "Élément de liste rétabli",
 } as const;
 
 export type ActivityAction = keyof typeof ACTIVITY_LABEL;
 
 /** What an action is about: the part before the dot. */
-export type ActivityEntity = "request" | "room" | "staff" | "service" | "account";
+export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list";
 
 export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   request: "Demandes",
@@ -56,6 +62,7 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   staff: "Personnel",
   service: "Services",
   account: "Comptes",
+  list: "Listes",
 };
 
 export const activityEntity = (action: ActivityAction) => action.slice(0, action.indexOf(".")) as ActivityEntity;

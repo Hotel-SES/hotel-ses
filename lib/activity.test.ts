@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_ENTITY_LABEL, ACTIVITY_LABEL, activityEntity, activityLabel, type ActivityAction } from "./activity";
 import { activityDetail } from "./activity-text";
+import { problemCatalog } from "./problems";
+
+const problems = problemCatalog([
+  { id: 1, department: "TECHNICAL", code: "A/C", label: "Climatisation", position: 10, archived_at: null },
+  { id: 2, department: "HOUSEKEEPING", code: "Towels", label: "Serviettes", position: 10, archived_at: null },
+]);
 
 describe("activity vocabulary", () => {
   it("files every action under a known rubrique", () => {
@@ -15,8 +21,9 @@ describe("activity vocabulary", () => {
 
 describe("activityDetail", () => {
   it("describes a new request by service, problem and priority", () => {
-    expect(activityDetail({ action: "request.create", details: { department: "TECHNICAL", category: "A/C", priority: "HIGH" } })).toBe("Service technique · Climatisation · Haute");
-    expect(activityDetail({ action: "request.create", details: { department: "HOUSEKEEPING", category: "Towels", priority: "STANDARD" } })).toBe("Gouvernance · Serviettes");
+    expect(activityDetail({ action: "request.create", details: { department: "TECHNICAL", category: "A/C", priority: "HIGH" } }, problems)).toBe("Service technique · Climatisation · Haute");
+    expect(activityDetail({ action: "request.create", details: { department: "HOUSEKEEPING", category: "Towels", priority: "STANDARD" } }, problems)).toBe("Gouvernance · Serviettes");
+    expect(activityDetail({ action: "request.create", details: { department: "SECURITY", category: "Other", other_problem: "Fenêtre forcée" } }, problems)).toBe("Sécurité · Autre · Fenêtre forcée");
   });
 
   it("names arrivals, departures and cleaning states", () => {

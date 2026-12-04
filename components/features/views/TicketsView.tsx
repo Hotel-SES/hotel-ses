@@ -2,7 +2,8 @@
 
 import type { TicketActionsRender } from "@/components/features/TicketActions";
 import { memo, useMemo } from "react";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { Reclamation } from "@/utils/roomsData";
 import { Panel } from "@/components/features/Panel";
 import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
@@ -10,12 +11,18 @@ import { TicketTable } from "@/components/features/TicketTable";
 import { countOpenTickets, DATE_RANGES, inDateRange, matchesTicketQuery, TICKET_STATUS_OPTIONS, type DateRange, type TicketStatusFilter } from "@/lib/tickets";
 import { departmentLabel, plural } from "@/lib/format";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
+import { useProblems } from "@/components/app/ProblemsProvider";
+import { hotelDay } from "@/lib/analytics";
+import { formatDay } from "@/lib/calendar";
+import { countProblems, problemKey } from "@/lib/problems";
 
-const REQUEST_FILTERS = { q: "", service: "ALL", status: "ALL", range: "ALL" };
+// `problem` (a problemKey), `from` and `to` (hotel days) come from the links of /analytics.
+const REQUEST_FILTERS = { q: "", service: "ALL", status: "ALL", range: "ALL", problem: "", from: "", to: "" };
 
 /**
  * The requests list: service (with counts), status and date-range filters and the
- * text search, in one toolbar over `TicketTable`.
+ * text search, in one toolbar over `TicketTable`. A link from /analytics adds a problem
+ * and its dates, shown as one line with « Tout afficher ».
  */
 export const TicketsView = memo(function TicketsView({
   tickets,
@@ -37,6 +44,7 @@ export const TicketsView = memo(function TicketsView({
   /** Adds the pencil (edit) button to each row; the detail is then editable. */
   canEdit?: boolean;
 }) {
+  const problems = useProblems();
   // Filters live in the URL (`/requests?status=OPEN&service=TECHNICAL`): refresh, Back and links keep them.
   const [filters, setFilters] = useUrlFilters(REQUEST_FILTERS);
   const department = filters.service;
@@ -47,6 +55,8 @@ export const TicketsView = memo(function TicketsView({
   const setRange = (value: DateRange) => setFilters({ range: value });
   const query = filters.q;
   const setQuery = (value: string) => setFilters({ q: value });
+  const { problem, from, to } = filters;
+  const narrowed = Boolean(problem || from || to);
 
   const openCount = useMemo(() => countOpenTickets(tickets), [tickets]);
 
@@ -70,9 +80,18 @@ export const TicketsView = memo(function TicketsView({
         (department === "ALL" || t.department === department) &&
         (status === "ALL" || t.status === status) &&
         inDateRange(t, range, now) &&
-        matchesTicketQuery(t, query)
+        (!problem || problemKey(t) === problem) &&
+        inDays(t, from, to) &&
+        matchesTicketQuery(t, query, problems.label(t))
     );
-  }, [tickets, department, status, range, query]);
+  }, [tickets, department, status, range, problem, from, to, query, problems]);
+
+  // the problem as the requests name it (« Autre · … » spelled as last written)
+  const problemName = useMemo(() => {
+    if (!problem) return "";
+    const seen = countProblems(tickets.filter((t) => problemKey(t) === problem))[0];
+    return seen ? problems.label(seen) : problem;
+  }, [tickets, problem, problems]);
 
   return (
     <Panel title="Demandes" description={`${plural(filtered.length, "demande")} · ${plural(openCount, "ouverte")}`} icon={<ClipboardList />}>
@@ -82,7 +101,36 @@ export const TicketsView = memo(function TicketsView({
         <SelectField label="Statut" value={status} onChange={setStatus} options={TICKET_STATUS_OPTIONS} />
         <SelectField<DateRange> label="Période" value={range} onChange={setRange} options={DATE_RANGES} />
       </FilterBar>
+      {narrowed && (
+        <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            {problem && (
+              <>
+                Problème : <strong className="font-medium">{problemName}</strong>
+              </>
+            )}
+            {problem && (from || to) && " · "}
+            {(from || to) && <span className="text-fg-secondary">{daysLabel(from, to)}</span>}
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => setFilters({ problem: "", from: "", to: "" })} leftIcon={<X className="size-4" aria-hidden />}>
+            Tout afficher
+          </Button>
+        </p>
+      )}
       <TicketTable tickets={filtered} actions={actions} onRowClick={onOpenTicket} onEdit={canEdit ? onOpenTicket : undefined} />
     </Panel>
   );
 });
+
+/** Received between two hotel days (either may be empty: open-ended). */
+function inDays(ticket: Pick<Reclamation, "created_at">, from: string, to: string): boolean {
+  if (!from && !to) return true;
+  if (!ticket.created_at) return false;
+  const day = hotelDay(ticket.created_at);
+  return (!from || day >= from) && (!to || day <= to);
+}
+
+function daysLabel(from: string, to: string): string {
+  if (from && to) return from === to ? `le ${formatDay(from)}` : `du ${formatDay(from)} au ${formatDay(to)}`;
+  return from ? `depuis le ${formatDay(from)}` : `jusqu’au ${formatDay(to)}`;
+}

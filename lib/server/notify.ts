@@ -2,6 +2,8 @@ import "server-only";
 import { sendNotification, setVapidDetails } from "web-push";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requestLabel, requestLinkForAssignee, type NotificationKind } from "@/lib/notifications";
+import { problemCatalog } from "@/lib/problems";
+import { readProblems } from "./problems";
 import { getOwnStaffId } from "./session";
 
 /**
@@ -80,12 +82,18 @@ export async function notify(staffIds: readonly (number | null | undefined)[], n
   }
 }
 
-type RequestRow = { id: number; department: string; category: string; created_by_staff_id: number | null; assigned_staff_id: number | null; room: { room_number: string } | null };
+type RequestRow = { id: number; department: string; category: string; other_problem: string | null; created_by_staff_id: number | null; assigned_staff_id: number | null; room: { room_number: string } | null };
 
 async function requestRow(requestId: number): Promise<RequestRow | null> {
-  const { data, error } = await createAdminClient().from("reclamations").select("id, department, category, created_by_staff_id, assigned_staff_id, room:rooms(room_number)").eq("id", requestId).maybeSingle();
+  const { data, error } = await createAdminClient().from("reclamations").select("id, department, category, other_problem, created_by_staff_id, assigned_staff_id, room:rooms(room_number)").eq("id", requestId).maybeSingle();
   if (error) console.error(`Failed to read request ${requestId} for a notification:`, error);
   return (data as unknown as RequestRow | null) ?? null;
+}
+
+/** "Chambre 1204 · Climatisation inefficace", with the hotel's words for the problem. */
+async function requestText(request: RequestRow): Promise<string> {
+  const problems = problemCatalog(await readProblems(createAdminClient()));
+  return requestLabel(request.room?.room_number, problems.label(request));
 }
 
 /** Tells an employee a request is now theirs (nothing is sent to whoever did it themselves). */
@@ -93,14 +101,14 @@ export async function notifyRequestAssigned(requestId: number, staffId: number |
   if (!staffId) return;
   const request = await requestRow(requestId);
   if (!request) return;
-  await notify([staffId], { kind: "request.assigned", title, body: requestLabel(request.room?.room_number, request.category), link: requestLinkForAssignee(request.department, request.id) });
+  await notify([staffId], { kind: "request.assigned", title, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
 }
 
 /** Tells whoever created a request that it is resolved. */
 export async function notifyRequestResolved(requestId: number) {
   const request = await requestRow(requestId);
   if (!request?.created_by_staff_id) return;
-  await notify([request.created_by_staff_id], { kind: "request.resolved", title: "Votre demande est résolue", body: requestLabel(request.room?.room_number, request.category), link: `/requests/${request.id}` });
+  await notify([request.created_by_staff_id], { kind: "request.resolved", title: "Votre demande est résolue", body: await requestText(request), link: `/requests/${request.id}` });
 }
 
 /** Every employee with an access role (for "tell the IT managers"). */

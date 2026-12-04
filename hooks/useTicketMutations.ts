@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import type { HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
-import type { NewTicketInput, PastIncidentInput } from "@/components/features/Forms";
+import type { NewTicketInput, PastIncidentInput, ProblemChoice } from "@/components/features/Forms";
 import {
   acknowledgeReclamation,
   createHistoricalReclamation,
@@ -12,7 +12,7 @@ import {
   updateReclamation,
 } from "@/app/actions";
 import type { HotelState } from "./useHotelState";
-import { categoryLabel } from "@/lib/format";
+import { useProblems } from "@/components/app/ProblemsProvider";
 
 /**
  * Every ticket write a portal can make, implemented once (was copied in all three
@@ -26,10 +26,11 @@ import { categoryLabel } from "@/lib/format";
  *   searchable at once, before the realtime refresh.
  */
 /** What the request editor can change (status has its own actions). */
-export type TicketEditInput = { department: string; category: string; priority: Reclamation["priority"]; description: string };
+export type TicketEditInput = ProblemChoice & { priority: Reclamation["priority"]; description: string };
 
 export function useTicketMutations(p: HotelState, actor: string) {
   const { run, runForResult, setTickets, flash, selectedRoom } = p;
+  const problems = useProblems();
 
   const updateTicket = useCallback(
     (id: number, patch: Partial<Reclamation>, action: () => Promise<{ success: boolean }>, ok: string, fail: string) =>
@@ -77,6 +78,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
         {
           department: input.department,
           category: input.category,
+          other_problem: input.otherProblem,
           priority: input.priority,
           description: input.description,
           assigned_staff_id: assignee?.id ?? null,
@@ -121,7 +123,8 @@ export function useTicketMutations(p: HotelState, actor: string) {
           roomId: room.id,
           department: input.department,
           category: input.category,
-          description: input.description || `${categoryLabel(input.category)} (signalé par ${actor})`,
+          otherProblem: input.otherProblem,
+          description: input.description || `${problems.label({ category: input.category, other_problem: input.otherProblem })} (signalé par ${actor})`,
           priority: input.priority,
           isConfidential: false,
         });
@@ -129,7 +132,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
         flash(res.success ? "success" : "danger", res.success ? `Demande créée pour la chambre ${room.room_number}.` : res.error || "Impossible de créer la demande.");
         return Boolean(res.success);
       }),
-    [runForResult, addTicket, flash, actor]
+    [runForResult, addTicket, flash, actor, problems]
   );
 
   const recordPast = useCallback(
@@ -139,7 +142,8 @@ export function useTicketMutations(p: HotelState, actor: string) {
           roomId: room.id,
           department: input.department,
           category: input.category,
-          description: input.description || `Incident passé (${categoryLabel(input.category)}) enregistré par ${actor}`,
+          otherProblem: input.otherProblem,
+          description: input.description || `Incident passé (${problems.label({ category: input.category, other_problem: input.otherProblem })}) enregistré par ${actor}`,
           status: input.status,
           createdAt: input.createdAt,
           isConfidential: false,
@@ -148,7 +152,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
         flash(res.success ? "success" : "danger", res.success ? `Incident passé enregistré pour la chambre ${room.room_number}.` : res.error || "Impossible d’enregistrer l’incident.");
         return Boolean(res.success);
       }),
-    [runForResult, addTicket, flash, actor]
+    [runForResult, addTicket, flash, actor, problems]
   );
 
   const createInSelectedRoom = useCallback(

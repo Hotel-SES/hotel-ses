@@ -7,7 +7,8 @@ import { DataTable, DataTableActions, ROW_ICON_BUTTON, type DataTableColumn } fr
 import { Button } from "@/components/ui/button";
 import type { Reclamation } from "@/utils/roomsData";
 import { categoryIcon, departmentIcon } from "@/lib/icons";
-import { categoryLabel, departmentLabel, formatIncidentDate } from "@/lib/format";
+import { departmentLabel, formatIncidentDate } from "@/lib/format";
+import { useProblems } from "@/components/app/ProblemsProvider";
 import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
 import { EmptyState } from "./Panel";
 import { PriorityBadge, TicketStatusBadge } from "./StatusBadges";
@@ -38,6 +39,7 @@ export const TicketTable = memo(function TicketTable({
   emptyDescription?: string;
   ariaLabel?: string;
 }) {
+  const problems = useProblems();
   const columns = useMemo<DataTableColumn<Reclamation>[]>(() => {
     const cols: DataTableColumn<Reclamation>[] = [
       {
@@ -46,7 +48,7 @@ export const TicketTable = memo(function TicketTable({
         primary: true,
         minWidth: 11,
         grow: 2.2,
-        accessor: (t) => categoryLabel(t.category),
+        accessor: (t) => problems.label(t),
         cell: (t) => {
           const Icon = categoryIcon(t.category);
           return (
@@ -55,7 +57,7 @@ export const TicketTable = memo(function TicketTable({
                 <Icon className="size-4" aria-hidden />
               </span>
               <span className="min-w-0">
-                <span className="block truncate font-medium text-fg">{categoryLabel(t.category)}</span>
+                <span className="block truncate font-medium text-fg">{problems.label(t)}</span>
                 {t.description && <span className="block truncate text-xs text-fg-muted">{t.description}</span>}
               </span>
             </span>
@@ -156,13 +158,13 @@ export const TicketTable = memo(function TicketTable({
       });
     }
     return cols;
-  }, [actions, onEdit]);
+  }, [actions, onEdit, problems]);
 
   return (
     <DataTable<Reclamation>
       rows={tickets as Reclamation[]}
       columns={columns}
-      getRowLabel={(t) => `Demande ${t.id}, chambre ${t.room?.room_number ?? t.room_id}, ${categoryLabel(t.category)}`}
+      getRowLabel={(t) => `Demande ${t.id}, chambre ${t.room?.room_number ?? t.room_id}, ${problems.label(t)}`}
       searchable={false}
       selectable={false}
       maxHeight={null}

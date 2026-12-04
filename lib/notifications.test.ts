@@ -3,8 +3,8 @@ import { requestLabel, requestLinkForAssignee, safeLink, timeAgo } from "./notif
 
 describe("notifications", () => {
   it("names a request by its room and problem", () => {
-    expect(requestLabel("1204", "A/C")).toBe("Chambre 1204 · Climatisation");
-    expect(requestLabel(null, "Towels")).toBe("Demande · Serviettes");
+    expect(requestLabel("1204", "Climatisation inefficace")).toBe("Chambre 1204 · Climatisation inefficace");
+    expect(requestLabel(null, "Autre · Odeur d’humidité")).toBe("Demande · Autre · Odeur d’humidité");
   });
 
   it("sends a team member to their workspace, anyone else to the request", () => {

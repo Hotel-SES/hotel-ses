@@ -2,6 +2,7 @@ import type { Reclamation, HotelRoom } from "./roomsData";
 import { resolutionMs } from "@/lib/tickets";
 import { formatWallDate, hotelParts, pad2 } from "@/lib/datetime";
 import { isTicketForRoom } from "@/lib/rooms";
+import { countProblems } from "@/lib/problems";
 
 export interface RoomRushHour {
   hour: number; // 0-23
@@ -12,7 +13,10 @@ export interface RoomRushHour {
 }
 
 export interface TopProblem {
+  /** `problemKey`: the code, or « Autre » and its words (each unlisted problem on its own). */
+  key: string;
   category: string;
+  other_problem: string | null;
   count: number;
   percentage: number;
 }
@@ -60,8 +64,6 @@ export function computeRoomAnalytics(
   const dayHourCounts = new Map<string, { date: string; hour: number; count: number }>();
   // Track counts by hour of day (0-23)
   const hourOfDayCounts = new Array<number>(24).fill(0);
-  // Track categories
-  const categoryCounts = new Map<string, number>();
 
   for (const rec of roomReclamations) {
     const isResolved = rec.status === "RESOLVED";
@@ -77,10 +79,6 @@ export function computeRoomAnalytics(
       if (rec.priority === "EMERGENCY") hasEmergency = true;
       if (rec.priority === "HIGH") hasHighPriority = true;
     }
-
-    // Category aggregation
-    const cat = (rec.category || "General").trim();
-    categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
 
     // Timestamps for rush hour
     if (rec.created_at) {
@@ -130,15 +128,16 @@ export function computeRoomAnalytics(
     }
   }
 
-  // Top problems: sort by count descending
-  const topProblems: TopProblem[] = Array.from(categoryCounts.entries())
-    .map(([category, count]) => ({
+  // Top problems: most reported first, « Autre » counted per name
+  const topProblems: TopProblem[] = countProblems(roomReclamations)
+    .slice(0, 3)
+    .map(({ key, category, other_problem, count }) => ({
+      key,
       category,
+      other_problem,
       count,
       percentage: totalTickets > 0 ? Math.round((count / totalTickets) * 100) : 0,
-    }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 3);
+    }));
 
   const avgResolutionMinutes =
     resolvedWithDurationCount > 0

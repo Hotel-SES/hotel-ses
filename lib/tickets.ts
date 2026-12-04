@@ -1,5 +1,5 @@
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
-import { categoryLabel, departmentLabel } from "@/lib/format";
+import { departmentLabel } from "@/lib/format";
 import { hotelDayNumber } from "@/lib/datetime";
 import type { Tone } from "@/lib/rooms";
 
@@ -59,17 +59,18 @@ export const TICKET_STATUS_OPTIONS: { value: TicketStatusFilter; label: string }
 ];
 
 
-/** Free-text ticket search: room number, issue (code and label), department label, description and assignee. */
+/** Free-text ticket search: room number, problem (code and label: `problem`), department label, description and assignee. */
 export function matchesTicketQuery(
   ticket: Pick<Reclamation, "category" | "description"> & Partial<Pick<Reclamation, "department">> & { room?: { room_number?: string | null } | null; assigned_to?: { full_name?: string | null } | null },
-  query: string
+  query: string,
+  problem: string
 ): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   return [
     ticket.room?.room_number,
     ticket.category,
-    categoryLabel(ticket.category),
+    problem,
     ticket.department ? departmentLabel(ticket.department) : undefined,
     ticket.description,
     ticket.assigned_to?.full_name,

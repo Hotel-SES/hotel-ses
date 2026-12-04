@@ -13,7 +13,8 @@ import { PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/featur
 import { roleLabel } from "@/components/features/hr/staff";
 import { useActions, useSyncedState } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
-import { categoryLabel, formatIncidentDate, plural } from "@/lib/format";
+import { formatIncidentDate, plural } from "@/lib/format";
+import { useProblems } from "@/components/app/ProblemsProvider";
 import { categoryIcon } from "@/lib/icons";
 import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, roomLocation } from "@/lib/rooms";
 import { TICKET_PRIORITY } from "@/lib/tickets";
@@ -49,6 +50,7 @@ export function WorkspaceView({
   withRooms: boolean;
 }) {
   const { run, flash, isPending } = useActions();
+  const catalog = useProblems();
   const [tickets, setTickets] = useSyncedState(serverTickets);
   const [rooms, setRooms] = useSyncedState(serverRooms);
   const [tab, setTab] = useState<TabId>(me.staffId ? "mine" : "team");
@@ -115,7 +117,7 @@ export function WorkspaceView({
               {ticket.status !== "OPEN" && <TicketStatusBadge status={ticket.status} />}
             </p>
             <p className="mt-0.5 text-sm text-fg-secondary">
-              {categoryLabel(ticket.category)} · <span className="text-fg-muted">{formatIncidentDate(ticket.created_at).relative}, {formatIncidentDate(ticket.created_at).time}</span>
+              {catalog.label(ticket)} · <span className="text-fg-muted">{formatIncidentDate(ticket.created_at).relative}, {formatIncidentDate(ticket.created_at).time}</span>
             </p>
             {ticket.description && <p className="mt-2 text-sm text-fg">{ticket.description}</p>}
             {showAssignee && (
@@ -240,7 +242,7 @@ export function WorkspaceView({
         title={choosing?.step === "take" ? "Confier la demande" : "Résolue par qui ?"}
         description={
           choosing
-            ? `Chambre ${choosing.ticket.room?.room_number ?? ""} · ${categoryLabel(choosing.ticket.category)}. Votre nom reste enregistré comme la personne qui a fait l’action.`
+            ? `Chambre ${choosing.ticket.room?.room_number ?? ""} · ${catalog.label(choosing.ticket)}. Votre nom reste enregistré comme la personne qui a fait l’action.`
             : undefined
         }
       >

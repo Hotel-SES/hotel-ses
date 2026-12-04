@@ -40,9 +40,10 @@ describe("permissions", () => {
     }
   });
 
-  it("gives the IT manager the accounts, and nothing of daily operations", () => {
+  it("gives the IT manager the accounts and the lists, and nothing of daily operations", () => {
     const held = listed.filter((capability) => can("it", capability));
-    expect(held).toEqual(["calendar.view", "planning.view", "messages.use", "channels.manage", "accounts.manage", "access.view", "audit.view"]);
+    expect(held).toEqual(["calendar.view", "planning.view", "messages.use", "channels.manage", "accounts.manage", "access.view", "audit.view", "lists.manage"]);
+    expect(ROLES.filter((role) => can(role, "lists.manage"))).toEqual(["it", "admin"]);
     expect(ROLES.filter((role) => can(role, "accounts.manage"))).toEqual(["it", "admin"]);
   });
 
@@ -91,6 +92,7 @@ describe("routes", () => {
       for (const role of ROLES) expect(canOpenPath(role, path)).toBe(role === "admin" || role === "it" || role === "gm");
     }
     for (const role of ROLES) expect(canOpenPath(role, "/admin/rooms")).toBe(role === "admin");
+    for (const role of ROLES) expect(canOpenPath(role, "/admin/lists")).toBe(role === "admin" || role === "it");
     for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics"]) expect(canOpenPath("it", path)).toBe(false);
   });
 

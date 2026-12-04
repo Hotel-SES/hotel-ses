@@ -3,35 +3,6 @@ import { formatDate, formatTime, hotelDayNumber } from "@/lib/datetime";
 // Date primitives live in lib/datetime; re-exported for existing imports.
 export { DAY_MS, pad2 } from "@/lib/datetime";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  "A/C": "Climatisation",
-  Plumbing: "Plomberie",
-  Electrical: "Électricité",
-  "TV/Audio": "TV / audio",
-  Lock: "Serrure",
-  Towels: "Serviettes",
-  Bedding: "Literie",
-  Toiletries: "Produits d’accueil",
-  Cleaning: "Nettoyage",
-  Minibar: "Minibar",
-  "Room Service": "Room service",
-  Breakfast: "Petit-déjeuner",
-  Drinks: "Bar",
-  "Food Quality": "Qualité des plats",
-  Billing: "Facturation",
-  Luggage: "Bagages",
-  Transport: "Transport",
-  Keycard: "Carte-clé",
-  General: "Demande générale",
-  Urgent: "Urgence",
-};
-
-/** Display label for a stored category code ("A/C" -> "Climatisation"); unknown codes are returned as-is. */
-export function categoryLabel(category?: string | null): string {
-  if (!category) return "";
-  return CATEGORY_LABELS[category] ?? category;
-}
-
 export interface IncidentDate {
   /** e.g. "12/10/2026" (dd/MM/yyyy, hotel time) */
   formatted: string;

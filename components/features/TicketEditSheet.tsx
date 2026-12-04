@@ -9,7 +9,8 @@ import { DepartmentIssueFields, Field, PRIORITIES, Segmented, Select, TextArea, 
 import { staffDepartment } from "@/components/features/hr/staff";
 import { TicketTrail } from "@/components/features/TicketTrail";
 import type { TicketEditInput } from "@/hooks/useTicketMutations";
-import { categoryLabel, departmentLabel } from "@/lib/format";
+import { departmentLabel } from "@/lib/format";
+import { useProblems } from "@/components/app/ProblemsProvider";
 import { TICKET_STATUS } from "@/lib/tickets";
 
 type Assignee = Pick<Staff, "id" | "full_name" | "role">;
@@ -43,7 +44,8 @@ export function TicketEditSheet({
   readOnly?: boolean;
 }) {
   const id = useId();
-  const subject = useTicketSubject(ticket.department, ticket.category);
+  const catalog = useProblems();
+  const subject = useTicketSubject(ticket.department, { category: ticket.category, otherProblem: ticket.other_problem });
   const [priority, setPriority] = useState<Reclamation["priority"]>(ticket.priority);
   const [details, setDetails] = useState(ticket.description ?? "");
   const [assigneeId, setAssigneeId] = useState(ticket.assigned_staff_id ? String(ticket.assigned_staff_id) : "");
@@ -78,7 +80,7 @@ export function TicketEditSheet({
   const status = TICKET_STATUS[ticket.status]?.label ?? ticket.status;
 
   const title = `Demande n° ${ticket.id}`;
-  const description = `Chambre ${room} · ${categoryLabel(ticket.category)} · ${status}`;
+  const description = `Chambre ${room} · ${catalog.label(ticket)} · ${status}`;
   const footer = readOnly ? (
     <div className="flex w-full justify-end">
       <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full justify-center sm:w-auto">
@@ -121,8 +123,7 @@ export function TicketEditSheet({
         const assignee = staff.find((s) => String(s.id) === assigneeId) ?? null;
         onSave(
           {
-            department: subject.department,
-            category: subject.category,
+            ...subject.choice(),
             priority,
             description: details.trim(),
           },

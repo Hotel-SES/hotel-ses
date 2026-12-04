@@ -1,5 +1,12 @@
 import type { LucideIcon } from "lucide-react";
+import { OTHER_PROBLEM } from "@/lib/problems";
 import {
+  CircleHelp,
+  PackageSearch,
+  ShieldAlert,
+  Siren,
+  Vault,
+  Volume2,
   Bath,
   BedDouble,
   Briefcase,
@@ -81,6 +88,12 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   Keycard: CreditCard,
   General: ClipboardList,
   Urgent: Zap,
+  Noise: Volume2,
+  Intruder: ShieldAlert,
+  LostFound: PackageSearch,
+  Alarm: Siren,
+  Safe: Vault,
+  [OTHER_PROBLEM]: CircleHelp,
 };
 
 export function categoryIcon(category?: string | null): LucideIcon {

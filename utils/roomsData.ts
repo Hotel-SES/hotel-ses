@@ -65,7 +65,10 @@ export interface Reclamation {
   acknowledged_by_staff_id?: number | null;
   resolved_by_staff_id?: number | null;
   department: string;
+  /** The problem's code (lib/problems.ts): an item of the hotel's list, or "Other". */
   category: string;
+  /** What the problem is, in words, when it is « Autre » ("Other"); null otherwise. */
+  other_problem?: string | null;
   description: string;
   priority: "EMERGENCY" | "HIGH" | "STANDARD";
   status: "OPEN" | "ACKNOWLEDGED" | "IN_PROGRESS" | "RESOLVED";

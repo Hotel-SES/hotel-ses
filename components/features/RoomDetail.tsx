@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, CircleCheck, ClipboardPlus, Clock, History, ListChecks, Pencil, Repeat, Timer } from "lucide-react";
 import { motion } from "framer-motion";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
@@ -11,7 +12,8 @@ import { computeRoomAnalytics } from "@/utils/roomAnalytics";
 import { isOpenTicket } from "@/lib/tickets";
 import { CLEANING_LABEL, CLEANING_TONE, isTicketForRoom, roomHeadline, roomLocation, ticketStatsByRoom } from "@/lib/rooms";
 import { categoryIcon, departmentIcon } from "@/lib/icons";
-import { categoryLabel, departmentLabel, formatIncidentDate, formatMinutes, plural } from "@/lib/format";
+import { departmentLabel, formatIncidentDate, formatMinutes, plural } from "@/lib/format";
+import { useProblems } from "@/components/app/ProblemsProvider";
 import { EmptyState } from "./Panel";
 import { PriorityBadge, TicketStatusBadge, ToneBadge } from "./StatusBadges";
 
@@ -42,6 +44,7 @@ export function RoomDetail({
   /** "sheet": a modal (opened over a page); "page": the same content as a full page. */
   frame?: "sheet" | "page";
 }) {
+  const catalog = useProblems();
   const [tab, setTab] = useState<TabId>("overview");
   const [logging, setLogging] = useState(false);
 
@@ -168,7 +171,7 @@ export function RoomDetail({
                     <li key={t.id} className="relative">
                       <span className={`absolute -left-[1.6rem] top-1.5 size-2.5 rounded-full ring-4 ring-surface ${isOpenTicket(t) ? "bg-warning" : "bg-success"}`} aria-hidden />
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium">{categoryLabel(t.category)}</span>
+                        <span className="font-medium">{catalog.label(t)}</span>
                         <TicketStatusBadge status={t.status} />
                       </div>
                       {t.description && <p className="mt-1 text-sm text-fg-secondary">{t.description}</p>}
@@ -243,6 +246,7 @@ function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: R
 }
 
 export function TicketCard({ ticket, actions, onEdit }: { ticket: Reclamation; actions?: ReactNode; onEdit?: (ticket: Reclamation) => void }) {
+  const catalog = useProblems();
   const Icon = categoryIcon(ticket.category);
   const DeptIcon = departmentIcon(ticket.department);
   const d = formatIncidentDate(ticket.created_at);
@@ -254,7 +258,7 @@ export function TicketCard({ ticket, actions, onEdit }: { ticket: Reclamation; a
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{categoryLabel(ticket.category)}</span>
+            <span className="font-medium">{catalog.label(ticket)}</span>
             <PriorityBadge priority={ticket.priority} />
             <TicketStatusBadge status={ticket.status} />
             {onEdit && (
@@ -278,26 +282,55 @@ export function TicketCard({ ticket, actions, onEdit }: { ticket: Reclamation; a
   );
 }
 
-export function ProblemBars({ problems }: { problems: readonly { category: string; count: number; percentage: number }[] }) {
+/** One bar: a problem (« Autre » with its words), how often, and its share. */
+export interface ProblemBar {
+  key: string;
+  category: string;
+  other_problem?: string | null;
+  count: number;
+  percentage: number;
+}
+
+/** Problems as ranked bars; with `href`, each one opens the requests behind it. */
+export function ProblemBars({ problems, href }: { problems: readonly ProblemBar[]; href?: (problem: ProblemBar) => string }) {
+  const catalog = useProblems();
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className={href ? "-mx-2 flex flex-col gap-1" : "flex flex-col gap-1"}>
       {problems.map((p, i) => {
         const Icon = categoryIcon(p.category);
-        return (
-          <li key={p.category}>
+        const label = catalog.label(p);
+        const body = (
+          <>
             <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
               <span className="inline-flex min-w-0 items-center gap-2">
-                <span className="w-5 text-xs tabular-nums text-fg-muted">{i + 1}.</span>
+                <span className="w-5 shrink-0 text-xs tabular-nums text-fg-muted">{i + 1}.</span>
                 <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
-                <span className="truncate">{categoryLabel(p.category)}</span>
+                <span className="truncate" title={label}>
+                  {label}
+                </span>
               </span>
               <span className="shrink-0 tabular-nums text-fg-secondary">
-                {p.count}× <span className="text-fg-muted">({Math.round(p.percentage)} %)</span>
+                {p.count}× <span className="text-fg-muted">({Math.round(p.percentage)} %)</span>
               </span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden>
               <div className="h-full rounded-full bg-fg" style={{ width: `${Math.max(4, p.percentage)}%` }} />
             </div>
+          </>
+        );
+        return (
+          <li key={p.key}>
+            {href ? (
+              <Link
+                href={href(p)}
+                className="block rounded-lg px-2 py-1.5 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={`${label} : ${plural(p.count, "demande")}, voir les demandes`}
+              >
+                {body}
+              </Link>
+            ) : (
+              <div className="py-1">{body}</div>
+            )}
           </li>
         );
       })}

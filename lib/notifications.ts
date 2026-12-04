@@ -1,4 +1,3 @@
-import { categoryLabel } from "./format";
 import { workspaceForDepartment } from "./workspaces";
 
 /**
@@ -31,8 +30,8 @@ export interface NotificationLine {
 /** How many notifications the bell loads: the most recent ones. */
 export const NOTIFICATIONS_SHOWN = 30;
 
-/** "Chambre 1204 · Climatisation": how a request is named in a notification. */
-export const requestLabel = (roomNumber: string | null | undefined, category: string) => `${roomNumber ? `Chambre ${roomNumber}` : "Demande"} · ${categoryLabel(category)}`;
+/** "Chambre 1204 · Climatisation inefficace": how a request is named in a notification (`problem`: its label, lib/problems.ts). */
+export const requestLabel = (roomNumber: string | null | undefined, problem: string) => `${roomNumber ? `Chambre ${roomNumber}` : "Demande"} · ${problem}`;
 
 /**
  * Where the person a request is given to opens it: their team's workspace when their

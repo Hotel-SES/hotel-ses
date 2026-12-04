@@ -8,6 +8,7 @@ import { defaultAccessRole } from "@/lib/accounts";
 import { workspaceForDepartment } from "@/lib/workspaces";
 import { createPerson, removalProblem, removeSignIn } from "@/lib/server/people";
 import { notify, notifyRequestAssigned, notifyRequestResolved, staffWithRole } from "@/lib/server/notify";
+import { OTHER_PROBLEM, labelProblem, tidyLabel } from "@/lib/problems";
 
 /**
  * Hotel operations. Every action starts with `deny(capability)` (lib/permissions.ts): the caller's
@@ -32,6 +33,36 @@ async function findAvailableStaffId(supabase: Db, department: string): Promise<n
   return typeof data === "number" ? data : null;
 }
 
+/**
+ * The problem a request may be saved with: an item of the list offered under its
+ * service, or « Autre » with its words (2 to 60 characters). `keep`: an edited
+ * request's current code stays allowed, even archived.
+ */
+async function checkProblem(
+  supabase: Db,
+  input: { department: string; category: string; otherProblem?: string | null },
+  keep?: string
+): Promise<{ ok: true; category: string; other_problem: string | null } | { ok: false; error: string }> {
+  if (input.category === OTHER_PROBLEM) {
+    const words = tidyLabel(input.otherProblem ?? "");
+    const problem = labelProblem(words);
+    return problem ? { ok: false, error: `Précisez le problème : ${problem.charAt(0).toLowerCase()}${problem.slice(1)}` } : { ok: true, category: OTHER_PROBLEM, other_problem: words };
+  }
+  if (input.category !== keep) {
+    const { data, error } = await supabase
+      .from("list_items")
+      .select("id")
+      .eq("list", "problem")
+      .eq("code", input.category)
+      .eq("department", input.department)
+      .is("archived_at", null)
+      .maybeSingle();
+    if (error) console.error("Failed to check the problem:", error);
+    if (!data) return { ok: false, error: "Ce problème n’est pas proposé pour ce service." };
+  }
+  return { ok: true, category: input.category, other_problem: null };
+}
+
 // =====================================================================
 // RECEPTION ACTIONS
 // =====================================================================
@@ -40,6 +71,8 @@ export async function createRapidReclamation(data: {
   roomId: number;
   department: string;
   category: string;
+  /** The words with « Autre ». */
+  otherProblem?: string | null;
   description: string;
   isConfidential?: boolean;
   priority?: "EMERGENCY" | "HIGH" | "STANDARD";
@@ -50,6 +83,8 @@ export async function createRapidReclamation(data: {
   const supabase = await db();
   // tickets keep the department code the form sends (the same codes as departments and staff)
   const targetDepartment = data.department;
+  const problem = await checkProblem(supabase, data);
+  if (!problem.ok) return refuse(problem.error);
 
   // The author is the employee behind the signed-in account (none when the account
   // has no linked employee). Assigned to the first member of the target service who
@@ -63,7 +98,8 @@ export async function createRapidReclamation(data: {
       created_by_staff_id: reporterId,
       assigned_staff_id: assignedStaffId,
       department: targetDepartment,
-      category: data.category,
+      category: problem.category,
+      other_problem: problem.other_problem,
       description: data.description,
       priority: data.priority || "STANDARD",
       status: "OPEN",
@@ -77,7 +113,7 @@ export async function createRapidReclamation(data: {
   }
 
   await notifyRequestAssigned(inserted.id, assignedStaffId, "Nouvelle demande pour vous");
-  await record("request.create", inserted.id, { room_id: data.roomId, department: targetDepartment, category: data.category, priority: data.priority || "STANDARD", assigned_staff_id: assignedStaffId });
+  await record("request.create", inserted.id, { room_id: data.roomId, department: targetDepartment, category: problem.category, other_problem: problem.other_problem, priority: data.priority || "STANDARD", assigned_staff_id: assignedStaffId });
   revalidateApp();
   return ok(inserted);
 }
@@ -89,6 +125,8 @@ export async function createHistoricalReclamation(data: {
   roomId: number;
   department: string;
   category: string;
+  /** The words with « Autre ». */
+  otherProblem?: string | null;
   description: string;
   status: "OPEN" | "ACKNOWLEDGED" | "IN_PROGRESS" | "RESOLVED";
   createdAt: string;
@@ -98,13 +136,16 @@ export async function createHistoricalReclamation(data: {
   const denied = await deny("requests.create");
   if (denied) return denied;
   const supabase = await db();
+  const problem = await checkProblem(supabase, data);
+  if (!problem.ok) return refuse(problem.error);
 
   // form values are hotel wall-clock times ("YYYY-MM-DDTHH:mm"); the server runs in UTC
   const createdAt = data.createdAt ? hotelWallTimeToISO(data.createdAt) : new Date().toISOString();
   const newRecord = {
     room_id: data.roomId,
     department: data.department,
-    category: data.category,
+    category: problem.category,
+    other_problem: problem.other_problem,
     description: data.description,
     status: data.status,
     created_at: createdAt,
@@ -118,7 +159,7 @@ export async function createHistoricalReclamation(data: {
     return failed("create historical reclamation", error);
   }
 
-  await record("request.create_past", inserted?.id, { room_id: data.roomId, department: data.department, category: data.category, status: data.status });
+  await record("request.create_past", inserted?.id, { room_id: data.roomId, department: data.department, category: problem.category, other_problem: problem.other_problem, status: data.status });
   revalidateApp();
   return ok(inserted || newRecord);
 }
@@ -212,20 +253,23 @@ const PRIORITIES = ["STANDARD", "HIGH", "EMERGENCY"] as const;
  *  acknowledge / resolve, so the timeline (acknowledged_at, resolved_at) stays right. */
 export async function updateReclamation(
   reclamationId: number,
-  data: { department: string; category: string; priority: string; description: string; assignedStaffId: number | null }
+  data: { department: string; category: string; otherProblem?: string | null; priority: string; description: string; assignedStaffId: number | null }
 ) {
   const denied = await deny("requests.edit");
   if (denied) return denied;
   if (!data.department.trim() || !data.category.trim()) return { success: false as const, error: "Service et problème sont obligatoires." };
   if (!(PRIORITIES as readonly string[]).includes(data.priority)) return { success: false as const, error: "Priorité non valide." };
   const supabase = await db();
-  const { data: before } = await supabase.from("reclamations").select("assigned_staff_id").eq("id", reclamationId).maybeSingle();
+  const { data: before } = await supabase.from("reclamations").select("assigned_staff_id, category").eq("id", reclamationId).maybeSingle();
+  const problem = await checkProblem(supabase, data, before?.category);
+  if (!problem.ok) return refuse(problem.error);
 
   const { error } = await supabase
     .from("reclamations")
     .update({
       department: data.department,
-      category: data.category,
+      category: problem.category,
+      other_problem: problem.other_problem,
       priority: data.priority,
       description: data.description.trim(),
       assigned_staff_id: data.assignedStaffId,
@@ -234,7 +278,7 @@ export async function updateReclamation(
   if (error) return failed("update reclamation", error);
 
   if (data.assignedStaffId !== (before?.assigned_staff_id ?? null)) await notifyRequestAssigned(reclamationId, data.assignedStaffId);
-  await record("request.edit", reclamationId, { department: data.department, category: data.category, priority: data.priority, assigned_staff_id: data.assignedStaffId });
+  await record("request.edit", reclamationId, { department: data.department, category: problem.category, other_problem: problem.other_problem, priority: data.priority, assigned_staff_id: data.assignedStaffId });
   revalidateApp();
   return ok();
 }

@@ -7,6 +7,7 @@ import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsDat
 import { RankedBreakdown, type Series } from "@/components/features/charts/Breakdown";
 import { ColumnChart } from "@/components/features/charts/ColumnChart";
 import { AnalyticsView } from "@/components/features/gm/AnalyticsView";
+import { ProblemsReport } from "@/components/features/ProblemsReport";
 import { headcountByDepartment } from "@/components/features/hr/staff";
 import { Field, Segmented, TextInput } from "@/components/features/Forms";
 import { Kpi, KpiGrid } from "@/components/features/Kpi";
@@ -41,7 +42,8 @@ const count = (n: number) => String(n);
 
 /**
  * Analytics over a period: what happened, and how it compares with the period just
- * before. Requests, departments and hours for everyone who has the page; occupancy
+ * before. Requests, departments, hours and the problems reported (« Autre » by name)
+ * for everyone who has the page; occupancy
  * and room trends for management; the current headcount for HR. Right now is the
  * dashboard. The period is in the address, so a view can be shared.
  */
@@ -203,6 +205,8 @@ export function AnalyticsClient({
             <EmptyState icon={<Building2 />} title="Aucune demande sur cette période" />
           )}
         </Panel>
+
+        <ProblemsReport tickets={periodTickets} period={period} departmentName={deptName} />
 
         {withRooms && (
           <>

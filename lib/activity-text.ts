@@ -1,4 +1,5 @@
-import { categoryLabel, departmentLabel } from "./format";
+import { departmentLabel } from "./format";
+import { problemCatalog, type ProblemCatalog } from "./problems";
 import { ROLE_LABEL, isRole } from "./roles";
 import { CLEANING_LABEL } from "./rooms";
 import { TICKET_PRIORITY } from "./tickets";
@@ -7,7 +8,8 @@ import type { ActivityLine } from "./activity";
 /**
  * The detail of an activity line in words, from what the action stored
  * (`details`): "Service technique · Climatisation · Haute". Empty when the action's
- * label says it all. Plain module: no lookups, only what the line carries.
+ * label says it all. Plain module: no lookups, only what the line carries and the
+ * hotel's problem list (`problems`; without it, problem codes as stored).
  */
 
 const text = (value: unknown) => (typeof value === "string" ? value : typeof value === "number" ? String(value) : "");
@@ -29,7 +31,9 @@ const FIELDS: Record<string, string> = {
   is_present: "présence",
 };
 
-export function activityDetail(line: Pick<ActivityLine, "action" | "details">): string {
+const NO_PROBLEMS = problemCatalog([]);
+
+export function activityDetail(line: Pick<ActivityLine, "action" | "details">, problems: ProblemCatalog = NO_PROBLEMS): string {
   const d = line.details ?? {};
   const parts: string[] = [];
   switch (line.action) {
@@ -37,7 +41,7 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">): 
     case "request.create_past":
     case "request.edit":
       if (d.department) parts.push(departmentLabel(text(d.department)));
-      if (d.category) parts.push(categoryLabel(text(d.category)));
+      if (d.category) parts.push(problems.label({ category: text(d.category), other_problem: text(d.other_problem) || null }));
       if (d.priority && d.priority !== "STANDARD") parts.push(TICKET_PRIORITY[d.priority as keyof typeof TICKET_PRIORITY]?.label ?? text(d.priority));
       break;
     case "room.stay":
@@ -88,6 +92,16 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">): 
       break;
     case "account.delete":
       parts.push(roleText(d.role));
+      break;
+    case "list.create":
+    case "list.move":
+    case "list.archive":
+    case "list.restore":
+      if (d.department) parts.push(departmentLabel(text(d.department)));
+      break;
+    case "list.rename":
+      if (d.department) parts.push(departmentLabel(text(d.department)));
+      if (d.previous_label) parts.push(`avant : ${text(d.previous_label)}`);
       break;
   }
   return parts.filter(Boolean).join(" · ");

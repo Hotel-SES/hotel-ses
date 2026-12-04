@@ -4,11 +4,13 @@ import { useId, useState, type ReactNode } from "react";
 import { History, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SpringSelect, type SpringSelectProps } from "@/components/ui/spring-select";
-import { DEFAULT_PRESETS, DISPATCH_DEPARTMENTS, PRESET_ISSUES } from "@/lib/constants";
+import { DISPATCH_DEPARTMENTS } from "@/lib/constants";
+import { OTHER_PROBLEM, PROBLEM_LABEL_MAX, PROBLEM_LABEL_MIN, tidyLabel } from "@/lib/problems";
+import { useProblems } from "@/components/app/ProblemsProvider";
 import { cn } from "@/lib/utils";
 import { DAY_MS, toHotelDateTimeValue } from "@/lib/datetime";
 import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
-import { categoryLabel, departmentLabel } from "@/lib/format";
+import { departmentLabel } from "@/lib/format";
 import type { Reclamation } from "@/utils/roomsData";
 import { DateTimeField } from "./DateTimeField";
 
@@ -93,9 +95,15 @@ export function Segmented<V extends string>({
 /* ───────────── ticket forms ───────────── */
 
 export type Priority = Reclamation["priority"];
-export interface NewTicketInput {
+/** The problem a form names: a code of the list, or « Autre » with its words. */
+export interface ProblemChoice {
   department: string;
   category: string;
+  /** The words with « Autre »; null for a problem of the list. */
+  otherProblem: string | null;
+}
+
+export interface NewTicketInput extends ProblemChoice {
   description: string;
   priority: Priority;
   room?: string;
@@ -110,47 +118,60 @@ export const PRIORITIES = (["STANDARD", "HIGH", "EMERGENCY"] as const).map((valu
 /* ───────────── shared ticket-form parts ───────────── */
 
 const DEFAULT_DEPARTMENT = "TECHNICAL";
-const issueOptionsCache = new Map<string, { value: string; label: string }[]>();
 
-/** Issue choices for a department (its presets, or the defaults); built once per department. */
-function issueOptions(dept: string) {
-  let options = issueOptionsCache.get(dept);
-  if (!options) {
-    options = (PRESET_ISSUES[dept] ?? DEFAULT_PRESETS).map((p) => ({ value: p.category, label: p.label }));
-    issueOptionsCache.set(dept, options);
-  }
-  return options;
-}
-const firstIssue = (dept: string) => issueOptions(dept)[0]?.value ?? "General";
-
-/** Department + issue state: changing the department resets the issue to its first preset.
- *  `initialCategory` keeps an existing request's issue when editing it. */
-export function useTicketSubject(defaultDepartment = DEFAULT_DEPARTMENT, initialCategory?: string) {
+/**
+ * Service + problem state: changing the service resets the problem to its first
+ * choice. `initial` keeps an existing request's problem (and its « Autre » words) when
+ * editing it.
+ */
+export function useTicketSubject(defaultDepartment = DEFAULT_DEPARTMENT, initial?: { category: string; otherProblem?: string | null }) {
+  const problems = useProblems();
   const [department, setDepartment] = useState(defaultDepartment);
-  const [category, setCategory] = useState(() => initialCategory ?? firstIssue(defaultDepartment));
+  const [category, setCategory] = useState(() => initial?.category ?? problems.first(defaultDepartment));
+  const [otherProblem, setOtherProblem] = useState(initial?.otherProblem ?? "");
   const changeDepartment = (dept: string) => {
     setDepartment(dept);
-    setCategory(firstIssue(dept));
+    setCategory(problems.first(dept));
   };
-  return { department, category, setCategory, changeDepartment };
+  const isOther = category === OTHER_PROBLEM;
+  /** What the form sends. */
+  const choice = (): ProblemChoice => ({ department, category, otherProblem: isOther ? tidyLabel(otherProblem) : null });
+  /** Clears the « Autre » words after a send. */
+  const reset = () => setOtherProblem("");
+  return { department, category, setCategory, changeDepartment, otherProblem, setOtherProblem, isOther, choice, reset, options: problems.options(department, initial?.category) };
+}
+
+export function DepartmentIssueFields({ id, subject }: { id: string; subject: ReturnType<typeof useTicketSubject> }) {
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Service" htmlFor={`${id}-dept`}>
+          <Select id={`${id}-dept`} value={subject.department} options={withCurrent(DISPATCH_DEPARTMENTS, subject.department, departmentLabel)} onChange={subject.changeDepartment} />
+        </Field>
+        <Field label="Problème" htmlFor={`${id}-cat`}>
+          <Select id={`${id}-cat`} value={subject.category} options={subject.options} onChange={subject.setCategory} />
+        </Field>
+      </div>
+      {subject.isOther && (
+        <Field label="Précisez le problème" htmlFor={`${id}-other`} hint="Un nom court : il apparaît dans les demandes, la chambre et les analyses.">
+          <TextInput
+            id={`${id}-other`}
+            required
+            minLength={PROBLEM_LABEL_MIN}
+            maxLength={PROBLEM_LABEL_MAX}
+            placeholder="ex. Odeur d’humidité"
+            value={subject.otherProblem}
+            onChange={(e) => subject.setOtherProblem(e.target.value)}
+          />
+        </Field>
+      )}
+    </>
+  );
 }
 
 /** Options with `value` guaranteed present (an older request may use a value no longer offered). */
 function withCurrent(options: readonly { value: string; label: string }[], value: string, label: (v: string) => string) {
   return options.some((o) => o.value === value) ? options : [...options, { value, label: label(value) }];
-}
-
-export function DepartmentIssueFields({ id, subject }: { id: string; subject: ReturnType<typeof useTicketSubject> }) {
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <Field label="Service" htmlFor={`${id}-dept`}>
-        <Select id={`${id}-dept`} value={subject.department} options={withCurrent(DISPATCH_DEPARTMENTS, subject.department, departmentLabel)} onChange={subject.changeDepartment} />
-      </Field>
-      <Field label="Problème" htmlFor={`${id}-cat`}>
-        <Select id={`${id}-cat`} value={subject.category} options={withCurrent(issueOptions(subject.department), subject.category, categoryLabel)} onChange={subject.setCategory} />
-      </Field>
-    </div>
-  );
 }
 
 function RoomNumberField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
@@ -194,10 +215,11 @@ export function NewTicketForm({
     <form
       className="flex flex-col gap-4"
       onSubmit={submitThenReset(
-        () => onSubmit({ department: subject.department, category: subject.category, description: description.trim(), priority, room: room.trim() || undefined }),
+        () => onSubmit({ ...subject.choice(), description: description.trim(), priority, room: room.trim() || undefined }),
         () => {
           setDescription("");
           setRoom("");
+          subject.reset();
         }
       )}
     >
@@ -215,9 +237,7 @@ export function NewTicketForm({
 }
 
 export type PastStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED";
-export interface PastIncidentInput {
-  department: string;
-  category: string;
+export interface PastIncidentInput extends ProblemChoice {
   description: string;
   createdAt: string;
   status: PastStatus;
@@ -258,10 +278,11 @@ export function PastIncidentForm({
     <form
       className="flex flex-col gap-4"
       onSubmit={submitThenReset(
-        () => onSubmit({ department: subject.department, category: subject.category, description: description.trim(), createdAt, status, room: room.trim() || undefined }),
+        () => onSubmit({ ...subject.choice(), description: description.trim(), createdAt, status, room: room.trim() || undefined }),
         () => {
           setDescription("");
           setRoom("");
+          subject.reset();
         }
       )}
     >
