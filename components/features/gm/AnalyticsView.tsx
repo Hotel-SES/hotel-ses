@@ -13,6 +13,10 @@ import { ToneBadge } from "@/components/features/StatusBadges";
 import { blockOptions, floorOptions as floorOptionsFor, roomHeadline, roomLocation, ticketStatsByRoom } from "@/lib/rooms";
 import { formatMinutes, plural } from "@/lib/format";
 import { computeAllRoomsAnalytics, type RoomAnalyticsSummary } from "@/utils/roomAnalytics";
+import { cn } from "@/lib/utils";
+
+/** On paper, the room trends stop after this many rooms (the screen shows them all). */
+const PRINTED_ROOMS = 12;
 
 const ANALYTICS_FILTERS = { q: "", floor: "ALL", block: "ALL", sort: "MOST_TICKETS" };
 
@@ -109,7 +113,7 @@ export const AnalyticsView = memo(function AnalyticsView({
       </KpiGrid>
 
       <Panel title="Tendances par chambre" description="Heures de pointe des réclamations et problèmes récurrents par chambre" icon={<ChartColumn />}>
-        <div className="mb-5">
+        <div className="mb-5 print:hidden">
           <FilterBar>
             <SearchInput label="Rechercher une chambre" placeholder="Numéro de chambre" value={search} onChange={setSearch} />
             <SelectField label="Étage" value={floor} onChange={setFloor} options={floorOptions} />
@@ -121,11 +125,25 @@ export const AnalyticsView = memo(function AnalyticsView({
         {listed.length === 0 ? (
           <EmptyState icon={<ChartColumn />} title="Aucune chambre avec des demandes" description="Les tendances apparaissent dès que des problèmes sont signalés dans les chambres." />
         ) : (
-          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {listed.map((room) => (
-              <RoomPatternCard key={room.id} room={room} stats={analytics.get(room.id)!} headline={roomHeadline(room, roomStats.get(room.id))} onOpen={onOpenRoom} />
-            ))}
-          </ul>
+          <>
+            {listed.length > PRINTED_ROOMS && (
+              <p className="mb-3 hidden text-sm text-fg-secondary print:block">
+                Les {PRINTED_ROOMS} premières chambres sur {listed.length}, triées par « {SORT_OPTIONS.find((o) => o.value === sort)?.label ?? ""} ».
+              </p>
+            )}
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 print:grid-cols-2">
+              {listed.map((room, i) => (
+                <RoomPatternCard
+                  key={room.id}
+                  room={room}
+                  stats={analytics.get(room.id)!}
+                  headline={roomHeadline(room, roomStats.get(room.id))}
+                  onOpen={onOpenRoom}
+                  printed={i < PRINTED_ROOMS}
+                />
+              ))}
+            </ul>
+          </>
         )}
       </Panel>
     </>
@@ -137,11 +155,14 @@ const RoomPatternCard = memo(function RoomPatternCard({
   stats: s,
   headline,
   onOpen,
+  printed,
 }: {
   room: HotelRoom;
   stats: RoomAnalyticsSummary;
   headline: ReturnType<typeof roomHeadline>;
   onOpen: (room: HotelRoom) => void;
+  /** Whether it is part of the printed report. */
+  printed: boolean;
 }) {
   const figures: [string, string | number][] = [
     ["Total", s.totalTickets],
@@ -150,7 +171,7 @@ const RoomPatternCard = memo(function RoomPatternCard({
     ["Délai moyen", formatMinutes(s.avgResolutionMinutes)],
   ];
   return (
-    <li className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface-raised p-4">
+    <li className={cn("flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface-raised p-4", !printed && "print:hidden")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-lg font-semibold tabular-nums tracking-tight">Chambre {room.room_number}</p>
@@ -186,7 +207,7 @@ const RoomPatternCard = memo(function RoomPatternCard({
         ))}
       </dl>
 
-      <Button variant="secondary" size="touch" onClick={() => onOpen(room)} className="w-full justify-center">
+      <Button variant="secondary" size="touch" onClick={() => onOpen(room)} className="w-full justify-center print:hidden">
         Ouvrir la chambre
       </Button>
     </li>

@@ -3,6 +3,9 @@
 import { useSyncExternalStore } from "react";
 import { LIGHT_QUERY, THEME_STORAGE_KEY } from "@/lib/theme-script";
 
+/** On <html> while a report prints (set by components/features/PrintReport.tsx). */
+export const PRINTING = "data-printing";
+
 /**
  * Theme preference: "system" (default) follows the device's light/dark setting live;
  * "light" / "dark" pin one. Stored per device in localStorage; the applied theme is
@@ -38,6 +41,8 @@ const resolve = (p: ThemePreference): "light" | "dark" =>
 export const resolvedTheme = () => resolve(readPreference());
 
 function apply(): void {
+  // a report being printed keeps the light theme until it is done (components/features/PrintReport.tsx)
+  if (document.documentElement.hasAttribute(PRINTING)) return;
   document.documentElement.setAttribute("data-theme", resolvedTheme());
 }
 

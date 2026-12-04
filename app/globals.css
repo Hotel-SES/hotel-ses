@@ -377,3 +377,17 @@ body:has([data-fab]) #main {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/* A page printed as a report (components/features/PrintReport.tsx, on Analyses): A4, the
+   app's menus already hidden by their print: classes, fills and bars kept (browsers drop
+   backgrounds by default), and a card never cut across two pages. The switch to the light
+   theme for printing is instant: a fade caught halfway would print pale text. */
+html[data-printing] body { transition: none; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html:has([data-print-report]) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html:has([data-print-report]) body { background: #fff; }
+  html:has([data-print-report]) #main section,
+  html:has([data-print-report]) #main li { break-inside: avoid; }
+  html:has([data-print-report]) #main .shadow-card { box-shadow: none; }
+}

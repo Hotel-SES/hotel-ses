@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useNotifications } from "./NotificationBell";
+import { PRINTING } from "@/lib/theme";
 
 type BadgeNavigator = Navigator & { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 
@@ -26,6 +27,8 @@ export function AppBadge({ messages }: { messages: number }) {
   // each page sets its own title: put the count back in front after every change of page
   useEffect(() => {
     const apply = () => {
+      // while a report prints, the title is the PDF's file name (components/features/PrintReport.tsx)
+      if (document.documentElement.hasAttribute(PRINTING)) return;
       const base = document.title.replace(/^\(\d+\+?\) /, "");
       const next = count > 0 ? `(${count > 99 ? "99+" : count}) ${base}` : base;
       if (document.title !== next) document.title = next;

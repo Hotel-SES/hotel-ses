@@ -28,7 +28,7 @@ export function Fab({
       aria-label={label}
       title={label}
       className={cn(
-        "focus-ring fixed right-4 z-30 grid size-14 place-items-center rounded-full bg-brand text-brand-foreground shadow-float transition-transform hover:bg-brand-hover active:scale-95 [&>svg]:size-6",
+        "focus-ring fixed right-4 z-30 print:hidden grid size-14 place-items-center rounded-full bg-brand text-brand-foreground shadow-float transition-transform hover:bg-brand-hover active:scale-95 [&>svg]:size-6",
         "bottom-[calc(5rem+var(--safe-bottom))] md:bottom-8 md:right-8",
         className
       )}
