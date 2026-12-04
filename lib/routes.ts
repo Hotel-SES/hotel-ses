@@ -20,7 +20,7 @@ export interface AppRoute {
    * on every screen size: pages everyone has, reached from anywhere. `listedFor` lists
    * it only for the roles that have that capability too (others reach it by a link).
    */
-  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages"; group?: "admin"; bar?: true; listedFor?: Capability };
+  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages" | "calendar"; group?: "admin"; bar?: true; listedFor?: Capability };
 }
 
 export const ROUTES: AppRoute[] = [
@@ -32,7 +32,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff" } },
   { path: "/planning", capability: "planning.view", home: false, nav: { label: "Planning", icon: "planning" } },
   { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages", bar: true } },
-  { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", bar: true } },
+  { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", badge: "calendar", bar: true } },
   { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
   { path: "/admin/rooms", capability: "rooms.inventory", nav: { label: "Parc des chambres", shortLabel: "Parc", icon: "inventory", group: "admin" } },

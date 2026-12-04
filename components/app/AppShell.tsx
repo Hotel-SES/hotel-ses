@@ -16,6 +16,7 @@ import { AppBadge } from "./AppBadge";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { BottomNav } from "./BottomNav";
 import { useAppNav, type NavBadges, type NavTabItem } from "./nav";
+import { useLiveCounts } from "./LiveBadges";
 
 const TONE_TEXT = { muted: "text-fg-muted", success: "text-success", special: "text-special" } as const;
 
@@ -33,7 +34,8 @@ interface AppShellProps {
   role: Role;
   user: ShellUser;
   /** Counts shown on the Rooms and Requests entries. */
-  badges: NavBadges;
+  /** Counts read with the page; messages and the calendar are live (LiveBadges). */
+  badges: Omit<NavBadges, "messages" | "calendar">;
   children: ReactNode;
 }
 
@@ -45,7 +47,9 @@ interface AppShellProps {
  * active one follows the URL. The page itself scrolls; the sidebar is sticky, so
  * there is never a nested scroll container.
  */
-export default function AppShell({ role, user, badges, children }: AppShellProps) {
+export default function AppShell({ role, user, badges: pageBadges, children }: AppShellProps) {
+  const live = useLiveCounts();
+  const badges = useMemo<NavBadges>(() => ({ ...pageBadges, ...live }), [pageBadges, live]);
   const { items, barItems, title } = useAppNav(role, badges);
 
   // Phone tab bar: « Accueil » (the role's home) and a menu with everything else, the
@@ -258,7 +262,8 @@ function FooterRow({
 /** A top-bar page (messages, the calendar): an icon with its unread count, marked when open. */
 function BarLink({ item }: { item: NavTabItem }) {
   const count = item.badge ?? 0;
-  const label = count ? `${item.label} : ${count} non lu${count > 1 ? "s" : ""}` : item.label;
+  // « nouveau » fits both: unread messages, reminders not yet seen in the calendar
+  const label = count ? `${item.label} : ${count} nouveau${count > 1 ? "x" : ""}` : item.label;
   return (
     <Link
       href={item.id}

@@ -41,7 +41,7 @@ const ICONS: Record<NavIcon, ReactNode> = {
   messages: <MessageSquareText aria-hidden />,
 };
 
-export type NavBadges = { attention: number; open: number; messages: number };
+export type NavBadges = { attention: number; open: number; messages: number; calendar: number };
 
 /**
  * The menu and the top-bar pages of a role, from the route table (lib/routes.ts):

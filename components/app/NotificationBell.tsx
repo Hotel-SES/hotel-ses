@@ -9,6 +9,7 @@ import { useSyncedState } from "@/hooks/useActions";
 import { NOTIFICATIONS_SHOWN, safeLink, timeAgo, type NotificationLine } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
+import { subscribeSignedIn } from "@/utils/supabase/realtime";
 import { markNotificationsRead } from "@/app/notification-actions";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useFlash } from "./notice";
@@ -56,11 +57,8 @@ export function NotificationsProvider({ staffId, notifications: fromServer, chil
         const line = payload.new as NotificationLine;
         setNotifications((prev) => (prev.some((n) => n.id === line.id) ? prev : [line, ...prev].slice(0, NOTIFICATIONS_SHOWN)));
         flash("success", line.body ? `${line.title} : ${line.body}` : line.title);
-      })
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
+      });
+    return subscribeSignedIn(supabase, channel);
   }, [staffId, setNotifications, flash]);
 
   const markRead = (ids?: number[]) => {
