@@ -70,10 +70,11 @@ export const ProblemsReport = memo(function ProblemsReport({
                   className="flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm" title={c.other_problem ?? undefined}>
+                    {/* one line on screen (the whole name on hover); on paper, the whole name */}
+                    <span className="block truncate text-sm print:whitespace-normal" title={c.other_problem ?? undefined}>
                       {c.other_problem}
                     </span>
-                    <span className="block truncate text-xs text-fg-muted">
+                    <span className="block truncate text-xs text-fg-muted print:whitespace-normal">
                       {c.departments.map(departmentName).join(", ")}
                       {c.lastAt && ` · dernière le ${formatDay(hotelDay(c.lastAt))}`}
                     </span>

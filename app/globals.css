@@ -278,6 +278,11 @@
   .skip-link:focus {
     top: calc(1rem + var(--safe-top));
   }
+  /* A keyboard shortcut, nothing on paper: printed, a fixed element repeats on every
+     page and the offset above does not hide it. */
+  @media print {
+    .skip-link { display: none; }
+  }
 }
 
 /* Respect reduced-motion preferences everywhere (CSS transitions and keyframes). */
@@ -387,7 +392,9 @@ html[data-printing] body { transition: none; }
   @page { size: A4; margin: 12mm; }
   html:has([data-print-report]) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html:has([data-print-report]) body { background: #fff; }
-  html:has([data-print-report]) #main section,
+  html:has([data-print-report]) #main section:not(.print-split),
   html:has([data-print-report]) #main li { break-inside: avoid; }
+  /* a panel taller than a page (room trends): split between its items, title kept with the first */
+  html:has([data-print-report]) #main .print-split > header { break-after: avoid; }
   html:has([data-print-report]) #main .shadow-card { box-shadow: none; }
 }

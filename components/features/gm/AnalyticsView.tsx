@@ -112,7 +112,7 @@ export const AnalyticsView = memo(function AnalyticsView({
         <Kpi label="Chambres à demandes répétées" value={summary.repeated} hint="2 demandes ou plus" icon={<RotateCcw />} />
       </KpiGrid>
 
-      <Panel title="Tendances par chambre" description="Heures de pointe des réclamations et problèmes récurrents par chambre" icon={<ChartColumn />}>
+      <Panel title="Tendances par chambre" description="Heures de pointe des réclamations et problèmes récurrents par chambre" icon={<ChartColumn />} className="print-split">
         <div className="mb-5 print:hidden">
           <FilterBar>
             <SearchInput label="Rechercher une chambre" placeholder="Numéro de chambre" value={search} onChange={setSearch} />
