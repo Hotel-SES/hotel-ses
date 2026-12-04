@@ -31,7 +31,8 @@ export function Panel({
               {description && <p className="mt-0.5 text-sm text-fg-muted">{description}</p>}
             </div>
           </div>
-          {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+          {/* never wider than the header: on a phone the buttons wrap instead of spilling out */}
+          {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
       <div className={cn("p-4 md:p-5", bodyClassName)}>{children}</div>

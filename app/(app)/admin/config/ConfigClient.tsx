@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { Switch } from "@/components/ui/switch";
 import { PageStack, Panel } from "@/components/features/Panel";
-import { ToneBadge } from "@/components/features/StatusBadges";
 import { Field, Select, TextInput } from "@/components/features/Forms";
 import {
   addBlock,
@@ -97,14 +96,14 @@ export function ConfigClient({
 
   return (
     <PageStack>
-      <AnimatedTabs tabs={tabs} activeTab={tab} onChange={(id) => setFilters({ tab: id })} renderContent={false} tabsContainerClassName="self-start" />
+      <AnimatedTabs tabs={tabs} activeTab={tab} onChange={(id) => setFilters({ tab: id })} renderContent={false} tabsContainerClassName="no-scrollbar max-w-full self-start overflow-x-auto" />
 
       {tab === "rooms" && rooms ? (
         <InventoryClient rooms={rooms} />
       ) : tab === "blocks" ? (
         <Panel
           title="Blocs"
-          description="Les blocs (ailes, bâtiments) où se trouvent les chambres, dans l’ordre du plan. Un bloc archivé n’est plus proposé pour une chambre ; les chambres qui y sont le gardent."
+          description="Les ailes et bâtiments de l’hôtel, dans l’ordre du plan. Un bloc archivé n’est plus proposé ; ses chambres le gardent."
           icon={<Building2 />}
         >
           <div className="max-w-2xl">
@@ -116,7 +115,7 @@ export function ConfigClient({
       ) : tab === "jobs" ? (
         <Panel
           title="Fonctions"
-          description="Les fonctions que les RH donnent à un employé, service par service : en ajoutant quelqu’un, on choisit son service, puis l’une de ses fonctions. Chaque fonction donne un accès à l’application. Changer l’accès d’une fonction vaut pour les personnes qui la reçoivent ensuite ; celles qui l’ont déjà gardent le leur (Comptes le change pour une personne). Une fonction archivée n’est plus proposée ; les employés qui l’ont la gardent."
+          description="Chaque fonction appartient à un service et donne un accès à l’application. Un nouvel accès vaut pour les prochaines personnes ; Comptes le change pour une personne. Une fonction archivée reste à ceux qui l’ont."
           icon={<BriefcaseBusiness />}
         >
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -131,7 +130,8 @@ export function ConfigClient({
                   noun={["fonction", "Nouvelle fonction"]}
                   add={(label, access) => addJob(label, service.code, access ?? "staff")}
                   withAccess
-                  rowExtra={(item) => <JobControls job={item as JobItem} services={open} pending={pending} change={change} />}
+                  below={(item) => <JobAccess job={item as JobItem} pending={pending} change={change} />}
+                  moveTo={{ label: "Service", options: open.map((s) => ({ value: s.code, label: s.name })), send: moveJobToService }}
                   pending={pending}
                   change={change}
                 />
@@ -157,7 +157,7 @@ export function ConfigClient({
 
           <Panel
             title="Problèmes des demandes"
-            description={`Ce que la réception choisit quand elle signale un problème, service par service, dans cet ordre. « ${OTHER_PROBLEM_LABEL} » est toujours proposé en dernier, avec un nom à préciser. Un problème archivé n’est plus proposé ; les anciennes demandes le gardent. Les services qui reçoivent des demandes se choisissent dans l’onglet Services.`}
+            description={`Ce que la réception choisit en signalant un problème, dans cet ordre ; « ${OTHER_PROBLEM_LABEL} » vient toujours en dernier. Un problème archivé reste sur les anciennes demandes.`}
             icon={<ListChecks />}
           >
             {receiving.length ? (
@@ -200,7 +200,7 @@ function ServicesPanel({ services, jobs, pending, change }: { services: Service[
   return (
     <Panel
       title="Services"
-      description="Les services de l’hôtel : chaque employé est dans l’un d’eux, et chaque fonction aussi. Ceux qui reçoivent des demandes sont proposés à la réception quand elle signale un problème. Un service archivé n’est plus proposé ; on ne peut l’archiver qu’une fois vide. Réception, Service technique et Gouvernance servent à l’application : on peut les renommer, pas les archiver."
+      description="Chaque employé et chaque fonction appartiennent à un service. Ceux qui reçoivent les demandes sont proposés à la réception. Un service s’archive une fois vide ; ceux marqués d’un cadenas se renomment seulement."
       icon={<Users />}
     >
       <div className="flex max-w-3xl flex-col rounded-xl border border-border bg-surface-raised">
@@ -252,13 +252,15 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
   const Icon = departmentIcon(service.code);
   const [editing, setEditing] = useState<string | null>(null);
   return (
-    <li className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle px-4 py-2">
-      <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">
+    // phone: name and actions on line 1, the switch on line 2 under the name; from sm: one row.
+    // Every column is the same width on every row, so the rows line up.
+    <li className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-border-subtle px-4 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+      <span className="col-start-1 row-start-1 grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">
         <Icon className="size-4" aria-hidden />
       </span>
       {editing !== null ? (
         <form
-          className="flex min-w-0 flex-1 items-center gap-1.5"
+          className="col-span-2 col-start-2 row-start-1 flex min-w-0 items-center gap-1.5 sm:col-span-1"
           onSubmit={(e) => {
             e.preventDefault();
             change(() => renameService(service.code, editing), "Nom modifié.", () => setEditing(null));
@@ -275,29 +277,37 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
             onKeyDown={(e) => {
               if (e.key === "Escape") setEditing(null);
             }}
-            className="h-9"
+            className="h-10 min-w-0 flex-1"
           />
-          <Button type="submit" size="icon-sm" variant="primary" disabled={pending} aria-label="Enregistrer le nom" title="Enregistrer">
+          <Button type="submit" size="icon" variant="primary" disabled={pending} aria-label="Enregistrer le nom" title="Enregistrer">
             <Check className="size-4" aria-hidden />
           </Button>
-          <Button type="button" size="icon-sm" variant="ghost" onClick={() => setEditing(null)} aria-label="Annuler" title="Annuler">
+          <Button type="button" size="icon" variant="ghost" onClick={() => setEditing(null)} aria-label="Annuler" title="Annuler">
             <X className="size-4" aria-hidden />
           </Button>
         </form>
       ) : (
-        <span className="flex min-w-0 flex-1 flex-col">
+        <span className="col-start-2 row-start-1 flex min-w-0 flex-col">
           <span id={id} className="truncate text-sm font-medium">
             {service.name}
           </span>
-          <span className="text-xs text-fg-muted">{plural(fonctions, "fonction")}</span>
+          <span className="flex flex-col text-xs text-fg-muted sm:flex-row sm:items-center sm:gap-1">
+            {plural(fonctions, "fonction")}
+            {service.system && (
+              <>
+                <span aria-hidden className="hidden sm:inline">
+                  ·
+                </span>
+                {/* phone: its own line; from sm: after a dot */}
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <Lock className="size-3" aria-hidden /> utilisé par l’application
+                </span>
+              </>
+            )}
+          </span>
         </span>
       )}
-      {service.system && (
-        <ToneBadge tone="neutral" dot={false}>
-          <Lock className="size-3" aria-hidden /> Utilisé par l’application
-        </ToneBadge>
-      )}
-      <label className="flex items-center gap-2 text-sm text-fg-secondary">
+      <label className="col-span-2 col-start-2 row-start-2 flex items-center justify-between gap-3 text-sm text-fg-secondary sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:justify-end">
         <span>Reçoit les demandes</span>
         <Switch
           checked={service.receives_requests}
@@ -307,57 +317,48 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
           }
         />
       </label>
-      <span className="flex shrink-0 items-center">
+      {editing === null && (
+      <span className="col-start-3 row-start-1 flex shrink-0 items-center sm:col-start-4">
         <Button size="icon-sm" variant="ghost" disabled={pending} onClick={() => setEditing(service.name)} aria-label={`Renommer « ${service.name} »`} title="Renommer">
           <Pencil className="size-4" aria-hidden />
         </Button>
-        {!service.system && (
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => change(() => setServiceArchived(service.code, true), `« ${service.name} » n’est plus proposé (archivé).`)}
-            aria-label={`Archiver « ${service.name} »`}
-            title="Archiver"
-          >
-            <Archive className="size-4" aria-hidden />
-          </Button>
-        )}
+        {/* a system service keeps the archive slot, locked: every row has the same columns */}
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          disabled={pending || service.system}
+          onClick={() => change(() => setServiceArchived(service.code, true), `« ${service.name} » n’est plus proposé (archivé).`)}
+          aria-label={service.system ? `« ${service.name} » est utilisé par l’application : il ne peut pas être archivé` : `Archiver « ${service.name} »`}
+          title={service.system ? "Utilisé par l’application : ne peut pas être archivé" : "Archiver"}
+        >
+          {service.system ? <Lock className="size-4" aria-hidden /> : <Archive className="size-4" aria-hidden />}
+        </Button>
       </span>
+      )}
     </li>
   );
 }
 
-/** A fonction's access and service, or « protégé » for « Administrateur ». */
-function JobControls({ job, services, pending, change }: { job: JobItem; services: Service[]; pending: boolean; change: Change }) {
+/** The access a fonction gives, under its name; « Administrateur »: shown, locked. */
+function JobAccess({ job, pending, change }: { job: JobItem; pending: boolean; change: Change }) {
   if (job.locked) {
     return (
-      <span className="flex items-center gap-1.5 text-xs text-fg-muted">
+      <p className="flex items-center gap-1.5 text-xs text-fg-muted">
         <Lock className="size-3.5" aria-hidden />
         {ROLE_LABEL.admin} · protégé
-      </span>
+      </p>
     );
   }
   const access = ACCESS_OPTIONS.some((o) => o.value === job.access_role) ? (job.access_role as Role) : "staff";
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      <Select
-        size="sm"
-        aria-label={`Accès donné par « ${job.label} »`}
-        value={access}
-        options={ACCESS_OPTIONS}
-        disabled={pending}
-        onChange={(value) => change(() => setJobAccess(job.id, value), `« ${job.label} » donne maintenant : ${ROLE_LABEL[value]}.`)}
-      />
-      <Select
-        size="sm"
-        aria-label={`Service de « ${job.label} »`}
-        value={job.department ?? ""}
-        options={services.map((s) => ({ value: s.code, label: s.name }))}
-        disabled={pending}
-        onChange={(value) => change(() => moveJobToService(job.id, value), `« ${job.label} » est maintenant une fonction de ${services.find((s) => s.code === value)?.name ?? value}.`)}
-      />
-    </span>
+    <Select
+      aria-label={`Accès donné par « ${job.label} »`}
+      value={access}
+      options={ACCESS_OPTIONS}
+      disabled={pending}
+      onChange={(value) => change(() => setJobAccess(job.id, value), `« ${job.label} » donne maintenant : ${ROLE_LABEL[value]}.`)}
+      className="max-w-full sm:max-w-60"
+    />
   );
 }
 
@@ -430,7 +431,8 @@ function ItemList({
   noun,
   withOther = false,
   withAccess = false,
-  rowExtra,
+  below,
+  moveTo,
   add,
   pending,
   change,
@@ -444,8 +446,10 @@ function ItemList({
   withOther?: boolean;
   /** The add form also asks for the access the new item gives (fonctions). */
   withAccess?: boolean;
-  /** More controls on each active item's row (a fonction's access and service). */
-  rowExtra?: (item: ProblemItem) => ReactNode;
+  /** A second line under each active item (a fonction's access). */
+  below?: (item: ProblemItem) => ReactNode;
+  /** The edit form also offers to move the item to another group (a fonction to another service). */
+  moveTo?: { label: string; options: { value: string; label: string }[]; send: (id: number, group: string) => Promise<Result> };
   add: (label: string, access?: Role) => Promise<Result>;
   pending: boolean;
   change: Change;
@@ -455,8 +459,26 @@ function ItemList({
   const archived = items.filter((i) => i.archived_at).sort((a, b) => a.label.localeCompare(b.label, "fr"));
   const [adding, setAdding] = useState("");
   const [access, setAccess] = useState<Role>("staff");
-  const [editing, setEditing] = useState<{ id: number; label: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: number; label: string; group: string } | null>(null);
   const [one, placeholder] = noun;
+
+  /** Saves the edit form: the name if it changed, then the group if it changed. */
+  const save = (item: ProblemItem, draft: { label: string; group: string }) => {
+    const renamed = draft.label.trim() !== item.label;
+    const moved = Boolean(moveTo) && draft.group !== (item.department ?? "");
+    if (!renamed && !moved) return setEditing(null);
+    change(
+      async () => {
+        if (renamed) {
+          const res = await renameListItem(item.id, draft.label);
+          if (!res.success || !moved) return res;
+        }
+        return moveTo!.send(item.id, draft.group);
+      },
+      moved ? `« ${draft.label.trim()} » est maintenant dans ${moveTo!.options.find((o) => o.value === draft.group)?.label ?? draft.group}.` : "Nom modifié.",
+      () => setEditing(null)
+    );
+  };
 
   return (
     <section className="flex flex-col rounded-xl border border-border bg-surface-raised" aria-labelledby={`${id}-title`}>
@@ -470,13 +492,13 @@ function ItemList({
 
       <ol className="flex flex-col">
         {active.map((item, n) => (
-          <li key={item.id} className="flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-subtle px-4 py-1.5">
+          <li key={item.id} className="flex flex-col gap-1 border-b border-border-subtle px-4 py-2">
             {editing?.id === item.id ? (
               <form
-                className="flex min-w-0 flex-1 items-center gap-1.5"
+                className="flex flex-col gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  change(() => renameListItem(item.id, editing.label), "Nom modifié.", () => setEditing(null));
+                  save(item, editing);
                 }}
               >
                 <TextInput
@@ -486,70 +508,82 @@ function ItemList({
                   minLength={PROBLEM_LABEL_MIN}
                   maxLength={PROBLEM_LABEL_MAX}
                   value={editing.label}
-                  onChange={(e) => setEditing({ id: item.id, label: e.target.value })}
+                  onChange={(e) => setEditing({ ...editing, label: e.target.value })}
                   onKeyDown={(e) => {
                     if (e.key === "Escape") setEditing(null);
                   }}
-                  className="h-9"
+                  className="h-10"
                 />
-                <Button type="submit" size="icon-sm" variant="primary" disabled={pending} aria-label="Enregistrer le nom" title="Enregistrer">
-                  <Check className="size-4" aria-hidden />
-                </Button>
-                <Button type="button" size="icon-sm" variant="ghost" onClick={() => setEditing(null)} aria-label="Annuler" title="Annuler">
-                  <X className="size-4" aria-hidden />
-                </Button>
+                <span className="flex items-center gap-1">
+                  {moveTo ? (
+                    <Select
+                      aria-label={`${moveTo.label} de « ${item.label} »`}
+                      value={editing.group}
+                      options={moveTo.options}
+                      onChange={(group) => setEditing({ ...editing, group })}
+                      className="min-w-0 flex-1"
+                    />
+                  ) : (
+                    <span className="flex-1" />
+                  )}
+                  <Button type="submit" size="icon" variant="primary" disabled={pending} aria-label="Enregistrer" title="Enregistrer">
+                    <Check className="size-4" aria-hidden />
+                  </Button>
+                  <Button type="button" size="icon" variant="ghost" onClick={() => setEditing(null)} aria-label="Annuler" title="Annuler">
+                    <X className="size-4" aria-hidden />
+                  </Button>
+                </span>
               </form>
             ) : (
               <>
-                <span className="w-6 shrink-0 text-xs tabular-nums text-fg-muted">{n + 1}.</span>
-                <span className="min-w-0 flex-1 text-sm">{item.label}</span>
-                {rowExtra?.(item)}
-                <span className="flex shrink-0 items-center">
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    disabled={pending || n === 0}
-                    onClick={() => change(() => moveListItem(item.id, "up"), "Ordre modifié.")}
-                    aria-label={`Monter « ${item.label} »`}
-                    title="Monter"
-                  >
-                    <ArrowUp className="size-4" aria-hidden />
-                  </Button>
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    disabled={pending || n === active.length - 1}
-                    onClick={() => change(() => moveListItem(item.id, "down"), "Ordre modifié.")}
-                    aria-label={`Descendre « ${item.label} »`}
-                    title="Descendre"
-                  >
-                    <ArrowDown className="size-4" aria-hidden />
-                  </Button>
-                  {!locked(item) && (
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    disabled={pending}
-                    onClick={() => setEditing({ id: item.id, label: item.label })}
-                    aria-label={`Renommer « ${item.label} »`}
-                    title="Renommer"
-                  >
-                    <Pencil className="size-4" aria-hidden />
-                  </Button>
-                  )}
-                  {!locked(item) && (
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    disabled={pending}
-                    onClick={() => change(() => setListItemArchived(item.id, true), `« ${item.label} » n’est plus proposé (archivé).`)}
-                    aria-label={`Archiver « ${item.label} »`}
-                    title="Archiver"
-                  >
-                    <Archive className="size-4" aria-hidden />
-                  </Button>
-                  )}
-                </span>
+                <div className="flex min-h-9 items-center gap-2">
+                  <span className="w-6 shrink-0 text-xs tabular-nums text-fg-muted">{n + 1}.</span>
+                  <span className="min-w-0 flex-1 text-sm font-medium">{item.label}</span>
+                  <span className="flex shrink-0 items-center">
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      disabled={pending || n === 0}
+                      onClick={() => change(() => moveListItem(item.id, "up"), "Ordre modifié.")}
+                      aria-label={`Monter « ${item.label} »`}
+                      title="Monter"
+                    >
+                      <ArrowUp className="size-4" aria-hidden />
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      disabled={pending || n === active.length - 1}
+                      onClick={() => change(() => moveListItem(item.id, "down"), "Ordre modifié.")}
+                      aria-label={`Descendre « ${item.label} »`}
+                      title="Descendre"
+                    >
+                      <ArrowDown className="size-4" aria-hidden />
+                    </Button>
+                    {/* a locked item keeps both slots, greyed: every row has the same columns */}
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      disabled={pending || locked(item)}
+                      onClick={() => setEditing({ id: item.id, label: item.label, group: item.department ?? "" })}
+                      aria-label={locked(item) ? `« ${item.label} » est protégé` : moveTo ? `Modifier « ${item.label} »` : `Renommer « ${item.label} »`}
+                      title={locked(item) ? "Protégé" : moveTo ? "Modifier (nom, service)" : "Renommer"}
+                    >
+                      <Pencil className="size-4" aria-hidden />
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      disabled={pending || locked(item)}
+                      onClick={() => change(() => setListItemArchived(item.id, true), `« ${item.label} » n’est plus proposé (archivé).`)}
+                      aria-label={locked(item) ? `« ${item.label} » ne peut pas être archivé` : `Archiver « ${item.label} »`}
+                      title={locked(item) ? "Protégé : ne peut pas être archivé" : "Archiver"}
+                    >
+                      {locked(item) ? <Lock className="size-4" aria-hidden /> : <Archive className="size-4" aria-hidden />}
+                    </Button>
+                  </span>
+                </div>
+                {below && <div className="pl-8">{below(item)}</div>}
               </>
             )}
           </li>
@@ -564,7 +598,7 @@ function ItemList({
       </ol>
 
       <form
-        className="flex flex-wrap items-center gap-2 px-4 py-3 sm:flex-nowrap"
+        className={withAccess ? "grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-4 py-3" : "flex items-center gap-2 px-4 py-3"}
         onSubmit={(e) => {
           e.preventDefault();
           change(() => add(adding, withAccess ? access : undefined), `« ${adding.trim()} » ajouté.`, () => setAdding(""));
@@ -578,9 +612,9 @@ function ItemList({
           maxLength={PROBLEM_LABEL_MAX}
           value={adding}
           onChange={(e) => setAdding(e.target.value)}
-          className="h-10"
+          className={withAccess ? "col-span-2 h-10" : "h-10 min-w-0 flex-1"}
         />
-        {withAccess && <Select size="sm" aria-label={`Accès donné par la nouvelle fonction (${title})`} value={access} options={ACCESS_OPTIONS} onChange={setAccess} />}
+        {withAccess && <Select aria-label={`Accès donné par la nouvelle fonction (${title})`} value={access} options={ACCESS_OPTIONS} onChange={setAccess} className="min-w-0" />}
         <Button type="submit" variant="secondary" size="touch" disabled={pending} leftIcon={<Plus className="size-4" aria-hidden />} className="shrink-0">
           Ajouter
         </Button>
