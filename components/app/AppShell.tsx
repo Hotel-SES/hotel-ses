@@ -199,7 +199,7 @@ function SidebarFooter({ role, user }: { role: Role; user: ShellUser }) {
     <>
       <Link
         href="/settings"
-        aria-label={`Votre compte : ${user.name}, ${ROLE_LABEL[role]}`}
+        aria-label={`Paramètres : ${user.name}, ${ROLE_LABEL[role]}`}
         className={cn("focus-ring mb-1 flex w-full items-center gap-2.5 rounded-lg py-1.5 transition-colors hover:bg-surface-hover", collapsed ? "justify-center px-0" : "px-1.5")}
         onMouseEnter={(e) => collapsed && showTip(e.currentTarget, tip)}
         onFocus={(e) => collapsed && showTip(e.currentTarget, tip)}
@@ -208,8 +208,9 @@ function SidebarFooter({ role, user }: { role: Role; user: ShellUser }) {
       >
         <Avatar src={user.avatar} name={user.name} />
         {!collapsed && <WhoIsSignedIn role={role} user={user} className="flex-1" />}
+        {/* the whole row opens Paramètres; the gear says so */}
+        {!collapsed && <Settings className="mr-1 size-[18px] shrink-0 text-fg-muted" aria-hidden />}
       </Link>
-      <FooterRow href="/settings" icon={<Settings />} label="Paramètres" collapsed={collapsed} />
       <FooterRow onClick={signOut} icon={<LogOut />} label="Se déconnecter" collapsed={collapsed} className="hover:bg-danger-subtle hover:text-danger" />
     </>
   );
