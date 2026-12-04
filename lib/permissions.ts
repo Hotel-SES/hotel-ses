@@ -42,10 +42,11 @@ const RULES = {
   // leaving a reminder in a colleague's agenda (also checked by the database)
   "reminders.assign": ["rh", "gm"],
 
-  // planning (work time): everyone their own hours and absences, a team lead their
-  // service; HR, management and the admin the hotel
-  "planning.view": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it"],
-  "planning.hotel": ["rh", "gm"],
+  // planning (work time), one per service: these roles see every service; a chef de
+  // service (staff.is_supervisor, any role) sees and plans their own (lib/routes.ts
+  // orChef, app/schedule-actions.ts). Everyone else sees their own hours in their calendar.
+  "planning.view": ["rh", "gm", "it"],
+  "planning.edit": ["rh"], // every service's hours, dated days and absences
 
   // messaging: everyone writes; channels are created by management and the IT manager
   "messages.use": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it"],

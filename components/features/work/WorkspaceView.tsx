@@ -177,7 +177,7 @@ export function WorkspaceView({
           // a team lead: who works when in the service
           me.lead && (
             <ButtonLink href="/planning" variant="outline" size="touch" leftIcon={<CalendarRange className="size-4" aria-hidden />}>
-              Planning de l’équipe
+              Emploi du temps de l’équipe
             </ButtonLink>
           )
         }

@@ -88,10 +88,12 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       if (Number(d.left_assigned) > 0) parts.push(`${d.left_assigned} demande(s) restée(s) assignée(s)`);
       break;
     case "staff.edit":
-      if (Array.isArray(d.fields)) parts.push((d.fields as unknown[]).map((f) => FIELDS[text(f)] ?? text(f)).join(", "));
+      if (Array.isArray(d.fields) && d.fields.length) parts.push((d.fields as unknown[]).map((f) => FIELDS[text(f)] ?? text(f)).join(", "));
+      if (typeof d.chef === "boolean") parts.push(d.chef ? "devient chef de service" : "n’est plus chef de service");
       break;
     case "staff.create":
       if (d.department) parts.push(departmentLabel(text(d.department)));
+      if (d.chef === true) parts.push("chef de service");
       break;
     case "account.create":
       parts.push(roleText(d.role));

@@ -51,9 +51,8 @@ const VIEW_OPTIONS: { value: CalendarViewId; label: string }[] = [
 ];
 
 const SCOPE_TEXT: Record<CalendarScope, string> = {
-  hotel: "Tout l’hôtel",
+  hotel: "Tous les services",
   service: "Votre service",
-  own: "Vos horaires",
 };
 
 /**
@@ -129,7 +128,7 @@ export function CalendarView({
     <PageStack>
       <Panel
         title={<span className="first-letter:uppercase">{title}</span>}
-        description={`${SCOPE_TEXT[scope]}${scope === "own" ? "" : ` · ${plural(shown.length, "personne")}`}`}
+        description={`${SCOPE_TEXT[scope]} · ${plural(shown.length, "personne")}`}
         icon={<CalendarDays />}
         actions={
           <div className="flex items-center gap-1">
@@ -168,7 +167,7 @@ export function CalendarView({
           )}
           <div className={cn("transition-opacity", loading && "pointer-events-none opacity-50")}>
         {shown.length === 0 ? (
-          <EmptyState icon={<CalendarDays />} title="Personne à afficher" description={scope === "own" ? "Votre compte n’a pas encore de fiche d’employé." : "Aucun employé dans ce service."} />
+          <EmptyState icon={<CalendarDays />} title="Personne à afficher" description="Aucun employé dans ce service." />
         ) : view === "day" ? (
           <DayView people={shown} index={index} date={date} isToday={date === today} now={now} showKind={canEdit} onOpen={open} />
         ) : view === "week" ? (

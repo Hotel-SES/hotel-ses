@@ -21,6 +21,8 @@ export interface AppRoute {
    * it only for the roles that have that capability too (others reach it by a link).
    */
   nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages" | "calendar"; group?: "admin"; bar?: true; listedFor?: Capability };
+  /** Also open to a chef de service (staff.is_supervisor), whatever their role: the page shows their own service. */
+  orChef?: true;
 }
 
 export const ROUTES: AppRoute[] = [
@@ -30,7 +32,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff" } },
-  { path: "/planning", capability: "planning.view", home: false, nav: { label: "Planning", icon: "planning" } },
+  { path: "/planning", capability: "planning.view", home: false, orChef: true, nav: { label: "Emploi du temps", icon: "planning" } },
   { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages", bar: true } },
   { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", badge: "calendar", bar: true } },
   { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
@@ -52,11 +54,18 @@ export function routeFor(pathname: string): AppRoute | undefined {
   return ROUTES.filter((r) => under(pathname, r.path)).sort((a, b) => b.path.length - a.path.length)[0];
 }
 
-/** Whether a signed-in role may open a path; unknown paths are left to Next (404). */
-export function canOpenPath(role: Role, pathname: string): boolean {
+/** Whether a role may open a route; `chef`: the person is a chef de service (staff.is_supervisor). */
+const opens = (role: Role, route: AppRoute, chef: boolean) => can(role, route.capability) || (route.orChef === true && chef);
+
+/**
+ * Whether a signed-in role may open a path; unknown paths are left to Next (404).
+ * The proxy knows only the role (the session), not whether the person is a chef: it
+ * passes chef = true, and the page decides (requireRoute reads the employee record).
+ */
+export function canOpenPath(role: Role, pathname: string, chef = false): boolean {
   if (ACCOUNT_PATHS.some((p) => under(pathname, p))) return true;
   const route = routeFor(pathname);
-  return route ? can(role, route.capability) : true;
+  return route ? opens(role, route, chef) : true;
 }
 
 /** Where a role lands after signing in (and when it opens a page it may not). */
@@ -65,18 +74,18 @@ export function homeFor(role: Role): string {
   if (can(role, "staff.manage")) return "/staff";
   if (can(role, "rooms.view")) return "/rooms";
   // a role with none of those (a team role, the IT manager): its first working page;
-  // the basic role has no working page: its own hours, in the planning, are its home
+  // the basic role has no working page: its calendar (its hours and reminders) is its home
   const mine = ROUTES.filter((r) => can(role, r.capability));
-  return (mine.find((r) => r.home !== false) ?? mine.find((r) => r.path === "/planning") ?? mine[0])?.path ?? "/settings";
+  return (mine.find((r) => r.home !== false) ?? mine.find((r) => r.path === "/calendar") ?? mine[0])?.path ?? "/settings";
 }
 
 /**
  * The menu of a role (sidebar, phone tab bar): allowed pages in table order, its home
  * page first (RH lands on Personnel). Top-bar pages are not in it (barFor).
  */
-export function navFor(role: Role): AppRoute[] {
+export function navFor(role: Role, chef = false): AppRoute[] {
   const home = homeFor(role);
-  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && can(role, r.capability) && (!r.nav.listedFor || can(role, r.nav.listedFor)));
+  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && opens(role, r, chef) && (!r.nav.listedFor || can(role, r.nav.listedFor)));
   return [...routes.filter((r) => r.path === home), ...routes.filter((r) => r.path !== home)];
 }
 

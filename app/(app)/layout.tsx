@@ -6,7 +6,7 @@ import { HotelListsProvider } from "@/components/app/HotelLists";
 import { QuickDispatchProvider } from "@/components/app/QuickDispatch";
 import { RealtimeRefresh } from "@/components/app/RealtimeRefresh";
 import { LiveBadgesProvider } from "@/components/app/LiveBadges";
-import { getOwnStaffId, requireSession } from "@/lib/server/session";
+import { getOwnStaff, requireSession } from "@/lib/server/session";
 import { avatarSrc } from "@/lib/avatar";
 import { NOTIFICATIONS_SHOWN, type NotificationLine } from "@/lib/notifications";
 import { loadLiveCounts } from "@/lib/server/badges";
@@ -32,9 +32,9 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const session = await requireSession();
 
   // Menu badges (and the room list the quick forms look numbers up in).
-  const [{ rooms, reclamationsList, isLiveSupabase }, staffId, notifications, live, problems, jobs, blocks, services, hotel] = await Promise.all([
+  const [{ rooms, reclamationsList, isLiveSupabase }, me, notifications, live, problems, jobs, blocks, services, hotel] = await Promise.all([
     loadHotelData({ rooms: true, tickets: true }),
-    getOwnStaffId(),
+    getOwnStaff(),
     // the person's own, by the database's rule; a failure leaves the bell empty rather than the app down
     createClient(await cookies()).from("notifications").select("id, kind, title, body, link, created_at, read_at").order("created_at", { ascending: false }).limit(NOTIFICATIONS_SHOWN),
     loadLiveCounts(),
@@ -48,6 +48,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
       return NO_HOTEL;
     }),
   ]);
+  const staffId = me?.id ?? null;
   if (notifications.error) console.error("Failed to load notifications:", notifications.error);
   const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
   const badges = { attention: countRoomsNeedingAttention(rooms, reclamationsList), open: countOpenTickets(reclamationsList) };
@@ -55,7 +56,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const page = (
     <NotificationsProvider staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]}>
       <LiveBadgesProvider staffId={staffId} messages={live.messages} calendar={live.calendar}>
-        <AppShell role={session.role} user={user} badges={badges}>
+        <AppShell role={session.role} chef={me?.isSupervisor === true} user={user} badges={badges}>
           {children}
           {modal}
         </AppShell>

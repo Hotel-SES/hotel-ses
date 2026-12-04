@@ -484,6 +484,8 @@ export async function createStaffMember(data: {
   role: string;
   department: string;
   phone_number?: string;
+  /** Chef de service: plans their service. */
+  is_supervisor?: boolean;
   skill_tags?: string[];
   shift_status?: "ON_SHIFT" | "OFF_SHIFT" | "ON_BREAK";
 }) {
@@ -500,6 +502,7 @@ export async function createStaffMember(data: {
     department: data.department,
     job: data.role,
     role,
+    isSupervisor: data.is_supervisor === true,
     phone: data.phone_number,
     skillTags: data.skill_tags,
     onShift: data.shift_status === "ON_SHIFT",
@@ -507,7 +510,7 @@ export async function createStaffMember(data: {
   if (!created.ok) return created.message ? failed("create staff member", { message: created.message }) : refuse(created.error);
 
   await notify(await staffWithRole("it"), { kind: "account.created", title: "Nouvelle personne ajoutée", body: `${created.row.full_name} (${created.row.username})`, link: "/admin/accounts" });
-  await record("staff.create", created.row.id, { full_name: created.row.full_name, department: data.department, role: data.role, username: created.row.username, access_role: role });
+  await record("staff.create", created.row.id, { full_name: created.row.full_name, department: data.department, role: data.role, username: created.row.username, access_role: role, ...(data.is_supervisor ? { chef: true } : {}) });
   revalidateApp();
   return ok({ id: created.row.id, fullName: created.row.full_name, username: created.row.username, temporaryPassword: created.temporaryPassword, expiresAt: created.expiresAt });
 }
@@ -521,6 +524,8 @@ export async function updateStaffMember(
     phone_number?: string;
     skill_tags?: string[];
     shift_status?: "ON_SHIFT" | "OFF_SHIFT" | "ON_BREAK";
+    /** Chef de service: plans their service. */
+    is_supervisor?: boolean;
   }
 ) {
   const denied = await deny("staff.manage");
@@ -552,6 +557,19 @@ export async function updateStaffMember(
     return failed("update staff member", error);
   }
 
+  // chef de service decides what the person may do, like the sign-in fields: only the
+  // server writes it (the column is not granted to signed-in roles)
+  let chefChanged = false;
+  if (data.is_supervisor !== undefined) {
+    const admin = createAdminClient();
+    const { data: current } = await admin.from("staff").select("is_supervisor").eq("id", staffId).maybeSingle();
+    if (current && current.is_supervisor !== data.is_supervisor) {
+      const { error: chefError } = await admin.from("staff").update({ is_supervisor: data.is_supervisor }).eq("id", staffId);
+      if (chefError) return failed("set chef de service", chefError);
+      chefChanged = true;
+    }
+  }
+
   // The session shows the employee's name: keep the sign-in's copy the same.
   if (data.full_name !== undefined) {
     const { data: person } = await supabase.from("staff").select("user_id").eq("id", staffId).maybeSingle();
@@ -560,7 +578,7 @@ export async function updateStaffMember(
       if (nameError) console.error("Failed to update the account's display name:", nameError);
     }
   }
-  await record("staff.edit", staffId, { fields: Object.keys(updatePayload) });
+  await record("staff.edit", staffId, { fields: Object.keys(updatePayload), ...(chefChanged ? { chef: data.is_supervisor } : {}) });
   revalidateApp();
   return ok();
 }

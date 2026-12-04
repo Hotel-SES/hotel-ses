@@ -8,7 +8,7 @@ export const SHIFT_STATUS: Record<Staff["shift_status"], { label: string; tone: 
   ON_BREAK: { label: "En pause", tone: "warning" },
 };
 
-export type NewStaffInput = { full_name: string; role: string; department: string; phone_number?: string };
+export type NewStaffInput = { full_name: string; role: string; department: string; phone_number?: string; is_supervisor: boolean };
 
 /** A staff member's department code (records without one count as Reception). */
 export const staffDepartment = (s: Pick<Staff, "department">) => s.department || "RECEPTION";

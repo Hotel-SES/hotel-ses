@@ -184,7 +184,7 @@ export const HoursView = memo(function HoursView({
 
       <Panel
         title="Semaine type"
-        description="Les horaires habituels de chacun, jour par jour. Pour un jour précis (autre horaire, heures réellement faites, absence), ouvrez le planning."
+        description="Les horaires habituels de chacun, jour par jour. Pour un jour précis (autre horaire, heures réellement faites, absence), ouvrez l’emploi du temps."
         icon={<CalendarDays />}
         actions={
           <ButtonLink href="/planning" variant="outline" size="touch" leftIcon={<CalendarDays className="size-4" aria-hidden />}>

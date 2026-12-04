@@ -32,6 +32,8 @@ export interface ShellUser {
 interface AppShellProps {
   /** The signed-in role: decides the menu (lib/routes.ts) and the label under the name. */
   role: Role;
+  /** A chef de service: the menu has their service's planning. */
+  chef: boolean;
   user: ShellUser;
   /** Counts shown on the Rooms and Requests entries. */
   /** Counts read with the page; messages and the calendar are live (LiveBadges). */
@@ -47,10 +49,10 @@ interface AppShellProps {
  * active one follows the URL. The page itself scrolls; the sidebar is sticky, so
  * there is never a nested scroll container.
  */
-export default function AppShell({ role, user, badges: pageBadges, children }: AppShellProps) {
+export default function AppShell({ role, chef, user, badges: pageBadges, children }: AppShellProps) {
   const live = useLiveCounts();
   const badges = useMemo<NavBadges>(() => ({ ...pageBadges, ...live }), [pageBadges, live]);
-  const { items, barItems, title } = useAppNav(role, badges);
+  const { items, barItems, title } = useAppNav(role, chef, badges);
 
   // Phone tab bar: « Accueil » (the role's home) and a menu with everything else, the
   // calendar included; messages and the bell are in the top bar.

@@ -2,14 +2,14 @@
 
 import { useId, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bell, Briefcase, CalendarDays, Check, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Trash2 } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/features/DateTimeField";
 import { Field, Segmented, Select, TextArea, TextInput } from "@/components/features/Forms";
 import { PageStack, Panel } from "@/components/features/Panel";
 import { useActions } from "@/hooks/useActions";
-import { MONTH_NAMES, WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, addMonths, formatDay, weekdayOf } from "@/lib/calendar";
+import { ABSENCE_LABEL, MONTH_NAMES, WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, addMonths, formatDay, formatHours, weekdayOf, type DayPlan } from "@/lib/calendar";
 import { formatTime, toHotelDateTimeValue } from "@/lib/datetime";
 import { REMINDER_NOTE_MAX, REMINDER_TITLE_MAX, reminderDay, type Reminder } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
@@ -25,9 +25,10 @@ const VIEW_OPTIONS: { value: AgendaViewId; label: string }[] = [
 const firstName = (name: string | null) => name?.split(" ")[0] ?? "un ancien collaborateur";
 
 /**
- * The agenda, for everyone: reminders, one's own or left by a colleague, and those
- * left for others (meetings will join them), by week or month. A reminder becomes a
- * notification when it falls due. Work time is not here: it is the planning.
+ * The agenda, for everyone: one's own work time each day (hours, day off, absence, as
+ * the service's planning has it), reminders, one's own or left by a colleague, and
+ * those left for others (meetings will join them), by week or month. A reminder
+ * becomes a notification when it falls due.
  */
 export function AgendaView({
   view,
@@ -41,7 +42,7 @@ export function AgendaView({
   date: string;
   dates: string[];
   today: string;
-  agenda: { staffId: number | null; reminders: Reminder[] };
+  agenda: { staffId: number | null; reminders: Reminder[]; work: Record<string, DayPlan> };
   /** Colleagues one may leave a reminder for; empty when the role may not. */
   people: { id: number; full_name: string }[];
 }) {
@@ -85,7 +86,7 @@ export function AgendaView({
     <PageStack>
       <Panel
         title={<span className="first-letter:uppercase">{title}</span>}
-        description={people.length ? "Vos rappels, ceux qu’on vous laisse et ceux que vous laissez à vos collègues." : "Vos rappels, et ceux qu’on vous laisse."}
+        description={people.length ? "Vos horaires, vos rappels, ceux qu’on vous laisse et ceux que vous laissez à vos collègues." : "Vos horaires, vos rappels, et ceux qu’on vous laisse."}
         icon={<CalendarDays />}
         actions={
           <div className="flex flex-wrap items-center gap-1">
@@ -127,6 +128,7 @@ export function AgendaView({
                     <p className={cn("mx-auto mt-0.5 grid size-9 place-items-center rounded-full text-lg font-semibold tabular-nums", day === today ? "bg-brand text-brand-foreground" : "text-fg")}>{Number(day.slice(8))}</p>
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+                    {agenda.work[day] && <WorkLine plan={agenda.work[day]} />}
                     {reminders.map((r) => (
                       <ReminderLine
                         key={r.id}
@@ -152,7 +154,7 @@ export function AgendaView({
             })}
           </ul>
         ) : (
-          <MonthGrid dates={dates} month={date.slice(0, 7)} today={today} remindersOf={(day) => byDay.get(day) ?? []} onPick={(day) => go({ view: "week", date: day })} />
+          <MonthGrid dates={dates} month={date.slice(0, 7)} today={today} remindersOf={(day) => byDay.get(day) ?? []} workOf={(day) => agenda.work[day]} onPick={(day) => go({ view: "week", date: day })} />
         )}
           </div>
         </div>
@@ -182,6 +184,25 @@ export function AgendaView({
     </PageStack>
   );
 }
+
+/** One's own work time that day: hours, a day off, or an absence. */
+function WorkLine({ plan }: { plan: DayPlan }) {
+  const [icon, text] = plan.absence
+    ? [<Plane key="i" className="size-4" aria-hidden />, ABSENCE_LABEL[plan.absence.kind]]
+    : plan.planned
+      ? [<Briefcase key="i" className="size-4" aria-hidden />, `Travail ${formatHours(plan.planned)}`]
+      : [<Coffee key="i" className="size-4" aria-hidden />, "Repos"];
+  return (
+    <p className={cn("flex w-fit items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium", plan.absence ? "bg-warning-subtle text-warning" : plan.planned ? "bg-brand-subtle text-brand" : "bg-surface-hover text-fg-muted")}>
+      {icon}
+      {text}
+      {plan.changed && !plan.absence && <span className="text-xs font-normal opacity-80">· modifié</span>}
+      {plan.note && <span className="text-xs font-normal opacity-80">· {plan.note}</span>}
+    </p>
+  );
+}
+
+const workShort = (plan: DayPlan) => (plan.absence ? ABSENCE_LABEL[plan.absence.kind] : plan.planned ? `${plan.planned.start}–${plan.planned.end}` : "Repos");
 
 function ReminderLine({
   reminder: r,
@@ -250,7 +271,21 @@ function ReminderLine({
   );
 }
 
-function MonthGrid({ dates, month, today, remindersOf, onPick }: { dates: string[]; month: string; today: string; remindersOf: (day: string) => Reminder[]; onPick: (day: string) => void }) {
+function MonthGrid({
+  dates,
+  month,
+  today,
+  remindersOf,
+  workOf,
+  onPick,
+}: {
+  dates: string[];
+  month: string;
+  today: string;
+  remindersOf: (day: string) => Reminder[];
+  workOf: (day: string) => DayPlan | undefined;
+  onPick: (day: string) => void;
+}) {
   return (
     <div className="overflow-hidden rounded-xl border border-border">
       <div className="grid grid-cols-7 border-b border-border bg-surface-raised">
@@ -263,16 +298,22 @@ function MonthGrid({ dates, month, today, remindersOf, onPick }: { dates: string
       <div className="grid grid-cols-7">
         {dates.map((day) => {
           const open = remindersOf(day).filter((r) => !r.done_at);
+          const work = workOf(day);
           const outside = !day.startsWith(month);
           return (
             <button
               key={day}
               type="button"
               onClick={() => onPick(day)}
-              aria-label={`${formatDay(day)}${open.length ? ` : ${open.length} rappel${open.length > 1 ? "s" : ""}` : ""}. Voir la semaine`}
+              aria-label={`${formatDay(day)}${work ? ` : ${workShort(work)}` : ""}${open.length ? ` : ${open.length} rappel${open.length > 1 ? "s" : ""}` : ""}. Voir la semaine`}
               className={cn("focus-ring flex min-h-20 flex-col gap-1 border-b border-r border-border p-1.5 text-left transition-colors hover:bg-surface-hover [&:nth-child(7n)]:border-r-0", outside && "opacity-45")}
             >
               <span className={cn("grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums", day === today ? "bg-brand text-brand-foreground" : "text-fg")}>{Number(day.slice(8))}</span>
+              {work && (
+                <span className={cn("truncate rounded px-1 text-[11px] font-medium tabular-nums", work.absence ? "bg-warning-subtle text-warning" : work.planned ? "bg-brand-subtle text-brand" : "text-fg-muted")} aria-hidden>
+                  {workShort(work)}
+                </span>
+              )}
               {open.slice(0, 2).map((r) => (
                 <span key={r.id} className="truncate rounded bg-surface-hover px-1 text-[11px] text-fg-secondary">
                   {formatTime(r.remind_at)} {r.title}

@@ -50,6 +50,7 @@ export function StaffFormSheet({
   const [role, setRole] = useState(member?.role ?? jobOptions[0]?.value ?? "");
   const [department, setDepartment] = useState(member ? staffDepartment(member) : "RECEPTION");
   const [phone, setPhone] = useState(member?.phone_number ?? "");
+  const [chef, setChef] = useState(member?.is_supervisor === true);
   const username = editing ? "" : proposeUsername(fullName, takenUsernames);
 
   return (
@@ -83,10 +84,11 @@ export function StaffFormSheet({
           e.preventDefault();
           const name = fullName.trim();
           if (!name) return;
-          const ok = await onSubmit({ full_name: name, role, department, phone_number: phone.trim() || undefined });
+          const ok = await onSubmit({ full_name: name, role, department, phone_number: phone.trim() || undefined, is_supervisor: chef });
           if (ok && !editing) {
             setFullName("");
             setPhone("");
+            setChef(false);
           }
         }}
       >
@@ -107,6 +109,15 @@ export function StaffFormSheet({
             <TextInput id={`${id}-phone`} type="tel" placeholder="+216 20 123 456" value={phone} onChange={(e) => setPhone(e.target.value)} className="pl-9" />
           </div>
         </Field>
+        <label htmlFor={`${id}-chef`} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
+          <input id={`${id}-chef`} type="checkbox" checked={chef} onChange={(e) => setChef(e.target.checked)} className="focus-ring mt-0.5 size-5 shrink-0 rounded border-border-strong accent-brand" />
+          <span className="min-w-0">
+            <span className="block text-sm font-medium text-fg">Chef de service</span>
+            <span className="block text-sm text-fg-muted">
+              Fait l’emploi du temps de son service : horaires et absences. Au service technique et à la gouvernance, voit aussi toutes les demandes du service et peut agir pour un collègue.
+            </span>
+          </span>
+        </label>
         {!editing && (
           <div className="flex gap-3 rounded-lg border border-border bg-surface-raised p-3.5" aria-live="polite">
             <KeyRound className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden />

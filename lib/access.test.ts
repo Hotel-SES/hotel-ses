@@ -97,37 +97,45 @@ describe("routes", () => {
     for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics"]) expect(canOpenPath("it", path)).toBe(false);
   });
 
-  it("gives each team role its own workspace, and its own hours in the planning", () => {
+  it("gives each team role its own workspace, and its chef the service's planning", () => {
     expect(ROLES.filter((role) => canOpenPath(role, "/maintenance"))).toEqual(["maintenance", "admin"]);
     expect(ROLES.filter((role) => canOpenPath(role, "/housekeeping"))).toEqual(["housekeeping", "admin"]);
     for (const role of ["maintenance", "housekeeping"] as const) {
-      expect(navFor(role).map((r) => r.path)).toEqual([role === "maintenance" ? "/maintenance" : "/housekeeping", "/planning"]);
+      const workspace = role === "maintenance" ? "/maintenance" : "/housekeeping";
+      expect(navFor(role).map((r) => r.path)).toEqual([workspace]);
+      expect(navFor(role, true).map((r) => r.path)).toEqual([workspace, "/planning"]);
       for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics", "/admin/accounts", "/admin/activity"]) expect(canOpenPath(role, path)).toBe(false);
     }
     expect(homeFor("maintenance")).toBe("/maintenance");
     expect(homeFor("housekeeping")).toBe("/housekeeping");
   });
 
-  it("gives the basic role its messages, its agenda and its own hours, nothing else", () => {
-    expect(listed.filter((capability) => can("staff", capability))).toEqual(["calendar.view", "planning.view", "messages.use"]);
-    expect(navFor("staff").map((r) => r.path)).toEqual(["/planning"]);
+  it("gives the basic role its messages and its calendar (its hours there), nothing else", () => {
+    expect(listed.filter((capability) => can("staff", capability))).toEqual(["calendar.view", "messages.use"]);
+    expect(navFor("staff").map((r) => r.path)).toEqual([]);
     expect(barFor("staff").map((r) => r.path)).toEqual(["/messages", "/calendar"]);
-    expect(homeFor("staff")).toBe("/planning");
+    expect(homeFor("staff")).toBe("/calendar");
+    expect(canOpenPath("staff", "/planning")).toBe(false);
     for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/maintenance", "/housekeeping", "/analytics", "/admin/accounts"]) expect(canOpenPath("staff", path)).toBe(false);
   });
 
-  it("gives everyone their agenda and the planning, the whole hotel's to HR, management and the admin", () => {
+  it("gives everyone their agenda; the planning to HR, management, IT and the admin, and to any chef de service", () => {
+    for (const role of ROLES) expect(canOpenPath(role, "/calendar")).toBe(true);
+    const everyService = ["rh", "gm", "it", "admin"];
     for (const role of ROLES) {
-      expect(canOpenPath(role, "/calendar")).toBe(true);
-      expect(canOpenPath(role, "/planning")).toBe(true);
-      expect(navFor(role).some((r) => r.path === "/planning")).toBe(true);
+      expect(canOpenPath(role, "/planning")).toBe(everyService.includes(role));
+      expect(navFor(role).some((r) => r.path === "/planning")).toBe(everyService.includes(role));
+      // a chef de service, whatever the access: their own service's planning
+      expect(canOpenPath(role, "/planning", true)).toBe(true);
+      expect(navFor(role, true).some((r) => r.path === "/planning")).toBe(true);
     }
-    expect(ROLES.filter((role) => can(role, "planning.hotel"))).toEqual(["rh", "gm", "admin"]);
+    // HR plans every service; management and IT only read it
+    expect(ROLES.filter((role) => can(role, "planning.edit"))).toEqual(["rh", "admin"]);
     // leaving a reminder for a colleague is a right of management and HR
     expect(ROLES.filter((role) => can(role, "reminders.assign"))).toEqual(["rh", "gm", "admin"]);
-    // nobody lands on the agenda; only the basic role, which has no working page, on its own hours
-    for (const role of ROLES) expect(homeFor(role)).not.toBe("/calendar");
-    for (const role of ROLES) expect(homeFor(role) === "/planning").toBe(role === "staff");
+    // nobody lands on the planning; only the basic role, which has no working page, on its calendar
+    for (const role of ROLES) expect(homeFor(role)).not.toBe("/planning");
+    for (const role of ROLES) expect(homeFor(role) === "/calendar").toBe(role === "staff");
   });
 
   it("gives everyone messaging, and channel creation to management, the IT manager and the admin", () => {

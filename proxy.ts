@@ -32,7 +32,7 @@ export async function proxy(request: NextRequest) {
   // App pages and account pages need a session; app pages also the capability.
   const isAppPage = routeFor(pathname) !== undefined || ACCOUNT_PATHS.some((p) => under(pathname, p));
   if (isAppPage && !role) return redirect("/login");
-  if (role && !canOpenPath(role, pathname)) return redirect(homeFor(role));
+  if (role && !canOpenPath(role, pathname, true)) return redirect(homeFor(role)); // chef pages: the page checks (requireRoute)
 
   return response();
 }

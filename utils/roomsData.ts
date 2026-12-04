@@ -44,6 +44,8 @@ export interface Staff {
   user_id?: string | null;
   username?: string | null;
   app_role?: string | null;
+  /** Chef de service: plans their service (set in Personnel, written by the server). */
+  is_supervisor?: boolean;
 }
 
 export interface Department {

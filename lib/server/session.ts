@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { isRole, type Role } from "@/lib/roles";
 import { can, type Capability } from "@/lib/permissions";
-import { PASSWORD_PATH, canOpenPath, homeFor } from "@/lib/routes";
+import { PASSWORD_PATH, canOpenPath, homeFor, routeFor } from "@/lib/routes";
 
 export interface Session {
   userId: string;
@@ -42,7 +42,7 @@ export interface OwnStaff {
   fullName: string;
   /** The employee's service (department code). */
   department: string;
-  /** A team lead: may act on behalf of the members of their service. */
+  /** A chef de service: plans their service; in a team, acts on behalf of its members. */
   isSupervisor: boolean;
 }
 
@@ -80,7 +80,8 @@ export async function requireSession(): Promise<Session> {
  */
 export async function requireRoute(path: string): Promise<Session> {
   const session = await requireSession();
-  if (!canOpenPath(session.role, path)) redirect(homeFor(session.role));
+  const chef = routeFor(path)?.orChef === true && (await getOwnStaff())?.isSupervisor === true;
+  if (!canOpenPath(session.role, path, chef)) redirect(homeFor(session.role));
   return session;
 }
 

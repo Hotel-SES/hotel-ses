@@ -48,10 +48,10 @@ export type NavBadges = { attention: number; open: number; messages: number; cal
  * each entry is a page, active when the URL is in it (detail pages included). Pages
  * are prefetched so switching is instant.
  */
-export function useAppNav(role: Role, badges: NavBadges) {
+export function useAppNav(role: Role, chef: boolean, badges: NavBadges) {
   const pathname = usePathname();
   const router = useRouter();
-  const menu = useMemo(() => navFor(role), [role]);
+  const menu = useMemo(() => navFor(role, chef), [role, chef]);
   const bar = useMemo(() => barFor(role), [role]);
   const active = routeFor(pathname)?.path;
 

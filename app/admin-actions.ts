@@ -28,9 +28,6 @@ type Admin = ReturnType<typeof createAdminClient>;
 
 /** A new person, as the account form sends it. */
 
-/** A team lead exists only in a team role: the flag is dropped with any other. */
-const leads = (role: Role, isSupervisor: boolean | undefined) => isSupervisor === true && (role === "maintenance" || role === "housekeeping");
-
 /** The employee an account is on, or null. */
 async function accountRow(admin: Admin, userId: string) {
   const { data } = await admin.from("staff").select(ACCOUNT_COLUMNS).eq("user_id", userId).maybeSingle();
@@ -53,7 +50,7 @@ const ADMIN_ONLY = "Seul un administrateur peut gérer le compte d’un administ
  * the database points to the employee's number, so a new username changes only what
  * the person types to sign in. Nobody removes their own admin role or the last admin's.
  */
-export async function updateAccount(id: string, input: { role: Role; username?: string; isSupervisor?: boolean }) {
+export async function updateAccount(id: string, input: { role: Role; username?: string }) {
   const denied = await deny("accounts.manage");
   if (denied) return denied;
   if (!isRole(input.role)) return refuse("Accès non valide.");
@@ -82,17 +79,16 @@ export async function updateAccount(id: string, input: { role: Role; username?: 
   }
   const metaError = await setAppMetadata(admin, id, { role: input.role, username });
   if (metaError) return failed("update account role", metaError);
-  const isSupervisor = leads(input.role, input.isSupervisor ?? current.is_supervisor);
-  const { error } = await admin.from("staff").update({ app_role: input.role, username, is_supervisor: isSupervisor }).eq("user_id", id);
+  // chef de service is set in Personnel (updateStaffMember), whatever the access
+  const { error } = await admin.from("staff").update({ app_role: input.role, username }).eq("user_id", id);
   if (error) return failed("update account", error);
   await record("account.edit", current.id, {
     username,
     role: input.role,
     previous_role: current.app_role,
-    ...(isSupervisor !== current.is_supervisor ? { team_lead: isSupervisor } : {}),
     ...(renamed ? { previous_username: current.username } : {}),
   });
-  return ok({ username, isSupervisor });
+  return ok({ username });
 }
 
 /** New temporary password (shown once, valid TEMPORARY_PASSWORD_DAYS); the person must change it at next sign-in. */

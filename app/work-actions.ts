@@ -34,7 +34,7 @@ async function open(reclamationId: number, forStaffId: number | undefined) {
   let doneFor: Person;
   let onBehalfOf: Person | null = null;
   if (forStaffId !== undefined && forStaffId !== me?.id) {
-    if (!(me?.isSupervisor && self) && session.role !== "admin") return { ready: false as const, refusal: refuse("Seul un responsable d’équipe peut agir pour le compte d’un collègue.") };
+    if (!(me?.isSupervisor && self) && session.role !== "admin") return { ready: false as const, refusal: refuse("Seul le chef de service peut agir pour le compte d’un collègue.") };
     const { data: member } = await supabase.from("staff").select("id, full_name, department").eq("id", forStaffId).maybeSingle();
     if (!member || !isTeamMember(member, workspace)) return { ready: false as const, refusal: refuse("Cette personne ne fait pas partie de l’équipe.") };
     doneFor = { id: member.id, name: member.full_name };

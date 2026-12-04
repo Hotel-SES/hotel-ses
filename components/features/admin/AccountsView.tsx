@@ -85,12 +85,12 @@ export const AccountsView = memo(function AccountsView({
       {
         key: "role",
         header: "Accès",
-        minWidth: 13.5, // « Accès gouvernance · responsable » badge + padding
+        minWidth: 13.5, // « Accès gouvernance · chef » badge + padding
         accessor: (a) => ROLE_LABEL[a.role],
         cell: (a) => (
           <ToneBadge tone={ROLE_TONE[a.role]} dot={false}>
             {ROLE_LABEL[a.role]}
-            {a.is_supervisor && " · responsable"}
+            {a.is_supervisor && " · chef"}
           </ToneBadge>
         ),
       },

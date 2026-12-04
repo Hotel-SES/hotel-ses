@@ -12,9 +12,10 @@ export const metadata: Metadata = { title: "Calendrier · Hotel SES" };
 const VIEWS: readonly AgendaViewId[] = ["week", "month"];
 
 /**
- * The agenda at /calendar?view=week|month&date=YYYY-MM-DD, for everyone: reminders,
- * one's own and those left by or for a colleague (meetings will join them). Work time
- * is the planning (/planning).
+ * The agenda at /calendar?view=week|month&date=YYYY-MM-DD, for everyone: one's own
+ * work time (hours, day off, absence), reminders, one's own and those left by or for a
+ * colleague (meetings will join them). The service's planning is /planning (chefs, HR,
+ * management, IT).
  */
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireRoute("/calendar");

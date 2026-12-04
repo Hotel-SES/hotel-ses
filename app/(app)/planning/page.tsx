@@ -6,15 +6,16 @@ import { can } from "@/lib/permissions";
 import { loadCalendar } from "@/lib/server/calendar";
 import { requireRoute } from "@/lib/server/session";
 
-export const metadata: Metadata = { title: "Planning · Hotel SES" };
+export const metadata: Metadata = { title: "Emploi du temps · Hotel SES" };
 
 const VIEWS: readonly CalendarViewId[] = ["day", "week", "month"];
 
 /**
  * Work time at /planning?view=day|week|month&date=YYYY-MM-DD: who is working, who
- * is available and who is away. The hotel for HR, management and the admin; its
- * service for a team lead; one's own hours and absences for anyone else. (Meetings
- * and reminders are the agenda, /calendar.)
+ * is available and who is away, one planning with a service filter. Every service for
+ * HR, management, the IT manager and the admin; a chef de service sees and plans their
+ * own. HR (and the admin) plan every service; management and IT only read. Everyone's
+ * own hours are in their calendar (/calendar).
  */
 export default async function PlanningPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireRoute("/planning");
@@ -37,7 +38,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       people={calendar.people}
       data={{ usual: calendar.usual, entries: calendar.entries, absences: calendar.absences }}
       scope={calendar.scope}
-      canEdit={can(session.role, "staff.manage")}
+      canEdit={can(session.role, "planning.edit") || calendar.scope === "service"}
     />
   );
 }

@@ -14,8 +14,8 @@ export interface CalendarPerson {
   username: string | null;
 }
 
-/** Whose calendar an account sees: the whole hotel, one service, or only its own. */
-export type CalendarScope = "hotel" | "service" | "own";
+/** Whose planning an account sees: every service, or a chef's own service. */
+export type CalendarScope = "hotel" | "service";
 
 /** Every employee's usual week, for the HR hours screen (the database returns only what the role may read). */
 export async function loadUsualWeek(): Promise<UsualDay[]> {
@@ -26,19 +26,19 @@ export async function loadUsualWeek(): Promise<UsualDay[]> {
 }
 
 /**
- * The planning between two dates (both included), for the signed-in account:
- * HR, management and the admin see the hotel, a team lead their service, anyone else
- * themselves. The database applies the same rule to the hours and absences; the list
- * of people is cut here to match, so nobody is shown as "nothing planned" by mistake.
+ * The planning between two dates (both included), for the signed-in account: HR,
+ * management, the IT manager and the admin see every service, a chef de service their
+ * own (the page is open to no one else: requireRoute). The database applies the same
+ * rule to the hours and absences; the list of people is cut here to match, so nobody
+ * is shown as "nothing planned" by mistake.
  */
 export async function loadCalendar(session: Session, from: string, to: string) {
   const supabase = createClient(await cookies());
   const me = await getOwnStaff();
-  const scope: CalendarScope = can(session.role, "planning.hotel") ? "hotel" : me?.isSupervisor ? "service" : "own";
+  const scope: CalendarScope = can(session.role, "planning.view") ? "hotel" : "service";
 
   let people = supabase.from("staff").select("id, full_name, role, department, username").order("full_name");
-  if (scope === "service") people = people.eq("department", me!.department);
-  if (scope === "own") people = people.eq("id", me?.id ?? -1);
+  if (scope === "service") people = people.eq("department", me?.department ?? "");
 
   const [staff, usual, entries, absences] = await Promise.all([
     people,
