@@ -7,6 +7,7 @@ import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { Switch } from "@/components/ui/switch";
 import { PageStack, Panel } from "@/components/features/Panel";
 import { Field, Select, TextInput } from "@/components/features/Forms";
+import { cn } from "@/lib/utils";
 import {
   addBlock,
   addChannel,
@@ -129,7 +130,8 @@ export function ConfigClient({
           description="Chaque fonction appartient à un service et donne un accès à l’application. Un nouvel accès vaut pour les prochaines personnes ; Comptes le change pour une personne. Une fonction archivée reste à ceux qui l’ont."
           icon={<BriefcaseBusiness />}
         >
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          {/* one card per line, at a width where name, access and actions fit on one line; two side by side only on a very wide screen */}
+          <div className="grid max-w-3xl grid-cols-1 items-start gap-4 2xl:max-w-none 2xl:grid-cols-2">
             {open.map((service) => {
               const Icon = departmentIcon(service.code);
               return (
@@ -141,7 +143,7 @@ export function ConfigClient({
                   noun={["fonction", "Nouvelle fonction"]}
                   add={(label, access) => addJob(label, service.code, access ?? "staff")}
                   withAccess
-                  below={(item) => <JobAccess job={item as JobItem} pending={pending} change={change} />}
+                  aside={(item) => <JobAccess job={item as JobItem} pending={pending} change={change} />}
                   moveTo={{ label: "Service", options: open.map((s) => ({ value: s.code, label: s.name })), send: moveJobToService }}
                   pending={pending}
                   change={change}
@@ -172,7 +174,7 @@ export function ConfigClient({
             icon={<ListChecks />}
           >
             {receiving.length ? (
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
                 {receiving.map((service) => {
                   const Icon = departmentIcon(service.code);
                   return (
@@ -350,11 +352,11 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
   );
 }
 
-/** The access a fonction gives, under its name; « Administrateur »: shown, locked. */
+/** The access a fonction gives, beside its name; « Administrateur »: shown, locked. */
 function JobAccess({ job, pending, change }: { job: JobItem; pending: boolean; change: Change }) {
   if (job.locked) {
     return (
-      <p className="flex items-center gap-1.5 text-xs text-fg-muted">
+      <p className="flex h-9 items-center gap-1.5 px-3 text-xs text-fg-muted">
         <Lock className="size-3.5" aria-hidden />
         {ROLE_LABEL.admin} · protégé
       </p>
@@ -368,7 +370,7 @@ function JobAccess({ job, pending, change }: { job: JobItem; pending: boolean; c
       options={ACCESS_OPTIONS}
       disabled={pending}
       onChange={(value) => change(() => setJobAccess(job.id, value), `« ${job.label} » donne maintenant : ${ROLE_LABEL[value]}.`)}
-      className="max-w-full sm:max-w-60"
+      triggerClassName="h-9"
     />
   );
 }
@@ -442,7 +444,7 @@ function ItemList({
   noun,
   withOther = false,
   withAccess = false,
-  below,
+  aside,
   moveTo,
   add,
   pending,
@@ -458,8 +460,8 @@ function ItemList({
   withOther?: boolean;
   /** The add form also asks for the access the new item gives (fonctions). */
   withAccess?: boolean;
-  /** A second line under each active item (a fonction's access). */
-  below?: (item: ProblemItem) => ReactNode;
+  /** A setting shown with each active item, beside its name in a wide card (a fonction's access). */
+  aside?: (item: ProblemItem) => ReactNode;
   /** The edit form also offers to move the item to another group (a fonction to another service). */
   moveTo?: { label: string; options: { value: string; label: string }[]; send: (id: number, group: string) => Promise<Result> };
   add: (label: string, access?: Role) => Promise<Result>;
@@ -493,7 +495,7 @@ function ItemList({
   };
 
   return (
-    <section className="flex flex-col rounded-xl border border-border bg-surface-raised" aria-labelledby={`${id}-title`}>
+    <section className="@container flex flex-col rounded-xl border border-border bg-surface-raised" aria-labelledby={`${id}-title`}>
       <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">{icon}</span>
         <h3 id={`${id}-title`} className="min-w-0 flex-1 truncate font-semibold">
@@ -504,7 +506,7 @@ function ItemList({
 
       <ol className="flex flex-col">
         {active.map((item, n) => (
-          <li key={item.id} className="flex flex-col gap-1 border-b border-border-subtle px-4 py-2">
+          <li key={item.id} className="border-b border-border-subtle px-4 py-1.5">
             {editing?.id === item.id ? (
               <form
                 className="flex flex-col gap-2"
@@ -534,6 +536,7 @@ function ItemList({
                       options={moveTo.options}
                       onChange={(group) => setEditing({ ...editing, group })}
                       className="min-w-0 flex-1"
+                      triggerClassName="h-10"
                     />
                   ) : (
                     <span className="flex-1" />
@@ -547,11 +550,12 @@ function ItemList({
                 </span>
               </form>
             ) : (
-              <>
-                <div className="flex min-h-9 items-center gap-2">
-                  <span className="w-6 shrink-0 text-xs tabular-nums text-fg-muted">{n + 1}.</span>
-                  <span className="min-w-0 flex-1 text-sm font-medium">{item.label}</span>
-                  <span className="flex shrink-0 items-center">
+              // one line in a wide card: name, its setting (a fonction's access), the actions;
+              // in a narrow one the setting goes under the name. Same columns on every row.
+              <div className={cn("grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5", aside && "@md:grid-cols-[minmax(0,1fr)_12.5rem_auto]")}>
+                  <span className="col-start-1 row-start-1 min-w-0 text-sm font-medium">{item.label}</span>
+                  {aside && <div className="col-span-2 row-start-2 max-w-56 @md:col-span-1 @md:col-start-2 @md:row-start-1 @md:max-w-none">{aside(item)}</div>}
+                  <span className={cn("col-start-2 row-start-1 flex shrink-0 items-center", aside && "@md:col-start-3")}>
                     <Button
                       size="icon-sm"
                       variant="ghost"
@@ -594,9 +598,7 @@ function ItemList({
                       {locked(item) ? <Lock className="size-4" aria-hidden /> : <Archive className="size-4" aria-hidden />}
                     </Button>
                   </span>
-                </div>
-                {below && <div className="pl-8">{below(item)}</div>}
-              </>
+              </div>
             )}
           </li>
         ))}
@@ -609,8 +611,10 @@ function ItemList({
         )}
       </ol>
 
+      {/* name, access and « Ajouter » on one line, all 40px high, on the columns of the rows above (the actions are 4 × 2rem);
+          a narrow card puts the access and the button under the name */}
       <form
-        className={withAccess ? "grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-4 py-3" : "flex items-center gap-2 px-4 py-3"}
+        className={cn("flex flex-wrap items-center gap-2 px-4 py-3", withAccess && "@md:grid @md:grid-cols-[minmax(0,1fr)_12.5rem_8rem]")}
         onSubmit={(e) => {
           e.preventDefault();
           change(() => add(adding, withAccess ? access : undefined), `« ${adding.trim()} » ajouté.`, () => setAdding(""));
@@ -624,10 +628,19 @@ function ItemList({
           maxLength={PROBLEM_LABEL_MAX}
           value={adding}
           onChange={(e) => setAdding(e.target.value)}
-          className={withAccess ? "col-span-2 h-10" : "h-10 min-w-0 flex-1"}
+          className="h-10 min-w-0 flex-[1_1_10rem]"
         />
-        {withAccess && <Select aria-label={`Accès donné par la nouvelle fonction (${title})`} value={access} options={ACCESS_OPTIONS} onChange={setAccess} className="min-w-0" />}
-        <Button type="submit" variant="secondary" size="touch" disabled={pending} leftIcon={<Plus className="size-4" aria-hidden />} className="shrink-0">
+        {withAccess && (
+          <Select
+            aria-label={`Accès donné par la nouvelle fonction (${title})`}
+            value={access}
+            options={ACCESS_OPTIONS}
+            onChange={setAccess}
+            className="w-auto min-w-0 flex-[1_1_8rem] @md:w-full"
+            triggerClassName="h-10"
+          />
+        )}
+        <Button type="submit" variant="secondary" size="touch" disabled={pending} leftIcon={<Plus className="size-4" aria-hidden />} className={cn("shrink-0", withAccess && "@md:w-full")}>
           Ajouter
         </Button>
       </form>
