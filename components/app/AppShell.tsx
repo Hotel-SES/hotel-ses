@@ -18,7 +18,7 @@ import { HotelLogo } from "./HotelLogo";
 import { useHotel } from "./HotelLists";
 import { AppBadge } from "./AppBadge";
 import { ConnectionBanner } from "./ConnectionBanner";
-import { BottomNav } from "./BottomNav";
+import { BottomNav, MenuButton } from "./BottomNav";
 import { useAppNav, type NavBadges, type NavTabItem } from "./nav";
 import { useLiveCounts } from "./LiveBadges";
 
@@ -50,7 +50,8 @@ interface AppShellProps {
 /**
  * The app's one shell, for every role. Desktop (md+): collapsible easyui Sidebar +
  * top bar with messages, the calendar and the bell. Phone: a top bar with the page's
- * title, and a tab bar (BottomNav). Both say who is signed in: the person's name with
+ * title, the search and « Menu » (the role's pages), and a tab bar (BottomNav) with
+ * home, messages, the calendar and the bell. Both say who is signed in: the person's name with
  * their role under it (sidebar footer; on a phone, the menu drawer). Each menu entry is a page; the
  * active one follows the URL. The page itself scrolls; the sidebar is sticky, so
  * there is never a nested scroll container.
@@ -61,8 +62,8 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const rights = useRights();
   const { items, barItems, title } = useAppNav(rights, chef, badges);
 
-  // Phone tab bar: « Accueil » (the role's home) and a menu with everything else.
-  // Messages, the calendar and the bell are in the top bar, on every screen: not repeated in the menu.
+  // Phone: tabs for home, messages, the calendar and the bell; « Menu » (top right) has
+  // the role's pages. Computer: messages, the calendar and the bell in the top bar.
   const home = homeFor(rights);
   const homeItem = [...items, ...barItems].find((i) => i.id === home);
   const messagesItem = barItems.find((i) => i.id === "/messages");
@@ -120,13 +121,16 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
             <Brand className="md:hidden max-[359px]:hidden" wordmarkClassName="sr-only" />
             <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
 
-            {/* messages, the calendar and the bell, on every screen size */}
+            {/* the search; messages, the calendar and the bell on a computer (tabs on a phone); « Menu » on a phone */}
             <div className="flex shrink-0 items-center gap-0.5 md:gap-1">
               <CommandSearch pages={searchPages} tour={tour} />
-              {barItems.map((item) => (
-                <BarLink key={item.id} item={item} />
-              ))}
-              <NotificationButton />
+              <div className="hidden items-center gap-1 md:flex">
+                {barItems.map((item) => (
+                  <BarLink key={item.id} item={item} />
+                ))}
+                <NotificationButton />
+              </div>
+              <MenuButton className="md:hidden" menu={menuItems} user={user} who={<WhoIsSignedIn role={role} user={user} />} onSignOut={signOut} />
             </div>
           </div>
         </header>
@@ -139,13 +143,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
         </main>
       </div>
 
-      <BottomNav
-        home={homeItem}
-        menu={menuItems}
-        user={user}
-        who={<WhoIsSignedIn role={role} user={user} />}
-        onSignOut={signOut}
-      />
+      <BottomNav home={homeItem} bar={barItems} />
     </div>
   );
 }

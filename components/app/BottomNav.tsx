@@ -3,67 +3,122 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { House, LogOut, Menu, Settings } from "lucide-react";
+import { Bell, House, LogOut, Menu, Settings } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { unreadLabel, useNotifications } from "./NotificationBell";
 import type { NavTabItem } from "./nav";
 
 /**
- * Phone tab bar (below md), the same two tabs for every role:
+ * Phone tab bar (below md), what is used all day, in thumb reach:
  *
- *   Accueil · Menu
+ *   Accueil · Messages · Calendrier · Notifications
  *
- * Messages, the calendar and the bell are in the top bar, as on a computer.
- * « Accueil » is the role's home page (lib/routes.ts homeFor). « Menu » opens a drawer
- * with the role's pages and the calendar (a dot when one of them has something to do),
- * and the account's
- * settings and sign-out. easyui has no bottom-nav component, so this one
- * follows its conventions: neutral surfaces, spring indicator, 44px+ targets.
+ * (Messages and the calendar when the account has them.) On a computer they are in
+ * the top bar. « Accueil » is the role's home page (lib/routes.ts homeFor). The rest
+ * of the role's pages are in « Menu », top right on a phone (MenuButton). easyui has
+ * no bottom-nav component, so this one follows its conventions: neutral surfaces,
+ * spring indicator, 44px+ targets.
  */
 export function BottomNav({
   home,
+  bar,
+}: {
+  /** The role's home page. */
+  home?: NavTabItem;
+  /** Messages and the calendar (lib/routes.ts barFor). */
+  bar: NavTabItem[];
+}) {
+  const { unread, show } = useNotifications();
+  const tabs = (home ? 1 : 0) + bar.length + 1;
+
+  return (
+    <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-40 print:hidden border-t border-border bg-surface pb-[var(--safe-bottom)] md:hidden">
+      <ul className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabs}, minmax(0, 1fr))` }}>
+        {home && (
+          <li>
+            <Tab active={home.isActive} onClick={home.onClick} icon={<House aria-hidden />} label="Accueil" ariaLabel={`Accueil : ${home.label}`} />
+          </li>
+        )}
+        {bar.map((item) => {
+          const count = item.badge ?? 0;
+          return (
+            <li key={item.id}>
+              <Tab
+                active={item.isActive}
+                onClick={item.onClick}
+                icon={item.icon}
+                label={item.shortLabel ?? item.label}
+                // « nouveau » fits both: unread messages, reminders not yet seen in the calendar
+                ariaLabel={count ? `${item.label} : ${count} nouveau${count > 1 ? "x" : ""}` : item.label}
+                badge={count}
+                tour={item.id.slice(1)}
+              />
+            </li>
+          );
+        })}
+        <li>
+          <Tab active={false} onClick={show} icon={<Bell aria-hidden />} label="Notifications" ariaLabel={unreadLabel(unread)} badge={unread} tour="bell" haspopup />
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
+/**
+ * « Menu », top right on a phone (md:hidden): the role's pages, the account's settings
+ * and sign-out, in a drawer from the right, the side of its button. A dot when one of
+ * the pages has something to do.
+ */
+export function MenuButton({
   menu: items,
   user,
   who,
   onSignOut,
   settingsActive,
+  className,
 }: {
-  /** The role's home page. */
-  home?: NavTabItem;
-  /** Listed in the menu drawer: the role's pages (messages and the calendar are in the top bar). */
+  /** The role's pages (messages and the calendar are tabs, not listed here). */
   menu: NavTabItem[];
   user: { name: string; avatar: string | null };
   /** Name and role, at the top of the drawer. */
   who: ReactNode;
   onSignOut: () => void;
   settingsActive?: boolean;
+  className?: string;
 }) {
   const router = useRouter();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuActive = items.some((i) => i.isActive && i.id !== home?.id);
+  const [open, setOpen] = useState(false);
   // a dot, not a total: rooms and requests counted together would mean nothing
-  const menuNeedsAttention = items.some((i) => i.badgeTone === "alert" && !!i.badge);
+  const needsAttention = items.some((i) => i.badgeTone === "alert" && !!i.badge);
   const go = (onClick: () => void) => {
-    setMenuOpen(false);
+    setOpen(false);
     onClick();
   };
 
   return (
     <>
-      <nav data-tour="menu" aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-40 print:hidden border-t border-border bg-surface pb-[var(--safe-bottom)] md:hidden">
-        <ul className="mx-auto grid max-w-lg grid-cols-2">
-          <li>
-            {home && <Tab active={home.isActive && !menuOpen} onClick={home.onClick} icon={<House aria-hidden />} label="Accueil" ariaLabel={`Accueil : ${home.label}`} />}
-          </li>
-          <li>
-            <Tab active={menuActive || menuOpen} onClick={() => setMenuOpen(true)} icon={<Menu aria-hidden />} label="Menu" ariaLabel={menuNeedsAttention ? "Menu : des éléments à traiter" : "Menu"} dot={menuNeedsAttention} haspopup />
-          </li>
-        </ul>
-      </nav>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        data-tour="menu"
+        aria-label={needsAttention ? "Menu : des éléments à traiter" : "Menu"}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title="Menu"
+        className={cn(
+          "focus-ring relative grid size-10 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-5",
+          "after:absolute after:-inset-0.5 after:content-['']",
+          open ? "bg-surface-hover text-fg" : "text-fg-muted",
+          className
+        )}
+      >
+        <Menu aria-hidden />
+        {needsAttention && <span className="absolute right-1.5 top-1.5 size-2.5 rounded-full bg-danger-solid ring-2 ring-bg" aria-hidden />}
+      </button>
 
-      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        {/* from the right, the side of its tab */}
+      <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="border-border bg-surface text-fg">
           <SheetHeader className="border-b border-border">
             <SheetTitle className="sr-only">Menu</SheetTitle>
@@ -141,18 +196,19 @@ function Tab({
   label,
   ariaLabel,
   badge,
-  dot,
   haspopup,
+  tour,
 }: {
   active: boolean;
   onClick: () => void;
   icon: ReactNode;
   label: string;
-  ariaLabel?: string;
+  /** Says the count too, when there is one (the visible badge is then hidden from screen readers). */
+  ariaLabel: string;
   badge?: number;
-  /** A plain red dot: something inside needs attention, with no count. */
-  dot?: boolean;
   haspopup?: boolean;
+  /** Guided-tour target (lib/tour.ts); the tour points at whichever copy is on screen. */
+  tour?: string;
 }) {
   return (
     <button
@@ -161,6 +217,7 @@ function Tab({
       aria-label={ariaLabel}
       aria-current={active && !haspopup ? "page" : undefined}
       aria-haspopup={haspopup ? "dialog" : undefined}
+      data-tour={tour}
       className={cn(
         "focus-ring relative flex min-h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
         active ? "text-brand" : "text-fg-muted hover:text-fg"
@@ -176,11 +233,9 @@ function Tab({
       )}
       <span className="relative grid size-6 place-items-center [&>svg]:size-5">
         {icon}
-        {dot && <span className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-danger-solid ring-2 ring-surface" aria-hidden />}
         {!!badge && badge > 0 && (
-          <span className="absolute -right-2.5 -top-1.5 min-w-[1.125rem] rounded-full bg-danger-solid px-1 text-center text-[10px] font-semibold leading-[1.125rem] text-white tabular-nums" aria-hidden={ariaLabel ? true : undefined}>
+          <span className="absolute -right-2.5 -top-1.5 min-w-[1.125rem] rounded-full bg-danger-solid px-1 text-center text-[10px] font-semibold leading-[1.125rem] text-white tabular-nums" aria-hidden>
             {badge > 99 ? "99+" : badge}
-            {!ariaLabel && <span className="sr-only"> à traiter</span>}
           </span>
         )}
       </span>

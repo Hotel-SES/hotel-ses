@@ -30,7 +30,7 @@ export function useNotifications(): NotificationsApi {
   return api;
 }
 
-const unreadLabel = (unread: number) => (unread ? `Notifications : ${unread} non lue${unread > 1 ? "s" : ""}` : "Notifications");
+export const unreadLabel = (unread: number) => (unread ? `Notifications : ${unread} non lue${unread > 1 ? "s" : ""}` : "Notifications");
 
 /**
  * The signed-in person's notifications, once for the whole shell: the list, the
