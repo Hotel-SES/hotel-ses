@@ -87,27 +87,31 @@ export function HourHeatmap({ grid, label, unit }: { grid: number[][]; label: st
       <figcaption id={`${id}-caption`} className="sr-only">
         {label}
       </figcaption>
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Jour</th>
-            {grid[0].map((_, h) => (
-              <th key={h} scope="col">{`${h} h`}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {grid.map((row, day) => (
-            <tr key={day}>
-              <th scope="row">{WEEKDAY_NAMES[day]}</th>
-              {row.map((n, h) => (
-                <td key={h}>{n}</td>
+      {/* sr-only on a wrapper, not on the <table>: a table ignores width: 1px and keeps
+          its full width, which widened the whole page on a phone */}
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Jour</th>
+              {grid[0].map((_, h) => (
+                <th key={h} scope="col">{`${h} h`}</th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {grid.map((row, day) => (
+              <tr key={day}>
+                <th scope="row">{WEEKDAY_NAMES[day]}</th>
+                {row.map((n, h) => (
+                  <td key={h}>{n}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

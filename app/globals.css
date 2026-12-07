@@ -3,8 +3,15 @@
 @import "shadcn/tailwind.css";
 
 /* Tailwind `dark:` follows the app theme switch (ThemeProvider sets data-theme
-   on <html> before first paint), not a `.dark` class. */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+   on <html> before first paint), not a `.dark` class. On screen only: paper is
+   always printed in the light theme (see the tokens below). */
+@custom-variant dark {
+  @media screen {
+    &:where([data-theme="dark"], [data-theme="dark"] *) {
+      @slot;
+    }
+  }
+}
 
 /* =====================================================================
    HOTEL SES DESIGN TOKENS: easyui.site monochrome
@@ -12,11 +19,14 @@
    components look exactly as designed. Primary emphasis ("brand") is
    black on light / white on dark. Status colours are kept because they
    carry meaning (open, urgent, resolved).
-   Dark is the default; [data-theme="light"] overrides colours only.
+   Dark is the default on screen; [data-theme="light"] overrides colours only.
+   Printing (a PDF, paper) always takes the light tokens: the dark block is
+   screen-only, so the page on screen stays as it is while the print dialog
+   is open.
    ===================================================================== */
 
-:root,
-[data-theme="dark"] {
+@media screen {
+:root:not([data-theme="light"]) {
   color-scheme: dark;
 
   /* Surfaces */
@@ -71,12 +81,17 @@
   --pill-border-scrolled: rgba(41, 41, 44, 1);
   --pill-border-idle: rgba(41, 41, 44, 0);
   --pill-shadow-scrolled: 0 12px 28px -8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(242, 242, 243, 0.04);
-  --pill-shadow-idle: 0 0 0 0 rgba(0, 0, 0, 0);
 
   /* Elevation */
   --shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(242, 242, 243, 0.02);
   --shadow-elevated: 0 10px 25px -8px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(242, 242, 243, 0.04);
   --shadow-glow: 0 0 15px -3px rgba(242, 242, 243, 0.08);
+}
+}
+
+/* The same in both themes, on screen and on paper. */
+:root {
+  --pill-shadow-idle: 0 0 0 0 rgba(0, 0, 0, 0);
 
   /* Typography tracking (easyui) */
   --tracking-tighter: -0.04em;
@@ -92,6 +107,8 @@
   --safe-right: env(safe-area-inset-right, 0px);
 }
 
+/* Light: chosen on screen, and always on paper. */
+:root,
 [data-theme="light"] {
   color-scheme: light;
 
@@ -200,6 +217,15 @@
 @layer base {
   * {
     border-color: var(--border);
+  }
+  /* The page never scrolls sideways, on any page: something too wide (a table, a
+     chart) is cut at the screen's edge instead of widening the whole page, which on a
+     phone dragged the fixed bars and the + button off screen. `clip`, not `hidden`:
+     it makes no scroll container, so sticky headers keep working. Wide content
+     scrolls in its own box (overflow-x-auto), never the page. */
+  html,
+  body {
+    overflow-x: clip;
   }
   html {
     -webkit-text-size-adjust: 100%;
@@ -348,12 +374,14 @@ body:has([data-fab]) #main {
 /* Messaging (components/features/messages): the app's easyui look, two neutral tones.
    My messages are filled a step lighter than the page; others' look like the app's
    cards (surface and hairline border). Text keeps the normal text colours. */
-:root,
-[data-theme="dark"] {
-  --chat-name-lightness: 72%;
-  --chat-read: #53bdeb;
-  --chat-mine-bg: #34343a;
+@media screen {
+  :root:not([data-theme="light"]) {
+    --chat-name-lightness: 72%;
+    --chat-read: #53bdeb;
+    --chat-mine-bg: #34343a;
+  }
 }
+:root,
 [data-theme="light"] {
   --chat-name-lightness: 36%;
   --chat-read: #0b7fc0;
@@ -386,9 +414,7 @@ body:has([data-fab]) #main {
 /* Analyses printed (components/features/AnalyticsReport.tsx): an official document, not
    the screen. Printing hides the app (menus by their print: classes, the page by its own)
    and shows `.print-report`: A4, black on white, tables, a footer with the page number.
-   The switch to the light theme for printing is instant: a fade caught halfway would
-   print pale text. */
-html[data-printing] body { transition: none; }
+   Paper always takes the light tokens (top of this file), whatever the screen shows. */
 @media print {
   @page { size: A4; margin: 12mm; }
   @page report {

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { LIGHT_QUERY, THEME_STORAGE_KEY } from "@/lib/theme-script";
 
-/** On <html> while a report prints (set by components/features/PrintReport.tsx). */
+/** On <html> while a report prints (set by components/features/PrintReport.tsx); AppBadge leaves the title alone. */
 export const PRINTING = "data-printing";
 
 /**
@@ -41,8 +41,6 @@ const resolve = (p: ThemePreference): "light" | "dark" =>
 export const resolvedTheme = () => resolve(readPreference());
 
 function apply(): void {
-  // a report being printed keeps the light theme until it is done (components/features/PrintReport.tsx)
-  if (document.documentElement.hasAttribute(PRINTING)) return;
   document.documentElement.setAttribute("data-theme", resolvedTheme());
 }
 

@@ -94,17 +94,21 @@ export function ColumnChart({
       <figcaption id={`${id}-caption`} className="sr-only">
         {label}
       </figcaption>
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <tbody>
-          {values.map((v, i) => (
-            <tr key={i}>
-              <th scope="row">{labels[i]}</th>
-              <td>{format(v)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* sr-only on a wrapper, not on the <table>: a table ignores width: 1px and keeps
+          its full width, which widened the whole page on a phone */}
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <tbody>
+            {values.map((v, i) => (
+              <tr key={i}>
+                <th scope="row">{labels[i]}</th>
+                <td>{format(v)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
