@@ -8,7 +8,7 @@ import { Sidebar, useSidebar, type SidebarItem, type SidebarSection } from "@/co
 import { cn } from "@/lib/utils";
 import { signOutToLogin } from "@/lib/session";
 import { ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
-import { homeFor } from "@/lib/routes";
+import { phoneTabsFor } from "@/lib/routes";
 import { useRights } from "./RightsProvider";
 import { NotificationButton } from "./NotificationBell";
 import { CommandSearch } from "./CommandSearch";
@@ -18,7 +18,7 @@ import { HotelLogo } from "./HotelLogo";
 import { useHotel } from "./HotelLists";
 import { AppBadge } from "./AppBadge";
 import { ConnectionBanner } from "./ConnectionBanner";
-import { BottomNav, MenuButton } from "./BottomNav";
+import { BottomNav } from "./BottomNav";
 import { useAppNav, type NavBadges, type NavTabItem } from "./nav";
 import { useLiveCounts } from "./LiveBadges";
 
@@ -50,9 +50,10 @@ interface AppShellProps {
 /**
  * The app's one shell, for every role. Desktop (md+): collapsible easyui Sidebar +
  * top bar with messages, the calendar and the bell. Phone: a top bar with the page's
- * title, the search and « Menu » (the role's pages), and a tab bar (BottomNav) with
- * home, messages, the calendar and the bell. Both say who is signed in: the person's name with
- * their role under it (sidebar footer; on a phone, the menu drawer). Each menu entry is a page; the
+ * title, the search, the bell and the calendar when it is not a tab; a tab bar
+ * (BottomNav) with the role's daily pages and messages, and « Plus » for the rest. Both
+ * say who is signed in: the person's name with their role under it (sidebar footer; on
+ * a phone, the « Plus » sheet). Each menu entry is a page; the
  * active one follows the URL. The page itself scrolls; the sidebar is sticky, so
  * there is never a nested scroll container.
  */
@@ -62,12 +63,15 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const rights = useRights();
   const { items, barItems, title } = useAppNav(rights, chef, badges);
 
-  // Phone: tabs for home, messages, the calendar and the bell; « Menu » (top right) has
-  // the role's pages. Computer: messages, the calendar and the bell in the top bar.
-  const home = homeFor(rights);
-  const homeItem = [...items, ...barItems].find((i) => i.id === home);
+  // Phone: the role's daily pages and messages as tabs (lib/routes.ts phoneTabsFor),
+  // the rest in « Plus ». Computer: the sidebar, and messages and the calendar in the top bar.
+  const tabPaths = useMemo(() => phoneTabsFor(rights, chef), [rights, chef]);
+  const tabItems = useMemo(
+    () => tabPaths.map((p) => [...items, ...barItems].find((i) => i.id === p)).filter((i): i is NavTabItem => !!i),
+    [tabPaths, items, barItems]
+  );
+  const moreItems = useMemo(() => items.filter((i) => !tabPaths.includes(i.id)), [items, tabPaths]);
   const messagesItem = barItems.find((i) => i.id === "/messages");
-  const menuItems = items;
   const searchPages = useMemo(() => [...items, ...barItems], [items, barItems]);
 
   // Latest items behind a ref so the sidebar callback never changes identity.
@@ -121,16 +125,13 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
             <Brand className="md:hidden max-[359px]:hidden" wordmarkClassName="sr-only" />
             <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
 
-            {/* the search; messages, the calendar and the bell on a computer (tabs on a phone); « Menu » on a phone */}
+            {/* the search, messages, the calendar and the bell; on a phone, a page that is a tab is not repeated here */}
             <div className="flex shrink-0 items-center gap-0.5 md:gap-1">
               <CommandSearch pages={searchPages} tour={tour} />
-              <div className="hidden items-center gap-1 md:flex">
-                {barItems.map((item) => (
-                  <BarLink key={item.id} item={item} />
-                ))}
-                <NotificationButton />
-              </div>
-              <MenuButton className="md:hidden" menu={menuItems} user={user} who={<WhoIsSignedIn role={role} user={user} />} onSignOut={signOut} />
+              {barItems.map((item) => (
+                <BarLink key={item.id} item={item} className={tabPaths.includes(item.id) ? "max-md:hidden" : undefined} />
+              ))}
+              <NotificationButton />
             </div>
           </div>
         </header>
@@ -143,7 +144,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
         </main>
       </div>
 
-      <BottomNav home={homeItem} bar={barItems} />
+      <BottomNav tabs={tabItems} more={moreItems} user={user} who={<WhoIsSignedIn role={role} user={user} />} onSignOut={signOut} />
     </div>
   );
 }
@@ -274,7 +275,7 @@ function FooterRow({
 }
 
 /** A top-bar page (messages, the calendar): an icon with its unread count, marked when open. */
-function BarLink({ item }: { item: NavTabItem }) {
+function BarLink({ item, className }: { item: NavTabItem; className?: string }) {
   const count = item.badge ?? 0;
   // « nouveau » fits both: unread messages, reminders not yet seen in the calendar
   const label = count ? `${item.label} : ${count} nouveau${count > 1 ? "x" : ""}` : item.label;
@@ -288,7 +289,8 @@ function BarLink({ item }: { item: NavTabItem }) {
       className={cn(
         "focus-ring relative grid size-10 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-5",
         "after:absolute after:-inset-0.5 after:content-['']",
-        item.isActive ? "bg-surface-hover text-fg" : "text-fg-muted"
+        item.isActive ? "bg-surface-hover text-fg" : "text-fg-muted",
+        className
       )}
     >
       {item.icon}

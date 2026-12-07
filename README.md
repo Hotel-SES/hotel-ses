@@ -383,7 +383,7 @@ To release: add the version's section to `CHANGELOG.md` (what is new, by area; t
 | Theme | easyui monochrome tokens, dark and light, defined once in `app/globals.css` |
 | Icons | lucide, mapped per service and issue type in `lib/icons.tsx` |
 | Lists | One `DataTable` everywhere: columns where they fit, a list (name, details, actions) where they don't. Decided by CSS container queries, so the server's HTML is already right and nothing switches after loading |
-| Navigation | Sidebar on desktop with an « Administration » group, and messages, calendar and bell in the top bar. On phones: tabs at the bottom (Accueil, Messages, Calendrier, Notifications) and « Menu » top right with the role's pages |
+| Navigation | Sidebar on desktop with an « Administration » group, and messages, calendar and bell in the top bar. On phones: the role's daily pages and Messages as tabs at the bottom (`phoneTabsFor`: home and the next 2 pages, then Messages, then Calendrier if there is room), « Plus » for the rest in a bottom sheet; search, the bell and the calendar when it is not a tab in the top bar |
 | Language | French with French typography (’ and a narrow no-break space before `: ; ! ?`) |
 | Accessibility | WCAG AA contrast in both themes, skip link, reduced motion respected |
 
