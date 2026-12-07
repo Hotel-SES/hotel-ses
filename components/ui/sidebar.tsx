@@ -306,7 +306,7 @@ function Panel({
           {!collapsed && hasChildren && (
             <ChevronRight
               className={cn(
-                "relative size-3.5 shrink-0 text-neutral-400 transition-transform duration-200",
+                "relative size-3.5 shrink-0 text-fg-subtle transition-transform duration-200",
                 isOpen && "rotate-90"
               )}
             />
@@ -354,7 +354,7 @@ function Panel({
                       )}
                       <span className="flex-1 truncate text-left">{c.label}</span>
                       {c.badge !== undefined && (
-                        <span className="text-[11px] tabular-nums text-neutral-400">{c.badge}</span>
+                        <span className="text-[11px] tabular-nums text-fg-muted">{c.badge}</span>
                       )}
                     </button>
                   );

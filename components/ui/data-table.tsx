@@ -395,7 +395,7 @@ export function DataTable<T extends { id: Id }>({
         <button
           type="button"
           onClick={() => setSelected([])}
-          className={`h-9 rounded-xl px-3 text-[12.5px] font-medium text-neutral-500 transition-colors duration-150 [@media(hover:hover)]:hover:bg-black/[0.05] [@media(hover:hover)]:hover:text-neutral-900 dark:[@media(hover:hover)]:hover:bg-white/[0.07] dark:[@media(hover:hover)]:hover:text-neutral-100 ${focus}`}
+          className={`h-9 rounded-xl px-3 text-[12.5px] font-medium text-fg-muted transition-colors duration-150 [@media(hover:hover)]:hover:bg-black/[0.05] [@media(hover:hover)]:hover:text-fg dark:[@media(hover:hover)]:hover:bg-white/[0.07] ${focus}`}
         >
           Effacer
         </button>
@@ -414,7 +414,7 @@ export function DataTable<T extends { id: Id }>({
     >
       {searchable ? (
         <label className="relative flex min-w-0 max-w-[320px] flex-1 items-center">
-          <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 h-4 w-4 text-neutral-400" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
+          <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 h-4 w-4 text-fg-subtle" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
             <circle cx="11" cy="11" r="6.5" />
             <path d="m16 16 4 4" />
           </svg>
@@ -441,7 +441,7 @@ export function DataTable<T extends { id: Id }>({
   const renderCell = (row: T, col: DataTableColumn<T>): ReactNode => {
     if (col.cell) return col.cell(row);
     const v = read(row, col);
-    return v == null ? <span className="text-neutral-400">—</span> : String(v instanceof Date ? formatDate(v) : v); // Hotel SES: dd/MM/yyyy, hotel time
+    return v == null ? <span className="text-fg-subtle">—</span> : String(v instanceof Date ? formatDate(v) : v); // Hotel SES: dd/MM/yyyy, hotel time
   };
 
   /* ------------------------------ render: header ---------------------------- */
@@ -505,7 +505,7 @@ export function DataTable<T extends { id: Id }>({
                 className={cx(
                   "-mx-2 inline-flex h-8 min-w-0 max-w-[calc(100%+1rem)] items-center gap-1.5 rounded-lg px-2 transition-colors duration-150 [-webkit-tap-highlight-color:transparent]",
                   c.align === "right" && "flex-row-reverse",
-                  state ? "text-neutral-900 dark:text-neutral-100" : "text-neutral-500 [@media(hover:hover)]:hover:text-neutral-900 dark:[@media(hover:hover)]:hover:text-neutral-100",
+                  state ? "text-fg" : "text-fg-muted [@media(hover:hover)]:hover:text-fg",
                   focus,
                 )}
               >
@@ -513,7 +513,7 @@ export function DataTable<T extends { id: Id }>({
                 <SortIcon state={state} />
               </button>
             ) : (
-              <span className="truncate text-neutral-500">{c.header}</span>
+              <span className="truncate text-fg-muted">{c.header}</span>
             )}
           </div>
         );
