@@ -35,7 +35,7 @@ export async function loadUsualWeek(): Promise<UsualDay[]> {
 export async function loadCalendar(session: Session, from: string, to: string) {
   const supabase = createClient(await cookies());
   const me = await getOwnStaff();
-  const scope: CalendarScope = can(session.role, "planning.view") ? "hotel" : "service";
+  const scope: CalendarScope = can(session.rights, "planning.view") ? "hotel" : "service";
 
   let people = supabase.from("staff").select("id, full_name, role, department, username").order("full_name");
   if (scope === "service") people = people.eq("department", me?.department ?? "");

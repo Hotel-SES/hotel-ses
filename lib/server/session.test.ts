@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * The page guards on their own, without the proxy in front: what a page does with
  * no session, a temporary password, or a role that may not open it. The session's
- * claims are stubbed; redirect() throws as it does in Next.
+ * claims and the stored rights (role_capabilities) are stubbed; redirect() throws as it does in Next.
  */
 
 let claims: Record<string, unknown> | null = null;
+/** role_capabilities: the defaults unless a test changes them. */
+let stored: Record<string, string[]> = {};
 
 vi.mock("server-only", () => ({}));
 vi.mock("react", async (original) => ({ ...(await original<typeof import("react")>()), cache: <T>(fn: T) => fn }));
@@ -17,7 +19,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/utils/supabase/server", () => ({
-  createClient: () => ({ auth: { getClaims: async () => ({ data: claims ? { claims } : null, error: null }) } }),
+  createClient: () => ({
+    auth: { getClaims: async () => ({ data: claims ? { claims } : null, error: null }) },
+    from: () => ({ select: () => ({ eq: async (_column: string, role: string) => ({ data: (stored[role] ?? []).map((capability) => ({ capability })), error: null }) }) }),
+  }),
 }));
 
 class Redirect extends Error {
@@ -27,6 +32,8 @@ class Redirect extends Error {
 }
 
 const { requireRoute, requireSession } = await import("./session");
+const { defaultCapabilities } = await import("@/lib/permissions");
+const { ROLES } = await import("@/lib/roles");
 
 const signedIn = (role: string, mustChangePassword = false) => {
   claims = { sub: "u1", app_metadata: { role, username: "x.y", must_change_password: mustChangePassword } };
@@ -43,6 +50,7 @@ const landing = async (guard: () => Promise<unknown>) => {
 
 beforeEach(() => {
   claims = null;
+  stored = Object.fromEntries(ROLES.map((role) => [role, defaultCapabilities(role)]));
 });
 
 describe("page guards", () => {
@@ -63,5 +71,15 @@ describe("page guards", () => {
     expect(await landing(requireSession)).toBe("opens");
     expect(await landing(() => requireRoute("/housekeeping"))).toBe("opens");
     expect(await landing(() => requireRoute("/admin/accounts"))).toBe("/housekeeping");
+  });
+
+  it("follow the rights the admin set, not the role's defaults", async () => {
+    signedIn("housekeeping");
+    expect(await landing(() => requireRoute("/rooms"))).toBe("/housekeeping");
+    stored.housekeeping = [...stored.housekeeping, "rooms.view"];
+    expect(await landing(() => requireRoute("/rooms"))).toBe("opens");
+    // its workspace taken away: home is now the rooms
+    stored.housekeeping = stored.housekeeping.filter((c) => c !== "housekeeping.work");
+    expect(await landing(() => requireRoute("/housekeeping"))).toBe("/rooms");
   });
 });

@@ -15,6 +15,7 @@ import { UrgentTicketsPanel } from "@/components/features/views/UrgentTicketsPan
 import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
+import { useRights } from "@/components/app/RightsProvider";
 import type { Role } from "@/lib/roles";
 import { averageResolutionMinutes, isUrgentOpenTicket } from "@/lib/tickets";
 import { roomStatusCounts } from "@/lib/rooms";
@@ -26,13 +27,14 @@ import { formatMinutes, percent, plural } from "@/lib/format";
  * Every number links to the matching filtered list.
  */
 export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: HotelRoom[]; tickets: Reclamation[] }) {
+  const rights = useRights();
   const router = useRouter();
   const p = useHotelState({ rooms, reclamations: tickets });
   const mutations = useTicketMutations(p, role === "reception" ? "Réception" : "Direction");
   const actions = useTicketActions({
     pending: p.isPending,
-    onAcknowledge: can(role, "requests.acknowledge") ? mutations.acknowledge : undefined,
-    onResolve: can(role, "requests.resolve") ? mutations.resolve : undefined,
+    onAcknowledge: can(rights, "requests.acknowledge") ? mutations.acknowledge : undefined,
+    onResolve: can(rights, "requests.resolve") ? mutations.resolve : undefined,
   });
 
   const counts = useMemo(() => roomStatusCounts(p.liveRooms), [p.liveRooms]);

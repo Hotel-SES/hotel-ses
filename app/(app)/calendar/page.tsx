@@ -27,8 +27,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const date = isDate(params.date) ? params.date : today;
   const view = VIEWS.includes(params.view as AgendaViewId) ? (params.view as AgendaViewId) : "week";
   const dates = view === "week" ? weekDates(date) : monthDates(date);
-  const rights = eventRights(session.role, await getOwnStaff());
-  const canAssign = can(session.role, "reminders.assign");
+  const rights = eventRights(session.rights, await getOwnStaff());
+  const canAssign = can(session.rights, "reminders.assign");
   const [agenda, directory, channels] = await Promise.all([
     loadAgenda(dates[0], dates[dates.length - 1]),
     canAssign || canCreateEvents(rights) ? loadChatPeople() : Promise.resolve([]),

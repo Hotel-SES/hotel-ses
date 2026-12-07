@@ -1,8 +1,7 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
-import { can } from "@/lib/permissions";
-import type { Role } from "@/lib/roles";
+import { can, type Rights } from "@/lib/permissions";
 
 /** Tickets with the relations every ticket list shows (room number, reporter, assignee, who took and who resolved it). */
 export const TICKET_SELECT =
@@ -85,9 +84,9 @@ export async function loadRequest(id: number) {
  * A request for its detail route, plus the staff its assignee list needs (only when the
  * role may edit it). Null for an id that isn't a positive integer or doesn't exist.
  */
-export async function loadRequestDetail(role: Role, rawId: string) {
+export async function loadRequestDetail(rights: Rights, rawId: string) {
   const id = Number(rawId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
-  const [ticket, data] = await Promise.all([loadRequest(id), loadHotelData({ staff: can(role, "requests.edit") })]);
+  const [ticket, data] = await Promise.all([loadRequest(id), loadHotelData({ staff: can(rights, "requests.edit") })]);
   return ticket && { ticket, staff: data.staffList };
 }

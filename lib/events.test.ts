@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultRights } from "./permissions";
 import {
   CALENDAR_LAYERS,
   canCreateEvents,
@@ -139,14 +140,14 @@ describe("events", () => {
   it("lets direction create and change every event, a chef create on their service and change their own", () => {
     const chef = { id: 7, department: "HOUSEKEEPING", isSupervisor: true };
     for (const role of ["admin", "it", "gm", "marketing"] as const) {
-      const r = eventRights(role, null);
+      const r = eventRights(defaultRights(role), null);
       expect(canCreateOn(r, "hotel", null)).toBe(true);
       expect(canCreateOn(r, "marketing", null)).toBe(true);
       expect(canEdit(r, { layer: "service", department: "TECHNICAL", created_by_staff_id: 99 })).toBe(true);
     }
     // HR is not direction
-    expect(canCreateEvents(eventRights("rh", { id: 3, department: "HR", isSupervisor: false }))).toBe(false);
-    const housekeepingChef = eventRights("housekeeping", chef);
+    expect(canCreateEvents(eventRights(defaultRights("rh"), { id: 3, department: "HR", isSupervisor: false }))).toBe(false);
+    const housekeepingChef = eventRights(defaultRights("housekeeping"), chef);
     expect(creatableLayers(housekeepingChef)).toEqual(["service"]);
     expect(canCreateOn(housekeepingChef, "hotel", null)).toBe(false);
     expect(canCreateOn(housekeepingChef, "service", "HOUSEKEEPING")).toBe(true);
@@ -154,10 +155,10 @@ describe("events", () => {
     expect(canEdit(housekeepingChef, { layer: "service", department: "HOUSEKEEPING", created_by_staff_id: 7 })).toBe(true);
     expect(canEdit(housekeepingChef, { layer: "service", department: "HOUSEKEEPING", created_by_staff_id: 8 })).toBe(false);
     expect(canEdit(housekeepingChef, { layer: "hotel", department: null, created_by_staff_id: 7 })).toBe(false);
-    const reception = eventRights("reception", { id: 9, department: "RECEPTION", isSupervisor: false });
+    const reception = eventRights(defaultRights("reception"), { id: 9, department: "RECEPTION", isSupervisor: false });
     expect(canCreateEvents(reception)).toBe(false);
     expect(visibleLayers(reception)).not.toContain("marketing");
-    expect(visibleLayers(eventRights("marketing", null))).toContain("marketing");
+    expect(visibleLayers(eventRights(defaultRights("marketing"), null))).toContain("marketing");
   });
 
   it("reads the layers shown from the URL, every visible one when absent or unknown", () => {
@@ -168,7 +169,7 @@ describe("events", () => {
   });
 
   it("shows an event that concerns me under « Moi », whatever its layer", () => {
-    const reception = eventRights("reception", { id: 9, department: "RECEPTION", isSupervisor: false });
+    const reception = eventRights(defaultRights("reception"), { id: 9, department: "RECEPTION", isSupervisor: false });
     const shoot = { layer: "marketing" as const, people: [], departments: ["RECEPTION"] };
     expect(eventShown(shoot, ["mine", "hotel", "service"], reception)).toBe(true);
     expect(eventShown(shoot, ["hotel", "service"], reception)).toBe(false);

@@ -7,6 +7,7 @@ import { QuickDispatchProvider } from "@/components/app/QuickDispatch";
 import { RealtimeRefresh } from "@/components/app/RealtimeRefresh";
 import { LiveBadgesProvider } from "@/components/app/LiveBadges";
 import { getOwnStaff, requireSession } from "@/lib/server/session";
+import { RightsProvider } from "@/components/app/RightsProvider";
 import { avatarSrc } from "@/lib/avatar";
 import { NOTIFICATIONS_SHOWN, type NotificationLine } from "@/lib/notifications";
 import { loadLiveCounts } from "@/lib/server/badges";
@@ -66,11 +67,13 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   );
 
   return (
-    <NoticeProvider>
-      <HotelListsProvider hotel={hotel} problems={problems} jobs={jobs} blocks={blocks} services={services}>
-        {can(session.role, "requests.dispatch") ? <QuickDispatchProvider rooms={rooms}>{page}</QuickDispatchProvider> : page}
-      </HotelListsProvider>
-      <RealtimeRefresh enabled={isLiveSupabase} />
-    </NoticeProvider>
+    <RightsProvider rights={session.rights}>
+      <NoticeProvider>
+        <HotelListsProvider hotel={hotel} problems={problems} jobs={jobs} blocks={blocks} services={services}>
+          {can(session.rights, "requests.dispatch") ? <QuickDispatchProvider rooms={rooms}>{page}</QuickDispatchProvider> : page}
+        </HotelListsProvider>
+        <RealtimeRefresh enabled={isLiveSupabase} />
+      </NoticeProvider>
+    </RightsProvider>
   );
 }

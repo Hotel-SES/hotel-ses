@@ -35,8 +35,8 @@ export default async function MessagesLayout({ children }: { children: ReactNode
       people={people}
       openChannels={openChannels}
       departments={departmentsList.map((d) => ({ value: d.code, label: d.name }))}
-      canCreateChannels={can(session.role, "channels.manage")}
-      backHref={homeFor(session.role)}
+      canCreateChannels={can(session.rights, "channels.manage")}
+      backHref={homeFor(session.rights)}
     >
       {children}
     </MessengerShell>

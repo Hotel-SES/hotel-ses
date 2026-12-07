@@ -1,10 +1,10 @@
-import { can, type Capability } from "./permissions";
-import type { Role } from "./roles";
+import { ADMIN_ONLY, can, type Capability, type Rights } from "./permissions";
 
 /**
- * The permissions of lib/permissions.ts, described for people: each capability with a
- * label, grouped by section of the app, and the level a role has in a section.
- * Read by the « Droits d’accès » page; it describes the rules, it does not set them.
+ * The capabilities of lib/permissions.ts, described for people: each with a label,
+ * grouped by section of the app; the level a role has in a section; and the rights
+ * that need another one (REQUIRES), so the admin cannot give a role a button whose
+ * page it cannot open. Read by « Droits d’accès » (components/features/AccessMatrix.tsx).
  */
 
 /** `read`: looking only. Every other capability changes something. */
@@ -47,6 +47,7 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
 
   "accounts.manage": { label: "Gérer les comptes" },
   "access.view": { label: "Voir les droits d’accès", read: true },
+  "access.manage": { label: "Modifier les droits d’accès (l’administrateur seul)" },
   "audit.view": { label: "Voir le journal d’activité", read: true },
   "lists.manage": { label: "Configurer les services, les fonctions (et l’accès que chacune donne), les problèmes et les canaux" },
   "hotel.manage": { label: "Modifier la fiche de l’hôtel (nom, description, lieu, logo)" },
@@ -73,7 +74,7 @@ export const SECTIONS: readonly AccessSection[] = [
   { id: "messages", label: "Messages", capabilities: ["messages.use", "channels.manage"] },
   { id: "staff", label: "Personnel", capabilities: ["staff.manage"] },
   { id: "analytics", label: "Analyses", capabilities: ["analytics.view", "analytics.rooms", "analytics.staff"] },
-  { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "audit.view", "lists.manage", "hotel.manage"] },
+  { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "access.manage", "audit.view", "lists.manage", "hotel.manage"] },
 ];
 
 export const capabilityLabel = (capability: Capability) => CAPABILITY_INFO[capability].label;
@@ -90,10 +91,68 @@ export const ACCESS_LEVEL_LABEL: Record<AccessLevel, string> = {
   full: "Complet",
 };
 
-/** What a role has in a section, from the same rules the app enforces. */
-export function accessLevel(role: Role, section: AccessSection): AccessLevel {
-  const held = section.capabilities.filter((c) => can(role, c));
+/** What these rights give in a section. */
+export function accessLevel(rights: Rights, section: AccessSection): AccessLevel {
+  const held = section.capabilities.filter((c) => can(rights, c));
   if (held.length === 0) return "none";
   if (held.length === section.capabilities.length) return "full";
   return held.every(isReadCapability) ? "view" : "partial";
 }
+
+/**
+ * Rights that need others: what the page or the data behind a capability needs. Ticking
+ * a right on « Droits d’accès » ticks what it needs; unticking one unticks what needs it
+ * (withRight, withoutRight). Every role's defaults already respect it (lib/access.test.ts).
+ */
+export const REQUIRES: Partial<Record<Capability, readonly Capability[]>> = {
+  "dashboard.view": ["rooms.view", "requests.view"],
+  "analytics.view": ["requests.view"],
+  "analytics.rooms": ["analytics.view", "rooms.view"],
+  "analytics.staff": ["analytics.view"],
+  "rooms.stay": ["rooms.view"],
+  "rooms.headcount": ["rooms.view"],
+  // the rooms and blocks are tabs of « Configuration »
+  "rooms.inventory": ["rooms.view", "lists.manage"],
+  "requests.create": ["requests.view"],
+  "requests.dispatch": ["requests.create"],
+  "requests.acknowledge": ["requests.view"],
+  "requests.resolve": ["requests.view"],
+  "requests.edit": ["requests.view"],
+  "requests.delete": ["requests.view"],
+  "reminders.assign": ["calendar.view"],
+  "events.manage": ["calendar.view"],
+  "marketing.view": ["calendar.view"],
+  "planning.edit": ["planning.view"],
+  "channels.manage": ["messages.use"],
+};
+
+/** Whether the admin may give or take this right from a role (access.manage stays the admin's). */
+export const isEditableCapability = (capability: Capability) => !ADMIN_ONLY.includes(capability);
+
+/** The rights with one added, and everything it needs, recursively. */
+export function withRight(rights: readonly Capability[], capability: Capability): Capability[] {
+  const out = new Set(rights);
+  const seen = new Set<Capability>();
+  const add = (c: Capability) => {
+    if (seen.has(c)) return;
+    seen.add(c);
+    out.add(c);
+    for (const need of REQUIRES[c] ?? []) add(need);
+  };
+  add(capability);
+  return ORDER.filter((c) => out.has(c));
+}
+
+/** The rights with one removed, and everything that needs it, recursively. */
+export function withoutRight(rights: readonly Capability[], capability: Capability): Capability[] {
+  const out = new Set(rights);
+  const remove = (c: Capability) => {
+    if (!out.delete(c)) return;
+    for (const [dependent, needs] of Object.entries(REQUIRES) as [Capability, readonly Capability[]][]) if (needs.includes(c)) remove(dependent);
+  };
+  remove(capability);
+  return ORDER.filter((c) => out.has(c));
+}
+
+/** The capabilities in the order of the page (section by section). */
+const ORDER: readonly Capability[] = SECTIONS.flatMap((s) => s.capabilities);

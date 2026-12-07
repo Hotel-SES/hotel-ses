@@ -10,6 +10,7 @@ import { useHotelState } from "@/hooks/useHotelState";
 import { useRoomControls } from "@/hooks/useRoomControls";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
+import { useRights } from "@/components/app/RightsProvider";
 import { ROLE_BADGE, type Role } from "@/lib/roles";
 
 /**
@@ -18,14 +19,15 @@ import { ROLE_BADGE, type Role } from "@/lib/roles";
  * role's permissions.
  */
 export function RoomDetailView({ role, room, tickets, frame }: { role: Role; room: HotelRoom; tickets: Reclamation[]; frame: "sheet" | "page" }) {
+  const rights = useRights();
   const router = useRouter();
   const p = useHotelState({ rooms: useMemo(() => [room], [room]), reclamations: tickets, selectedRoomId: room.id });
   const mutations = useTicketMutations(p, ROLE_BADGE[role].code);
-  const controls = useRoomControls(p, { stay: can(role, "rooms.stay"), cleaning: can(role, "rooms.cleaning") });
+  const controls = useRoomControls(p, { stay: can(rights, "rooms.stay"), cleaning: can(rights, "rooms.cleaning") });
   const ticketActions = useTicketActions({
     pending: p.isPending,
-    onAcknowledge: can(role, "requests.acknowledge") ? mutations.acknowledge : undefined,
-    onResolve: can(role, "requests.resolve") ? mutations.resolve : undefined,
+    onAcknowledge: can(rights, "requests.acknowledge") ? mutations.acknowledge : undefined,
+    onResolve: can(rights, "requests.resolve") ? mutations.resolve : undefined,
   });
   const close = () => (frame === "sheet" ? router.back() : router.push("/rooms"));
 
@@ -38,7 +40,7 @@ export function RoomDetailView({ role, room, tickets, frame }: { role: Role; roo
       controls={controls ?? undefined}
       ticketActions={ticketActions}
       logForm={
-        can(role, "requests.create") ? (
+        can(rights, "requests.create") ? (
           <RoomLogForms mode={p.logMode} onModeChange={p.setLogMode} onCreate={mutations.createInSelectedRoom} onRecordPast={mutations.recordInSelectedRoom} pending={p.isPending} />
         ) : undefined
       }

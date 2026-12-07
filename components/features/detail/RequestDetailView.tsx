@@ -7,6 +7,7 @@ import { TicketEditSheet } from "@/components/features/TicketEditSheet";
 import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
+import { useRights } from "@/components/app/RightsProvider";
 import { ROLE_BADGE, type Role } from "@/lib/roles";
 
 const NO_ROOMS: never[] = [];
@@ -17,6 +18,7 @@ const NO_ROOMS: never[] = [];
  * read-only otherwise.
  */
 export function RequestDetailView({ role, ticket, staff, frame }: { role: Role; ticket: Reclamation; staff: Staff[]; frame: "sheet" | "page" }) {
+  const rights = useRights();
   const router = useRouter();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: useMemo(() => [ticket], [ticket]) });
   const { editTicket, deleteTicket } = useTicketMutations(p, ROLE_BADGE[role].code);
@@ -31,7 +33,7 @@ export function RequestDetailView({ role, ticket, staff, frame }: { role: Role; 
       onOpenChange={(open) => !open && close()}
       staff={staff}
       pending={p.isPending}
-      readOnly={!can(role, "requests.edit")}
+      readOnly={!can(rights, "requests.edit")}
       onSave={(input, assignee) => {
         editTicket(ticket.id, input, assignee);
         close();

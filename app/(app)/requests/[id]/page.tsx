@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/requests/[id]">):
 /** A request as a full page (refresh, shared link); from inside the app it opens as a modal instead. */
 export default async function RequestPage({ params }: PageProps<"/requests/[id]">) {
   const session = await requireRoute("/requests");
-  const detail = await loadRequestDetail(session.role, (await params).id);
+  const detail = await loadRequestDetail(session.rights, (await params).id);
   if (!detail) notFound();
   return <RequestDetailView role={session.role} ticket={detail.ticket} staff={detail.staff} frame="page" />;
 }

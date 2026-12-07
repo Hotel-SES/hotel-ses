@@ -70,7 +70,7 @@ export default async function PrivacyPolicyPage() {
             </li>
             <li>
               <strong>Journal d’activité :</strong> pour chaque action faite dans l’application, l’employé qui l’a faite, le collègue pour le compte duquel elle a été faite s’il y en a un, l’heure, l’action et ce
-              qu’elle concerne (une demande, une chambre, un employé, un service ou un compte).
+              qu’elle concerne (une demande, une chambre, un employé, un service, un compte ou les droits d’un accès).
             </li>
             <li>
               <strong>Messages :</strong> les messages échangés entre membres du personnel et les fichiers joints, avec leur auteur et leur heure. Seuls les membres d’une conversation

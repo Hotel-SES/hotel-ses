@@ -29,7 +29,7 @@ async function open(reclamationId: number, forStaffId: number | undefined) {
   if (error || !ticket) return { ready: false as const, refusal: refuse("Demande introuvable.") };
 
   const workspace = workspaceForDepartment(ticket.department);
-  if (!workspace || !can(session.role, workspace.capability)) return { ready: false as const, refusal: NOT_ALLOWED };
+  if (!workspace || !can(session.rights, workspace.capability)) return { ready: false as const, refusal: NOT_ALLOWED };
 
   const me = await getOwnStaff();
   const self: Person | null = me && isTeamMember(me, workspace) ? { id: me.id, name: me.fullName } : null;

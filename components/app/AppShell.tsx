@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { signOutToLogin } from "@/lib/session";
 import { ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
 import { homeFor } from "@/lib/routes";
+import { useRights } from "./RightsProvider";
 import { NotificationButton } from "./NotificationBell";
 import { CommandSearch } from "./CommandSearch";
 import { PullToRefresh } from "./PullToRefresh";
@@ -57,11 +58,12 @@ interface AppShellProps {
 export default function AppShell({ role, chef, user, badges: pageBadges, tour, children }: AppShellProps) {
   const live = useLiveCounts();
   const badges = useMemo<NavBadges>(() => ({ ...pageBadges, ...live }), [pageBadges, live]);
-  const { items, barItems, title } = useAppNav(role, chef, badges);
+  const rights = useRights();
+  const { items, barItems, title } = useAppNav(rights, chef, badges);
 
   // Phone tab bar: « Accueil » (the role's home) and a menu with everything else.
   // Messages, the calendar and the bell are in the top bar, on every screen: not repeated in the menu.
-  const home = homeFor(role);
+  const home = homeFor(rights);
   const homeItem = [...items, ...barItems].find((i) => i.id === home);
   const messagesItem = barItems.find((i) => i.id === "/messages");
   const menuItems = items;

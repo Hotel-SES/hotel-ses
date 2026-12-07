@@ -33,8 +33,8 @@ import {
 } from "@/lib/analytics";
 import { MONTH_NAMES, WEEKDAY_NAMES, addDays, formatDay, weekdayOf } from "@/lib/calendar";
 import { can } from "@/lib/permissions";
+import { useRights } from "@/components/app/RightsProvider";
 import { departmentLabel, percent, plural } from "@/lib/format";
-import type { Role } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 const HEADCOUNT_SERIES: Series[] = [
@@ -54,7 +54,6 @@ const count = (n: number) => String(n);
  * prints the period's official report instead of the screen (components/features/AnalyticsReport.tsx).
  */
 export function AnalyticsClient({
-  role,
   exportedBy,
   today,
   rooms,
@@ -63,7 +62,6 @@ export function AnalyticsClient({
   departments,
   stays,
 }: {
-  role: Role;
   /** Who is signed in, for the report: « Mohamed Ben Ali, Direction ». */
   exportedBy: string;
   today: string;
@@ -73,6 +71,7 @@ export function AnalyticsClient({
   departments: Department[];
   stays: StayFacts[];
 }) {
+  const rights = useRights();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -102,7 +101,7 @@ export function AnalyticsClient({
   const heat = useMemo(() => receivedByWeekdayHour(tickets, period.from, period.to, heatService === "ALL" ? undefined : heatService), [tickets, period, heatService]);
   const heatOptions = useMemo(() => [{ value: "ALL", label: "Tous les services" }, ...departmentsRows.map((r) => ({ value: r.department, label: deptName(r.department) }))], [departmentsRows, deptName]);
 
-  const withRooms = can(role, "analytics.rooms");
+  const withRooms = can(rights, "analytics.rooms");
   const prevDays = useMemo(() => period.days.map((_, i) => addDays(period.prevFrom, i)), [period]);
   const occupancy = useMemo(() => (withRooms ? occupancyByDay(stays, rooms.length, period.days) : []), [withRooms, stays, rooms.length, period.days]);
   const occupancyBefore = useMemo(() => (withRooms ? occupancyByDay(stays, rooms.length, prevDays) : []), [withRooms, stays, rooms.length, prevDays]);
@@ -133,7 +132,7 @@ export function AnalyticsClient({
         departmentName={deptName}
         occupancy={withRooms ? { now: mean(occupancy), before: mean(occupancyBefore) } : null}
         rooms={withRooms ? rooms : null}
-        staff={can(role, "analytics.staff") ? staff : null}
+        staff={can(rights, "analytics.staff") ? staff : null}
         departments={departments}
       />
     <PageStack className="print:hidden">
@@ -264,7 +263,7 @@ export function AnalyticsClient({
           </>
         )}
 
-        {can(role, "analytics.staff") && <Headcount staff={staff} departments={departments} />}
+        {can(rights, "analytics.staff") && <Headcount staff={staff} departments={departments} />}
       </div>
     </PageStack>
     </>

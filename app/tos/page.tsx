@@ -14,7 +14,7 @@ export default async function TermsOfServicePage() {
   const hotel = await loadHotelIdentity();
   return (
     <LegalLayout>
-      <p className="legal-meta">En vigueur depuis le 30 novembre 2026 • Version 2.1</p>
+      <p className="legal-meta">En vigueur depuis le 7 décembre 2026 • Version 2.2</p>
 
       <header>
         <p className="legal-eyebrow">Charte d’utilisation</p>
@@ -47,7 +47,11 @@ export default async function TermsOfServicePage() {
 
         <section>
           <h2>2. Rôles et accès</h2>
-          <p>Le rôle du compte, fixé par le responsable informatique ou l’administrateur, détermine les pages et les actions disponibles. Le serveur vérifie chaque action, indépendamment de l’écran affiché.</p>
+          <p>
+            Le rôle du compte, fixé par le responsable informatique ou l’administrateur, détermine les pages et les actions disponibles. Ce que chaque rôle permet est réglé par
+            l’administrateur dans « Droits d’accès » et vaut pour tous ceux qui ont ce rôle. Le serveur et la base de données vérifient chaque action, indépendamment de l’écran
+            affiché. Par défaut :
+          </p>
           <ul>
             <li>
               <strong>Réception :</strong> tableau de bord de la réception, plan des chambres, arrivées, départs et nombre de clients, cycle de ménage, création des demandes et des incidents
@@ -74,7 +78,7 @@ export default async function TermsOfServicePage() {
               demandes, ni aux clients, et ne gère pas le compte d’un administrateur.
             </li>
             <li>
-              <strong>Administrateur :</strong> l’ensemble des fonctions ci-dessus, plus le parc des chambres.
+              <strong>Administrateur :</strong> l’ensemble des fonctions ci-dessus, plus le parc des chambres et les droits de chaque rôle, qu’il est seul à pouvoir modifier.
             </li>
           </ul>
         </section>

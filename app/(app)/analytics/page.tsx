@@ -19,8 +19,8 @@ export const metadata: Metadata = { title: "Analyses · Hotel SES" };
  */
 export default async function AnalyticsPage() {
   const session = await requireRoute("/analytics");
-  const withStaff = can(session.role, "analytics.staff");
-  const withRooms = can(session.role, "analytics.rooms");
+  const withStaff = can(session.rights, "analytics.staff");
+  const withRooms = can(session.rights, "analytics.rooms");
   const [data, stays] = await Promise.all([
     loadHotelData({ rooms: true, tickets: true, staff: withStaff, departments: true }),
     withRooms ? loadStays() : Promise.resolve([] as StayFacts[]),
@@ -29,7 +29,6 @@ export default async function AnalyticsPage() {
 
   return (
     <AnalyticsClient
-      role={session.role}
       exportedBy={`${session.displayName}, ${ROLE_BADGE[session.role].code}`}
       today={`${now.year}-${pad2(now.month)}-${pad2(now.day)}`}
       rooms={data.rooms}

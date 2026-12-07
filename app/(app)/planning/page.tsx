@@ -38,7 +38,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       people={calendar.people}
       data={{ usual: calendar.usual, entries: calendar.entries, absences: calendar.absences }}
       scope={calendar.scope}
-      canEdit={can(session.role, "planning.edit") || calendar.scope === "service"}
+      canEdit={can(session.rights, "planning.edit") || calendar.scope === "service"}
     />
   );
 }

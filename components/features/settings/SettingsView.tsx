@@ -12,7 +12,6 @@ import { PushToggle } from "./PushToggle";
 import { HotelSettings } from "./HotelSettings";
 import type { HotelIdentity } from "@/lib/hotel";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
-import { homeFor } from "@/lib/routes";
 import { signOutToLogin } from "@/lib/session";
 import { setThemePreference, THEME_OPTIONS, useThemePreference, type ThemePreference } from "@/lib/theme";
 import { APP_COMMIT, APP_VERSION } from "@/lib/version";
@@ -31,12 +30,15 @@ const THEME_CHOICES = THEME_OPTIONS.map((o) => ({ ...o, icon: THEME_ICONS[o.valu
  */
 export function SettingsView({
   role,
+  home,
   username,
   displayName,
   avatar,
   hotel,
 }: {
   role: Role;
+  /** Where « Retour à l’application » goes: the account's home page (lib/routes.ts homeFor). */
+  home: string;
   username: string;
   displayName: string;
   avatar: string | null;
@@ -49,7 +51,7 @@ export function SettingsView({
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md">
         <div className="mx-auto flex h-14 w-full max-w-3xl items-center gap-2 px-2 md:px-4">
-          <GhostIconButton label="Retour à l’application" href={homeFor(role)}>
+          <GhostIconButton label="Retour à l’application" href={home}>
             <ArrowLeft aria-hidden />
           </GhostIconButton>
           <h1 className="text-base font-semibold tracking-tight">Paramètres</h1>

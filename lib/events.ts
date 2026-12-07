@@ -1,7 +1,6 @@
 import { addDays, formatDay, isDate, weekdayOf, WEEKDAY_NAMES } from "./calendar";
 import { hotelWallTimeToISO, toHotelDateTimeValue } from "./datetime";
-import { can } from "./permissions";
-import type { Role } from "./roles";
+import { can, type Rights } from "./permissions";
 
 /**
  * Shared events of the calendar (/calendar), on a layer: the whole hotel, one service,
@@ -342,13 +341,13 @@ export interface EventRights {
   marketing: boolean;
 }
 
-export function eventRights(role: Role, me: { id: number; department: string; isSupervisor: boolean } | null): EventRights {
+export function eventRights(rights: Rights, me: { id: number; department: string; isSupervisor: boolean } | null): EventRights {
   return {
-    manage: can(role, "events.manage"),
+    manage: can(rights, "events.manage"),
     chefOf: me?.isSupervisor ? me.department : null,
     staffId: me?.id ?? null,
     department: me?.department || null,
-    marketing: can(role, "marketing.view"),
+    marketing: can(rights, "marketing.view"),
   };
 }
 

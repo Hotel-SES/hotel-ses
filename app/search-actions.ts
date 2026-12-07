@@ -19,21 +19,21 @@ export async function searchApp(query: string): Promise<SearchHits> {
   const session = await getSession();
   const q = query.trim().slice(0, SEARCH_MAX);
   if (!session || !q) return none;
-  const role = session.role;
+  const rights = session.rights;
   const supabase = await db();
   const contains = likePattern(q, "contains");
   const starts = likePattern(q, "starts");
   const number = /^#?\d+$/.test(q) ? q.replace("#", "") : null;
 
   const rooms = async () => {
-    if (!can(role, "rooms.view")) return [];
+    if (!can(rights, "rooms.view")) return [];
     const { data, error } = await supabase.from("rooms").select("id, room_number, floor, is_occupied, cleaning_status").ilike("room_number", starts).order("room_number").limit(ROOMS_SHOWN);
     if (error) console.error("Search rooms failed:", error);
     return data ?? [];
   };
 
   const requests = async () => {
-    if (!can(role, "requests.view")) return [];
+    if (!can(rights, "requests.view")) return [];
     const columns = "id, status, priority, department, category, other_problem, description, created_at, room:rooms!inner(room_number)";
     // the problems whose name matches: requests are stored with the problem's code
     const { data: problems } = await supabase.from("list_items").select("code").eq("list", "problem").ilike("label", contains).limit(20);
@@ -62,7 +62,7 @@ export async function searchApp(query: string): Promise<SearchHits> {
 
   const people = async () => {
     // HR opens the directory, IT the accounts; nobody else has a list of people to open
-    const directory = can(role, "staff.manage") ? "staff" : can(role, "accounts.manage") ? "accounts" : null;
+    const directory = can(rights, "staff.manage") ? "staff" : can(rights, "accounts.manage") ? "accounts" : null;
     if (!directory) return [];
     const { data, error } = await supabase.from("staff").select("id, full_name, role, department, username").ilike("full_name", contains).order("full_name").limit(PEOPLE_SHOWN);
     if (error) console.error("Search people failed:", error);

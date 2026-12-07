@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { isRole, type Role } from "@/lib/roles";
-import { can, type Capability } from "@/lib/permissions";
+import { CAPABILITIES, can, isCapability, type Capability, type Rights } from "@/lib/permissions";
 import { PASSWORD_PATH, canOpenPath, homeFor, routeFor } from "@/lib/routes";
 
 export interface Session {
@@ -12,13 +12,16 @@ export interface Session {
   username: string;
   displayName: string;
   role: Role;
+  /** What the role may do now (role_capabilities, set by the admin on « Droits d’accès »). */
+  rights: Rights;
   mustChangePassword: boolean;
 }
 
 /**
  * The signed-in account, or null. Verified, not just read: getClaims() checks the
  * JWT signature. The role comes from app_metadata, which only the server (secret
- * key) can write. Cached per request.
+ * key) can write. Its rights are read with it, so a change on « Droits d’accès »
+ * applies at the next page each person opens. Cached per request.
  */
 export const getSession = cache(async (): Promise<Session | null> => {
   const supabase = createClient(await cookies());
@@ -33,9 +36,22 @@ export const getSession = cache(async (): Promise<Session | null> => {
     username: String(app.username ?? ""),
     displayName: String((claims.user_metadata as Record<string, unknown> | undefined)?.display_name ?? app.username ?? ""),
     role,
+    rights: await readRights(supabase, role),
     mustChangePassword: app.must_change_password === true,
   };
 });
+
+/**
+ * A role's capabilities, from role_capabilities (the database's rules read the same rows:
+ * app_can). The admin has every one, never stored. A failed read gives none: the app
+ * shows less rather than more than the database allows (it fails the same way).
+ */
+async function readRights(supabase: ReturnType<typeof createClient>, role: Role): Promise<Rights> {
+  if (role === "admin") return { role, capabilities: CAPABILITIES };
+  const { data, error } = await supabase.from("role_capabilities").select("capability").eq("role", role);
+  if (error) console.error("Failed to read the role's rights:", error);
+  return { role, capabilities: (data ?? []).map((row) => row.capability).filter(isCapability) };
+}
 
 export interface OwnStaff {
   id: number;
@@ -81,7 +97,7 @@ export async function requireSession(): Promise<Session> {
 export async function requireRoute(path: string): Promise<Session> {
   const session = await requireSession();
   const chef = routeFor(path)?.orChef === true && (await getOwnStaff())?.isSupervisor === true;
-  if (!canOpenPath(session.role, path, chef)) redirect(homeFor(session.role));
+  if (!canOpenPath(session.rights, path, chef)) redirect(homeFor(session.rights));
   return session;
 }
 
@@ -97,5 +113,5 @@ export const NOT_ALLOWED = { success: false as const, error: "Action non autoris
 export async function deny(capability: Capability): Promise<typeof NOT_ALLOWED | null> {
   const session = await getSession();
   if (!session || session.mustChangePassword) return NOT_ALLOWED;
-  return can(session.role, capability) ? null : NOT_ALLOWED;
+  return can(session.rights, capability) ? null : NOT_ALLOWED;
 }

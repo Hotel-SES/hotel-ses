@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, ListChecks, MessageSquareText, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
 import { barFor, navFor, routeFor, type AppRoute, type NavIcon } from "@/lib/routes";
-import type { Role } from "@/lib/roles";
+import type { Rights } from "@/lib/permissions";
 
 export interface NavTabItem {
   id: string;
@@ -44,15 +44,15 @@ const ICONS: Record<NavIcon, ReactNode> = {
 export type NavBadges = { attention: number; open: number; messages: number; calendar: number };
 
 /**
- * The menu and the top-bar pages of a role, from the route table (lib/routes.ts):
+ * The menu and the top-bar pages of an account (its rights), from the route table (lib/routes.ts):
  * each entry is a page, active when the URL is in it (detail pages included). Pages
  * are prefetched so switching is instant.
  */
-export function useAppNav(role: Role, chef: boolean, badges: NavBadges) {
+export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
   const pathname = usePathname();
   const router = useRouter();
-  const menu = useMemo(() => navFor(role, chef), [role, chef]);
-  const bar = useMemo(() => barFor(role), [role]);
+  const menu = useMemo(() => navFor(rights, chef), [rights, chef]);
+  const bar = useMemo(() => barFor(rights), [rights]);
   const active = routeFor(pathname)?.path;
 
   useEffect(() => {

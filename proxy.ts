@@ -1,15 +1,15 @@
 import { type NextRequest } from "next/server";
 import { createClient } from "@/utils/supabase/middleware";
 import { isRole } from "@/lib/roles";
-import { ACCOUNT_PATHS, canOpenPath, homeFor, PASSWORD_PATH, routeFor } from "@/lib/routes";
+import { ACCOUNT_PATHS, PASSWORD_PATH, routeFor } from "@/lib/routes";
 
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
 /**
  * Every request: refresh the Supabase session, verify it (getClaims checks the JWT
- * signature) and gate the app's pages through the route table (lib/routes.ts).
- * Pages and server actions check again on their own; this only keeps people out of
- * screens they cannot use.
+ * signature) and keep signed-out people out of the app's pages. What a signed-in
+ * account may open depends on its rights, read from the database: each page checks
+ * that itself first (lib/server/session.ts requireRoute) and sends it home otherwise.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -20,19 +20,19 @@ export async function proxy(request: NextRequest) {
   const role = isRole(app.role) ? app.role : null;
   const mustChangePassword = role !== null && app.must_change_password === true;
 
-  // Signed-in: the login page and the root send you to your home.
+  // Signed in: the login page sends you to the root, which sends you home (app/page.tsx).
   if (pathname === "/login" || pathname === "/") {
     if (!role) return pathname === "/" ? redirect("/login") : response();
-    return redirect(mustChangePassword ? PASSWORD_PATH : homeFor(role));
+    if (mustChangePassword) return redirect(PASSWORD_PATH);
+    return pathname === "/login" ? redirect("/") : response();
   }
 
   // A temporary password is changed before anything else.
   if (mustChangePassword && !under(pathname, PASSWORD_PATH)) return redirect(PASSWORD_PATH);
 
-  // App pages and account pages need a session; app pages also the capability.
+  // App pages and account pages need a session (the page checks the rights).
   const isAppPage = routeFor(pathname) !== undefined || ACCOUNT_PATHS.some((p) => under(pathname, p));
   if (isAppPage && !role) return redirect("/login");
-  if (role && !canOpenPath(role, pathname, true)) return redirect(homeFor(role)); // chef pages: the page checks (requireRoute)
 
   return response();
 }

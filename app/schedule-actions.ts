@@ -33,7 +33,7 @@ const validHours = (hours: Hours | null | undefined): hours is Hours =>
 async function mayPlan(staffIds: number[]) {
   const session = await getSession();
   if (!session || session.mustChangePassword) return NOT_ALLOWED;
-  if (can(session.role, "planning.edit")) return null;
+  if (can(session.rights, "planning.edit")) return null;
   const me = await getOwnStaff();
   if (!me?.isSupervisor) return NOT_ALLOWED;
   const ids = [...new Set(staffIds)];

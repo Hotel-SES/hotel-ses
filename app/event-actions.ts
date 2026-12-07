@@ -56,7 +56,7 @@ async function save(target: Target | null, input: EventInput) {
   if (problem) return refuse(problem);
   const [session, me] = await Promise.all([getSession(), getOwnStaff()]);
   if (!session || !me) return refuse("Votre compte n’a pas de fiche d’employé.");
-  const rights = eventRights(session.role, me);
+  const rights = eventRights(session.rights, me);
   const department = input.layer === "service" ? (input.department ?? null) : null;
   if (!canCreateOn(rights, input.layer, department)) return refuse(target ? NOT_EDITABLE : NOT_YOURS);
 
@@ -145,7 +145,7 @@ export async function deleteEvent(target: Target) {
   if (!session) return refuse("Session expirée.");
   const supabase = await db();
   const before = await stored(supabase, target.id);
-  if (!before || !canEdit(eventRights(session.role, me), before)) return refuse("Événement introuvable, ou vous ne pouvez pas le supprimer.");
+  if (!before || !canEdit(eventRights(session.rights, me), before)) return refuse("Événement introuvable, ou vous ne pouvez pas le supprimer.");
 
   if (target.scope === "one" && before.recurrence) {
     if (!target.occurrence || Number.isNaN(Date.parse(target.occurrence))) return refuse("Choisissez l’occurrence à supprimer.");

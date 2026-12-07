@@ -10,6 +10,7 @@ import { TicketsView } from "@/components/features/views/TicketsView";
 import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
+import { useRights } from "@/components/app/RightsProvider";
 import { departmentLabel } from "@/lib/format";
 import { ROLE_BADGE, type Role } from "@/lib/roles";
 
@@ -17,13 +18,14 @@ const NO_ROOMS: never[] = [];
 
 /** The requests list; the role's buttons follow its permissions, a request opens at /requests/<id>. */
 export function RequestsClient({ role, tickets, departments }: { role: Role; tickets: Reclamation[]; departments: Department[] }) {
+  const rights = useRights();
   const router = useRouter();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: tickets });
   const mutations = useTicketMutations(p, ROLE_BADGE[role].code);
   const actions = useTicketActions({
     pending: p.isPending,
-    onAcknowledge: can(role, "requests.acknowledge") ? mutations.acknowledge : undefined,
-    onResolve: can(role, "requests.resolve") ? mutations.resolve : undefined,
+    onAcknowledge: can(rights, "requests.acknowledge") ? mutations.acknowledge : undefined,
+    onResolve: can(rights, "requests.resolve") ? mutations.resolve : undefined,
   });
 
   const names = useMemo(() => new Map(departments.map((d) => [d.code, d.name])), [departments]);
@@ -32,8 +34,8 @@ export function RequestsClient({ role, tickets, departments }: { role: Role; tic
   const open = useCallback((t: Reclamation) => router.push(`/requests/${t.id}`, { scroll: false }), [router]);
 
   // the selected requests: take them in charge or resolve them in one go (with « Annuler »)
-  const mayTake = can(role, "requests.acknowledge");
-  const mayResolve = can(role, "requests.resolve");
+  const mayTake = can(rights, "requests.acknowledge");
+  const mayResolve = can(rights, "requests.resolve");
   const { bulkAcknowledge, bulkResolve } = mutations;
   const pending = p.isPending;
   const bulkActions = useCallback(
@@ -67,7 +69,7 @@ export function RequestsClient({ role, tickets, departments }: { role: Role; tic
       departments={codes}
       departmentName={departmentName}
       onOpenTicket={open}
-      canEdit={can(role, "requests.edit")}
+      canEdit={can(rights, "requests.edit")}
       bulkActions={mayTake || mayResolve ? bulkActions : undefined}
     />
   );

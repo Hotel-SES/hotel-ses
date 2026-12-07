@@ -1,12 +1,14 @@
 import type { Role } from "./roles";
 
 /**
- * Who can do what: the single source for the proxy (lib/routes.ts), the pages, the
- * menus, the buttons and the server actions (deny(capability)). The admin has every
- * capability; the IT manager (it) looks after accounts and sees nothing of daily operations;
+ * Who can do what. The rights of each access role live in the database
+ * (role_capabilities), edited by the admin on « Droits d’accès »; the database's own
+ * rules read the same rows (app_can). RULES below are the defaults: what each role had
+ * before anyone changed it, the seed of role_capabilities and « Rétablir les valeurs
+ * par défaut ». The admin has every capability, always; it is never stored.
+ * By default the IT manager (it) looks after accounts and sees nothing of daily operations;
  * management (gm) reads who can do what and who did what, without changing accounts.
- * For the calendar, « direction » is admin, it, gm and marketing (events.manage). The database rules (supabase/migrations_accounts.sql) are a coarser
- * backstop of the same split.
+ * For the calendar, « direction » is admin, it, gm and marketing (events.manage).
  */
 const RULES = {
   // pages
@@ -63,13 +65,40 @@ const RULES = {
   "staff.manage": ["rh"], // directory, shifts, absences
   "accounts.manage": ["it"], // sign-ins and access roles; only the admin touches an admin
   "access.view": ["it", "gm"], // the permissions table (lib/access.ts), read-only
+  "access.manage": [], // change what each role may do: the admin alone (ADMIN_ONLY)
   "audit.view": ["it", "gm"], // the activity log, read-only (the database lets gm read it too)
   "lists.manage": ["it"], // « Configuration »: services, fonctions (and the access each gives), problems, channels; also enforced by the database
 } as const satisfies Record<string, readonly Exclude<Role, "admin">[]>;
 
 export type Capability = keyof typeof RULES;
 
-export function can(role: Role | null | undefined, capability: Capability): boolean {
-  if (!role) return false;
-  return role === "admin" || (RULES[capability] as readonly Role[]).includes(role);
+/** Every capability, in the order of RULES. */
+export const CAPABILITIES = Object.keys(RULES) as Capability[];
+
+export const isCapability = (value: unknown): value is Capability => typeof value === "string" && Object.hasOwn(RULES, value);
+
+/** Capabilities only the admin holds: never given to another role, not even on « Droits d’accès ». */
+export const ADMIN_ONLY: readonly Capability[] = ["access.manage"];
+
+/**
+ * What one signed-in account may do: its role and the capabilities that role has now
+ * (read per request, lib/server/session.ts getRights). Plain data: it goes from the
+ * server to the browser as is (components/app/RightsProvider.tsx).
+ */
+export interface Rights {
+  role: Role;
+  capabilities: readonly Capability[];
+}
+
+/** A role's capabilities before anyone changed them. */
+export function defaultCapabilities(role: Role): Capability[] {
+  if (role === "admin") return [...CAPABILITIES];
+  return CAPABILITIES.filter((c) => (RULES[c] as readonly Role[]).includes(role));
+}
+
+export const defaultRights = (role: Role): Rights => ({ role, capabilities: defaultCapabilities(role) });
+
+export function can(rights: Rights | null | undefined, capability: Capability): boolean {
+  if (!rights) return false;
+  return rights.role === "admin" || rights.capabilities.includes(capability);
 }

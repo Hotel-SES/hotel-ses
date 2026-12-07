@@ -40,7 +40,8 @@ export async function signInWithForm(_prev: FormState, formData: FormData): Prom
     return { error: "Ce mot de passe temporaire a expiré. Demandez-en un nouveau au responsable informatique." };
   }
   revalidatePath("/", "layout");
-  redirect(app.must_change_password === true ? PASSWORD_PATH : homeFor(app.role));
+  // the root sends the account home, by the rights its role has now (app/page.tsx)
+  redirect(app.must_change_password === true ? PASSWORD_PATH : "/");
 }
 
 export async function signOut() {
@@ -92,5 +93,5 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
 
   await record("account.password_change");
   revalidatePath("/", "layout");
-  redirect(homeFor(session.role));
+  redirect(homeFor(session.rights));
 }

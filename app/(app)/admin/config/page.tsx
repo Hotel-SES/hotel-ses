@@ -22,7 +22,7 @@ const SUGGEST_MIN = 3;
  */
 export default async function ConfigPage() {
   const session = await requireRoute("/admin/config");
-  const rooms = can(session.role, "rooms.inventory");
+  const rooms = can(session.rights, "rooms.inventory");
   const [problems, jobs, blocks, channels, services, names, hotel] = await Promise.all([
     loadProblems(),
     loadJobs(),

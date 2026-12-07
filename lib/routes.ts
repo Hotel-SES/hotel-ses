@@ -1,10 +1,10 @@
-import { can, type Capability } from "./permissions";
-import type { Role } from "./roles";
+import { can, type Capability, type Rights } from "./permissions";
 
 /**
  * The app's pages, one table: who may open each one (by capability) and how it
  * appears in the menu. Read by the proxy, the pages (requireRoute) and the shell.
- * Plain data (no React): the proxy imports it.
+ * Plain data (no React). Who may open what follows the rights of the signed-in
+ * account (lib/permissions.ts Rights), read per request.
  */
 
 export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "calendar" | "messages" | "planning" | "lists";
@@ -54,28 +54,27 @@ export function routeFor(pathname: string): AppRoute | undefined {
   return ROUTES.filter((r) => under(pathname, r.path)).sort((a, b) => b.path.length - a.path.length)[0];
 }
 
-/** Whether a role may open a route; `chef`: the person is a chef de service (staff.is_supervisor). */
-const opens = (role: Role, route: AppRoute, chef: boolean) => can(role, route.capability) || (route.orChef === true && chef);
+/** Whether these rights open a route; `chef`: the person is a chef de service (staff.is_supervisor). */
+const opens = (rights: Rights, route: AppRoute, chef: boolean) => can(rights, route.capability) || (route.orChef === true && chef);
 
 /**
- * Whether a signed-in role may open a path; unknown paths are left to Next (404).
- * The proxy knows only the role (the session), not whether the person is a chef: it
- * passes chef = true, and the page decides (requireRoute reads the employee record).
+ * Whether a signed-in account may open a path; unknown paths are left to Next (404).
+ * Every page checks it first (lib/server/session.ts requireRoute).
  */
-export function canOpenPath(role: Role, pathname: string, chef = false): boolean {
+export function canOpenPath(rights: Rights, pathname: string, chef = false): boolean {
   if (ACCOUNT_PATHS.some((p) => under(pathname, p))) return true;
   const route = routeFor(pathname);
-  return route ? opens(role, route, chef) : true;
+  return route ? opens(rights, route, chef) : true;
 }
 
-/** Where a role lands after signing in (and when it opens a page it may not). */
-export function homeFor(role: Role): string {
-  if (can(role, "dashboard.view")) return "/dashboard";
-  if (can(role, "staff.manage")) return "/staff";
-  if (can(role, "rooms.view")) return "/rooms";
+/** Where an account lands after signing in (and when it opens a page it may not). */
+export function homeFor(rights: Rights): string {
+  if (can(rights, "dashboard.view")) return "/dashboard";
+  if (can(rights, "staff.manage")) return "/staff";
+  if (can(rights, "rooms.view")) return "/rooms";
   // a role with none of those (a team role, the IT manager): its first working page;
   // the basic role has no working page: its calendar (its hours and reminders) is its home
-  const mine = ROUTES.filter((r) => can(role, r.capability));
+  const mine = ROUTES.filter((r) => can(rights, r.capability));
   return (mine.find((r) => r.home !== false) ?? mine.find((r) => r.path === "/calendar") ?? mine[0])?.path ?? "/settings";
 }
 
@@ -83,13 +82,13 @@ export function homeFor(role: Role): string {
  * The menu of a role (sidebar, phone tab bar): allowed pages in table order, its home
  * page first (RH lands on Personnel). Top-bar pages are not in it (barFor).
  */
-export function navFor(role: Role, chef = false): AppRoute[] {
-  const home = homeFor(role);
-  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && opens(role, r, chef) && (!r.nav.listedFor || can(role, r.nav.listedFor)));
+export function navFor(rights: Rights, chef = false): AppRoute[] {
+  const home = homeFor(rights);
+  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && opens(rights, r, chef) && (!r.nav.listedFor || can(rights, r.nav.listedFor)));
   return [...routes.filter((r) => r.path === home), ...routes.filter((r) => r.path !== home)];
 }
 
 /** The pages of a role shown in the top bar, beside the bell (messages, the calendar). */
-export function barFor(role: Role): AppRoute[] {
-  return ROUTES.filter((r) => r.nav?.bar && can(role, r.capability));
+export function barFor(rights: Rights): AppRoute[] {
+  return ROUTES.filter((r) => r.nav?.bar && can(rights, r.capability));
 }
