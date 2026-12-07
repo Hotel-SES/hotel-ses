@@ -5,13 +5,11 @@ import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { TOUR_EVENT, tourKey, tourSteps, type TourStep } from "@/lib/tour";
+import { EDGE, TOUR_EVENT, placeCard, tourKey, tourSteps, type TourRect, type TourStep } from "@/lib/tour";
 import type { Role } from "@/lib/roles";
 
-type Rect = { top: number; left: number; width: number; height: number };
 const PAD = 6;
 const CARD_W = 340;
-
 /** The element a step points at, if it is on screen now. */
 function targetOf(step: TourStep): HTMLElement | null {
   if (!step.target) return null;
@@ -71,8 +69,10 @@ function TourStepView({ steps, index, setIndex, end }: { steps: TourStep[]; inde
   const card = useRef<HTMLDivElement>(null);
   const step = steps[index];
   const last = index === steps.length - 1;
-  const [rect, setRect] = useState<Rect | null>(null);
+  const [rect, setRect] = useState<TourRect | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  // the card's real height (its text differs by step and by screen width)
+  const [cardHeight, setCardHeight] = useState(200);
 
   // where the part is, followed through scrolling and resizing
   useLayoutEffect(() => {
@@ -84,7 +84,10 @@ function TourStepView({ steps, index, setIndex, end }: { steps: TourStep[]; inde
       frame = requestAnimationFrame(() => {
         setViewport({ width: window.innerWidth, height: window.innerHeight });
         const r = el?.getBoundingClientRect();
-        setRect(r ? { top: r.top - PAD, left: r.left - PAD, width: r.width + 2 * PAD, height: r.height + 2 * PAD } : null);
+        // the lit part, kept on screen (a part longer than the screen is cut at its edges)
+        const top = r ? Math.max(r.top - PAD, 4) : 0;
+        const bottom = r ? Math.min(r.bottom + PAD, window.innerHeight - 4) : 0;
+        setRect(r ? { top, left: r.left - PAD, width: r.width + 2 * PAD, height: Math.max(bottom - top, 0) } : null);
       });
     };
     measure();
@@ -101,6 +104,15 @@ function TourStepView({ steps, index, setIndex, end }: { steps: TourStep[]; inde
     card.current?.focus();
   }, [index]);
 
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setCardHeight(el.offsetHeight));
+    observer.observe(el);
+    setCardHeight(el.offsetHeight);
+    return () => observer.disconnect();
+  }, [index]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") end();
@@ -111,16 +123,8 @@ function TourStepView({ steps, index, setIndex, end }: { steps: TourStep[]; inde
     return () => document.removeEventListener("keydown", onKey);
   }, [index, last, end, setIndex]);
 
-  // the card: under the part if there is room, else above; in the middle without a part
-  const width = Math.min(CARD_W, viewport.width - 32);
-  const below = rect ? rect.top + rect.height + 12 : 0;
-  const placeBelow = rect ? below + 200 < viewport.height : false;
-  const left = rect ? Math.max(16, Math.min(rect.left + rect.width / 2 - width / 2, viewport.width - width - 16)) : (viewport.width - width) / 2;
-  const cardStyle = rect
-    ? placeBelow
-      ? { top: below, left, width }
-      : { bottom: viewport.height - rect.top + 12, left, width }
-    : { top: Math.max(16, viewport.height / 2 - 110), left, width };
+  const width = Math.min(CARD_W, viewport.width - 2 * EDGE);
+  const cardStyle = { ...placeCard(rect, { width, height: cardHeight }, viewport), width };
   const spring = reduce ? { duration: 0 } : ({ type: "spring", duration: 0.45, bounce: 0.12 } as const);
 
   return (

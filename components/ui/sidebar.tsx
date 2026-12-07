@@ -393,7 +393,6 @@ function Panel({
         )}
 
         <nav
-          data-tour="menu"
           aria-label="Navigation principale"
           onMouseLeave={() => {
             setHovering(false);
@@ -411,6 +410,8 @@ function Panel({
             />
           )}
 
+          {/* the links only (the nav stretches to the footer): what the guided tour lights up */}
+          <div data-tour="menu" className="space-y-1">
           {sections.map((section, i) => (
             <div key={i} className="space-y-0.5">
               {section.title &&
@@ -424,6 +425,7 @@ function Panel({
               {section.items.map(renderItem)}
             </div>
           ))}
+          </div>
         </nav>
 
         {footer && <div className="shrink-0 space-y-1 border-t border-border p-2">{footer}</div>}

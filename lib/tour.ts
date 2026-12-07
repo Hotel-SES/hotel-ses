@@ -47,3 +47,31 @@ export function tourSteps(role: Role, name: string): TourStep[] {
     { target: null, title: "C’est parti", body: "Revoir cette visite à tout moment : cherchez « Visite guidée »." },
   ];
 }
+
+/** A part of the screen, in pixels from the top left. */
+export type TourRect = { top: number; left: number; width: number; height: number };
+export type TourBox = { width: number; height: number };
+
+/** Space kept between the card and the screen's edge, and between the card and the part. */
+export const EDGE = 16;
+const GAP = 12;
+
+/**
+ * Where the card goes: under the part, else above it, else beside it (right, then
+ * left), else in the middle; always whole on screen. A part taller than the screen
+ * (a long menu) leaves no room above or below, so the card sits beside it.
+ */
+export function placeCard(part: TourRect | null, card: TourBox, screen: TourBox): { top: number; left: number } {
+  const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), Math.max(min, max));
+  const middle = { top: clamp((screen.height - card.height) / 2, EDGE, screen.height - card.height - EDGE), left: clamp((screen.width - card.width) / 2, EDGE, screen.width - card.width - EDGE) };
+  if (!part) return middle;
+  const bottom = part.top + part.height;
+  const right = part.left + part.width;
+  const across = clamp(part.left + part.width / 2 - card.width / 2, EDGE, screen.width - card.width - EDGE);
+  const along = clamp(part.top, EDGE, screen.height - card.height - EDGE);
+  if (bottom + GAP + card.height <= screen.height - EDGE) return { top: Math.max(bottom + GAP, EDGE), left: across };
+  if (part.top - GAP - card.height >= EDGE) return { top: part.top - GAP - card.height, left: across };
+  if (right + GAP + card.width <= screen.width - EDGE) return { top: along, left: Math.max(right + GAP, EDGE) };
+  if (part.left - GAP - card.width >= EDGE) return { top: along, left: part.left - GAP - card.width };
+  return middle;
+}
