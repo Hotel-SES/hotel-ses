@@ -32,7 +32,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff" } },
-  { path: "/planning", capability: "planning.view", home: false, orChef: true, nav: { label: "Emploi du temps", shortLabel: "Planning", icon: "planning" } },
+  { path: "/planning", capability: "planning.view", home: false, orChef: true, nav: { label: "Emploi du temps", icon: "planning" } },
   { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages", bar: true } },
   { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", badge: "calendar", bar: true } },
   { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
@@ -91,23 +91,4 @@ export function navFor(rights: Rights, chef = false): AppRoute[] {
 /** The pages of a role shown in the top bar, beside the bell (messages, the calendar). */
 export function barFor(rights: Rights): AppRoute[] {
   return ROUTES.filter((r) => r.nav?.bar && can(rights, r.capability));
-}
-
-/** Tabs on a phone, before « Plus » (which the shell always adds): 4 at most, so 5 in all. */
-export const PHONE_TABS_MAX = 4;
-
-/**
- * The phone tab bar of a role, as paths: what it works from all day, in thumb reach.
- * Its home and the next pages of its menu (3 at most), then messages, then the
- * calendar if there is room (a role whose home is the calendar has it first). The rest
- * of the menu is in « Plus »; the calendar, when it is not a tab, stays in the top bar.
- */
-export function phoneTabsFor(rights: Rights, chef = false): string[] {
-  const bar = barFor(rights).map((r) => r.path);
-  const tabs: string[] = [];
-  if (homeFor(rights) === "/calendar" && bar.includes("/calendar")) tabs.push("/calendar");
-  tabs.push(...navFor(rights, chef).slice(0, 3).map((r) => r.path));
-  if (bar.includes("/messages")) tabs.push("/messages");
-  if (tabs.length < PHONE_TABS_MAX && bar.includes("/calendar") && !tabs.includes("/calendar")) tabs.push("/calendar");
-  return tabs.slice(0, PHONE_TABS_MAX);
 }

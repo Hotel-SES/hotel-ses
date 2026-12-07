@@ -47,7 +47,7 @@ export function tourSteps(role: Role, name: string): TourStep[] {
   const first = name.trim().split(/\s+/)[0] ?? "";
   return [
     { target: null, title: `Bienvenue${first ? `, ${first}` : ""}`, body: `${ROLE_INTRO[role]} Voici l’essentiel en quelques étapes.` },
-    { target: "menu", title: "Vos pages", body: "Tout ce que votre accès ouvre. Sur un téléphone, vos pages principales en bas de l’écran, le reste dans « Plus »." },
+    { target: "menu", title: "Vos pages", body: "Tout ce que votre accès ouvre. Sur un téléphone, « Menu » en haut à droite." },
     { target: "search", title: "Rechercher", body: "Une chambre, une demande, une page ou une personne : tapez quelques lettres. Sur un ordinateur, Ctrl K ou « / »." },
     { target: "messages", title: "Messages", body: "Écrivez à un collègue, à un groupe ou à votre service." },
     { target: "calendar", title: "Calendrier", body: "Vos horaires, vos rappels et les événements de l’hôtel." },
