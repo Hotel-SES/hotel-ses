@@ -18,11 +18,11 @@ import { createAdminClient } from "@/utils/supabase/admin";
  * renamed item is renamed everywhere. « Administrateur » is locked (database).
  */
 
-type List = "problem" | "job" | "block";
+type List = "problem" | "job" | "block" | "channel";
 type Item = ProblemItem & { list: List; locked?: boolean };
 
 /** Who manages a list. */
-const CAPABILITY: Record<List, Capability> = { problem: "lists.manage", job: "lists.manage", block: "rooms.inventory" };
+const CAPABILITY: Record<List, Capability> = { problem: "lists.manage", job: "lists.manage", block: "rooms.inventory", channel: "lists.manage" };
 const LOCKED = "« Administrateur » est protégé : seul son ordre peut changer.";
 
 const STEP = 10;
@@ -30,6 +30,7 @@ const NOUN: Record<List, { already: string; archived: string; fallback: string }
   problem: { already: "Ce problème est déjà dans la liste.", archived: "Ce problème existe déjà, archivé : rétablissez-le.", fallback: "probleme" },
   job: { already: "Cette fonction est déjà dans la liste.", archived: "Cette fonction existe déjà, archivée : rétablissez-la.", fallback: "fonction" },
   block: { already: "Ce bloc est déjà dans la liste.", archived: "Ce bloc existe déjà, archivé : rétablissez-le.", fallback: "bloc" },
+  channel: { already: "Ce canal est déjà dans la liste.", archived: "Ce canal existe déjà, archivé : rétablissez-le.", fallback: "canal" },
 };
 
 async function itemsOf(supabase: Db, list: List): Promise<Item[] | { error: { message: string } }> {
@@ -48,7 +49,7 @@ async function managedList(supabase: Db, id: number): Promise<{ list: List } | {
 /** The list an item belongs to, read from the item itself. */
 async function listOfItem(supabase: Db, id: number): Promise<List | null> {
   const { data } = await supabase.from("list_items").select("list").eq("id", id).maybeSingle();
-  return data?.list === "problem" || data?.list === "job" || data?.list === "block" ? data.list : null;
+  return data?.list === "problem" || data?.list === "job" || data?.list === "block" || data?.list === "channel" ? data.list : null;
 }
 
 const sameLabel = (a: string, b: string) => tidyLabel(a).localeCompare(tidyLabel(b), "fr", { sensitivity: "base" }) === 0;
@@ -192,6 +193,21 @@ export async function addBlock(label: string) {
   const added = await insertItem(await db(), "block", null, words);
   if (!added.success) return added;
   await record("list.create", added.data.id, { list: "block", code: added.data.code, label: words });
+  revalidateApp();
+  return added;
+}
+
+/** Adds a channel of marketing events (Instagram, Presse…), last. */
+export async function addChannel(label: string) {
+  const denied = await deny("lists.manage");
+  if (denied) return denied;
+  const words = tidyLabel(label);
+  const problem = labelProblem(words);
+  if (problem) return refuse(problem);
+
+  const added = await insertItem(await db(), "channel", null, words);
+  if (!added.success) return added;
+  await record("list.create", added.data.id, { list: "channel", code: added.data.code, label: words });
   revalidateApp();
   return added;
 }

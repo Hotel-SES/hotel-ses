@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, Briefcase, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Trash2 } from "lucide-react";
+import { Bell, Briefcase, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Repeat, Trash2 } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/features/DateTimeField";
@@ -16,16 +16,26 @@ import { cn } from "@/lib/utils";
 import { addReminder, deleteReminder, setReminderDone, updateReminder } from "@/app/reminder-actions";
 import { addEvent, deleteEvent, updateEvent } from "@/app/event-actions";
 import { useServices } from "@/components/app/HotelLists";
-import { CALENDAR_LAYERS, CALENDAR_LAYER_LABEL, canWriteEvents, eventDays, type CalendarEvent, type CalendarLayer, type EventRights } from "@/lib/events";
+import { CALENDAR_LAYER_LABEL, EVENT_STATUS_LABEL, canCreateEvents, eventDays, occurrenceKey, rappelAt, visibleLayers, type CalendarEvent, type CalendarLayer, type EventRights } from "@/lib/events";
+import type { ChannelItem } from "@/lib/lists";
 import { EventSheet } from "./EventSheet";
 
 export type AgendaViewId = "week" | "month";
 
-/** How each shared layer is drawn: hotel events and service events apart at a glance. */
+/** How each shared layer is drawn: hotel, service and marketing events apart at a glance. */
 const LAYER_TONE = {
   hotel: { dot: "bg-special", chip: "bg-special-subtle text-special" },
   service: { dot: "bg-info", chip: "bg-info-subtle text-info" },
+  marketing: { dot: "bg-success", chip: "bg-success-subtle text-success" },
 } as const;
+
+/** What « Me le rappeler » opens: a reminder about one occurrence of an event. */
+interface ReminderForm {
+  reminder: Reminder | null;
+  at: string;
+  title?: string;
+  event?: { id: number; occurrence: string };
+}
 
 const VIEW_OPTIONS: { value: AgendaViewId; label: string }[] = [
   { value: "week", label: "Semaine" },
@@ -38,8 +48,9 @@ const firstName = (name: string | null) => name?.split(" ")[0] ?? "un ancien col
  * The calendar, for everyone, by week or month, in layers one switches on and off:
  * « Moi » (one's own work time, as the service's planning has it, and reminders, one's
  * own, left by a colleague or left for one), « Services » (events of one's service;
- * every service for HR and management) and « Hôtel » (events for everyone). A reminder
- * becomes a notification when it falls due; an event, at the alerts chosen for it.
+ * every service for HR and direction), « Hôtel » (events for everyone) and, for
+ * direction, « Marketing ». A reminder becomes a notification when it falls due; an
+ * event, at each of its rappels (each occurrence of a recurring one).
  */
 export function AgendaView({
   view,
@@ -49,6 +60,7 @@ export function AgendaView({
   agenda,
   people,
   colleagues,
+  channels,
   layers,
   rights,
   openEvent,
@@ -62,6 +74,8 @@ export function AgendaView({
   people: { id: number; full_name: string }[];
   /** Colleagues an event may concern; empty when one may write no event. */
   colleagues: { id: number; full_name: string }[];
+  /** Channels of marketing events; empty for those who do not see that layer. */
+  channels: ChannelItem[];
   /** The layers shown (URL `layers`). */
   layers: CalendarLayer[];
   rights: EventRights;
@@ -73,11 +87,14 @@ export function AgendaView({
   const searchParams = useSearchParams();
   const { run, flash, isPending } = useActions();
   const [loading, startLoading] = useTransition();
-  const [form, setForm] = useState<{ reminder: Reminder | null; at: string } | null>(null);
+  const [form, setForm] = useState<ReminderForm | null>(null);
   const [eventForm, setEventForm] = useState<{ event: CalendarEvent | null; day: string } | null>(() => {
-    const event = openEvent ? agenda.events.find((e) => e.id === openEvent) : undefined;
+    // a notification's link: that event, its occurrence on the date given when it repeats
+    const matching = openEvent ? agenda.events.filter((e) => e.id === openEvent) : [];
+    const event = matching.find((e) => eventDays(e).includes(date)) ?? matching[0];
     return event ? { event, day: date } : null;
   });
+  const shownLayers = visibleLayers(rights);
   const serviceName = useServices().name;
   const me = agenda.staffId;
   const mine = layers.includes("mine");
@@ -111,7 +128,7 @@ export function AgendaView({
   const toggleLayer = (layer: CalendarLayer) => {
     const next = layers.includes(layer) ? layers.filter((l) => l !== layer) : [...layers, layer];
     if (!next.length) return;
-    go({ layers: next.length === CALENDAR_LAYERS.length ? "" : CALENDAR_LAYERS.filter((l) => next.includes(l)).join(",") });
+    go({ layers: next.length === shownLayers.length ? "" : shownLayers.filter((l) => next.includes(l)).join(",") });
   };
 
   const save = (action: () => Promise<{ success: boolean; error?: string }>, done?: string) =>
@@ -128,6 +145,12 @@ export function AgendaView({
   const newAt = (day: string) => {
     const hour = day === today ? Math.min(Number(formatTime(Date.now()).slice(0, 2)) + 1, 23) : 9;
     return `${day}T${String(hour).padStart(2, "0")}:00`;
+  };
+  // « Me le rappeler »: an hour before (8:00 that day for an all-day event); once that has passed, the next round hour
+  const remindMe = (e: CalendarEvent) => {
+    const at = rappelAt(e.starts_at, e.all_day, e.all_day ? 0 : 60);
+    setEventForm(null);
+    setForm({ reminder: null, at: at > Date.now() ? toHotelDateTimeValue(at) : newAt(today), title: e.title, event: { id: e.id, occurrence: e.starts_at } });
   };
 
   return (
@@ -147,7 +170,7 @@ export function AgendaView({
             <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-2.5">
               <ChevronRight className="size-4" aria-hidden />
             </Button>
-            {canWriteEvents(rights) && (
+            {canCreateEvents(rights) && (
               <Button variant="secondary" size="touch" onClick={() => setEventForm({ event: null, day: dates.includes(today) ? today : dates[0] })} leftIcon={<CalendarPlus className="size-4" aria-hidden />}>
                 Événement
               </Button>
@@ -163,7 +186,7 @@ export function AgendaView({
             <Segmented label="Vue" hideLabel value={view} onChange={(v) => go({ view: v })} options={VIEW_OPTIONS} />
           </div>
           <div role="group" aria-label="Afficher" className="flex flex-wrap gap-1.5">
-            {CALENDAR_LAYERS.map((layer) => {
+            {shownLayers.map((layer) => {
               const on = layers.includes(layer);
               return (
                 <button
@@ -206,7 +229,7 @@ export function AgendaView({
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
                     {events.map((e) => (
-                      <EventLine key={e.id} event={e} day={day} serviceName={serviceName} onOpen={() => setEventForm({ event: e, day })} />
+                      <EventLine key={occurrenceKey(e)} event={e} day={day} serviceName={serviceName} onOpen={() => setEventForm({ event: e, day })} />
                     ))}
                     {mine && agenda.work[day] && <WorkLine plan={agenda.work[day]} />}
                     {reminders.map((r) => (
@@ -217,6 +240,8 @@ export function AgendaView({
                         pending={isPending}
                         onToggle={() => save(() => setReminderDone(r.id, !r.done_at))}
                         onEdit={() => setForm({ reminder: r, at: toHotelDateTimeValue(r.remind_at) })}
+                        event={r.event_id ? agenda.events.find((e) => e.id === r.event_id && (!r.occurrence_start || e.starts_at === new Date(r.occurrence_start).toISOString())) : undefined}
+                        onOpenEvent={(e) => setEventForm({ event: e, day })}
                         onDelete={() => save(() => deleteReminder(r.id), "Rappel supprimé.")}
                       />
                     ))}
@@ -250,24 +275,27 @@ export function AgendaView({
 
       {eventForm && (
         <EventSheet
-          key={eventForm.event?.id ?? "new"}
+          key={eventForm.event ? occurrenceKey(eventForm.event) : "new"}
           event={eventForm.event}
           day={eventForm.day}
           rights={rights}
           people={colleagues}
+          channels={channels}
           me={me}
           pending={isPending}
           onClose={() => setEventForm(null)}
-          onDelete={() => {
+          onRemindMe={remindMe}
+          onDelete={(scope) => {
             const gone = eventForm.event;
-            if (gone) save(() => deleteEvent(gone.id), "Événement supprimé.");
+            if (gone) save(() => deleteEvent({ id: gone.id, scope, occurrence: gone.starts_at }), scope === "one" ? "Occurrence supprimée." : "Événement supprimé.");
           }}
-          onSave={(input) =>
+          onSave={(input, scope) => {
+            const opened = eventForm.event;
             save(
-              () => (eventForm.event ? updateEvent(eventForm.event.id, input) : addEvent(input)),
-              eventForm.event ? "Événement modifié." : input.people.length ? "Événement ajouté : les personnes concernées sont prévenues." : "Événement ajouté."
-            )
-          }
+              () => (opened ? updateEvent({ id: opened.id, scope, occurrence: opened.starts_at }, input) : addEvent(input)),
+              opened ? (scope === "one" ? "Cette occurrence est modifiée." : "Événement modifié.") : input.people.length ? "Événement ajouté : les personnes concernées sont prévenues." : "Événement ajouté."
+            );
+          }}
         />
       )}
 
@@ -276,13 +304,18 @@ export function AgendaView({
           key={form.reminder?.id ?? "new"}
           reminder={form.reminder}
           at={form.at}
+          initialTitle={form.title}
+          aboutEvent={Boolean(form.event)}
           me={me}
-          people={people}
+          people={form.event ? [] : people}
           pending={isPending}
           onClose={() => setForm(null)}
           onSave={(input) =>
             save(
-              () => (form.reminder ? updateReminder(form.reminder.id, input) : addReminder(input)),
+              () =>
+                form.reminder
+                  ? updateReminder(form.reminder.id, input)
+                  : addReminder({ ...input, ...(form.event ? { eventId: form.event.id, occurrenceStart: form.event.occurrence } : {}) }),
               form.reminder
                 ? "Rappel modifié."
                 : input.forStaffId && input.forStaffId !== me
@@ -324,9 +357,10 @@ function EventLine({ event: e, day, serviceName, onOpen }: { event: CalendarEven
         <span className="block text-sm text-fg">
           <span className="mr-2 font-medium tabular-nums">{when}</span>
           {e.title}
+          {(e.recurrence || e.series_id) && <Repeat className="ml-1.5 inline size-3.5 align-[-2px] text-fg-muted" aria-label="Se répète" />}
         </span>
         <span className="mt-0.5 block text-xs text-fg-muted">
-          {e.layer === "service" && e.department ? serviceName(e.department) : "Tout l’hôtel"}
+          {e.layer === "service" && e.department ? serviceName(e.department) : e.layer === "marketing" ? `Marketing${e.status ? ` · ${EVENT_STATUS_LABEL[e.status]}` : ""}` : "Tout l’hôtel"}
           {e.people.length > 0 && ` · ${e.people.length} personne${e.people.length > 1 ? "s" : ""} concernée${e.people.length > 1 ? "s" : ""}`}
         </span>
       </span>
@@ -343,6 +377,8 @@ function ReminderLine({
   onToggle,
   onEdit,
   onDelete,
+  event,
+  onOpenEvent,
 }: {
   reminder: Reminder;
   me: number | null;
@@ -350,6 +386,9 @@ function ReminderLine({
   onToggle: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  /** The event it is about (« Me le rappeler »), when shown this period. */
+  event?: CalendarEvent;
+  onOpenEvent: (event: CalendarEvent) => void;
 }) {
   const done = Boolean(r.done_at);
   const forMe = r.staff_id === me;
@@ -381,6 +420,12 @@ function ReminderLine({
           {r.title}
         </p>
         {who && <p className="mt-0.5 text-xs font-medium text-fg-secondary">{who}</p>}
+        {event && (
+          <button type="button" onClick={() => onOpenEvent(event)} className="focus-ring mt-0.5 flex items-center gap-1 whitespace-nowrap rounded text-xs font-medium text-brand hover:underline">
+            <CalendarDays className="size-3" aria-hidden />
+            Voir l’événement
+          </button>
+        )}
         {r.note && <p className="mt-0.5 whitespace-pre-wrap text-xs text-fg-muted">{r.note}</p>}
         {r.notified_at && !done && (
           <p className="mt-0.5 flex items-center gap-1 text-xs text-fg-muted">
@@ -436,7 +481,7 @@ function MonthGrid({
           const work = workOf(day);
           // events first, then reminders: two lines at most, then « +n »
           const lines = [
-            ...events.map((e) => ({ key: `e${e.id}`, text: e.all_day ? e.title : `${formatTime(e.starts_at)} ${e.title}`, tone: LAYER_TONE[e.layer].chip })),
+            ...events.map((e) => ({ key: `e${occurrenceKey(e)}`, text: e.all_day ? e.title : `${formatTime(e.starts_at)} ${e.title}`, tone: LAYER_TONE[e.layer].chip })),
             ...open.map((r) => ({ key: `r${r.id}`, text: `${formatTime(r.remind_at)} ${r.title}`, tone: "bg-surface-hover text-fg-secondary" })),
           ];
           const outside = !day.startsWith(month);
@@ -475,6 +520,8 @@ function MonthGrid({
 function ReminderSheet({
   reminder,
   at: initialAt,
+  initialTitle,
+  aboutEvent,
   me,
   people,
   pending,
@@ -483,6 +530,9 @@ function ReminderSheet({
 }: {
   reminder: Reminder | null;
   at: string;
+  /** « Me le rappeler »: the event's title. */
+  initialTitle?: string;
+  aboutEvent?: boolean;
   me: number | null;
   people: { id: number; full_name: string }[];
   pending: boolean;
@@ -490,7 +540,7 @@ function ReminderSheet({
   onSave: (input: { title: string; note: string; at: string; forStaffId: number | null }) => void;
 }) {
   const id = useId();
-  const [title, setTitle] = useState(reminder?.title ?? "");
+  const [title, setTitle] = useState(reminder?.title ?? initialTitle ?? "");
   const [note, setNote] = useState(reminder?.note ?? "");
   const [at, setAt] = useState(initialAt);
   const [forWhom, setForWhom] = useState("me");
@@ -503,8 +553,14 @@ function ReminderSheet({
     <ResponsiveSheet
       open
       onOpenChange={(o) => !o && onClose()}
-      title={reminder ? "Modifier le rappel" : "Nouveau rappel"}
-      description={forStaffId ? "Le rappel apparaît aussi dans son agenda ; la personne est prévenue maintenant, puis à l’heure choisie." : "Vous recevez une notification à l’heure choisie."}
+      title={reminder ? "Modifier le rappel" : aboutEvent ? "Me le rappeler" : "Nouveau rappel"}
+      description={
+        forStaffId
+          ? "Le rappel apparaît aussi dans son agenda ; la personne est prévenue maintenant, puis à l’heure choisie."
+          : aboutEvent
+            ? "Un rappel pour vous seul, lié à cet événement : une notification à l’heure choisie."
+            : "Vous recevez une notification à l’heure choisie."
+      }
       footer={
         <SheetActions onCancel={onClose}>
           <Button type="submit" form={`${id}-form`} variant="primary" isLoading={pending} loadingText="Enregistrement" disabled={!title.trim() || !at} className="justify-center">

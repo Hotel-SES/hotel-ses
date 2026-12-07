@@ -34,7 +34,12 @@ export async function addReminder(input: ReminderInput) {
   const supabase = await db();
   const { data, error } = await supabase
     .from("reminders")
-    .insert({ ...fields(input), ...(forSomeoneElse ? { staff_id: input.forStaffId } : {}) })
+    .insert({
+      ...fields(input),
+      ...(forSomeoneElse ? { staff_id: input.forStaffId } : {}),
+      // the database checks the event is one this person sees (reminders_insert)
+      ...(input.eventId ? { event_id: input.eventId, occurrence_start: input.occurrenceStart ?? null } : {}),
+    })
     .select("id")
     .single();
   if (error) return failed("add reminder", error);

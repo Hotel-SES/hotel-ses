@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { PROBLEM_COLUMNS, problemCatalog, type ProblemCatalog, type ProblemItem } from "@/lib/problems";
-import { JOB_COLUMNS, SERVICE_COLUMNS, type BlockItem, type JobItem, type Service } from "@/lib/lists";
+import { JOB_COLUMNS, SERVICE_COLUMNS, type BlockItem, type ChannelItem, type JobItem, type Service } from "@/lib/lists";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -12,7 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * service receives requests »). Callers that can do without a list catch it (`orEmpty`).
  */
 
-async function listItems(supabase: SupabaseClient, list: "problem" | "block"): Promise<ProblemItem[]> {
+async function listItems(supabase: SupabaseClient, list: "problem" | "block" | "channel"): Promise<ProblemItem[]> {
   const { data, error } = await supabase.from("list_items").select(PROBLEM_COLUMNS).eq("list", list);
   if (error) throw new Error(`Could not load the list ${list}: ${error.message}`);
   return (data ?? []) as ProblemItem[];
@@ -35,6 +35,9 @@ export const loadJobs = cache(async (): Promise<JobItem[]> => {
 
 /** The blocks of the building, archived ones included (rooms may still be in them). */
 export const loadBlocks = cache(async (): Promise<BlockItem[]> => listItems(createClient(await cookies()), "block"));
+
+/** The channels of marketing events, archived ones included (events may still name them). */
+export const loadChannels = cache(async (): Promise<ChannelItem[]> => listItems(createClient(await cookies()), "channel"));
 
 /** Every service of the hotel, archived ones included, in the order they were created. */
 export const loadServices = cache(async (): Promise<Service[]> => {

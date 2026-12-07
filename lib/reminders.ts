@@ -20,6 +20,9 @@ export interface Reminder {
   remind_at: string;
   done_at: string | null;
   notified_at: string | null;
+  /** « Me le rappeler »: the event (and its occurrence, ISO) it is about. */
+  event_id: number | null;
+  occurrence_start: string | null;
 }
 
 export const REMINDER_TITLE_MAX = 200;
@@ -32,6 +35,9 @@ export interface ReminderInput {
   note?: string | null;
   /** Hotel wall-clock time, "YYYY-MM-DDTHH:mm". */
   at: string;
+  /** « Me le rappeler »: the event it is about, and which occurrence (ISO). Only on a new reminder. */
+  eventId?: number | null;
+  occurrenceStart?: string | null;
 }
 
 /** Why a reminder cannot be saved, or null. */
@@ -41,6 +47,8 @@ export function reminderProblem(input: ReminderInput): string | null {
   if (title.length > REMINDER_TITLE_MAX) return `Le titre fait au plus ${REMINDER_TITLE_MAX} caractères.`;
   if ((input.note ?? "").length > REMINDER_NOTE_MAX) return `La note fait au plus ${REMINDER_NOTE_MAX} caractères.`;
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.at)) return "Choisissez le jour et l’heure du rappel.";
+  if (input.eventId != null && !(Number.isInteger(input.eventId) && input.eventId > 0)) return "Événement inconnu.";
+  if (input.occurrenceStart != null && Number.isNaN(Date.parse(input.occurrenceStart))) return "Occurrence inconnue.";
   return null;
 }
 

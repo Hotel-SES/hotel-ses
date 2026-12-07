@@ -7,7 +7,8 @@ import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 // reminders: an open calendar shows one left for me (or by me, from another device) at once
 // calendar_events: an event added for the hotel or my service shows at once (it must be in the
 // realtime publication first, migration 20261204200000: one missing table refuses the whole channel)
-const TABLES = ["rooms", "reclamations", "staff", "departments", "messages", "conversation_members", "reminders", "calendar_events"] as const;
+// calendar_event_exceptions: an occurrence of a series deleted on its own (migration 20261207100000)
+const TABLES = ["rooms", "reclamations", "staff", "departments", "messages", "conversation_members", "reminders", "calendar_events", "calendar_event_exceptions"] as const;
 
 /** One live-updates subscription for the whole app (mounted once by the app layout). */
 export function RealtimeRefresh({ enabled }: { enabled: boolean }) {

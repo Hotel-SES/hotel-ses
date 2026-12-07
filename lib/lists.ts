@@ -74,6 +74,9 @@ export const JOB_COLUMNS = "id, department, code, label, position, archived_at, 
 /** A block of the building. */
 export type BlockItem = ProblemItem;
 
+/** A channel of marketing events (Instagram, Presse…). */
+export type ChannelItem = ProblemItem;
+
 export interface ItemCatalog {
   items: readonly ProblemItem[];
   /** "Réceptionniste"; an unknown code title-cased ("night_auditor" -> "Night auditor"). */

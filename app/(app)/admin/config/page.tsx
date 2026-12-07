@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { requireRoute } from "@/lib/server/session";
-import { loadBlocks, loadJobs, loadProblems, loadServices } from "@/lib/server/lists";
+import { loadBlocks, loadChannels, loadJobs, loadProblems, loadServices } from "@/lib/server/lists";
 import { can } from "@/lib/permissions";
 import { suggestOtherProblems, type OtherName } from "@/lib/problems";
 import { createClient } from "@/utils/supabase/server";
@@ -17,16 +17,17 @@ const SUGGEST_MIN = 3;
 /**
  * « Configuration » (/admin/config?tab=…): how the hotel is set up, one tab per thing.
  * The IT manager and the admin: services, fonctions (each in a service, with the access
- * it gives), the problems of each service. The admin also: the rooms and the blocks
+ * it gives), the problems of each service, the channels of marketing events. The admin also: the rooms and the blocks
  * of the building.
  */
 export default async function ConfigPage() {
   const session = await requireRoute("/admin/config");
   const rooms = can(session.role, "rooms.inventory");
-  const [problems, jobs, blocks, services, names, hotel] = await Promise.all([
+  const [problems, jobs, blocks, channels, services, names, hotel] = await Promise.all([
     loadProblems(),
     loadJobs(),
     loadBlocks(),
+    loadChannels(),
     loadServices(),
     // names and counts only: this role reads no request
     createClient(await cookies()).rpc("other_problem_names", { p_days: SUGGEST_DAYS }),
@@ -40,6 +41,7 @@ export default async function ConfigPage() {
       problems={problems}
       jobs={jobs}
       blocks={blocks}
+      channels={channels}
       services={services}
       suggestions={suggestions}
       suggestDays={SUGGEST_DAYS}

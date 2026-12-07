@@ -3,21 +3,23 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { addDays, dayPlan, indexCalendar, type Absence, type DayEntry, type DayPlan, type UsualDay } from "@/lib/calendar";
 import { hotelWallTimeToISO } from "@/lib/datetime";
-import { isAlertDays, type CalendarEvent } from "@/lib/events";
+import { expandOccurrences, type CalendarEvent, type Recurrence } from "@/lib/events";
 import type { Reminder } from "@/lib/reminders";
 import { getOwnStaff } from "./session";
 
 type Row = Omit<Reminder, "for_name" | "by_name"> & { recipient: { full_name: string } | null; author: { full_name: string } | null };
-type EventRow = Omit<CalendarEvent, "by_name" | "people" | "alerts"> & {
+type EventRow = Omit<CalendarEvent, "by_name" | "people" | "rappels" | "event_starts_at" | "event_ends_at" | "recurrence"> & {
+  recurrence: Recurrence | null;
   author: { full_name: string } | null;
   people: { staff: { id: number; full_name: string } | null }[];
-  alerts: { days_before: number }[];
+  rappels: { minutes_before: number }[];
+  exceptions: { occurrence_start: string }[];
 };
 
 export interface Agenda {
   staffId: number | null;
   reminders: Reminder[];
-  /** Shared events of the period that the person may see (the hotel's, their service's, those they are concerned by). */
+  /** Occurrences of the shared events of the period that the person may see (the hotel's, their service's, those they are concerned by), in order. */
   events: CalendarEvent[];
   /** The person's own work time per day (from their service's planning); empty when nothing is planned for them at all. */
   work: Record<string, DayPlan>;
@@ -42,24 +44,38 @@ async function loadOwnWork(staffId: number, from: string, to: string): Promise<R
   return work;
 }
 
-/** Shared events overlapping the hotel days from–to; the row rules keep those the person may not see. */
+/**
+ * The occurrences of shared events overlapping the hotel days from–to: events that do
+ * not repeat and fall in the period, and every series begun before its end, expanded
+ * (lib/events.ts, as the database's calendar_occurrences). The row rules keep the
+ * events the person may not see.
+ */
 async function loadEvents(from: string, to: string): Promise<CalendarEvent[]> {
   const supabase = createClient(await cookies());
+  const start = hotelWallTimeToISO(`${from}T00:00`);
+  const end = hotelWallTimeToISO(`${addDays(to, 1)}T00:00`);
   const { data, error } = await supabase
     .from("calendar_events")
     .select(
-      "id, layer, department, title, note, starts_at, ends_at, all_day, created_by_staff_id, author:staff!calendar_events_author_fkey(full_name), people:calendar_event_people(staff(id, full_name)), alerts:calendar_event_alerts(days_before)"
+      "id, layer, department, title, note, starts_at, ends_at, all_day, recurrence, series_id, original_start, status, channel, created_by_staff_id, author:staff!calendar_events_author_fkey(full_name), people:calendar_event_people(staff(id, full_name)), rappels:calendar_event_rappels(minutes_before), exceptions:calendar_event_exceptions(occurrence_start)"
     )
-    .lt("starts_at", hotelWallTimeToISO(`${addDays(to, 1)}T00:00`))
-    .gt("ends_at", hotelWallTimeToISO(`${from}T00:00`))
+    .lt("starts_at", end)
+    .or(`recurrence.not.is.null,ends_at.gt."${start}"`)
     .order("starts_at");
   if (error) throw new Error(`Could not load the events: ${error.message}`);
-  return ((data ?? []) as unknown as EventRow[]).map(({ author, people, alerts, ...e }) => ({
-    ...e,
-    by_name: author?.full_name ?? null,
-    people: people.flatMap((p) => (p.staff ? [p.staff] : [])).sort((a, b) => a.full_name.localeCompare(b.full_name, "fr")),
-    alerts: alerts.map((a) => a.days_before).filter(isAlertDays).sort((a, b) => b - a),
-  }));
+  return ((data ?? []) as unknown as EventRow[])
+    .flatMap(({ author, people, rappels, exceptions, ...e }) => {
+      const shared = {
+        ...e,
+        event_starts_at: e.starts_at,
+        event_ends_at: e.ends_at,
+        by_name: author?.full_name ?? null,
+        people: people.flatMap((p) => (p.staff ? [p.staff] : [])).sort((a, b) => a.full_name.localeCompare(b.full_name, "fr")),
+        rappels: rappels.map((r) => r.minutes_before).sort((a, b) => b - a),
+      };
+      return expandOccurrences(e, exceptions.map((x) => x.occurrence_start), start, end).map((o) => ({ ...shared, starts_at: o.start, ends_at: o.end }));
+    })
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 }
 
 /**
@@ -76,7 +92,7 @@ export async function loadAgenda(from: string, to: string): Promise<Agenda> {
   const eventsPromise = loadEvents(from, to);
   const { data, error } = await supabase
     .from("reminders")
-    .select("id, staff_id, created_by_staff_id, title, note, remind_at, done_at, notified_at, recipient:staff!reminders_staff_id_fkey(full_name), author:staff!reminders_created_by_staff_id_fkey(full_name)")
+    .select("id, staff_id, created_by_staff_id, title, note, remind_at, done_at, notified_at, event_id, occurrence_start, recipient:staff!reminders_staff_id_fkey(full_name), author:staff!reminders_created_by_staff_id_fkey(full_name)")
     .gte("remind_at", hotelWallTimeToISO(`${from}T00:00`))
     .lt("remind_at", hotelWallTimeToISO(`${addDays(to, 1)}T00:00`))
     .order("remind_at");

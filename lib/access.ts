@@ -34,8 +34,8 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
 
   "calendar.view": { label: "Son agenda : réunions et rappels, les siens ou laissés par un collègue" },
   "reminders.assign": { label: "Laisser un rappel dans l’agenda d’un collègue" },
-  "events.hotel": { label: "Ajouter un événement pour tout l’hôtel" },
-  "events.services": { label: "Ajouter un événement pour un service (un chef de service : le sien)" },
+  "events.manage": { label: "Créer et modifier tous les événements (un chef de service : créer pour le sien, modifier les siens)" },
+  "marketing.view": { label: "Voir la couche Marketing du calendrier", read: true },
 
   "planning.view": { label: "Voir l’emploi du temps de tous les services (un chef de service : le sien)", read: true },
   "planning.edit": { label: "Planifier tous les services : horaires et absences (un chef de service : le sien)" },
@@ -48,7 +48,7 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "accounts.manage": { label: "Gérer les comptes" },
   "access.view": { label: "Voir les droits d’accès", read: true },
   "audit.view": { label: "Voir le journal d’activité", read: true },
-  "lists.manage": { label: "Configurer les services, les fonctions (et l’accès que chacune donne) et les problèmes" },
+  "lists.manage": { label: "Configurer les services, les fonctions (et l’accès que chacune donne), les problèmes et les canaux" },
   "hotel.manage": { label: "Modifier la fiche de l’hôtel (nom, description, lieu, logo)" },
 };
 
@@ -68,7 +68,7 @@ export const SECTIONS: readonly AccessSection[] = [
     capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete"],
   },
   { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work"] },
-  { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign", "events.hotel", "events.services"] },
+  { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign", "events.manage", "marketing.view"] },
   { id: "planning", label: "Emploi du temps", capabilities: ["planning.view", "planning.edit"] },
   { id: "messages", label: "Messages", capabilities: ["messages.use", "channels.manage"] },
   { id: "staff", label: "Personnel", capabilities: ["staff.manage"] },

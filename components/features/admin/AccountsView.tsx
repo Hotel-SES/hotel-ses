@@ -21,7 +21,7 @@ import type { Tone } from "@/lib/rooms";
 /** In the URL (/admin/accounts?q=…&role=…): kept on refresh, Back and shared links. */
 const ACCOUNT_FILTERS = { q: "", role: "ALL" };
 
-const ROLE_TONE: Record<Role, Tone> = { admin: "special", it: "special", gm: "info", rh: "success", reception: "neutral", maintenance: "neutral", housekeeping: "neutral", staff: "neutral" };
+const ROLE_TONE: Record<Role, Tone> = { admin: "special", it: "special", gm: "info", marketing: "info", rh: "success", reception: "neutral", maintenance: "neutral", housekeeping: "neutral", staff: "neutral" };
 const ROLE_FILTER = [{ value: "ALL", label: "Tous les accès" }, ...ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))];
 
 function status(a: Account): { label: string; tone: Tone } {

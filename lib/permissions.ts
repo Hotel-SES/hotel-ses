@@ -4,7 +4,8 @@ import type { Role } from "./roles";
  * Who can do what: the single source for the proxy (lib/routes.ts), the pages, the
  * menus, the buttons and the server actions (deny(capability)). The admin has every
  * capability; the IT manager (it) looks after accounts and sees nothing of daily operations;
- * management (gm) reads who can do what and who did what, without changing accounts. The database rules (supabase/migrations_accounts.sql) are a coarser
+ * management (gm) reads who can do what and who did what, without changing accounts.
+ * For the calendar, « direction » is admin, it, gm and marketing (events.manage). The database rules (supabase/migrations_accounts.sql) are a coarser
  * backstop of the same split.
  */
 const RULES = {
@@ -38,13 +39,15 @@ const RULES = {
   "housekeeping.work": ["housekeeping"],
 
   // calendar: everyone's agenda (meetings, reminders, their own or left by a colleague)
-  "calendar.view": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it"],
-  // leaving a reminder in a colleague's agenda (also checked by the database)
-  "reminders.assign": ["rh", "gm"],
-  // shared events (lib/events.ts): on the hotel layer, and on any service's layer; a
-  // chef de service writes those of their own service (also checked by the database)
-  "events.hotel": ["rh", "gm"],
-  "events.services": ["rh", "gm"],
+  "calendar.view": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it", "marketing"],
+  // leaving a reminder in a colleague's agenda: direction (also checked by the database)
+  "reminders.assign": ["gm", "it", "marketing"],
+  // shared events (lib/events.ts): direction creates and changes every event on every
+  // layer; a chef de service creates on their own service and changes only their own
+  // (also checked by the database: calendar_layer_writable, calendar_can_edit)
+  "events.manage": ["gm", "it", "marketing"],
+  // the marketing layer of the calendar (the people concerned by an event see it too)
+  "marketing.view": ["gm", "it", "marketing"],
 
   // planning (work time), one per service: these roles see every service; a chef de
   // service (staff.is_supervisor, any role) sees and plans their own (lib/routes.ts
@@ -53,7 +56,7 @@ const RULES = {
   "planning.edit": ["rh"], // every service's hours, dated days and absences
 
   // messaging: everyone writes; channels are created by management and the IT manager
-  "messages.use": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it"],
+  "messages.use": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it", "marketing"],
   "channels.manage": ["gm", "it"],
 
   // people
@@ -61,7 +64,7 @@ const RULES = {
   "accounts.manage": ["it"], // sign-ins and access roles; only the admin touches an admin
   "access.view": ["it", "gm"], // the permissions table (lib/access.ts), read-only
   "audit.view": ["it", "gm"], // the activity log, read-only (the database lets gm read it too)
-  "lists.manage": ["it"], // « Configuration »: services, fonctions (and the access each gives), problems; also enforced by the database
+  "lists.manage": ["it"], // « Configuration »: services, fonctions (and the access each gives), problems, channels; also enforced by the database
 } as const satisfies Record<string, readonly Exclude<Role, "admin">[]>;
 
 export type Capability = keyof typeof RULES;

@@ -40,9 +40,9 @@ describe("permissions", () => {
     }
   });
 
-  it("gives the IT manager the accounts and the lists, and nothing of daily operations", () => {
+  it("gives the IT manager the accounts and the lists, direction rights on the calendar, and nothing of daily operations", () => {
     const held = listed.filter((capability) => can("it", capability));
-    expect(held).toEqual(["calendar.view", "planning.view", "messages.use", "channels.manage", "accounts.manage", "access.view", "audit.view", "lists.manage"]);
+    expect(held).toEqual(["calendar.view", "reminders.assign", "events.manage", "marketing.view", "planning.view", "messages.use", "channels.manage", "accounts.manage", "access.view", "audit.view", "lists.manage"]);
     expect(ROLES.filter((role) => can(role, "lists.manage"))).toEqual(["it", "admin"]);
     expect(ROLES.filter((role) => can(role, "accounts.manage"))).toEqual(["it", "admin"]);
   });
@@ -71,7 +71,7 @@ describe("sections", () => {
   it("tells view-only from partial and none", () => {
     const levels = (id: string) => Object.fromEntries(ROLES.map((role) => [role, accessLevel(role, section(id))])) as Record<Role, string>;
     // HR sees rooms and advances cleaning; management reads requests and closes them
-    const none = { maintenance: "none", housekeeping: "none", staff: "none", it: "none" };
+    const none = { maintenance: "none", housekeeping: "none", staff: "none", it: "none", marketing: "none" };
     expect(levels("rooms")).toEqual({ ...none, reception: "partial", rh: "partial", gm: "partial", housekeeping: "partial", admin: "full" });
     expect(levels("staff")).toEqual({ ...none, reception: "none", rh: "full", gm: "none", admin: "full" });
     expect(levels("analytics")).toEqual({ ...none, reception: "view", rh: "view", gm: "view", admin: "full" });
@@ -134,14 +134,15 @@ describe("routes", () => {
     }
     // HR plans every service; management and IT only read it
     expect(ROLES.filter((role) => can(role, "planning.edit"))).toEqual(["rh", "admin"]);
-    // leaving a reminder for a colleague is a right of management and HR
-    expect(ROLES.filter((role) => can(role, "reminders.assign"))).toEqual(["rh", "gm", "admin"]);
-    // shared events: management and HR (and the admin), as the database (calendar_layer_writable)
-    expect(ROLES.filter((role) => can(role, "events.hotel"))).toEqual(["rh", "gm", "admin"]);
-    expect(ROLES.filter((role) => can(role, "events.services"))).toEqual(["rh", "gm", "admin"]);
-    // nobody lands on the planning; only the basic role, which has no working page, on its calendar
+    // direction (gm, it, marketing, admin) leaves reminders for colleagues and manages every event,
+    // as the database (reminders_insert, calendar_is_direction); HR is not direction
+    const direction = ["gm", "it", "marketing", "admin"];
+    expect(ROLES.filter((role) => can(role, "reminders.assign"))).toEqual(direction);
+    expect(ROLES.filter((role) => can(role, "events.manage"))).toEqual(direction);
+    expect(ROLES.filter((role) => can(role, "marketing.view"))).toEqual(direction);
+    // nobody lands on the planning; only the roles with no working page (basic, marketing) on their calendar
     for (const role of ROLES) expect(homeFor(role)).not.toBe("/planning");
-    for (const role of ROLES) expect(homeFor(role) === "/calendar").toBe(role === "staff");
+    for (const role of ROLES) expect(homeFor(role) === "/calendar").toBe(role === "staff" || role === "marketing");
   });
 
   it("gives everyone messaging, and channel creation to management, the IT manager and the admin", () => {

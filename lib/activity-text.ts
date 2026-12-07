@@ -35,7 +35,7 @@ const NO_PROBLEMS = problemCatalog([]);
 
 /** Which list an item belongs to: a job title, or the problems of a service. */
 const listOf = (d: Record<string, unknown>, serviceName: (code: string) => string) =>
-  d.list === "job" ? "Fonctions" : d.list === "block" ? "Blocs" : d.department ? serviceName(text(d.department)) : "";
+  d.list === "job" ? "Fonctions" : d.list === "block" ? "Blocs" : d.list === "channel" ? "Canaux" : d.department ? serviceName(text(d.department)) : "";
 
 /** `serviceName`: the hotel's service names (« Configuration »); the app's own names for codes it knows otherwise. */
 export function activityDetail(line: Pick<ActivityLine, "action" | "details">, problems: ProblemCatalog = NO_PROBLEMS, serviceName: (code: string) => string = departmentLabel): string {
@@ -124,7 +124,8 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
     case "event.edit":
     case "event.delete":
       parts.push(text(d.title));
-      parts.push(d.layer === "service" ? serviceName(text(d.department)) : "tout l’hôtel");
+      parts.push(d.layer === "service" ? serviceName(text(d.department)) : d.layer === "marketing" ? "marketing" : "tout l’hôtel");
+      if (d.scope === "one") parts.push("une seule occurrence");
       if (typeof d.day === "string") parts.push(`le ${d.day.slice(8)}/${d.day.slice(5, 7)}/${d.day.slice(0, 4)}`);
       break;
     case "list.create":

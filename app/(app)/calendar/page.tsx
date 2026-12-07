@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { AgendaView, type AgendaViewId } from "@/components/features/calendar/AgendaView";
 import { isDate, monthDates, weekDates } from "@/lib/calendar";
 import { hotelParts, pad2 } from "@/lib/datetime";
-import { canWriteEvents, eventRights, parseLayers } from "@/lib/events";
+import { canCreateEvents, eventRights, parseLayers, visibleLayers } from "@/lib/events";
 import { can } from "@/lib/permissions";
 import { loadAgenda } from "@/lib/server/agenda";
+import { loadChannels, orEmpty } from "@/lib/server/lists";
 import { loadChatPeople } from "@/lib/server/messages";
 import { getOwnStaff, requireRoute } from "@/lib/server/session";
 
@@ -13,9 +14,9 @@ export const metadata: Metadata = { title: "Calendrier · Hotel SES" };
 const VIEWS: readonly AgendaViewId[] = ["week", "month"];
 
 /**
- * The calendar at /calendar?view=week|month&date=YYYY-MM-DD&layers=mine,service,hotel,
+ * The calendar at /calendar?view=week|month&date=YYYY-MM-DD&layers=mine,service,hotel,marketing,
  * for everyone: one's own work time (hours, day off, absence) and reminders, the events
- * of one's service and of the hotel (lib/events.ts). `event=<id>` opens one (the link of
+ * of one's service, of the hotel and, for direction, marketing (lib/events.ts). `event=<id>` opens one (the link of
  * its notification). The service's planning is /planning (chefs, HR, management, IT).
  */
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -28,9 +29,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const dates = view === "week" ? weekDates(date) : monthDates(date);
   const rights = eventRights(session.role, await getOwnStaff());
   const canAssign = can(session.role, "reminders.assign");
-  const [agenda, directory] = await Promise.all([
+  const [agenda, directory, channels] = await Promise.all([
     loadAgenda(dates[0], dates[dates.length - 1]),
-    canAssign || canWriteEvents(rights) ? loadChatPeople() : Promise.resolve([]),
+    canAssign || canCreateEvents(rights) ? loadChatPeople() : Promise.resolve([]),
+    // the channels of marketing events: only those who see that layer
+    rights.marketing ? orEmpty(loadChannels()) : Promise.resolve([]),
   ]);
   const everyone = directory.map((p) => ({ id: p.id, full_name: p.full_name }));
   const opened = Number(params.event);
@@ -43,8 +46,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       today={today}
       agenda={agenda}
       people={canAssign ? everyone : []}
-      colleagues={canWriteEvents(rights) ? everyone : []}
-      layers={parseLayers(params.layers)}
+      colleagues={canCreateEvents(rights) ? everyone : []}
+      channels={channels}
+      layers={parseLayers(params.layers, visibleLayers(rights))}
       rights={rights}
       openEvent={Number.isInteger(opened) && opened > 0 ? opened : null}
     />

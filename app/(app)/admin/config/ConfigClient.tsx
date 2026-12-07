@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, BriefcaseBusiness, Building2, Check, CircleHelp, DoorOpen, ListChecks, Lock, Pencil, Plus, Sparkles, Users, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, BriefcaseBusiness, Building2, Check, CircleHelp, DoorOpen, ListChecks, Lock, Megaphone, Pencil, Plus, Sparkles, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { Switch } from "@/components/ui/switch";
@@ -9,6 +9,7 @@ import { PageStack, Panel } from "@/components/features/Panel";
 import { Field, Select, TextInput } from "@/components/features/Forms";
 import {
   addBlock,
+  addChannel,
   addJob,
   addProblem,
   addService,
@@ -26,7 +27,7 @@ import { useActions } from "@/hooks/useActions";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { departmentIcon } from "@/lib/icons";
 import { plural } from "@/lib/format";
-import type { BlockItem, JobItem, Service } from "@/lib/lists";
+import type { BlockItem, ChannelItem, JobItem, Service } from "@/lib/lists";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import type { HotelRoom } from "@/utils/roomsData";
 import { OTHER_PROBLEM_LABEL, PROBLEM_LABEL_MAX, PROBLEM_LABEL_MIN, byPosition, type OtherSuggestion, type ProblemItem } from "@/lib/problems";
@@ -36,7 +37,7 @@ type Result = { success: boolean; error?: string };
 /** Runs one change, says how it went, and on success runs `after`. */
 type Change = (send: () => Promise<Result>, done: string, after?: () => void) => void;
 
-type TabId = "rooms" | "blocks" | "services" | "jobs" | "problems";
+type TabId = "rooms" | "blocks" | "services" | "jobs" | "problems" | "channels";
 
 /** The accesses a fonction may give: every one but the administrator's (« Administrateur » only). */
 const ACCESS_OPTIONS = ROLES.filter((r) => r !== "admin").map((r) => ({ value: r, label: ROLE_LABEL[r] }));
@@ -49,6 +50,7 @@ const ACCESS_OPTIONS = ROLES.filter((r) => r !== "admin").map((r) => ({ value: r
  *   is locked: the only one with the administrator's access.
  * - Problèmes: the problems reception picks from, per service receiving requests, and
  *   the « Autre » that keep coming back, to add to the list.
+ * - Canaux: where marketing events are published (Instagram, Presse…).
  * Items are added, renamed, reordered, archived (no longer offered; what already names
  * them keeps them) and restored. Each change is a server action; the page then shows
  * the saved lists.
@@ -58,6 +60,7 @@ export function ConfigClient({
   problems,
   jobs,
   blocks,
+  channels,
   services,
   suggestions,
   suggestDays,
@@ -68,6 +71,7 @@ export function ConfigClient({
   problems: ProblemItem[];
   jobs: JobItem[];
   blocks: BlockItem[];
+  channels: ChannelItem[];
   services: Service[];
   suggestions: OtherSuggestion[];
   suggestDays: number;
@@ -80,6 +84,7 @@ export function ConfigClient({
     { id: "services", label: "Services", icon: <Users className="size-4" aria-hidden /> },
     { id: "jobs", label: "Fonctions", icon: <BriefcaseBusiness className="size-4" aria-hidden /> },
     { id: "problems", label: "Problèmes", icon: <ListChecks className="size-4" aria-hidden />, badge: suggestions.length || undefined },
+    { id: "channels", label: "Canaux", icon: <Megaphone className="size-4" aria-hidden /> },
   ];
   const [filters, setFilters] = useUrlFilters(rooms ? ROOMS_FIRST : SERVICES_FIRST);
   const tab = (tabs.some((t) => t.id === filters.tab) ? filters.tab : tabs[0].id) as TabId;
@@ -108,6 +113,12 @@ export function ConfigClient({
         >
           <div className="max-w-2xl">
             <ItemList title="Blocs de l’hôtel" icon={<Building2 className="size-4" aria-hidden />} items={blocks} noun={["bloc", "Nouveau bloc"]} add={addBlock} pending={pending} change={change} />
+          </div>
+        </Panel>
+      ) : tab === "channels" ? (
+        <Panel title="Canaux" description="Où paraissent les événements marketing du calendrier. Un canal archivé n’est plus proposé ; les événements qui le nomment le gardent." icon={<Megaphone />}>
+          <div className="max-w-2xl">
+            <ItemList title="Canaux marketing" icon={<Megaphone className="size-4" aria-hidden />} items={channels} noun={["canal", "Nouveau canal", "canaux"]} add={addChannel} pending={pending} change={change} />
           </div>
         </Panel>
       ) : tab === "services" ? (
@@ -441,7 +452,8 @@ function ItemList({
   icon: ReactNode;
   items: ProblemItem[];
   /** [what one item is, the placeholder of the add field] */
-  noun: [string, string];
+  /** Singular, placeholder, and the plural when it is not the singular + s. */
+  noun: [string, string, string?];
   /** Show « Autre », always offered last (problems). */
   withOther?: boolean;
   /** The add form also asks for the access the new item gives (fonctions). */
@@ -460,7 +472,7 @@ function ItemList({
   const [adding, setAdding] = useState("");
   const [access, setAccess] = useState<Role>("staff");
   const [editing, setEditing] = useState<{ id: number; label: string; group: string } | null>(null);
-  const [one, placeholder] = noun;
+  const [one, placeholder, many] = noun;
 
   /** Saves the edit form: the name if it changed, then the group if it changed. */
   const save = (item: ProblemItem, draft: { label: string; group: string }) => {
@@ -487,7 +499,7 @@ function ItemList({
         <h3 id={`${id}-title`} className="min-w-0 flex-1 truncate font-semibold">
           {title}
         </h3>
-        <span className="text-xs tabular-nums text-fg-muted">{plural(active.length, one)}</span>
+        <span className="text-xs tabular-nums text-fg-muted">{plural(active.length, one, many)}</span>
       </header>
 
       <ol className="flex flex-col">
