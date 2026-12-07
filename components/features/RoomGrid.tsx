@@ -2,7 +2,7 @@
 
 import { useBlocks, useRoomLayout } from "@/components/app/HotelLists";
 import { memo, useMemo } from "react";
-import { BedDouble } from "lucide-react";
+import { BedDouble, Check } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import { roomHeadline, roomLayout, ticketStatsByRoom, type RoomBlock, type RoomTicketStats, type Tone, floorLabel } from "@/lib/rooms";
 import { plural } from "@/lib/format";
@@ -30,15 +30,21 @@ const LEGEND: { tone: Tone; label: string }[] = [
  * its blocks side by side (stacked on narrow screens), and each block its two corridor
  * sides (even numbers left, odd right) in number order. Off-screen floors use
  * content-visibility, so they cost nothing to render.
+ *
+ * With `picked` the plan is in select mode: a tap ticks or unticks a room (onSelect),
+ * and each tile shows a tick box in place of its state dot.
  */
 export const RoomGrid = memo(function RoomGrid({
   rooms,
   tickets,
   onSelect,
+  picked,
 }: {
   rooms: readonly HotelRoom[];
   tickets: readonly Reclamation[];
   onSelect: (room: HotelRoom) => void;
+  /** Select mode: the ticked rooms' ids. */
+  picked?: ReadonlySet<number>;
 }) {
   const stats = useMemo(() => ticketStatsByRoom(tickets), [tickets]);
   const layout = useRoomLayout();
@@ -67,7 +73,7 @@ export const RoomGrid = memo(function RoomGrid({
           {/* one block fills the row; two sit side by side once each has 28rem (laptop widths) */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))] gap-3">
             {f.blocks.map((b) => (
-              <BlockCard key={b.block} block={b} stats={stats} onSelect={onSelect} />
+              <BlockCard key={b.block} block={b} stats={stats} onSelect={onSelect} picked={picked} />
             ))}
           </div>
         </section>
@@ -80,10 +86,12 @@ const BlockCard = memo(function BlockCard({
   block,
   stats,
   onSelect,
+  picked,
 }: {
   block: RoomBlock;
   stats: Map<number, RoomTicketStats>;
   onSelect: (room: HotelRoom) => void;
+  picked?: ReadonlySet<number>;
 }) {
   const attention = block.rooms.filter((r) => {
     const tone = roomHeadline(r, stats.get(r.id)).tone;
@@ -117,7 +125,7 @@ const BlockCard = memo(function BlockCard({
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-1.5" aria-label={`${block.label}, ${side.label}`}>
             {side.rooms.map((room) => (
               <li key={room.id}>
-                <RoomTile room={room} stats={stats.get(room.id)} onSelect={onSelect} />
+                <RoomTile room={room} stats={stats.get(room.id)} onSelect={onSelect} picked={picked ? picked.has(room.id) : undefined} />
               </li>
             ))}
           </ul>
@@ -131,26 +139,46 @@ const RoomTile = memo(function RoomTile({
   room,
   stats,
   onSelect,
+  picked,
 }: {
   room: HotelRoom;
   stats?: RoomTicketStats;
   onSelect: (room: HotelRoom) => void;
+  /** Select mode only: whether this room is ticked. */
+  picked?: boolean;
 }) {
   const blocks = useBlocks();
   const head = roomHeadline(room, stats);
+  const selecting = picked !== undefined;
   return (
     <button
       type="button"
       onClick={() => onSelect(room)}
+      aria-pressed={selecting ? picked : undefined}
       className={cn(
         "focus-ring group flex h-full w-full flex-col gap-1 rounded-lg border bg-surface px-2.5 py-2 text-left transition-colors hover:bg-surface-hover",
-        head.tone === "danger" ? "border-danger/50" : head.tone === "warning" ? "border-warning/40" : "border-border hover:border-border-hover"
+        picked
+          ? "border-brand bg-brand-subtle ring-1 ring-brand"
+          : head.tone === "danger"
+            ? "border-danger/50"
+            : head.tone === "warning"
+              ? "border-warning/40"
+              : "border-border hover:border-border-hover"
       )}
       aria-label={`Chambre ${room.room_number}, ${head.label}, ${room.is_occupied ? "occupée" : "libre"}, ${blocks.label(room.block)}`}
     >
       <span className="flex items-center justify-between gap-2">
         <span className="text-[15px] font-semibold tabular-nums tracking-tight">{room.room_number}</span>
-        <span className={cn("size-2 shrink-0 rounded-full", DOT[head.tone])} aria-hidden />
+        {selecting ? (
+          <span
+            className={cn("grid size-4 shrink-0 place-items-center rounded-[5px] border", picked ? "border-brand bg-brand text-brand-foreground" : "border-border-hover bg-surface")}
+            aria-hidden
+          >
+            {picked && <Check className="size-3" strokeWidth={3} />}
+          </span>
+        ) : (
+          <span className={cn("size-2 shrink-0 rounded-full", DOT[head.tone])} aria-hidden />
+        )}
       </span>
       <span className="line-clamp-2 text-xs leading-snug text-fg-muted">{head.label}</span>
     </button>

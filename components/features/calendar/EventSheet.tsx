@@ -1,5 +1,6 @@
 "use client";
 
+import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useId, useMemo, useState } from "react";
 import { Bell, BellPlus, Building2, CalendarDays, Check, Megaphone, Plus, Repeat, Trash2, Users, X } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
@@ -336,6 +337,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
           <div className="flex flex-col gap-4">
             <DateTimeField id={`${id}-start`} label="Début" value={start} onChange={changeStart} required />
             <DateTimeField id={`${id}-end`} label="Fin" value={end} onChange={setEnd} required />
+            <HotelTimeNote className="-mt-2" />
           </div>
         )}
 

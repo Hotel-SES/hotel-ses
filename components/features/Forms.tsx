@@ -1,5 +1,6 @@
 "use client";
 
+import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useId, useState, type ReactNode } from "react";
 import { History, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -296,6 +297,7 @@ export function PastIncidentForm({
         {withRoom && <RoomNumberField id={id} value={room} onChange={setRoom} />}
         <DateTimeField id={`${id}-date`} label="Date et heure" value={createdAt} onChange={setCreatedAt} maxDate={new Date()} required />
       </div>
+      <HotelTimeNote className="-mt-2" />
       <DepartmentIssueFields id={id} subject={subject} />
       <Segmented label="Statut" value={status} onChange={setStatus} options={PAST_STATUSES} />
       <Field label="Détails" htmlFor={`${id}-desc`}>

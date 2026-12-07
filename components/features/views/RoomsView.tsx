@@ -1,8 +1,9 @@
 "use client";
 
 import { useBlocks } from "@/components/app/HotelLists";
-import { memo, useMemo } from "react";
-import { BedDouble } from "lucide-react";
+import { memo, useMemo, type ReactNode } from "react";
+import { BedDouble, CheckSquare } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import { Panel } from "@/components/features/Panel";
 import { FilterBar, PillGroup, SearchInput, SelectField } from "@/components/features/Filters";
@@ -18,15 +19,32 @@ const ROOM_FILTERS = { q: "", floor: "ALL", block: "ALL", status: "ALL" };
  * The room plan with its filters. Filters live in the URL (`/rooms?status=DIRTY&floor=1`),
  * so a refresh, Back or a shared link keeps them, and dashboard KPIs link straight
  * to a filtered plan.
+ *
+ * With `selection` (people who may change the cleaning state), « Sélectionner » puts
+ * the plan in select mode: a tap ticks a room instead of opening it, « Tout
+ * sélectionner » ticks the rooms the filters show, and `selection.bar` acts on them.
  */
+export interface RoomSelection {
+  active: boolean;
+  picked: ReadonlySet<number>;
+  setActive: (on: boolean) => void;
+  /** Ticks these rooms, or unticks them when they are all ticked already. */
+  toggleAll: (rooms: readonly HotelRoom[]) => void;
+  /** What to do with the ticked rooms (a SelectionBar). */
+  bar: ReactNode;
+}
+
 export const RoomsView = memo(function RoomsView({
   rooms,
   tickets,
   onSelectRoom,
+  selection,
 }: {
   rooms: readonly HotelRoom[];
   tickets: readonly Reclamation[];
+  /** A tap on a room: opens it, or ticks it in select mode. */
   onSelectRoom: (room: HotelRoom) => void;
+  selection?: RoomSelection;
 }) {
   const [filters, setFilters] = useUrlFilters(ROOM_FILTERS);
   const status = filters.status as RoomFilter;
@@ -66,8 +84,32 @@ export const RoomsView = memo(function RoomsView({
     );
   }, [rooms, search, floor, block, status, stats]);
 
+  const selecting = Boolean(selection?.active);
+  const allShownPicked = selecting && filtered.length > 0 && filtered.every((r) => selection!.picked.has(r.id));
+
   return (
-    <Panel title="Chambres" description={`${filtered.length} sur ${plural(rooms.length, "chambre")}`} icon={<BedDouble />}>
+    <Panel
+      title="Chambres"
+      description={`${filtered.length} sur ${plural(rooms.length, "chambre")}`}
+      icon={<BedDouble />}
+      actions={
+        selection &&
+        (selecting ? (
+          <>
+            <Button variant="outline" size="sm" disabled={!filtered.length} onClick={() => selection.toggleAll(filtered)}>
+              {allShownPicked ? "Tout désélectionner" : filtered.length === rooms.length ? "Tout sélectionner" : `Sélectionner les ${filtered.length}`}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => selection.setActive(false)}>
+              Terminé
+            </Button>
+          </>
+        ) : (
+          <Button variant="secondary" size="sm" leftIcon={<CheckSquare className="size-4" aria-hidden />} onClick={() => selection.setActive(true)}>
+            Sélectionner
+          </Button>
+        ))
+      }
+    >
       <div className="mb-5 flex flex-col gap-2">
         <FilterBar>
           <SearchInput label="Rechercher une chambre" placeholder="Numéro de chambre" value={search} onChange={setSearch} />
@@ -76,7 +118,9 @@ export const RoomsView = memo(function RoomsView({
         </FilterBar>
         <PillGroup<RoomFilter> label="État des chambres" value={status} onChange={setStatus} options={statusOptions} />
       </div>
-      <RoomGrid rooms={filtered} tickets={tickets} onSelect={onSelectRoom} />
+      {selecting && <p className="-mt-2 mb-4 text-sm text-fg-muted">Touchez les chambres à changer, puis choisissez leur état de ménage en bas.</p>}
+      <RoomGrid rooms={filtered} tickets={tickets} onSelect={onSelectRoom} picked={selecting ? selection!.picked : undefined} />
+      {selecting && selection!.bar}
     </Panel>
   );
 });

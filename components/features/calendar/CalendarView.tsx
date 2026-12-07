@@ -1,5 +1,6 @@
 "use client";
 
+import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Clock, UserCheck } from "lucide-react";
@@ -266,7 +267,12 @@ export function CalendarView({
     <PageStack>
       <Panel
         title={<span className="first-letter:uppercase">{title}</span>}
-        description={`${SCOPE_TEXT[scope]} · ${plural(shown.length, "personne")}`}
+        description={
+          <>
+            {`${SCOPE_TEXT[scope]} · ${plural(shown.length, "personne")}`}
+            <HotelTimeNote inline />
+          </>
+        }
         icon={<CalendarDays />}
         actions={
           <div className="flex items-center gap-1">

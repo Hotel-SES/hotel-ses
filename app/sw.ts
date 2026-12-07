@@ -48,10 +48,12 @@ const serwist = new Serwist({
 
 serwist.addEventListeners();
 
-// Phone alerts (web push). The server sends { title, body, link }; the link is a page
-// of the app. Tapping the alert brings an open window to that page, or opens one.
+// Phone alerts (web push). The server sends { title, body, link, tag? }; the link is a
+// page of the app. Tapping the alert brings an open window to that page, or opens one.
+// An alert with a tag replaces the one with the same tag still on screen, without
+// ringing again: that is how a « résolue » alert becomes « rouverte » after an undo.
 self.addEventListener("push", (event) => {
-  let data: { title?: string; body?: string; link?: string } = {};
+  let data: { title?: string; body?: string; link?: string; tag?: string } = {};
   try {
     data = event.data?.json() ?? {};
   } catch {
@@ -64,6 +66,7 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192x192.png",
       badge: "/icons/icon-128x128.png",
       data: { link },
+      ...(typeof data.tag === "string" && data.tag ? { tag: data.tag } : {}),
     })
   );
 });

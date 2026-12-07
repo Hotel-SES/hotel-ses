@@ -142,8 +142,10 @@ export const REQUEST_STATUS_COLUMNS = "id, status, acknowledged_at, acknowledged
 /** How long « Annuler » stays possible after taking or resolving a request. */
 export const UNDO_WINDOW_MS = 10 * 60_000;
 
-/** Most requests or rooms one bulk action changes. */
+/** Most requests one bulk action changes (each one may notify someone). */
 export const BULK_MAX = 100;
+/** Most rooms one bulk action changes: a whole hotel's plan, selected at once. */
+export const ROOMS_BULK_MAX = 500;
 
 /**
  * Why a request may not be put back to `before`, or null. Only one's own change, and

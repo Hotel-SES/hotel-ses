@@ -59,6 +59,20 @@ export async function record(
   if (error) console.error(`Failed to record activity ${action}:`, error);
 }
 
+/** The same action on many things (a bulk change): one line each, written in one insert. */
+export async function recordMany(action: ActivityAction, lines: readonly { entityId: number | string; details?: Record<string, unknown> }[]) {
+  if (!lines.length) return;
+  const session = await getSession();
+  if (!session) return;
+  const supabase = await db();
+  const actor_name = session.displayName || session.username;
+  const entity = action.slice(0, action.indexOf("."));
+  const { error } = await supabase
+    .from("activity_log")
+    .insert(lines.map((l) => ({ actor_name, action, entity, entity_id: String(l.entityId), details: l.details ?? {} })));
+  if (error) console.error(`Failed to record activity ${action} (${lines.length} lines):`, error);
+}
+
 /** After a write: every page under the root layout renders fresh data on its next visit (and the client router cache is dropped). */
 export function revalidateApp() {
   revalidatePath("/", "layout");

@@ -1,5 +1,6 @@
 "use client";
 
+import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Bell, Briefcase, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Repeat, Trash2 } from "lucide-react";
@@ -204,7 +205,12 @@ export function AgendaView({
     <PageStack>
       <Panel
         title={<span className="first-letter:uppercase">{title}</span>}
-        description="Vos horaires et vos rappels, les événements de votre service et ceux de l’hôtel."
+        description={
+          <>
+            Vos horaires et vos rappels, les événements de votre service et ceux de l’hôtel.
+            <HotelTimeNote inline />
+          </>
+        }
         icon={<CalendarDays />}
         actions={
           <div className="flex flex-wrap items-center gap-1">
@@ -627,6 +633,7 @@ function ReminderSheet({
           <TextInput id={`${id}-title`} required autoFocus maxLength={REMINDER_TITLE_MAX} placeholder="ex. Appeler le fournisseur de linge" value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
         <DateTimeField id={`${id}-at`} label="Quand" value={at} onChange={setAt} required />
+        <HotelTimeNote className="-mt-2" />
         <Field label="Note" htmlFor={`${id}-note`} hint="Facultatif">
           <TextArea id={`${id}-note`} maxLength={REMINDER_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>

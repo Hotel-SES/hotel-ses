@@ -3,6 +3,7 @@ import { sendNotification, setVapidDetails } from "web-push";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requestLabel, requestLinkForAssignee, type NotificationKind } from "@/lib/notifications";
 import { problemCatalog } from "@/lib/problems";
+import { UNDO_WINDOW_MS } from "@/lib/tickets";
 import { orEmpty, readProblems } from "./lists";
 import { getOwnStaffId } from "./session";
 
@@ -22,6 +23,8 @@ export interface Notice {
   body?: string;
   /** Page to open, inside the app ("/requests/291"). */
   link?: string;
+  /** Phone alerts with the same tag replace each other on the device (app/sw.ts). */
+  tag?: string;
 }
 
 const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -62,7 +65,7 @@ export async function notify(staffIds: readonly (number | null | undefined)[], n
 
     const { data: devices, error: devicesError } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").in("staff_id", recipients);
     if (devicesError || !devices?.length) return;
-    const payload = JSON.stringify({ title: notice.title, body: notice.body ?? "", link: notice.link ?? "/" });
+    const payload = JSON.stringify({ title: notice.title, body: notice.body ?? "", link: notice.link ?? "/", tag: notice.tag });
     const gone: number[] = [];
     await Promise.allSettled(
       devices.map(async (device) => {
@@ -105,11 +108,57 @@ export async function notifyRequestAssigned(requestId: number, staffId: number |
   await notify([staffId], { kind: "request.assigned", title, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
 }
 
+/** One tag per request's « résolue » alert, so a later alert about it replaces it on the phone. */
+const resolvedTag = (requestId: number) => `request-${requestId}-resolved`;
+
 /** Tells whoever created a request that it is resolved. */
 export async function notifyRequestResolved(requestId: number) {
   const request = await requestRow(requestId);
   if (!request?.created_by_staff_id) return;
-  await notify([request.created_by_staff_id], { kind: "request.resolved", title: "Votre demande est résolue", body: await requestText(request), link: `/requests/${request.id}` });
+  await notify([request.created_by_staff_id], { kind: "request.resolved", title: "Votre demande est résolue", body: await requestText(request), link: `/requests/${request.id}`, tag: resolvedTag(request.id) });
+}
+
+/**
+ * A resolve was undone (« Annuler »): the « résolue » notification is no longer true.
+ * Its line leaves the creator's bell (the bell drops it live), and on the creator's
+ * phones the alert, if still shown, is replaced by « rouverte » without ringing again.
+ * A browser cannot take back an alert silently; replacing it is the honest way.
+ *
+ * Only the person who resolved can undo, within UNDO_WINDOW_MS (lib/tickets.ts), so the
+ * line to withdraw is the creator's newest « résolue » line for this request, written
+ * in that window; older ones (resolved, reopened, resolved again) stay. Not compared
+ * with the request's resolved_at: that time comes from another clock than the line's.
+ * Nothing to withdraw when the creator resolved it: nobody is told of their own action.
+ */
+export async function withdrawRequestResolved(requestId: number) {
+  try {
+    const request = await requestRow(requestId);
+    if (!request?.created_by_staff_id || request.created_by_staff_id === (await getOwnStaffId())) return;
+    const admin = createAdminClient();
+    const since = new Date(Date.now() - UNDO_WINDOW_MS - 60_000).toISOString();
+    const { data: line, error: readError } = await admin
+      .from("notifications")
+      .select("id")
+      .eq("staff_id", request.created_by_staff_id)
+      .eq("kind", "request.resolved")
+      .eq("link", `/requests/${request.id}`)
+      .gte("created_at", since)
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (readError) console.error(`Failed to find the resolved notification of request ${requestId}:`, readError);
+    if (line) {
+      const { error } = await admin.from("notifications").delete().eq("id", line.id);
+      if (error) console.error(`Failed to withdraw the resolved notification of request ${requestId}:`, error);
+    }
+    await notify(
+      [request.created_by_staff_id],
+      { kind: "request.reopened", title: "Votre demande n’est plus résolue", body: await requestText(request), link: `/requests/${request.id}`, tag: resolvedTag(request.id) },
+      { bell: false }
+    );
+  } catch (err) {
+    console.error(`Failed to withdraw the resolved notification of request ${requestId}:`, err);
+  }
 }
 
 /** Every employee with an access role (for "tell the IT managers"). */

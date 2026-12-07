@@ -90,3 +90,18 @@ export function hotelWallTimeToISO(value: string): string {
   instant = asUtc - offsetAt(instant);
   return new Date(instant).toISOString();
 }
+
+/** Minutes ahead of UTC of the hotel's clock at an instant (Tunis: 60). */
+export function hotelOffsetMinutes(at: number): number {
+  const p = hotelParts(at);
+  const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+  return Math.round((wall - Math.floor(at / 60_000) * 60_000) / 60_000);
+}
+
+/** "UTC+1", "UTC-3:30", "UTC" for an offset in minutes ahead of UTC. */
+export function formatUtcOffset(minutes: number): string {
+  if (minutes === 0) return "UTC";
+  const sign = minutes > 0 ? "+" : "-";
+  const abs = Math.abs(minutes);
+  return `UTC${sign}${Math.floor(abs / 60)}${abs % 60 ? `:${pad2(abs % 60)}` : ""}`;
+}
