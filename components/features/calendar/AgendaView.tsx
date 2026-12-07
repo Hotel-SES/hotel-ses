@@ -3,7 +3,7 @@
 import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, Briefcase, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Repeat, Trash2 } from "lucide-react";
+import { Bell, Briefcase, CalendarDays, Check, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Repeat, Trash2 } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/features/DateTimeField";
@@ -213,24 +213,44 @@ export function AgendaView({
         }
         icon={<CalendarDays />}
         actions={
-          <div className="flex flex-wrap items-center gap-1">
-            <Button variant="outline" size="touch" onClick={() => step(-1)} aria-label="Période précédente" className="px-2.5">
-              <ChevronLeft className="size-4" aria-hidden />
-            </Button>
-            <Button variant="outline" size="touch" onClick={() => go({ date: today })} disabled={dates.includes(today)}>
-              Aujourd’hui
-            </Button>
-            <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-2.5">
-              <ChevronRight className="size-4" aria-hidden />
-            </Button>
-            {canCreateEvents(rights) && (
-              <Button variant="secondary" size="touch" onClick={() => setEventForm({ event: null, day: dates.includes(today) ? today : dates[0] })} leftIcon={<CalendarPlus className="size-4" aria-hidden />}>
-                Événement
+          // two groups: moving through time, then creating. On a phone each is a row of the
+          // same width (grid), so no button is left alone on a line.
+          <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="touch" onClick={() => step(-1)} aria-label="Période précédente" className="px-2.5">
+                <ChevronLeft className="size-4" aria-hidden />
               </Button>
-            )}
-            <Button variant="primary" size="touch" onClick={() => setForm({ reminder: null, at: newAt(dates.includes(today) ? today : dates[0]) })} leftIcon={<Plus className="size-4" aria-hidden />}>
-              Rappel
-            </Button>
+              <Button variant="outline" size="touch" onClick={() => go({ date: today })} disabled={dates.includes(today)} className="flex-1 sm:flex-none">
+                Aujourd’hui
+              </Button>
+              <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-2.5">
+                <ChevronRight className="size-4" aria-hidden />
+              </Button>
+            </div>
+            <div className="flex items-center gap-1">
+              {/* the event is the main thing (a reminder can hang on it); whoever cannot create
+                  events has only « Rappel », which is then the main button */}
+              <Button
+                variant={canCreateEvents(rights) ? "secondary" : "primary"}
+                size="touch"
+                onClick={() => setForm({ reminder: null, at: newAt(dates.includes(today) ? today : dates[0]) })}
+                leftIcon={canCreateEvents(rights) ? <Bell className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+                className="flex-1 justify-center sm:flex-none"
+              >
+                Rappel
+              </Button>
+              {canCreateEvents(rights) && (
+                <Button
+                  variant="primary"
+                  size="touch"
+                  onClick={() => setEventForm({ event: null, day: dates.includes(today) ? today : dates[0] })}
+                  leftIcon={<Plus className="size-4" aria-hidden />}
+                  className="flex-1 justify-center sm:flex-none"
+                >
+                  Événement
+                </Button>
+              )}
+            </div>
           </div>
         }
       >
