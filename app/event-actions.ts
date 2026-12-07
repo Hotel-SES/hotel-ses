@@ -104,15 +104,15 @@ async function save(target: Target | null, input: EventInput) {
 
   const day = input.start.slice(0, 10);
   const title = input.title.trim();
-  const invited = [...new Set([...(data.added ?? []), ...(await membersOf(data.event_id, data.added_departments ?? []))])].filter((staffId) => staffId !== me.id);
-  if (invited.length) {
-    await notify(invited, {
-      kind: "event.invited",
-      title: `${me.fullName} vous a ajouté à « ${title} »`,
-      body: `Le ${formatDay(day)}${input.allDay ? "" : ` à ${input.start.slice(11, 16)}`}`,
-      link: `/calendar?date=${day}&event=${data.event_id}`,
-    });
-  }
+  // named people first; members of an added service are told it was their service
+  const named = (data.added ?? []).filter((staffId) => staffId !== me.id);
+  const members = (await membersOf(data.event_id, data.added_departments ?? [])).filter((staffId) => staffId !== me.id && !named.includes(staffId));
+  const when = {
+    body: `Le ${formatDay(day)}${input.allDay ? "" : ` à ${input.start.slice(11, 16)}`}`,
+    link: `/calendar?date=${day}&event=${data.event_id}`,
+  };
+  if (named.length) await notify(named, { kind: "event.invited", title: `${me.fullName} vous a ajouté à « ${title} »`, ...when });
+  if (members.length) await notify(members, { kind: "event.invited", title: `${me.fullName} a ajouté votre service à « ${title} »`, ...when });
   await record(target ? "event.edit" : "event.create", data.event_id, {
     title,
     layer: input.layer,

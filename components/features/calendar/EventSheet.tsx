@@ -543,7 +543,7 @@ function RappelsField({ id, value, allDay, start, repeats, onChange }: { id: str
         </Button>
       </div>
       <p className="text-xs text-fg-muted">
-        {allDay ? "À 8 h, le jour dit. " : ""}Les personnes concernées sont prévenues ; si personne n’est choisi, c’est vous.{repeats ? " Pour chaque occurrence." : ""}
+        {allDay ? "À 8 h, le jour dit. " : ""}Les personnes et services concernés sont prévenus ; si personne n’est choisi, c’est vous.{repeats ? " Pour chaque occurrence." : ""}
       </p>
     </fieldset>
   );
