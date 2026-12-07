@@ -43,7 +43,7 @@ export const ProblemsReport = memo(function ProblemsReport({
   const otherTotal = others.reduce((n, c) => n + c.count, 0);
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:gap-6 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-section xl:grid-cols-2">
       <Panel
         title="Problèmes les plus signalés"
         description={`Sur ${plural(tickets.length, "demande")} reçue${tickets.length > 1 ? "s" : ""}. Chaque « ${OTHER_PROBLEM_LABEL} » compte à part, sous son nom.`}

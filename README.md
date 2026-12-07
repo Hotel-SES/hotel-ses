@@ -381,6 +381,7 @@ To release: add the version's section to `CHANGELOG.md` (what is new, by area; t
 | --- | --- |
 | Components | easyui.site (copied into `components/ui`), shared views in `components/features` |
 | Theme | easyui monochrome tokens, dark and light, defined once in `app/globals.css` |
+| Layout scale | One place, `app/globals.css`: page margins, gaps and card padding (`px-page`, `gap-section`, `p-card`, `gap-tile`) change at md and lg; on a phone `text-sm` / `text-xs` are one step larger (15 / 13px) |
 | Icons | lucide, mapped per service and issue type in `lib/icons.tsx` |
 | Lists | One `DataTable` everywhere: columns where they fit, a list (name, details, actions) where they don't. Decided by CSS container queries, so the server's HTML is already right and nothing switches after loading |
 | Navigation | Sidebar on desktop with an « Administration » group, and messages, calendar and bell in the top bar. On phones: tabs at the bottom (Accueil, Messages, Calendrier, Notifications) and « Menu » top right with the role's pages |

@@ -109,7 +109,7 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
   return (
     <div className="@container">
       {editable && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 md:px-5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-card py-3">
           {draft ? (
             <>
               <p className="mr-auto min-w-0 text-sm text-fg-secondary" aria-live="polite">

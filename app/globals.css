@@ -162,6 +162,19 @@
   --shadow-glow: 0 0 15px -3px rgba(15, 15, 20, 0.08);
 }
 
+/* The layout scale, one place for phone and computer. Utilities: px-page (the page's
+   side margins), gap-section / pt-section (between the blocks of a page), p-card /
+   px-card (inside a card), gap-tile (between small tiles, e.g. the KPI row). Not
+   `inline`: the utilities read the variable, so the breakpoints below change every
+   page at once. Not --spacing itself: that one also sizes buttons and icons
+   (size-10, h-11), which must keep their touch size. */
+@theme {
+  --spacing-page: 1rem;
+  --spacing-section: 1rem;
+  --spacing-card: 1rem;
+  --spacing-tile: 0.75rem;
+}
+
 /* Tailwind theme: utilities such as bg-surface, text-fg-muted, border-border,
    bg-brand, text-danger, font-mono, rounded-lg. */
 @theme inline {
@@ -226,6 +239,31 @@
   html,
   body {
     overflow-x: clip;
+  }
+  /* Computer: wider margins and gaps (md, then lg for the page margin). */
+  @media (width >= 48rem) {
+    :root {
+      --spacing-page: 1.5rem;
+      --spacing-section: 1.5rem;
+      --spacing-card: 1.25rem;
+      --spacing-tile: 1rem;
+    }
+  }
+  @media (width >= 64rem) {
+    :root {
+      --spacing-page: 2rem;
+    }
+  }
+  /* Phone: the small sizes one step up. A phone is read at arm's length, often on
+     the move, and 14px running text is below what iOS and Android use for body text
+     (15-17px). text-sm and text-xs are most of the app's text, so every page follows
+     from here; headings and 16px+ stay the same. Line heights are ratios, so they
+     follow. */
+  @media (width < 48rem) {
+    :root {
+      --text-xs: 0.8125rem;
+      --text-sm: 0.9375rem;
+    }
   }
   html {
     -webkit-text-size-adjust: 100%;

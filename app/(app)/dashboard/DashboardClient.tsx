@@ -72,7 +72,7 @@ export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: H
         />
       </KpiGrid>
 
-      <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-section lg:grid-cols-2">
         <RoomStatusPanel rooms={p.liveRooms} />
         <Panel title="Résolution" description="Demandes clôturées et délai de résolution" icon={<Timer />}>
           <KpiGrid columns={2}>

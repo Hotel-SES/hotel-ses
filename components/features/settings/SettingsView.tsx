@@ -58,7 +58,7 @@ export function SettingsView({
         </div>
       </header>
 
-      <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-[calc(2rem+var(--safe-bottom))] pt-4 md:gap-6 md:pt-6">
+      <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-section px-page pb-[calc(2rem+var(--safe-bottom))] pt-section">
         <Panel title="Apparence" description="Apparence de Hotel SES sur cet appareil." icon={<Palette />}>
           <SettingRow label="Thème" description="Le mode Système suit le réglage clair ou sombre de votre appareil.">
             <Segmented<ThemePreference> label="Thème" hideLabel value={theme} onChange={setThemePreference} options={THEME_CHOICES} />

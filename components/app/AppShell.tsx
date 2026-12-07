@@ -116,8 +116,9 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
       <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b print:hidden border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md">
-          <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-2 px-4 sm:gap-3 md:px-6 lg:px-8">
+        {/* z-40, the tab bar's layer: the header's menus open over the page's floating buttons (« + », selection bars: z-30) */}
+        <header className="sticky top-0 z-40 border-b print:hidden border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md">
+          <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-2 px-page sm:gap-3">
             <Brand className="md:hidden max-[359px]:hidden" wordmarkClassName="sr-only" />
             <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
 
@@ -135,8 +136,8 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
           </div>
         </header>
 
-        <main id="main" className="flex-1 px-4 pb-[calc(5rem+var(--safe-bottom))] pt-4 md:px-6 md:pb-8 md:pt-6 lg:px-8 print:p-0!">
-          <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-4 md:gap-6">
+        <main id="main" className="flex-1 px-page pb-[calc(5rem+var(--safe-bottom))] pt-section md:pb-8 print:p-0!">
+          <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-section">
             <ConnectionBanner />
             {children}
           </div>

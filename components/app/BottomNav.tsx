@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, House, LogOut, Menu, Settings } from "lucide-react";
+import { motion } from "framer-motion";
+import { Bell, House, LogOut, Settings } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
-import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { HamburgerMenu } from "@/components/ui/hamburger-menu";
+import { BellBadge, bellLabel, bellShake, NotificationBell } from "@/components/ui/notification-bell";
+import { OriginDropdown } from "@/components/ui/origin-dropdown";
 import { cn } from "@/lib/utils";
-import { unreadLabel, useNotifications } from "./NotificationBell";
+import { useNotifications } from "./NotificationBell";
 import type { NavTabItem } from "./nav";
 
 /**
@@ -18,7 +21,8 @@ import type { NavTabItem } from "./nav";
  * the top bar. « Accueil » is the role's home page (lib/routes.ts homeFor). The rest
  * of the role's pages are in « Menu », top right on a phone (MenuButton). easyui has
  * no bottom-nav component, so this one follows its conventions: neutral surfaces,
- * 44px+ targets; the open tab is marked by its colour.
+ * 44px+ targets; the open tab is marked by its colour. « Notifications » is easyui's
+ * NotificationBell with this tab as its trigger; its panel opens above the bar.
  */
 export function BottomNav({
   home,
@@ -29,7 +33,7 @@ export function BottomNav({
   /** Messages and the calendar (lib/routes.ts barFor). */
   bar: NavTabItem[];
 }) {
-  const { unread, show } = useNotifications();
+  const { bell } = useNotifications();
   const tabs = (home ? 1 : 0) + bar.length + 1;
 
   return (
@@ -58,7 +62,28 @@ export function BottomNav({
           );
         })}
         <li>
-          <Tab active={false} onClick={show} icon={<Bell aria-hidden />} label="Notifications" ariaLabel={unreadLabel(unread)} badge={unread} tour="bell" haspopup />
+          <NotificationBell
+            {...bell}
+            // the whole width above the bar: a phone has no room for a panel beside the tab
+            panelClassName="fixed inset-x-3 bottom-[calc(4.5rem+var(--safe-bottom))] max-h-[calc(100dvh-var(--safe-top)-8.5rem-var(--safe-bottom))] origin-bottom"
+            renderTrigger={({ open, toggle, unread, shaking, panelId }) => (
+              <Tab
+                active={open}
+                onClick={toggle}
+                icon={
+                  <motion.span animate={shaking ? bellShake : {}} transition={{ duration: 0.5, ease: "easeInOut" }} className="grid place-items-center">
+                    <Bell aria-hidden />
+                  </motion.span>
+                }
+                label="Notifications"
+                ariaLabel={bellLabel(unread)}
+                badge={unread}
+                tour="bell"
+                expanded={open}
+                controls={panelId}
+              />
+            )}
+          />
         </li>
       </ul>
     </nav>
@@ -66,9 +91,10 @@ export function BottomNav({
 }
 
 /**
- * « Menu », top right on a phone (md:hidden): the role's pages, the account's settings
- * and sign-out, in a drawer from the right, the side of its button. A dot when one of
- * the pages has something to do.
+ * « Menu », top right on a phone (md:hidden): easyui's HamburgerMenu opening an
+ * OriginDropdown that grows from the button's corner, over the page instead of a
+ * drawer covering it: the role's pages, the account's settings and sign-out. A dot on
+ * the button when one of the pages has something to do.
  */
 export function MenuButton({
   menu: items,
@@ -81,74 +107,72 @@ export function MenuButton({
   /** The role's pages (messages and the calendar are tabs, not listed here). */
   menu: NavTabItem[];
   user: { name: string; avatar: string | null };
-  /** Name and role, at the top of the drawer. */
+  /** Name and role, at the top of the menu. */
   who: ReactNode;
   onSignOut: () => void;
   settingsActive?: boolean;
   className?: string;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   // a dot, not a total: rooms and requests counted together would mean nothing
   const needsAttention = items.some((i) => i.badgeTone === "alert" && !!i.badge);
-  const go = (onClick: () => void) => {
-    setOpen(false);
-    onClick();
-  };
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        data-tour="menu"
-        aria-label={needsAttention ? "Menu : des éléments à traiter" : "Menu"}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title="Menu"
-        className={cn(
-          "focus-ring relative grid size-10 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-5",
-          "after:absolute after:-inset-0.5 after:content-['']",
-          open ? "bg-surface-hover text-fg" : "text-fg-muted",
-          className
-        )}
-      >
-        <Menu aria-hidden />
-        {needsAttention && <span className="absolute right-1.5 top-1.5 size-2.5 rounded-full bg-danger-solid ring-2 ring-bg" aria-hidden />}
-      </button>
-
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="border-border bg-surface text-fg">
-          <SheetHeader className="border-b border-border">
-            <SheetTitle className="sr-only">Menu</SheetTitle>
-            <SheetDescription className="sr-only">Les pages de votre compte</SheetDescription>
+    <OriginDropdown
+      align="end"
+      panelRole="region"
+      panelLabel="Menu"
+      className={className}
+      // the screen's width less the header's margins; scrolls between the two bars
+      panelClassName="flex w-[calc(100vw-2rem)] max-w-sm flex-col max-h-[calc(100dvh-var(--safe-top)-9rem-var(--safe-bottom))] overflow-hidden"
+      trigger={({ open, setOpen, panelId }) => (
+        <span className="relative inline-grid">
+          <HamburgerMenu
+            isOpen={open}
+            onChange={setOpen}
+            label={needsAttention ? "menu (des éléments à traiter)" : "menu"}
+            aria-controls={panelId}
+            data-tour="menu"
+            title="Menu"
+          />
+          {needsAttention && !open && <span className="pointer-events-none absolute right-0.5 top-0.5 size-2.5 rounded-full bg-danger-solid ring-2 ring-bg" aria-hidden />}
+        </span>
+      )}
+    >
+      {({ close }) => {
+        const go = (onClick: () => void) => {
+          close();
+          onClick();
+        };
+        return (
+          <>
             {/* the account: opens Paramètres */}
             <button
               type="button"
               onClick={() => go(() => router.push("/settings"))}
               aria-label={`Votre compte : ${user.name}, Paramètres`}
-              className="focus-ring -mx-2 flex items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-surface-hover"
+              className="focus-ring flex shrink-0 items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-surface-hover"
             >
               <Avatar src={user.avatar} name={user.name} size="md" />
               {who}
             </button>
-          </SheetHeader>
-          <SheetBody className="px-3 py-3">
-            <MenuList items={items.filter((i) => !i.group)} onPick={go} />
-            {items.some((i) => i.group === "admin") && (
-              <>
-                <p className="px-3 pb-1 pt-4 text-xs font-medium text-fg-muted">Administration</p>
-                <MenuList items={items.filter((i) => i.group === "admin")} onPick={go} />
-              </>
-            )}
-          </SheetBody>
-          <SheetFooter className="flex-col items-stretch gap-1 border-border px-3 pb-[calc(0.75rem+var(--safe-bottom))] pt-2">
-            <MenuRow icon={<Settings aria-hidden />} label="Paramètres" active={!!settingsActive} onClick={() => go(() => router.push("/settings"))} />
-            <MenuRow icon={<LogOut aria-hidden />} label="Se déconnecter" onClick={() => go(onSignOut)} className="hover:bg-danger-subtle hover:text-danger" />
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-    </>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+              <MenuList items={items.filter((i) => !i.group)} onPick={go} />
+              {items.some((i) => i.group === "admin") && (
+                <>
+                  <p className="px-3 pb-1 pt-3 text-xs font-medium text-fg-muted">Administration</p>
+                  <MenuList items={items.filter((i) => i.group === "admin")} onPick={go} />
+                </>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-col gap-1 border-t border-border p-2">
+              <MenuRow icon={<Settings aria-hidden />} label="Paramètres" active={!!settingsActive} onClick={() => go(() => router.push("/settings"))} />
+              <MenuRow icon={<LogOut aria-hidden />} label="Se déconnecter" onClick={() => go(onSignOut)} className="hover:bg-danger-subtle hover:text-danger" />
+            </div>
+          </>
+        );
+      }}
+    </OriginDropdown>
   );
 }
 
@@ -195,7 +219,8 @@ function Tab({
   label,
   ariaLabel,
   badge,
-  haspopup,
+  expanded,
+  controls,
   tour,
 }: {
   active: boolean;
@@ -205,7 +230,9 @@ function Tab({
   /** Says the count too, when there is one (the visible badge is then hidden from screen readers). */
   ariaLabel: string;
   badge?: number;
-  haspopup?: boolean;
+  /** For a tab that opens a panel (Notifications) instead of a page. */
+  expanded?: boolean;
+  controls?: string;
   /** Guided-tour target (lib/tour.ts); the tour points at whichever copy is on screen. */
   tour?: string;
 }) {
@@ -214,21 +241,18 @@ function Tab({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      aria-current={active && !haspopup ? "page" : undefined}
-      aria-haspopup={haspopup ? "dialog" : undefined}
+      aria-current={active && expanded === undefined ? "page" : undefined}
+      aria-expanded={expanded}
+      aria-controls={controls}
       data-tour={tour}
       className={cn(
         "focus-ring relative flex min-h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
         active ? "text-brand" : "text-fg-muted hover:text-fg"
       )}
     >
-      <span className="relative grid size-6 place-items-center [&>svg]:size-5">
+      <span className="relative grid size-6 place-items-center [&_svg]:size-5">
         {icon}
-        {!!badge && badge > 0 && (
-          <span className="absolute -right-2.5 -top-1.5 min-w-[1.125rem] rounded-full bg-danger-solid px-1 text-center text-[10px] font-semibold leading-[1.125rem] text-white tabular-nums" aria-hidden>
-            {badge > 99 ? "99+" : badge}
-          </span>
-        )}
+        <BellBadge unread={badge ?? 0} className="-right-2.5 -top-1.5" />
       </span>
       <span className="max-w-full truncate px-1">{label}</span>
     </button>

@@ -182,7 +182,7 @@ export function AnalyticsClient({
           )}
         </KpiGrid>
 
-        <div className="grid grid-cols-1 gap-4 md:gap-6 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-section xl:grid-cols-2">
           <Panel title="Demandes reçues par jour" description={plural(now.received, "demande") + " sur la période"} icon={<ClipboardList />}>
             {now.received ? (
               <ColumnChart values={perDay} labels={period.days.map(longDay)} ticks={dayTicks} format={count} label="Demandes reçues par jour" />
