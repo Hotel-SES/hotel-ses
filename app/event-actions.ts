@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { formatDay } from "@/lib/calendar";
 import { canCreateOn, canEdit, cleanRecurrence, eventInstants, eventProblem, eventRights, type EventInput, type EventLayer, type EventScope } from "@/lib/events";
 import { db, failed, ok, record, refuse } from "@/lib/server/actions-kit";
+import { createAdminClient } from "@/utils/supabase/admin";
 import { notify } from "@/lib/server/notify";
 import { deny, getOwnStaff, getSession } from "@/lib/server/session";
 
@@ -33,6 +34,21 @@ async function stored(supabase: Awaited<ReturnType<typeof db>>, id: number): Pro
   return (data as Stored | null) ?? null;
 }
 
+/**
+ * Everyone with an account in these services, in the event's hotel: told that their
+ * service was added. Read with the secret key, like notify(): a chef may not read
+ * another service's staff, and only ids leave this function.
+ */
+async function membersOf(eventId: number, departments: readonly string[]): Promise<number[]> {
+  if (!departments.length) return [];
+  const admin = createAdminClient();
+  const { data: event } = await admin.from("calendar_events").select("hotel_id").eq("id", eventId).maybeSingle();
+  if (!event) return [];
+  const { data, error } = await admin.from("staff").select("id").eq("hotel_id", event.hotel_id).in("department", [...departments]).not("user_id", "is", null);
+  if (error) console.error("Failed to read the services' members:", error);
+  return (data ?? []).map((s) => s.id);
+}
+
 async function save(target: Target | null, input: EventInput) {
   const denied = await deny("calendar.view");
   if (denied) return denied;
@@ -55,6 +71,7 @@ async function save(target: Target | null, input: EventInput) {
   }
 
   const people = [...new Set(input.people)];
+  const departments = [...new Set(input.departments)];
   const marketing = input.layer === "marketing";
   const { starts_at, ends_at } = eventInstants(input);
   const { data, error } = await supabase
@@ -70,13 +87,14 @@ async function save(target: Target | null, input: EventInput) {
       // one occurrence of a series does not repeat on its own
       p_recurrence: scope === "one" ? null : cleanRecurrence(input.recurrence),
       p_people: people,
+      p_departments: departments,
       p_rappels: [...new Set(input.rappels)],
       p_status: marketing ? (input.status ?? null) : null,
       p_channel: marketing ? (input.channel ?? null) : null,
       p_scope: scope,
       p_occurrence: scope === "one" ? (target?.occurrence ?? null) : null,
     })
-    .single<{ event_id: number; added: number[] }>();
+    .single<{ event_id: number; added: number[]; added_departments: string[] }>();
   if (error) {
     if (error.code === "42501") return refuse(target ? NOT_EDITABLE : NOT_YOURS);
     // the service or channel was archived meanwhile, the occurrence is gone (calendar_events_guard, calendar_event_save)
@@ -86,7 +104,7 @@ async function save(target: Target | null, input: EventInput) {
 
   const day = input.start.slice(0, 10);
   const title = input.title.trim();
-  const invited = (data.added ?? []).filter((staffId) => staffId !== me.id);
+  const invited = [...new Set([...(data.added ?? []), ...(await membersOf(data.event_id, data.added_departments ?? []))])].filter((staffId) => staffId !== me.id);
   if (invited.length) {
     await notify(invited, {
       kind: "event.invited",
@@ -99,6 +117,7 @@ async function save(target: Target | null, input: EventInput) {
     title,
     layer: input.layer,
     department,
+    ...(departments.length ? { departments } : {}),
     day,
     ...(input.recurrence && scope === "series" ? { repeats: input.recurrence.freq } : {}),
     ...(scope === "one" ? { scope, series: target?.id } : {}),

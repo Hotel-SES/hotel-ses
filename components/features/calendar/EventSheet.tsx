@@ -148,6 +148,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
   const [chosen, setChosen] = useState<number[]>(event?.people.map((p) => p.id) ?? []);
+  const [chosenServices, setChosenServices] = useState<string[]>(event?.departments ?? []);
   const [rappels, setRappels] = useState<number[]>(event?.rappels ?? [1440]);
   const [status, setStatus] = useState<EventStatus>(event?.status ?? "idea");
   const [channel, setChannel] = useState(event?.channel ?? "");
@@ -166,6 +167,13 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
     setStart(value);
     if (value && end <= value) setEnd(allDay ? value : `${value.slice(0, 11)}${String(Math.min(Number(value.slice(11, 13)) + 1, 23)).padStart(2, "0")}${value.slice(13)}`);
   };
+  // open services, plus any archived one the event still lists (so it can be removed)
+  const concernedOptions = useMemo(() => {
+    const open = services.staffOptions();
+    const kept = (event?.departments ?? []).filter((code) => !open.some((o) => o.value === code)).map((code) => ({ value: code, label: services.name(code) }));
+    return [...open, ...kept];
+  }, [services, event?.departments]);
+  const toggleService = (code: string) => setChosenServices((prev) => (prev.includes(code) ? prev.filter((x) => x !== code) : [...prev, code]));
   const togglePerson = (personId: number) => setChosen((prev) => (prev.includes(personId) ? prev.filter((x) => x !== personId) : [...prev, personId]));
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -196,6 +204,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
     end,
     recurrence,
     people: chosen,
+    departments: chosenServices,
     rappels,
     status: layer === "marketing" ? status : null,
     channel: layer === "marketing" ? channel || null : null,
@@ -216,7 +225,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
       onOpenChange={(o) => !o && onClose()}
       title={event ? "Modifier l’événement" : "Nouvel événement"}
       description={
-        series ? (seriesLabel(event!) ?? undefined) : detached ? "Une occurrence modifiée d’un événement qui se répète." : "Les personnes concernées sont prévenues maintenant, puis à chaque rappel."
+        series ? (seriesLabel(event!) ?? undefined) : detached ? "Une occurrence modifiée d’un événement qui se répète." : "Les personnes et services concernés sont prévenus maintenant, puis à chaque rappel."
       }
       footer={
         asking ? (
@@ -337,6 +346,33 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
         </Field>
 
         <RappelsField id={id} value={rappels} allDay={allDay} start={start} repeats={Boolean(recurrence)} onChange={setRappels} />
+
+        <fieldset className="flex min-w-0 flex-col gap-2">
+          <legend className="mb-1.5 text-sm font-medium text-fg-secondary">
+            Services concernés {chosenServices.length > 0 && <span className="tabular-nums text-fg-muted">({chosenServices.length})</span>}
+          </legend>
+          <p className="-mt-1 text-xs text-fg-muted">Tout le service voit l’événement, sans pouvoir le modifier, et reçoit ses rappels.</p>
+          <div className="flex flex-wrap gap-2">
+            {concernedOptions.map((s) => {
+              const on = chosenServices.includes(s.value);
+              return (
+                <button
+                  key={s.value}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleService(s.value)}
+                  className={cn(
+                    "focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
+                    on ? "border-brand bg-brand text-brand-foreground" : "border-border text-fg-secondary hover:bg-surface-hover"
+                  )}
+                >
+                  {on && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
+                  {s.label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
 
         <fieldset className="flex min-w-0 flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium text-fg-secondary">
@@ -561,6 +597,11 @@ function EventDetails({
         {event.note && (
           <Detail icon={<CalendarDays className="size-4" aria-hidden />} label="Note">
             <span className="whitespace-pre-wrap">{event.note}</span>
+          </Detail>
+        )}
+        {event.departments.length > 0 && (
+          <Detail icon={<Building2 className="size-4" aria-hidden />} label="Services concernés">
+            {event.departments.map(serviceName).join(", ")}
           </Detail>
         )}
         {event.people.length > 0 && (

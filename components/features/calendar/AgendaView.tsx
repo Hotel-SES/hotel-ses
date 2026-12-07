@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { addReminder, deleteReminder, setReminderDone, updateReminder } from "@/app/reminder-actions";
 import { addEvent, deleteEvent, updateEvent } from "@/app/event-actions";
 import { useServices } from "@/components/app/HotelLists";
-import { CALENDAR_LAYER_LABEL, EVENT_STATUS_LABEL, canCreateEvents, eventDays, occurrenceKey, rappelAt, visibleLayers, type CalendarEvent, type CalendarLayer, type EventRights } from "@/lib/events";
+import { CALENDAR_LAYER_LABEL, EVENT_STATUS_LABEL, canCreateEvents, eventDays, eventShown, occurrenceKey, rappelAt, visibleLayers, type CalendarEvent, type CalendarLayer, type EventRights } from "@/lib/events";
 import type { ChannelItem } from "@/lib/lists";
 import { EventSheet } from "./EventSheet";
 
@@ -101,11 +101,11 @@ export function AgendaView({
   const eventsByDay = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
     for (const e of agenda.events) {
-      if (!layers.includes(e.layer)) continue;
+      if (!eventShown(e, layers, rights)) continue;
       for (const day of eventDays(e)) map.set(day, [...(map.get(day) ?? []), e]);
     }
     return map;
-  }, [agenda.events, layers]);
+  }, [agenda.events, layers, rights]);
   const byDay = useMemo(() => {
     const map = new Map<string, Reminder[]>();
     for (const r of agenda.reminders) map.set(reminderDay(r), [...(map.get(reminderDay(r)) ?? []), r]);
@@ -293,7 +293,7 @@ export function AgendaView({
             const opened = eventForm.event;
             save(
               () => (opened ? updateEvent({ id: opened.id, scope, occurrence: opened.starts_at }, input) : addEvent(input)),
-              opened ? (scope === "one" ? "Cette occurrence est modifiée." : "Événement modifié.") : input.people.length ? "Événement ajouté : les personnes concernées sont prévenues." : "Événement ajouté."
+              opened ? (scope === "one" ? "Cette occurrence est modifiée." : "Événement modifié.") : input.people.length || input.departments.length ? "Événement ajouté : les personnes concernées sont prévenues." : "Événement ajouté."
             );
           }}
         />
@@ -361,6 +361,7 @@ function EventLine({ event: e, day, serviceName, onOpen }: { event: CalendarEven
         </span>
         <span className="mt-0.5 block text-xs text-fg-muted">
           {e.layer === "service" && e.department ? serviceName(e.department) : e.layer === "marketing" ? `Marketing${e.status ? ` · ${EVENT_STATUS_LABEL[e.status]}` : ""}` : "Tout l’hôtel"}
+          {e.departments.length > 0 && ` · ${e.departments.map(serviceName).join(", ")}`}
           {e.people.length > 0 && ` · ${e.people.length} personne${e.people.length > 1 ? "s" : ""} concernée${e.people.length > 1 ? "s" : ""}`}
         </span>
       </span>

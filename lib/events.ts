@@ -27,6 +27,7 @@ export const EVENT_STATUS_LABEL: Record<EventStatus, string> = { idea: "Idée", 
 export const EVENT_TITLE_MAX = 200;
 export const EVENT_NOTE_MAX = 2000;
 export const EVENT_PEOPLE_MAX = 200;
+export const EVENT_DEPARTMENTS_MAX = 50;
 export const EVENT_RAPPELS_MAX = 10;
 /** A rappel goes out at most a year before (minutes). */
 export const RAPPEL_MAX_MINUTES = 525_600;
@@ -235,6 +236,8 @@ export interface CalendarEvent {
   created_by_staff_id: number | null;
   by_name: string | null;
   people: { id: number; full_name: string }[];
+  /** Services concerned: everyone in them sees the event, read only, and gets its rappels. */
+  departments: string[];
   /** Minutes before each occurrence. */
   rappels: number[];
 }
@@ -253,6 +256,8 @@ export interface EventInput {
   end: string;
   recurrence: Recurrence | null;
   people: number[];
+  /** Codes of the services concerned. */
+  departments: string[];
   rappels: number[];
   status?: EventStatus | null;
   channel?: string | null;
@@ -288,6 +293,8 @@ export function eventProblem(input: EventInput): string | null {
   if (!input.rappels.every((m) => Number.isInteger(m) && m >= 0 && m <= RAPPEL_MAX_MINUTES)) return "Un rappel va de 0 à 1 an avant.";
   if (!input.people.every((id) => Number.isInteger(id) && id > 0)) return "Personne inconnue.";
   if (new Set(input.people).size > EVENT_PEOPLE_MAX) return `Au plus ${EVENT_PEOPLE_MAX} personnes concernées.`;
+  if (!input.departments.every((code) => typeof code === "string" && /^[A-Z0-9_]{1,64}$/.test(code))) return "Service inconnu.";
+  if (new Set(input.departments).size > EVENT_DEPARTMENTS_MAX) return `Au plus ${EVENT_DEPARTMENTS_MAX} services concernés.`;
   return null;
 }
 
@@ -328,6 +335,8 @@ export interface EventRights {
   /** The service they are chef of, or null. */
   chefOf: string | null;
   staffId: number | null;
+  /** Their own service. */
+  department: string | null;
   /** May see the marketing layer. */
   marketing: boolean;
 }
@@ -337,9 +346,22 @@ export function eventRights(role: Role, me: { id: number; department: string; is
     manage: can(role, "events.manage"),
     chefOf: me?.isSupervisor ? me.department : null,
     staffId: me?.id ?? null,
+    department: me?.department || null,
     marketing: can(role, "marketing.view"),
   };
 }
+
+/** Listed among its people, or one's service among its services. */
+export const concernsMe = (rights: Pick<EventRights, "staffId" | "department">, event: Pick<CalendarEvent, "people" | "departments">) =>
+  event.people.some((p) => p.id === rights.staffId) || (rights.department !== null && event.departments.includes(rights.department));
+
+/**
+ * Whether the calendar shows an event with these layers switched on: its own layer, or
+ * « Moi » when it concerns the viewer (an event they see only because they are concerned,
+ * a marketing one for reception say, has no layer of theirs to show under).
+ */
+export const eventShown = (event: Pick<CalendarEvent, "layer" | "people" | "departments">, layers: readonly CalendarLayer[], rights: Pick<EventRights, "staffId" | "department">) =>
+  layers.includes(event.layer) || (layers.includes("mine") && concernsMe(rights, event));
 
 export const canCreateEvents = (rights: EventRights) => rights.manage || rights.chefOf !== null;
 

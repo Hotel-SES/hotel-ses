@@ -8,10 +8,11 @@ import type { Reminder } from "@/lib/reminders";
 import { getOwnStaff } from "./session";
 
 type Row = Omit<Reminder, "for_name" | "by_name"> & { recipient: { full_name: string } | null; author: { full_name: string } | null };
-type EventRow = Omit<CalendarEvent, "by_name" | "people" | "rappels" | "event_starts_at" | "event_ends_at" | "recurrence"> & {
+type EventRow = Omit<CalendarEvent, "by_name" | "people" | "departments" | "rappels" | "event_starts_at" | "event_ends_at" | "recurrence"> & {
   recurrence: Recurrence | null;
   author: { full_name: string } | null;
   people: { staff: { id: number; full_name: string } | null }[];
+  departments: { department: string }[];
   rappels: { minutes_before: number }[];
   exceptions: { occurrence_start: string }[];
 };
@@ -57,20 +58,21 @@ async function loadEvents(from: string, to: string): Promise<CalendarEvent[]> {
   const { data, error } = await supabase
     .from("calendar_events")
     .select(
-      "id, layer, department, title, note, starts_at, ends_at, all_day, recurrence, series_id, original_start, status, channel, created_by_staff_id, author:staff!calendar_events_author_fkey(full_name), people:calendar_event_people(staff(id, full_name)), rappels:calendar_event_rappels(minutes_before), exceptions:calendar_event_exceptions(occurrence_start)"
+      "id, layer, department, title, note, starts_at, ends_at, all_day, recurrence, series_id, original_start, status, channel, created_by_staff_id, author:staff!calendar_events_author_fkey(full_name), people:calendar_event_people(staff(id, full_name)), departments:calendar_event_departments(department), rappels:calendar_event_rappels(minutes_before), exceptions:calendar_event_exceptions(occurrence_start)"
     )
     .lt("starts_at", end)
     .or(`recurrence.not.is.null,ends_at.gt."${start}"`)
     .order("starts_at");
   if (error) throw new Error(`Could not load the events: ${error.message}`);
   return ((data ?? []) as unknown as EventRow[])
-    .flatMap(({ author, people, rappels, exceptions, ...e }) => {
+    .flatMap(({ author, people, departments, rappels, exceptions, ...e }) => {
       const shared = {
         ...e,
         event_starts_at: e.starts_at,
         event_ends_at: e.ends_at,
         by_name: author?.full_name ?? null,
         people: people.flatMap((p) => (p.staff ? [p.staff] : [])).sort((a, b) => a.full_name.localeCompare(b.full_name, "fr")),
+        departments: departments.map((d) => d.department).sort(),
         rappels: rappels.map((r) => r.minutes_before).sort((a, b) => b - a),
       };
       return expandOccurrences(e, exceptions.map((x) => x.occurrence_start), start, end).map((o) => ({ ...shared, starts_at: o.start, ends_at: o.end }));

@@ -10,6 +10,7 @@ import {
   eventFormValues,
   eventInstants,
   eventProblem,
+  eventShown,
   eventRights,
   expandOccurrences,
   parseLayers,
@@ -22,7 +23,7 @@ import {
   type Recurrence,
 } from "./events";
 
-const timed: EventInput = { layer: "hotel", title: "Séminaire", allDay: false, start: "2026-12-20T10:00", end: "2026-12-20T12:00", recurrence: null, people: [], rappels: [60] };
+const timed: EventInput = { layer: "hotel", title: "Séminaire", allDay: false, start: "2026-12-20T10:00", end: "2026-12-20T12:00", recurrence: null, people: [], departments: [], rappels: [60] };
 const allDay: EventInput = { ...timed, allDay: true, start: "2026-12-30", end: "2027-01-02" };
 
 /** The hotel wall-clock starts of an event's occurrences in [from, to). */
@@ -164,5 +165,21 @@ describe("events", () => {
     expect(parseLayers("hotel,mine")).toEqual(["mine", "hotel"]);
     expect(parseLayers("nope")).toEqual([...CALENDAR_LAYERS]);
     expect(parseLayers("marketing", ["mine", "hotel", "service"])).toEqual(["mine", "hotel", "service"]);
+  });
+
+  it("shows an event that concerns me under « Moi », whatever its layer", () => {
+    const reception = eventRights("reception", { id: 9, department: "RECEPTION", isSupervisor: false });
+    const shoot = { layer: "marketing" as const, people: [], departments: ["RECEPTION"] };
+    expect(eventShown(shoot, ["mine", "hotel", "service"], reception)).toBe(true);
+    expect(eventShown(shoot, ["hotel", "service"], reception)).toBe(false);
+    expect(eventShown({ ...shoot, departments: [] }, ["mine", "hotel", "service"], reception)).toBe(false);
+    expect(eventShown({ ...shoot, departments: [], people: [{ id: 9, full_name: "Ahmed" }] }, ["mine"], reception)).toBe(true);
+    expect(eventShown({ layer: "hotel", people: [], departments: [] }, ["hotel"], reception)).toBe(true);
+  });
+
+  it("refuses unknown service codes and too many services", () => {
+    expect(eventProblem({ ...timed, departments: ["RECEPTION", "HOUSEKEEPING"] })).toBeNull();
+    expect(eventProblem({ ...timed, departments: ["réception"] })).not.toBeNull();
+    expect(eventProblem({ ...timed, departments: Array.from({ length: 51 }, (_, i) => `S${i}`) })).not.toBeNull();
   });
 });
