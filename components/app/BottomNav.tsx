@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { Bell, House, LogOut, Menu, Settings } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -19,7 +18,7 @@ import type { NavTabItem } from "./nav";
  * the top bar. « Accueil » is the role's home page (lib/routes.ts homeFor). The rest
  * of the role's pages are in « Menu », top right on a phone (MenuButton). easyui has
  * no bottom-nav component, so this one follows its conventions: neutral surfaces,
- * spring indicator, 44px+ targets.
+ * 44px+ targets; the open tab is marked by its colour.
  */
 export function BottomNav({
   home,
@@ -223,14 +222,6 @@ function Tab({
         active ? "text-brand" : "text-fg-muted hover:text-fg"
       )}
     >
-      {active && (
-        <motion.span
-          layoutId="bottom-nav-indicator"
-          transition={{ type: "spring", stiffness: 420, damping: 36 }}
-          className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand"
-          aria-hidden
-        />
-      )}
       <span className="relative grid size-6 place-items-center [&>svg]:size-5">
         {icon}
         {!!badge && badge > 0 && (
