@@ -39,7 +39,7 @@ const typing = (target: EventTarget | null) =>
  * « / ». The arrows move through the results, Entrée opens one (the WAI-ARIA combobox
  * pattern: the focus stays in the field, the active option is announced).
  */
-export function CommandSearch({ pages }: { pages: NavTabItem[] }) {
+export function CommandSearch({ pages, tour }: { pages: NavTabItem[]; tour: boolean }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -70,12 +70,12 @@ export function CommandSearch({ pages }: { pages: NavTabItem[] }) {
         <span className="sr-only lg:not-sr-only lg:flex-1 lg:text-left lg:text-sm">Rechercher</span>
         <kbd className="hidden rounded border border-border px-1.5 font-mono text-[11px] text-fg-muted lg:inline">Ctrl K</kbd>
       </button>
-      <Sheet open={open} onOpenChange={setOpen}>{open && <SearchPanel pages={pages} close={() => setOpen(false)} />}</Sheet>
+      <Sheet open={open} onOpenChange={setOpen}>{open && <SearchPanel pages={pages} tour={tour} close={() => setOpen(false)} />}</Sheet>
     </>
   );
 }
 
-function SearchPanel({ pages, close }: { pages: NavTabItem[]; close: () => void }) {
+function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolean; close: () => void }) {
   const desktop = useMediaQuery(MD_UP);
   const router = useRouter();
   const problems = useProblems();
@@ -109,8 +109,8 @@ function SearchPanel({ pages, close }: { pages: NavTabItem[]; close: () => void 
     const allPages = [
       ...pages,
       { id: "/settings", label: "Paramètres", icon: <Settings aria-hidden /> } as NavTabItem,
-      // not a page: starts the guided tour again (go() below)
-      { id: TOUR_HREF, label: "Visite guidée", icon: <MapIcon aria-hidden /> } as NavTabItem,
+      // not a page: starts the guided tour again (go() below), when the tour is on
+      ...(tour ? [{ id: TOUR_HREF, label: "Visite guidée", icon: <MapIcon aria-hidden /> } as NavTabItem] : []),
     ];
     const pageHits: Hit[] = (q ? allPages.filter((p) => matchesWords(p.label, q)) : allPages).map((p) => ({ id: `page:${p.id}`, group: "Pages", icon: p.icon, title: p.label, href: p.id }));
     if (!q) return pageHits;
@@ -143,7 +143,7 @@ function SearchPanel({ pages, close }: { pages: NavTabItem[]; close: () => void 
         href: p.directory === "staff" ? `/staff?q=${encodeURIComponent(p.full_name)}` : `/admin/accounts?q=${encodeURIComponent(p.username ?? p.full_name)}`,
       })),
     ];
-  }, [query, found, pages, problems, services]);
+  }, [query, found, pages, tour, problems, services]);
 
   const current = Math.min(active, Math.max(hits.length - 1, 0));
   const optionId = (i: number) => `${uid}-option-${i}`;

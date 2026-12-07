@@ -18,6 +18,7 @@ import { cookies } from "next/headers";
 import { can } from "@/lib/permissions";
 import { countOpenTickets, countRoomsNeedingAttention } from "@/lib/tickets";
 import { loadHotelData } from "@/utils/loadHotelData";
+import { tourEnabled } from "@/lib/tour";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +57,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const page = (
     <NotificationsProvider staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]}>
       <LiveBadgesProvider staffId={staffId} messages={live.messages} calendar={live.calendar}>
-        <AppShell role={session.role} chef={me?.isSupervisor === true} user={user} badges={badges}>
+        <AppShell role={session.role} chef={me?.isSupervisor === true} user={user} badges={badges} tour={tourEnabled(process.env.PRODUCT_TOUR)}>
           {children}
           {modal}
         </AppShell>

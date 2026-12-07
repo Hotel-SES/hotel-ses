@@ -41,6 +41,8 @@ interface AppShellProps {
   /** Counts shown on the Rooms and Requests entries. */
   /** Counts read with the page; messages and the calendar are live (LiveBadges). */
   badges: Omit<NavBadges, "messages" | "calendar">;
+  /** The guided tour is offered (server setting PRODUCT_TOUR, off by default). */
+  tour: boolean;
   children: ReactNode;
 }
 
@@ -52,7 +54,7 @@ interface AppShellProps {
  * active one follows the URL. The page itself scrolls; the sidebar is sticky, so
  * there is never a nested scroll container.
  */
-export default function AppShell({ role, chef, user, badges: pageBadges, children }: AppShellProps) {
+export default function AppShell({ role, chef, user, badges: pageBadges, tour, children }: AppShellProps) {
   const live = useLiveCounts();
   const badges = useMemo<NavBadges>(() => ({ ...pageBadges, ...live }), [pageBadges, live]);
   const { items, barItems, title } = useAppNav(role, chef, badges);
@@ -107,7 +109,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, childre
     <div className="flex min-h-dvh">
       <AppBadge messages={badges.messages} />
       <PullToRefresh />
-      <ProductTour role={role} name={user.name} />
+      {tour && <ProductTour role={role} name={user.name} />}
       <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -118,7 +120,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, childre
 
             {/* messages, the calendar and the bell, on every screen size */}
             <div className="flex shrink-0 items-center gap-0.5 md:gap-1">
-              <CommandSearch pages={searchPages} />
+              <CommandSearch pages={searchPages} tour={tour} />
               {barItems.map((item) => (
                 <BarLink key={item.id} item={item} />
               ))}

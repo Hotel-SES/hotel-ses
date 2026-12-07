@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ROLES } from "./roles";
-import { EDGE, placeCard, tourKey, tourSteps } from "./tour";
+import { EDGE, placeCard, tourEnabled, tourKey, tourSteps } from "./tour";
+
+describe("tourEnabled", () => {
+  it("is off unless the setting says on", () => {
+    for (const off of [undefined, "", "off", "false", "0", "no", "yes please"]) expect(tourEnabled(off)).toBe(false);
+    for (const on of ["on", "true", "1", " ON ", "True"]) expect(tourEnabled(on)).toBe(true);
+  });
+});
 
 describe("tourSteps", () => {
   it("greets by first name and has an introduction for every role", () => {

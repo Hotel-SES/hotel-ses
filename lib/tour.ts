@@ -7,6 +7,15 @@ import type { Role } from "./roles";
  * this role, the phone's menu on a computer) is skipped. Plain module: tested.
  */
 
+/**
+ * Whether the tour is offered at all: the server setting PRODUCT_TOUR, off unless
+ * it says on (« on », « true » or « 1 »). Off, nobody sees it and the search has no
+ * « Visite guidée ». Read by the app's layout on the server, for every request.
+ */
+export function tourEnabled(setting: string | undefined): boolean {
+  return ["on", "true", "1"].includes((setting ?? "").trim().toLowerCase());
+}
+
 /** Bump to show the tour again to everyone (when it changes a lot). */
 export const TOUR_VERSION = 1;
 /** Where « seen » is kept, per person on this device. */

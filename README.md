@@ -145,7 +145,7 @@ A request counts as open until it is resolved. `ACKNOWLEDGED` exists in the sche
 
 **Faces.** An event's people (calendar) and who is on post now (Emploi du temps, day view) show as a row of initials, « +N » past four (`components/ui/avatar-stack.tsx`).
 
-**Guided tour** (`lib/tour.ts`, `components/app/ProductTour.tsx`). On a person's first visit on a device, a short tour of the shell: what their access is for, then the menu, search, messages, calendar, notifications and the + button, each lit in turn; a part not on screen is skipped. Seen once per person and device (browser storage); « Visite guidée » in the search shows it again.
+**Guided tour** (`lib/tour.ts`, `components/app/ProductTour.tsx`). Off unless the server setting `PRODUCT_TOUR` is `on`. When on: on a person's first visit on a device, a short tour of the shell: what their access is for, then the menu, search, messages, calendar, notifications and the + button, each lit in turn; a part not on screen is skipped. Seen once per person and device (browser storage); « Visite guidée » in the search shows it again.
 
 **Pull to refresh** (`components/app/PullToRefresh.tsx`). In the installed app on a touch screen only (a browser has its own): pulling down from the top of a page reloads its data.
 
@@ -291,6 +291,7 @@ npm run dev                  # http://localhost:3000
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key |
 | `SUPABASE_SECRET_KEY` | Server only: account management (Supabase → Project settings → API keys → secret key). Put it in `.env.local` (gitignored) and the host's environment, **never** in a committed file and never with a `NEXT_PUBLIC_` prefix |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Phone alerts (web push). Generate the pair once with `npx web-push generate-vapid-keys`; the public key may be public, the private key goes in `.env.local` and the host's environment. Without them the app works and only the phone alerts are off |
+| `PRODUCT_TOUR` | Optional, server only. `on` offers the guided tour (first visit, and « Visite guidée » in the search); anything else, or unset, turns it off. Off by default. Read at each request: change it in Vercel and redeploy |
 | `VAPID_SUBJECT` | Optional on Vercel. Tells the push services who runs the server: an `https://` address or a `mailto:`. By default the site's own address, from Vercel's `VERCEL_PROJECT_PRODUCTION_URL` (needs « Enable access to System Environment Variables » in the project's Environment Variables). Set it on another host, or locally |
 
 ### Database
