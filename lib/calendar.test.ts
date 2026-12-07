@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, dayPlan, formatLongDay, indexCalendar, isDate, monthDates, onShift, totals, usualWeekMinutes, weekDates, weekStart, weekdayOf, type CalendarData } from "./calendar";
+import { addDays, addMonths, dayPlan, formatDayList, formatLongDay, paintLabel, indexCalendar, isDate, monthDates, onShift, totals, usualWeekMinutes, weekDates, weekStart, weekdayOf, type CalendarData } from "./calendar";
 
 // 2026-11-30 is a Monday.
 const MONDAY = "2026-11-30";
@@ -127,5 +127,26 @@ describe("onShift", () => {
     expect(onShift(index, 2, MONDAY, "09:00")).toBe(false);
     expect(onShift(index, 2, "2026-12-03", "11:00")).toBe(true);
     expect(onShift(index, 2, "2026-12-07", "09:00")).toBe(true);
+  });
+});
+
+describe("painting the planning", () => {
+  it("lists the days painted, in order, once each", () => {
+    expect(formatDayList(["2026-12-15", "2026-12-14", "2026-12-15"])).toBe("lun 14/12 et mar 15/12");
+    expect(formatDayList(["2026-12-14"])).toBe("lun 14/12");
+    expect(formatDayList([])).toBe("");
+  });
+
+  it("shortens a long list", () => {
+    const days = Array.from({ length: 7 }, (_, i) => addDays("2026-12-14", i));
+    expect(formatDayList(days)).toBe("lun 14/12, mar 15/12, mer 16/12, jeu 17/12 et 3 autres jours");
+  });
+
+  it("names what is painted", () => {
+    expect(paintLabel({ kind: "hours", hours: { start: "07:00", end: "15:00" } })).toMatch(/^Matin /);
+    expect(paintLabel({ kind: "hours", hours: { start: "09:00", end: "17:00" } })).not.toMatch(/Matin|Soir|Nuit/);
+    expect(paintLabel({ kind: "off" })).toBe("Repos");
+    expect(paintLabel({ kind: "usual" })).toBe("Horaire habituel");
+    expect(paintLabel({ kind: "absence", absence: "sick" })).toBe("Maladie");
   });
 });

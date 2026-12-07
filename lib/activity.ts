@@ -31,6 +31,7 @@ export const ACTIVITY_LABEL = {
   "staff.hours": "Horaires habituels modifiés",
   "staff.hours_copy": "Semaine type copiée",
   "staff.day": "Journée modifiée",
+  "staff.paint": "Planning rempli",
   "staff.absence": "Absence déclarée",
   "staff.absence_remove": "Absence supprimée",
 

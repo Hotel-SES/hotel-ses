@@ -80,6 +80,10 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       parts.push(d.plan === "off" ? "repos" : d.plan === "usual" ? "" : text(d.plan).replace("-", " – "));
       if (d.worked) parts.push(`fait : ${text(d.worked).replace("-", " – ")}`);
       break;
+    case "staff.paint":
+      parts.push(text(d.value));
+      if (Number(d.days) > 0) parts.push(`${d.days} jour(s), ${d.people} personne(s)`);
+      break;
     case "staff.absence":
     case "staff.absence_remove":
       parts.push(ABSENCE[text(d.kind)] ?? text(d.kind));

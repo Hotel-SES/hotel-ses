@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Clock, UserCheck } from "lucide-react";
 import type { CalendarPerson, CalendarScope } from "@/lib/server/calendar";
@@ -35,12 +35,100 @@ import {
   type CalendarData,
   type CalendarIndex,
   type DayPlan,
+  type Paint,
+  paintLabel,
 } from "@/lib/calendar";
 import { plural } from "@/lib/format";
 import { formatDifference, formatDuration, parseTime } from "@/lib/hours";
 import { cn } from "@/lib/utils";
-import { addAbsence, removeAbsence, setDay, type DayInput } from "@/app/schedule-actions";
+import { addAbsence, paintDays, removeAbsence, setDay, type DayInput } from "@/app/schedule-actions";
 import { DayEditorSheet } from "./DayEditorSheet";
+import { PaintBar } from "./PaintBar";
+
+/** "12:2026-12-14": one person's day. */
+const cellKey = (staffId: number, date: string) => staffId + ":" + date;
+
+/**
+ * The days a stroke crossed from `from` to `to`: a fast swipe skips cells between two
+ * pointer events, so the days of the same person in between are filled in.
+ */
+function strokeSpan(from: string | null, to: string): string[] {
+  if (!from) return [to];
+  const [a, d1] = from.split(":");
+  const [b, d2] = to.split(":");
+  if (a !== b || d1 === d2) return [to];
+  const [lo, hi] = d1 < d2 ? [d1, d2] : [d2, d1];
+  const keys: string[] = [];
+  for (let d = lo; d <= hi && keys.length < 62; d = addDays(d, 1)) keys.push(a + ":" + d);
+  return keys;
+}
+
+/**
+ * Paint mode: with a value chosen, a tap chooses a day instead of opening it. With a
+ * mouse or a pen, a drag across days chooses them all (or removes them, when it starts
+ * on a chosen day). A finger only taps: its swipe still scrolls the page and the week.
+ */
+interface Painting {
+  /** "Nuit 23:00 – 07:00": for the day list. */
+  preview: string;
+  /** "23:00 – 07:00": fits a week cell without widening its column. */
+  short: string;
+  selected: ReadonlySet<string>;
+  /** Pointer down on a day: starts a stroke. */
+  down: (key: string) => void;
+  /** Keyboard (Enter, Space) on a day: toggles it. */
+  toggle: (key: string) => void;
+}
+
+/** Follows a mouse or pen stroke across days. */
+function useStroke(enabled: boolean, onOver: (key: string) => void) {
+  /** The last day the stroke is on, or null when no stroke runs. */
+  const active = useRef<string | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    const up = () => {
+      active.current = null;
+    };
+    const move = (e: PointerEvent) => {
+      if (!active.current) return;
+      const key = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-cell]")?.dataset.cell;
+      if (!key || key === active.current) return;
+      for (const k of strokeSpan(active.current, key)) onOver(k);
+      active.current = key;
+    };
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("pointermove", move);
+    return () => {
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("pointermove", move);
+    };
+  }, [enabled, onOver]);
+  return active;
+}
+
+/** The props a day button gets: in paint mode it is chosen, not opened. */
+/** The kind of the last pointer pressed on a day: a click after a touch is a tap. */
+let lastPointer = "";
+
+function cellProps(painting: Painting | null, key: string, open: () => void) {
+  if (!painting) return { onClick: open };
+  return {
+    "data-cell": key,
+    "aria-pressed": painting.selected.has(key),
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      lastPointer = e.pointerType;
+      if (e.pointerType === "touch" || e.button !== 0) return;
+      e.preventDefault(); // no text selection while dragging
+      painting.down(key);
+    },
+    // a mouse or pen press was handled on pointer down; a tap (no scroll) or the keyboard toggles here
+    onClick: (e: React.MouseEvent) => {
+      if (e.detail === 0 || lastPointer === "touch") painting.toggle(key);
+    },
+  };
+}
 
 export type CalendarViewId = "day" | "week" | "month";
 
@@ -89,6 +177,35 @@ export function CalendarView({
   const { run, flash, isPending } = useActions();
   const [loading, startLoading] = useTransition();
   const [editing, setEditing] = useState<{ person: CalendarPerson; date: string } | null>(null);
+  const [paint, setPaint] = useState<Paint | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const strokeAdds = useRef(true);
+  const setKey = useMemo(
+    () => (key: string, on: boolean) =>
+      setSelected((prev) => {
+        if (prev.has(key) === on) return prev;
+        const next = new Set(prev);
+        if (on) next.add(key);
+        else next.delete(key);
+        return next;
+      }),
+    []
+  );
+  const over = useMemo(() => (key: string) => setKey(key, strokeAdds.current), [setKey]);
+  const stroke = useStroke(paint !== null, over);
+  const painting: Painting | null = paint
+    ? {
+        preview: paintLabel(paint),
+        short: paint.kind === "hours" ? formatHours(paint.hours) : paint.kind === "usual" ? "Habituel" : paintLabel(paint),
+        selected,
+        down: (key) => {
+          strokeAdds.current = !selected.has(key);
+          stroke.current = key;
+          setKey(key, strokeAdds.current);
+        },
+        toggle: (key) => setKey(key, !selected.has(key)),
+      }
+    : null;
   const index = useMemo(() => indexCalendar(data), [data]);
 
   const service = searchParams.get("service") ?? "ALL";
@@ -124,6 +241,24 @@ export function CalendarView({
     });
 
   const open = canEdit ? (person: CalendarPerson, day: string) => setEditing({ person, date: day }) : undefined;
+  const apply = () => {
+    if (!paint || selected.size === 0) return;
+    const cells = [...selected].map((key) => {
+      const [staffId, date] = key.split(":");
+      return { staffId: Number(staffId), date };
+    });
+    const count = new Set(cells.map((c) => c.staffId)).size;
+    run(async () => {
+      const res = await paintDays(cells, paint);
+      if (!res.success) {
+        flash("danger", res.error || "Impossible d’enregistrer.");
+        return;
+      }
+      setSelected(new Set());
+      flash("success", plural(cells.length, "jour") + " → " + paintLabel(paint) + ". " + (count > 1 ? "Les " + count + " personnes sont prévenues" : "La personne est prévenue") + ", une seule fois.");
+      router.refresh();
+    });
+  };
 
   return (
     <PageStack>
@@ -159,6 +294,20 @@ export function CalendarView({
           )}
         </div>
 
+        {canEdit && view !== "month" && (
+          <PaintBar
+            paint={paint}
+            onPaint={(next) => {
+              setPaint(next);
+              if (!next) setSelected(new Set());
+            }}
+            count={selected.size}
+            pending={isPending}
+            onApply={apply}
+            onClearSelection={() => setSelected(new Set())}
+          />
+        )}
+
         {/* another period or view on its way: a bar along the top, the current one dims */}
         <div className="relative" aria-busy={loading}>
           {loading && (
@@ -170,9 +319,9 @@ export function CalendarView({
         {shown.length === 0 ? (
           <EmptyState icon={<CalendarDays />} title="Personne à afficher" description="Aucun employé dans ce service." />
         ) : view === "day" ? (
-          <DayView people={shown} index={index} date={date} isToday={date === today} now={now} showKind={canEdit} onOpen={open} />
+          <DayView people={shown} index={index} date={date} isToday={date === today} now={now} showKind={canEdit} onOpen={open} painting={painting} />
         ) : view === "week" ? (
-          <WeekView people={shown} index={index} dates={dates} today={today} showKind={canEdit} onOpen={open} />
+          <WeekView people={shown} index={index} dates={dates} today={today} showKind={canEdit} onOpen={open} painting={painting} />
         ) : (
           <MonthView people={shown} index={index} dates={dates} date={date} today={today} single={shown.length === 1} onPick={(day) => go({ view: "day", date: day })} />
         )}
@@ -259,6 +408,7 @@ function DayView({
   now,
   showKind,
   onOpen,
+  painting,
 }: {
   people: CalendarPerson[];
   index: CalendarIndex;
@@ -267,6 +417,7 @@ function DayView({
   now: string;
   showKind: boolean;
   onOpen?: (person: CalendarPerson, date: string) => void;
+  painting: Painting | null;
 }) {
   const serviceName = useServices().name;
   const nowMinute = isToday ? parseTime(now) : null;
@@ -308,11 +459,14 @@ function DayView({
           <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border">
             {group.map(({ person, day, here }) => {
               const summary = daySummary(day, showKind);
+              const key = cellKey(person.id, date);
+              const chosen = painting?.selected.has(key) ?? false;
               const body = (
                 <>
                   <span className="flex min-w-0 flex-1 items-center gap-3">
                     <Person person={person} />
                   </span>
+                  {chosen && <span className="text-xs font-medium text-brand">→ {painting!.preview}</span>}
                   <span className="flex w-full flex-col gap-1.5 sm:w-64">
                     <span className="flex items-center justify-between gap-2 text-sm">
                       <span className={cn("tabular-nums", TONE_CLASS[summary.tone])}>
@@ -330,7 +484,7 @@ function DayView({
               return (
                 <li key={person.id}>
                   {onOpen ? (
-                    <button type="button" onClick={() => onOpen(person, date)} className="focus-ring flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover">
+                    <button type="button" {...cellProps(painting, key, () => onOpen(person, date))} className={cn("focus-ring flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle")}>
                       {body}
                     </button>
                   ) : (
@@ -381,6 +535,7 @@ function WeekView({
   today,
   showKind,
   onOpen,
+  painting,
 }: {
   people: CalendarPerson[];
   index: CalendarIndex;
@@ -388,6 +543,7 @@ function WeekView({
   today: string;
   showKind: boolean;
   onOpen?: (person: CalendarPerson, date: string) => void;
+  painting: Painting | null;
 }) {
   // One person: a list of seven days reads better than a one-row table, on any screen.
   if (people.length === 1) {
@@ -399,6 +555,8 @@ function WeekView({
           {dates.map((date) => {
             const day = dayPlan(index, person.id, date);
             const summary = daySummary(day, showKind);
+            const key = cellKey(person.id, date);
+            const chosen = painting?.selected.has(key) ?? false;
             const body = (
               <>
                 <span className="min-w-0 flex-1">
@@ -409,7 +567,8 @@ function WeekView({
                   {day.note && <span className="block truncate text-xs text-fg-muted">{day.note}</span>}
                 </span>
                 <span className="flex flex-col items-end leading-tight">
-                  <span className={cn("text-sm tabular-nums", TONE_CLASS[summary.tone])}>{summary.text}</span>
+                  {chosen && <span className="text-xs font-medium text-brand">→ {painting!.preview}</span>}
+                  <span className={cn("text-sm tabular-nums", TONE_CLASS[summary.tone], chosen && "line-through opacity-60")}>{summary.text}</span>
                   {day.actual && (
                     <span className="text-xs tabular-nums text-fg-muted">
                       fait {formatHours(day.actual)} ({formatDifference(minutesOf(day.actual), day.absence ? 0 : minutesOf(day.planned))})
@@ -421,7 +580,7 @@ function WeekView({
             return (
               <li key={date}>
                 {onOpen ? (
-                  <button type="button" onClick={() => onOpen(person, date)} className="focus-ring flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-surface-hover">
+                  <button type="button" {...cellProps(painting, key, () => onOpen(person, date))} className={cn("focus-ring flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle")}>
                     {body}
                   </button>
                 ) : (
@@ -470,16 +629,18 @@ function WeekView({
               </th>
               {dates.map((date) => {
                 const day = dayPlan(index, person.id, date);
+                const key = cellKey(person.id, date);
+                const chosen = painting?.selected.has(key) ?? false;
                 return (
                   <td key={date} className={cn("px-1 py-1.5 text-center", date === today && "bg-brand-subtle/40")}>
                     {onOpen ? (
                       <button
                         type="button"
-                        onClick={() => onOpen(person, date)}
-                        aria-label={`${person.full_name}, ${formatLongDay(date)} : ${daySummary(day, showKind).text}. Modifier`}
-                        className="focus-ring min-h-10 w-full rounded-md px-1 py-1 transition-colors hover:bg-surface-hover"
+                        {...cellProps(painting, key, () => onOpen(person, date))}
+                        aria-label={person.full_name + ", " + formatLongDay(date) + " : " + daySummary(day, showKind).text + ". " + (painting ? (chosen ? "Choisi" : "Choisir") : "Modifier")}
+                        className={cn("focus-ring min-h-10 w-full rounded-md px-1 py-1 transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle ring-2 ring-brand")}
                       >
-                        <WeekCell day={day} showKind={showKind} />
+                        {chosen ? <span className="text-sm tabular-nums text-fg">{painting!.short}</span> : <WeekCell day={day} showKind={showKind} />}
                       </button>
                     ) : (
                       <WeekCell day={day} showKind={showKind} />

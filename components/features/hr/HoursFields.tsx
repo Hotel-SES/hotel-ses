@@ -1,15 +1,12 @@
 "use client";
 
 import { TextInput } from "@/components/features/Forms";
+import { SHIFT_PRESETS } from "@/lib/calendar";
 import { formatDuration, shiftMinutes } from "@/lib/hours";
 import { cn } from "@/lib/utils";
 
 /** The three usual shifts, as shortcuts that fill both times. */
-const SHORTCUTS = [
-  { label: "Matin", start: "07:00", end: "15:00" },
-  { label: "Soir", start: "15:00", end: "23:00" },
-  { label: "Nuit", start: "23:00", end: "07:00" },
-];
+const SHORTCUTS = SHIFT_PRESETS;
 
 /**
  * A start and an end time, with shortcuts for the usual shifts and the resulting

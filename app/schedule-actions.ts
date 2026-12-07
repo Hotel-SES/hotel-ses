@@ -5,7 +5,7 @@ import { NOT_ALLOWED, getOwnStaff, getSession } from "@/lib/server/session";
 import { can } from "@/lib/permissions";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { notify } from "@/lib/server/notify";
-import { ABSENCE_LABEL, formatDay } from "@/lib/calendar";
+import { ABSENCE_LABEL, formatDay, formatDayList, paintLabel, type Paint } from "@/lib/calendar";
 import { isDate, type AbsenceKind, type Hours } from "@/lib/calendar";
 import { parseTime } from "@/lib/hours";
 
@@ -17,6 +17,8 @@ import { parseTime } from "@/lib/hours";
  *   the usual week    work_schedule: a start and an end per weekday, no row = day off
  *   a dated day       shift_entries: other hours or a day off that day, and the hours worked
  *   absences          leave, sickness or other, over a range of days
+ *   painting          one value on many days of many people at once (paintDays, the
+ *                     database function planning_paint), each person told once
  * Times are the hotel's wall-clock "HH:MM"; an end before the start ends the next day.
  */
 
@@ -179,4 +181,53 @@ export async function removeAbsence(absenceId: number) {
   await record("staff.absence_remove", absence.staff_id, { from: absence.starts_on, to: absence.ends_on, kind: absence.kind });
   revalidateApp();
   return ok();
+}
+
+const MAX_PAINTED = 1000;
+
+/**
+ * Puts one value on many days at once (the planning's paint palette): hours, a day off,
+ * back to the usual week, or an absence. One transaction (planning_paint), then one
+ * notification per person listing their days, not one per day.
+ */
+export async function paintDays(cells: { staffId: number; date: string }[], paint: Paint) {
+  const unique = [...new Map(cells.map((c) => [`${c.staffId}:${c.date}`, c])).values()];
+  if (unique.length === 0) return refuse("Choisissez au moins un jour.");
+  if (unique.length > MAX_PAINTED) return refuse(`Au plus ${MAX_PAINTED} jours à la fois.`);
+  if (!unique.every((c) => Number.isInteger(c.staffId) && c.staffId > 0 && isDate(c.date))) return refuse("Date non valide.");
+  if (paint.kind === "hours" && !validHours(paint.hours)) return refuse(BAD_HOURS);
+  if (paint.kind === "absence" && !ABSENCE_KINDS.includes(paint.absence)) return refuse("Motif non valide.");
+  if (!["hours", "off", "usual", "absence"].includes(paint.kind)) return refuse("Valeur non valide.");
+  const denied = await mayPlan(unique.map((c) => c.staffId));
+  if (denied) return denied;
+
+  const supabase = await db();
+  const { error } = await supabase.rpc("planning_paint", {
+    p_staff: unique.map((c) => c.staffId),
+    p_dates: unique.map((c) => c.date),
+    p_kind: paint.kind,
+    p_start: paint.kind === "hours" ? paint.hours.start : null,
+    p_end: paint.kind === "hours" ? paint.hours.end : null,
+    p_absence: paint.kind === "absence" ? paint.absence : null,
+  });
+  if (error) {
+    if (error.code === "42501") return NOT_ALLOWED;
+    return failed("paint the planning", error);
+  }
+
+  const byPerson = new Map<number, string[]>();
+  for (const c of unique) byPerson.set(c.staffId, [...(byPerson.get(c.staffId) ?? []), c.date]);
+  const label = paintLabel(paint);
+  for (const [staffId, dates] of byPerson) {
+    const first = [...dates].sort()[0];
+    await notify([staffId], {
+      kind: "hours.changed",
+      title: dates.length === 1 ? "Votre journée a été modifiée" : `Votre planning a changé (${dates.length} jours)`,
+      body: `${label} : ${formatDayList(dates)}`,
+      link: `/calendar?view=week&date=${first}`,
+    });
+  }
+  await record("staff.paint", null, { value: label, people: byPerson.size, days: unique.length, staff: [...byPerson.keys()] });
+  revalidateApp();
+  return ok({ days: unique.length, people: byPerson.size });
 }

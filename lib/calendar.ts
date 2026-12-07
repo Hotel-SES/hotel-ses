@@ -106,6 +106,36 @@ export const clock = (time: string) => time.slice(0, 5);
 
 export const formatHours = (hours: Hours) => `${hours.start} – ${hours.end}`;
 
+/** "lun 14/12, mar 15/12 et ven 18/12"; past five days, the first four and how many more. */
+export function formatDayList(dates: readonly string[]): string {
+  const days = [...new Set(dates)].sort().map((d) => `${WEEKDAY_SHORT[weekdayOf(d) - 1].toLowerCase()} ${d.slice(8)}/${d.slice(5, 7)}`);
+  if (days.length > 5) return `${days.slice(0, 4).join(", ")} et ${days.length - 4} autres jours`;
+  return days.length > 1 ? `${days.slice(0, -1).join(", ")} et ${days[days.length - 1]}` : (days[0] ?? "");
+}
+
+/* ───────────── painting the planning ───────────── */
+
+/** The three usual shifts. */
+export const SHIFT_PRESETS: readonly ({ label: string } & Hours)[] = [
+  { label: "Matin", start: "07:00", end: "15:00" },
+  { label: "Soir", start: "15:00", end: "23:00" },
+  { label: "Nuit", start: "23:00", end: "07:00" },
+];
+
+/** What a stroke puts on each day painted. */
+export type Paint = { kind: "hours"; hours: Hours } | { kind: "off" } | { kind: "usual" } | { kind: "absence"; absence: AbsenceKind };
+
+/** "Matin 07:00 – 15:00", "Repos", "Horaire habituel", "Congé". */
+export function paintLabel(paint: Paint): string {
+  if (paint.kind === "hours") {
+    const preset = SHIFT_PRESETS.find((p) => p.start === paint.hours.start && p.end === paint.hours.end);
+    return preset ? `${preset.label} ${formatHours(paint.hours)}` : formatHours(paint.hours);
+  }
+  if (paint.kind === "off") return "Repos";
+  if (paint.kind === "usual") return "Horaire habituel";
+  return ABSENCE_LABEL[paint.absence];
+}
+
 /* ───────────── what is planned ───────────── */
 
 export interface CalendarData {
