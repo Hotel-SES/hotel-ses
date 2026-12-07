@@ -36,6 +36,7 @@ import {
   type CalendarIndex,
   type DayPlan,
   type Paint,
+  SHIFT_PRESETS,
   paintLabel,
 } from "@/lib/calendar";
 import { plural } from "@/lib/format";
@@ -321,7 +322,7 @@ export function CalendarView({
         ) : view === "day" ? (
           <DayView people={shown} index={index} date={date} isToday={date === today} now={now} showKind={canEdit} onOpen={open} painting={painting} />
         ) : view === "week" ? (
-          <WeekView people={shown} index={index} dates={dates} today={today} showKind={canEdit} onOpen={open} painting={painting} />
+          <WeekView people={shown} index={index} dates={dates} today={today} now={now} showKind={canEdit} onOpen={open} painting={painting} />
         ) : (
           <MonthView people={shown} index={index} dates={dates} date={date} today={today} single={shown.length === 1} onPick={(day) => go({ view: "day", date: day })} />
         )}
@@ -409,6 +410,7 @@ function DayView({
   showKind,
   onOpen,
   painting,
+  compact = false,
 }: {
   people: CalendarPerson[];
   index: CalendarIndex;
@@ -418,6 +420,8 @@ function DayView({
   showKind: boolean;
   onOpen?: (person: CalendarPerson, date: string) => void;
   painting: Painting | null;
+  /** Inside the week's day strip: one line of counts instead of the tiles. */
+  compact?: boolean;
 }) {
   const serviceName = useServices().name;
   const nowMinute = isToday ? parseTime(now) : null;
@@ -433,31 +437,58 @@ function DayView({
   );
   const working = rows.filter((r) => r.working);
   const away = rows.filter((r) => r.day.absence);
-  const byService = useMemo(() => {
-    const groups = new Map<string, typeof rows>();
-    for (const row of rows) groups.set(row.person.department, [...(groups.get(row.person.department) ?? []), row]);
-    return [...groups.entries()].sort((a, b) => serviceName(a[0]).localeCompare(serviceName(b[0]), "fr"));
-  }, [rows, serviceName]);
+  // Several services: one block per service. One service (a chef, or a filter): one block
+  // per shift (« Matin 07:00 – 15:00 · 4 »), then the absent and those off, folded.
+  const groups = useMemo((): DayGroup<(typeof rows)[number]>[] => {
+    const single = new Set(people.map((p) => p.department)).size === 1;
+    const map = new Map<string, DayGroup<(typeof rows)[number]>>();
+    type Row = (typeof rows)[number];
+    const put = (key: string, title: (group: Row[]) => string, row: Row, order: string, folded = false) => {
+      const group = map.get(key) ?? { key, title: "", rows: [], order, folded };
+      group.rows.push(row);
+      group.title = title(group.rows);
+      map.set(key, group);
+    };
+    for (const row of rows) {
+      if (!single) {
+        const code = row.person.department;
+        put(code, (g) => `${serviceName(code)} · ${plural(g.filter((r) => r.working).length, "prévu")}`, row, serviceName(code));
+      } else if (row.day.absence) put("away", (g) => `Absents · ${g.length}`, row, "2", true);
+      else if (!row.day.planned) put("off", (g) => `Repos · ${g.length}`, row, "3", true);
+      else {
+        const hours = row.day.planned;
+        const preset = SHIFT_PRESETS.find((p) => p.start === hours.start && p.end === hours.end);
+        const key = `${hours.start}-${hours.end}`;
+        put(key, (g) => `${preset ? `${preset.label} ` : ""}${formatHours(hours)} · ${g.length}`, row, "1" + hours.start + hours.end);
+      }
+    }
+    return [...map.values()].sort((a, b) => a.order.localeCompare(b.order, "fr"));
+  }, [rows, people, serviceName]);
+  const offCount = people.length - working.length - away.length;
+  const hereCount = rows.filter((r) => r.here).length;
 
   return (
     <div className="flex flex-col gap-5">
-      {people.length > 1 && (
+      {people.length > 1 && compact && (
+        <p className="text-sm text-fg-secondary">
+          <strong className="font-semibold text-fg">{plural(working.length, "prévu")}</strong>
+          {isToday && ` · ${hereCount} en poste à ${now}`}
+          {away.length > 0 && <span className="text-warning"> · {plural(away.length, "absent")}</span>}
+          {` · ${offCount} en repos`}
+        </p>
+      )}
+      {people.length > 1 && !compact && (
         <KpiGrid>
           {isToday && <Kpi label="En poste maintenant" value={rows.filter((r) => r.here).length} hint={`À ${now}`} tone="success" icon={<UserCheck />} />}
           <Kpi label="Prévus ce jour" value={working.length} hint={`Sur ${plural(people.length, "personne")}`} tone="info" icon={<Clock />} />
           <Kpi label="Absents" value={away.length} hint="Congé, maladie ou autre" tone={away.length ? "warning" : "neutral"} icon={<CalendarOff />} />
-          <Kpi label="En repos" value={people.length - working.length - away.length} hint="Rien de prévu ce jour" tone="neutral" icon={<CalendarDays />} />
+          <Kpi label="En repos" value={offCount} hint="Rien de prévu ce jour" tone="neutral" icon={<CalendarDays />} />
         </KpiGrid>
       )}
-      {byService.map(([code, group]) => (
-        <section key={code} aria-label={serviceName(code)}>
-          {people.length > 1 && (
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">
-              {serviceName(code)} · {plural(group.filter((r) => r.working).length, "prévu")}
-            </h3>
-          )}
+      {groups.map((group) => (
+        <DaySection key={group.key} title={people.length > 1 ? group.title : null} folded={group.folded && people.length > 1}>
           <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border">
-            {group.map(({ person, day, here }) => {
+            {group.rows.map(({ person, day, here }) => {
               const summary = daySummary(day, showKind);
               const key = cellKey(person.id, date);
               const chosen = painting?.selected.has(key) ?? false;
@@ -466,18 +497,23 @@ function DayView({
                   <span className="flex min-w-0 flex-1 items-center gap-3">
                     <Person person={person} />
                   </span>
-                  {chosen && <span className="text-xs font-medium text-brand">→ {painting!.preview}</span>}
-                  <span className="flex w-full flex-col gap-1.5 sm:w-64">
+                  {chosen && !compact && <span className="text-xs font-medium text-brand">→ {painting!.preview}</span>}
+                  {/* in the week's strip: the hours on the name's line, no day bar; a chosen day shows its new value there */}
+                  <span className={cn("flex flex-col gap-1.5", compact ? "w-auto shrink-0 items-end" : "w-full sm:w-64")}>
                     <span className="flex items-center justify-between gap-2 text-sm">
-                      <span className={cn("tabular-nums", TONE_CLASS[summary.tone])}>
-                        {summary.text}
-                        {day.changed && !day.absence && <span className="ml-1.5 text-xs text-fg-muted">(modifié)</span>}
-                      </span>
+                      {chosen && compact ? (
+                        <span className="font-medium tabular-nums text-brand">→ {painting!.short}</span>
+                      ) : (
+                        <span className={cn("tabular-nums", TONE_CLASS[summary.tone])}>
+                          {summary.text}
+                          {day.changed && !day.absence && <span className="ml-1.5 text-xs text-fg-muted">(modifié)</span>}
+                        </span>
+                      )}
                       {here && (
                         <ToneBadge tone="success">En poste</ToneBadge>
                       )}
                     </span>
-                    <DayBar index={index} staffId={person.id} date={date} nowMinute={nowMinute} />
+                    {!compact && <DayBar index={index} staffId={person.id} date={date} nowMinute={nowMinute} />}
                   </span>
                 </>
               );
@@ -494,9 +530,40 @@ function DayView({
               );
             })}
           </ul>
-        </section>
+        </DaySection>
       ))}
     </div>
+  );
+}
+
+interface DayGroup<Row> {
+  key: string;
+  title: string;
+  rows: Row[];
+  /** Sort key: shifts by their hours ("1HH:MMHH:MM"), then the absent ("2"), then those off ("3"). */
+  order: string;
+  /** Not working that day: shown folded, opened on demand. */
+  folded: boolean;
+}
+
+/** A block of the day: a heading, open; or folded behind its heading (the absent, those off). */
+function DaySection({ title, folded, children }: { title: string | null; folded: boolean; children: ReactNode }) {
+  if (!title) return <section>{children}</section>;
+  if (folded)
+    return (
+      <details className="group">
+        <summary className="focus-ring mb-2 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded text-xs font-semibold uppercase tracking-wide text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
+          {title}
+        </summary>
+        {children}
+      </details>
+    );
+  return (
+    <section aria-label={title}>
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">{title}</h3>
+      {children}
+    </section>
   );
 }
 
@@ -505,16 +572,84 @@ function DayView({
 /** One day of one person in the week: planned, then worked with the difference. */
 function WeekCell({ day, showKind }: { day: DayPlan; showKind: boolean }) {
   const summary = daySummary(day, showKind);
+  const short = !day.absence && day.planned ? shortHours(day.planned) : summary.text;
   return (
     <span className="flex flex-col items-center gap-0.5 leading-tight">
-      <span className={cn("whitespace-nowrap text-xs tabular-nums", TONE_CLASS[summary.tone], day.changed && !day.absence && "underline decoration-dotted underline-offset-2")}>{summary.text}</span>
+      <span className={cn("whitespace-nowrap text-xs tabular-nums", TONE_CLASS[summary.tone], day.changed && !day.absence && "underline decoration-dotted underline-offset-2")}>
+        {/* the table's room decides: « 07:00 – 15:00 », or « 07–15 » */}
+        <span className="hidden @4xl:inline">{summary.text}</span>
+        <span className="@4xl:hidden">{short}</span>
+      </span>
       {day.actual && (
         <span className="whitespace-nowrap text-[11px] tabular-nums text-fg-muted">
-          fait {formatHours(day.actual)}
-          <span className="ml-1 font-medium text-fg-secondary">{formatDifference(minutesOf(day.actual), day.absence ? 0 : minutesOf(day.planned))}</span>
+          <span className="hidden @4xl:inline">fait {formatHours(day.actual)} </span>
+          <span className="font-medium text-fg-secondary">{formatDifference(minutesOf(day.actual), day.absence ? 0 : minutesOf(day.planned))}</span>
         </span>
       )}
     </span>
+  );
+}
+
+/** « 07–15 », « 07:30–16 »: hours as short as they can be read. */
+function shortHours(hours: { start: string; end: string }): string {
+  const cut = (t: string) => (t.endsWith(":00") ? t.slice(0, 2) : t);
+  return `${cut(hours.start)}–${cut(hours.end)}`;
+}
+
+/** The week on a narrow screen: seven day buttons, then the chosen day, by shift. */
+function WeekStrip({
+  people,
+  index,
+  dates,
+  today,
+  now,
+  showKind,
+  onOpen,
+  painting,
+}: {
+  people: CalendarPerson[];
+  index: CalendarIndex;
+  dates: string[];
+  today: string;
+  now: string;
+  showKind: boolean;
+  onOpen?: (person: CalendarPerson, date: string) => void;
+  painting: Painting | null;
+}) {
+  const [chosen, setChosen] = useState(dates.includes(today) ? today : dates[0]);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-7 gap-1" role="tablist" aria-label="Jour de la semaine">
+        {dates.map((date) => {
+          const on = date === chosen;
+          const working = people.filter((p) => {
+            const day = dayPlan(index, p.id, date);
+            return !day.absence && day.planned;
+          }).length;
+          const picked = painting ? people.filter((p) => painting.selected.has(cellKey(p.id, date))).length : 0;
+          return (
+            <button
+              key={date}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              aria-label={`${formatLongDay(date)} : ${plural(working, "prévu")}${picked ? `, ${picked} choisi${picked > 1 ? "s" : ""}` : ""}`}
+              onClick={() => setChosen(date)}
+              className={cn(
+                "focus-ring relative flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-lg border text-center transition-colors",
+                on ? "border-brand bg-brand-subtle" : "border-border hover:bg-surface-hover"
+              )}
+            >
+              <span className={cn("text-[11px] font-medium uppercase", date === today ? "text-brand" : "text-fg-muted")}>{WEEKDAY_SHORT[weekdayOf(date) - 1].slice(0, 1)}</span>
+              <span className={cn("text-base font-semibold tabular-nums", date === today ? "text-brand" : "text-fg")}>{Number(date.slice(8))}</span>
+              <span className="text-[11px] tabular-nums text-fg-muted">{working}</span>
+              {picked > 0 && <span className="absolute right-1 top-1 size-2 rounded-full bg-brand" aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+      <DayView people={people} index={index} date={chosen} isToday={chosen === today} now={now} showKind={showKind} onOpen={onOpen} painting={painting} compact />
+    </div>
   );
 }
 
@@ -533,6 +668,7 @@ function WeekView({
   index,
   dates,
   today,
+  now,
   showKind,
   onOpen,
   painting,
@@ -541,6 +677,7 @@ function WeekView({
   index: CalendarIndex;
   dates: string[];
   today: string;
+  now: string;
   showKind: boolean;
   onOpen?: (person: CalendarPerson, date: string) => void;
   painting: Painting | null;
@@ -603,12 +740,19 @@ function WeekView({
     );
   }
 
+  // Less than 36rem of room (a phone, a tablet beside the menu): the day strip. From
+  // 36rem, the table with short hours; from 56rem, the full hours. Both are rendered and
+  // the room shows one, so nothing jumps while the page loads.
   return (
-    <div className="-mx-4 overflow-x-auto md:-mx-5">
-      <table className="w-full min-w-[60rem] border-collapse text-sm">
+    <div className="@container">
+      <div className="@xl:hidden">
+        <WeekStrip key={dates[0]} people={people} index={index} dates={dates} today={today} now={now} showKind={showKind} onOpen={onOpen} painting={painting} />
+      </div>
+    <div className="-mx-4 hidden overflow-x-auto @xl:block md:-mx-5">
+      <table className="w-full min-w-[36rem] border-collapse text-sm @4xl:min-w-[56rem]">
         <thead>
           <tr className="border-b border-border text-xs text-fg-muted">
-            <th scope="col" className="sticky left-0 z-10 bg-surface px-4 py-2 text-left font-medium md:px-5">
+            <th scope="col" className="sticky left-0 z-10 w-36 bg-surface px-4 py-2 text-left font-medium @4xl:w-auto md:px-5">
               Employé
             </th>
             {dates.map((date) => (
@@ -616,7 +760,7 @@ function WeekView({
                 {WEEKDAY_SHORT[weekdayOf(date) - 1]} {Number(date.slice(8))}
               </th>
             ))}
-            <th scope="col" className="px-4 py-2 text-right font-medium md:px-5">
+            <th scope="col" className="px-2 py-2 text-right font-medium @4xl:px-4 md:@4xl:px-5">
               Semaine
             </th>
           </tr>
@@ -624,7 +768,7 @@ function WeekView({
         <tbody>
           {people.map((person) => (
             <tr key={person.id} className="border-b border-border-subtle last:border-b-0">
-              <th scope="row" className="sticky left-0 z-10 max-w-[12rem] bg-surface px-4 py-2 text-left font-normal md:px-5">
+              <th scope="row" className="sticky left-0 z-10 max-w-36 bg-surface px-4 py-2 text-left font-normal @4xl:max-w-48 md:px-5">
                 <Person person={person} />
               </th>
               {dates.map((date) => {
@@ -648,13 +792,14 @@ function WeekView({
                   </td>
                 );
               })}
-              <td className="px-4 py-2 md:px-5">
+              <td className="px-2 py-2 @4xl:px-4 md:@4xl:px-5">
                 <WeekTotal index={index} staffId={person.id} dates={dates} />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }

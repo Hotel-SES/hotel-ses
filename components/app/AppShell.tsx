@@ -107,7 +107,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, childre
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b print:hidden border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md">
           <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-2 px-4 sm:gap-3 md:px-6 lg:px-8">
-            <Brand className="md:hidden" wordmarkClassName="sr-only" />
+            <Brand className="md:hidden max-[359px]:hidden" wordmarkClassName="sr-only" />
             <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
 
             {/* messages, the calendar and the bell, on every screen size */}
