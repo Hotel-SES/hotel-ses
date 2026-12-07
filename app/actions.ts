@@ -5,6 +5,7 @@ import { db, failed, offeredJob, ok, record, refuse, revalidateApp, type Db } fr
 import { deny, getOwnStaffId, getSession } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { workspaceForDepartment } from "@/lib/workspaces";
+import { REQUEST_STATUS_COLUMNS, type RequestStatusFields } from "@/lib/tickets";
 import { createPerson, otherActiveAdmins, removalProblem, removeSignIn, setAppMetadata } from "@/lib/server/people";
 import { notify, notifyRequestAssigned, notifyRequestResolved, staffWithRole } from "@/lib/server/notify";
 import { OTHER_PROBLEM, labelProblem, tidyLabel } from "@/lib/problems";
@@ -215,6 +216,8 @@ export async function acknowledgeReclamation(reclamationId: number, staffId?: nu
   if (denied) return denied;
   const supabase = await db();
   const ownStaffId = await getOwnStaffId();
+  // what « Annuler » puts back (app/bulk-actions.ts undoRequestStatus)
+  const { data: before } = await supabase.from("reclamations").select(REQUEST_STATUS_COLUMNS).eq("id", reclamationId).maybeSingle();
 
   const { error } = await supabase
     .from("reclamations")
@@ -233,7 +236,7 @@ export async function acknowledgeReclamation(reclamationId: number, staffId?: nu
   await notifyRequestAssigned(reclamationId, staffId);
   await record("request.acknowledge", reclamationId, staffId ? { assigned_staff_id: staffId } : {});
   revalidateApp();
-  return ok();
+  return ok({ before: before as RequestStatusFields | null });
 }
 
 /** Marks a ticket resolved. The guest's original description is kept as it is. */
@@ -241,6 +244,7 @@ export async function resolveReclamation(reclamationId: number) {
   const denied = await deny("requests.resolve");
   if (denied) return denied;
   const supabase = await db();
+  const { data: before } = await supabase.from("reclamations").select(REQUEST_STATUS_COLUMNS).eq("id", reclamationId).maybeSingle();
 
   const { error } = await supabase
     .from("reclamations")
@@ -254,7 +258,7 @@ export async function resolveReclamation(reclamationId: number) {
   await notifyRequestResolved(reclamationId);
   await record("request.resolve", reclamationId);
   revalidateApp();
-  return ok();
+  return ok({ before: before as RequestStatusFields | null });
 }
 
 const PRIORITIES = ["STANDARD", "HIGH", "EMERGENCY"] as const;

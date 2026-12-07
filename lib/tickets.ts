@@ -130,3 +130,35 @@ export function averageResolutionMinutes(tickets: readonly Pick<Reclamation, "st
   }
   return n ? Math.round(total / n / 60000) : null;
 }
+
+/** A request's status as a status change leaves it: what an undo puts back. */
+export type RequestStatusFields = Pick<Reclamation, "id" | "status" | "acknowledged_by_staff_id" | "assigned_staff_id" | "resolved_by_staff_id"> & {
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+};
+
+export const REQUEST_STATUS_COLUMNS = "id, status, acknowledged_at, acknowledged_by_staff_id, assigned_staff_id, resolved_at, resolved_by_staff_id";
+
+/** How long « Annuler » stays possible after taking or resolving a request. */
+export const UNDO_WINDOW_MS = 10 * 60_000;
+
+/** Most requests or rooms one bulk action changes. */
+export const BULK_MAX = 100;
+
+/**
+ * Why a request may not be put back to `before`, or null. Only one's own change, and
+ * only a recent one: the request is now in progress (taken by `me`) or resolved (by
+ * `me`) within the undo window; and `before` is an open state, earlier than now.
+ */
+export function undoRefusal(before: RequestStatusFields, now: RequestStatusFields, me: number, at: number = Date.now()): string | null {
+  if (before.id !== now.id) return "Demande introuvable.";
+  if (before.status === "RESOLVED" || !(before.status in TICKET_STATUS)) return "État d’origine non valide.";
+  const recent = (iso: string | null) => iso !== null && at - Date.parse(iso) <= UNDO_WINDOW_MS && Date.parse(iso) <= at;
+  const mine =
+    (now.status === "RESOLVED" && now.resolved_by_staff_id === me && recent(now.resolved_at)) ||
+    (now.status === "IN_PROGRESS" && now.acknowledged_by_staff_id === me && recent(now.acknowledged_at));
+  if (!mine) return "Ce changement ne peut plus être annulé.";
+  const past = (iso: string | null) => iso === null || Date.parse(iso) <= at;
+  if (!past(before.acknowledged_at) || !past(before.resolved_at)) return "État d’origine non valide.";
+  return null;
+}

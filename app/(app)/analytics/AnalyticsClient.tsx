@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useTransition, type ReactNode } from "react";
+import { useCallback, useMemo, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BedDouble, Building2, ChartColumn, CheckCircle2, ClipboardList, Clock, Inbox, Timer, UserCheck, Users } from "lucide-react";
+import { BedDouble, Building2, CalendarClock, ChartColumn, CheckCircle2, ClipboardList, Clock, Inbox, Timer, UserCheck, Users } from "lucide-react";
 import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
 import { RankedBreakdown, type Series } from "@/components/features/charts/Breakdown";
 import { ColumnChart } from "@/components/features/charts/ColumnChart";
+import { HourHeatmap } from "@/components/features/charts/HourHeatmap";
+import { SelectField } from "@/components/features/Filters";
 import { AnalyticsView } from "@/components/features/gm/AnalyticsView";
 import { ProblemsReport } from "@/components/features/ProblemsReport";
 import { headcountByDepartment } from "@/components/features/hr/staff";
@@ -23,6 +25,7 @@ import {
   occupancyByDay,
   receivedByDay,
   receivedByHour,
+  receivedByWeekdayHour,
   resolvePeriod,
   summarize,
   type PeriodId,
@@ -94,6 +97,10 @@ export function AnalyticsClient({
   const perHour = useMemo(() => receivedByHour(tickets, period.from, period.to), [tickets, period]);
   const peakHour = perHour.some((v) => v > 0) ? perHour.indexOf(Math.max(...perHour)) : undefined;
   const departmentsRows = useMemo(() => byDepartment(tickets, period), [tickets, period]);
+  // the week's busy hours, for every service or one: where to put people (the planning)
+  const [heatService, setHeatService] = useState("ALL");
+  const heat = useMemo(() => receivedByWeekdayHour(tickets, period.from, period.to, heatService === "ALL" ? undefined : heatService), [tickets, period, heatService]);
+  const heatOptions = useMemo(() => [{ value: "ALL", label: "Tous les services" }, ...departmentsRows.map((r) => ({ value: r.department, label: deptName(r.department) }))], [departmentsRows, deptName]);
 
   const withRooms = can(role, "analytics.rooms");
   const prevDays = useMemo(() => period.days.map((_, i) => addDays(period.prevFrom, i)), [period]);
@@ -199,6 +206,19 @@ export function AnalyticsClient({
             )}
           </Panel>
         </div>
+
+        <Panel
+          title="Quand arrivent les demandes"
+          description="Par jour de la semaine et par heure, sur la période : plus c’est foncé, plus il y en a. De quoi prévoir l’emploi du temps."
+          icon={<CalendarClock />}
+          actions={departmentsRows.length > 1 ? <SelectField label="Service" value={heatService} onChange={setHeatService} options={heatOptions} /> : undefined}
+        >
+          {now.received ? (
+            <HourHeatmap grid={heat} label="Demandes reçues par jour de la semaine et par heure" unit={["demande", "demandes"]} />
+          ) : (
+            <EmptyState icon={<CalendarClock />} title="Aucune demande sur cette période" />
+          )}
+        </Panel>
 
         <Panel title="Par service" description="Demandes reçues et résolues sur la période, et délai de résolution" icon={<Building2 />}>
           {departmentsRows.length ? (

@@ -2,6 +2,7 @@
 
 import React, { Children, isValidElement, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { SelectionBar } from "./selection-bar";
 import { SpringSelect } from "./spring-select";
 import { formatDate } from "@/lib/datetime";
 
@@ -620,9 +621,15 @@ export function DataTable<T extends { id: Id }>({
       {(searchable || toolbar || selectable) && (
         <div className="relative mb-3 h-11">
           <AnimatePresence mode="wait" initial={false}>
-            {selectedIds.length > 0 && selectable ? selectionBar : normalBar}
+            {selectedIds.length > 0 && selectable && !bulkActions ? selectionBar : normalBar}
           </AnimatePresence>
         </div>
+      )}
+      {/* Hotel SES: with bulk actions, the selection floats at the bottom of the screen (SelectionBar). */}
+      {selectable && bulkActions && (
+        <SelectionBar count={selectedIds.length} noun={["sélectionnée", "sélectionnées"]} onClear={() => setSelected([])}>
+          {bulkActions(selectedIds)}
+        </SelectionBar>
       )}
 
       {sortBar}

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import { CircleCheck, Eye } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import type { Department, Reclamation } from "@/utils/roomsData";
 import { useTicketActions } from "@/components/features/TicketActions";
@@ -29,5 +31,44 @@ export function RequestsClient({ role, tickets, departments }: { role: Role; tic
   const codes = useMemo(() => departments.map((d) => d.code), [departments]);
   const open = useCallback((t: Reclamation) => router.push(`/requests/${t.id}`, { scroll: false }), [router]);
 
-  return <TicketsView tickets={p.tickets} actions={actions} departments={codes} departmentName={departmentName} onOpenTicket={open} canEdit={can(role, "requests.edit")} />;
+  // the selected requests: take them in charge or resolve them in one go (with « Annuler »)
+  const mayTake = can(role, "requests.acknowledge");
+  const mayResolve = can(role, "requests.resolve");
+  const { bulkAcknowledge, bulkResolve } = mutations;
+  const pending = p.isPending;
+  const bulkActions = useCallback(
+    (ids: number[], clear: () => void) => (
+      <>
+        {mayTake && (
+          <Button size="sm" variant="secondary" disabled={pending} onClick={() => {
+              bulkAcknowledge(ids);
+              clear();
+            }} leftIcon={<Eye className="size-4" aria-hidden />}>
+            Prendre en charge
+          </Button>
+        )}
+        {mayResolve && (
+          <Button size="sm" variant="success" disabled={pending} onClick={() => {
+              bulkResolve(ids);
+              clear();
+            }} leftIcon={<CircleCheck className="size-4" aria-hidden />}>
+            Résoudre
+          </Button>
+        )}
+      </>
+    ),
+    [mayTake, mayResolve, pending, bulkAcknowledge, bulkResolve]
+  );
+
+  return (
+    <TicketsView
+      tickets={p.tickets}
+      actions={actions}
+      departments={codes}
+      departmentName={departmentName}
+      onOpenTicket={open}
+      canEdit={can(role, "requests.edit")}
+      bulkActions={mayTake || mayResolve ? bulkActions : undefined}
+    />
+  );
 }

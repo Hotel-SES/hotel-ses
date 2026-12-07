@@ -1,7 +1,7 @@
 "use client";
 
 import type { TicketActionsRender } from "@/components/features/TicketActions";
-import { memo, useMemo, type ReactNode } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { ClipboardList, Pencil } from "lucide-react";
 import { DataTable, DataTableActions, ROW_ICON_BUTTON, type DataTableColumn } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ export const TicketTable = memo(function TicketTable({
   emptyTitle = "Aucune demande",
   emptyDescription = "Aucune demande ne correspond à ces filtres.",
   ariaLabel = "Demandes",
+  bulkActions,
 }: {
   tickets: readonly Reclamation[];
   actions?: TicketActionsRender;
@@ -38,7 +39,10 @@ export const TicketTable = memo(function TicketTable({
   emptyTitle?: string;
   emptyDescription?: string;
   ariaLabel?: string;
+  /** Buttons for the selected requests (`clear`: empty the selection once acted on); given, the rows get check boxes. */
+  bulkActions?: (ids: number[], clear: () => void) => ReactNode;
 }) {
+  const [selected, setSelected] = useState<number[]>([]);
   const problems = useProblems();
   const serviceName = useServices().name;
   const columns = useMemo<DataTableColumn<Reclamation>[]>(() => {
@@ -167,7 +171,10 @@ export const TicketTable = memo(function TicketTable({
       columns={columns}
       getRowLabel={(t) => `Demande ${t.id}, chambre ${t.room?.room_number ?? t.room_id}, ${problems.label(t)}`}
       searchable={false}
-      selectable={false}
+      selectable={Boolean(bulkActions)}
+      selected={selected}
+      onSelectionChange={(ids) => setSelected(ids as number[])}
+      bulkActions={bulkActions ? (ids) => bulkActions(ids as number[], () => setSelected([])) : undefined}
       maxHeight={null}
       defaultSort={{ key: "created_at", dir: "desc" }}
       pageSize={pageSize}

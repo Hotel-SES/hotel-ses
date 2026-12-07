@@ -5,6 +5,7 @@ import { getOwnStaff, getSession, NOT_ALLOWED } from "@/lib/server/session";
 import { notifyRequestAssigned, notifyRequestResolved } from "@/lib/server/notify";
 import { can } from "@/lib/permissions";
 import { isTeamMember, workspaceForDepartment } from "@/lib/workspaces";
+import { REQUEST_STATUS_COLUMNS, type RequestStatusFields } from "@/lib/tickets";
 
 /**
  * The team workspaces' two actions: take a request in charge and resolve it, for
@@ -16,12 +17,15 @@ import { isTeamMember, workspaceForDepartment } from "@/lib/workspaces";
 
 type Person = { id: number; name: string };
 
+/** A request's status fields, for « Annuler » (app/bulk-actions.ts undoRequestStatus). */
+const statusOf = ({ department: _department, ...fields }: RequestStatusFields & { department: string }): RequestStatusFields => fields;
+
 /** Everything both actions need, or the refusal to return. */
 async function open(reclamationId: number, forStaffId: number | undefined) {
   const session = await getSession();
   if (!session || session.mustChangePassword) return { ready: false as const, refusal: NOT_ALLOWED };
   const supabase = await db();
-  const { data: ticket, error } = await supabase.from("reclamations").select("id, department, status, assigned_staff_id").eq("id", reclamationId).maybeSingle();
+  const { data: ticket, error } = await supabase.from("reclamations").select(`department, ${REQUEST_STATUS_COLUMNS}`).eq("id", reclamationId).maybeSingle();
   if (error || !ticket) return { ready: false as const, refusal: refuse("Demande introuvable.") };
 
   const workspace = workspaceForDepartment(ticket.department);
@@ -62,7 +66,7 @@ export async function takeRequest(reclamationId: number, forStaffId?: number) {
   if (onBehalfOf) await notifyRequestAssigned(reclamationId, onBehalfOf.id);
   await record("request.acknowledge", reclamationId, { assigned_staff_id: doneFor.id }, onBehalfOf);
   revalidateApp();
-  return ok({ assignedTo: doneFor });
+  return ok({ assignedTo: doneFor, before: statusOf(ticket) });
 }
 
 /** Marks a request resolved. Done for a colleague, an unassigned request also becomes theirs. */
@@ -87,5 +91,5 @@ export async function resolveRequest(reclamationId: number, forStaffId?: number)
   await notifyRequestResolved(reclamationId);
   await record("request.resolve", reclamationId, {}, onBehalfOf);
   revalidateApp();
-  return ok({ assignedTo: doneFor });
+  return ok({ assignedTo: doneFor, before: statusOf(ticket) });
 }

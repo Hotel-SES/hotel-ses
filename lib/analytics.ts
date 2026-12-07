@@ -1,4 +1,4 @@
-import { addDays, isDate } from "./calendar";
+import { addDays, isDate, weekdayOf } from "./calendar";
 import { toHotelDateTimeValue } from "./datetime";
 
 /**
@@ -120,6 +120,32 @@ export function receivedByHour(tickets: readonly RequestFacts[], from: string, t
     if (within(local.slice(0, 10), from, to)) counts[Number(local.slice(11, 13))]++;
   }
   return counts;
+}
+
+/**
+ * Requests received by weekday (rows, Monday first) and hour (columns, 0–23, hotel
+ * time) over the period; `department`: one service only. The busiest moments of the
+ * week, to staff them.
+ */
+export function receivedByWeekdayHour(tickets: readonly RequestFacts[], from: string, to: string, department?: string): number[][] {
+  const grid = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0));
+  for (const t of tickets) {
+    if (!t.created_at || (department && t.department !== department)) continue;
+    const local = toHotelDateTimeValue(t.created_at);
+    const day = local.slice(0, 10);
+    if (within(day, from, to)) grid[weekdayOf(day) - 1][Number(local.slice(11, 13))]++;
+  }
+  return grid;
+}
+
+/**
+ * Splits counts into `levels` steps of colour (0: none). Steps follow the largest
+ * count, so one busy hour does not wash the rest out to one shade: a count gets the
+ * step of its share of the largest, rounded up.
+ */
+export function heatLevel(count: number, largest: number, levels = 4): number {
+  if (count <= 0 || largest <= 0) return 0;
+  return Math.min(levels, Math.ceil((count / largest) * levels));
 }
 
 export interface DepartmentRow {

@@ -65,6 +65,10 @@ export default async function PrivacyPolicyPage() {
               résolue, heures de création, de prise en charge et de résolution.
             </li>
             <li>
+              <strong>Photos des demandes :</strong> jusqu’à 6 photos par demande, réduites sur l’appareil avant l’envoi, avec l’employé qui les a ajoutées et l’heure. Elles sont gardées
+              dans un espace privé : seuls ceux qui peuvent lire la demande les voient, par des liens valables 10 minutes.
+            </li>
+            <li>
               <strong>Journal d’activité :</strong> pour chaque action faite dans l’application, l’employé qui l’a faite, le collègue pour le compte duquel elle a été faite s’il y en a un, l’heure, l’action et ce
               qu’elle concerne (une demande, une chambre, un employé, un service ou un compte).
             </li>
@@ -131,6 +135,9 @@ export default async function PrivacyPolicyPage() {
               </li>
               <li>
                 <strong>Bandeau d’installation</strong> : la date à laquelle vous l’avez fermé, pour ne pas le réafficher pendant 7 jours.
+              </li>
+              <li>
+                <strong>Visite guidée</strong> : la date à laquelle vous l’avez vue, pour ne pas la remontrer à chaque connexion sur cet appareil.
               </li>
               <li>
                 <strong>Application installée</strong> : les fichiers de l’application (pas vos données), pour un démarrage rapide et une page hors connexion.

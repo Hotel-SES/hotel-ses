@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DepartmentIssueFields, Field, PRIORITIES, Segmented, Select, TextArea, useTicketSubject } from "@/components/features/Forms";
 import { staffDepartment } from "@/components/features/hr/staff";
 import { TicketTrail } from "@/components/features/TicketTrail";
+import { RequestPhotos } from "@/components/features/RequestPhotos";
 import type { TicketEditInput } from "@/hooks/useTicketMutations";
 import { useProblems, useServices } from "@/components/app/HotelLists";
 import { TICKET_STATUS } from "@/lib/tickets";
@@ -145,6 +146,7 @@ export function TicketEditSheet({
           <TextArea id={`${id}-desc`} placeholder={"Qu’a signalé le client ?"} value={details} onChange={(e) => setDetails(e.target.value)} />
         </Field>
       </fieldset>
+      <RequestPhotos requestId={ticket.id} />
       <TicketTrail ticket={ticket} />
     </form>
   );

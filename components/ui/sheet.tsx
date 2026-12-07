@@ -156,11 +156,14 @@ export function SheetClose({ onClick, ...props }: React.ComponentProps<"button">
 export function SheetContent({
   side = "right",
   showClose = true,
+  initialFocus,
   className,
   children,
 }: {
   side?: SheetSide;
   showClose?: boolean;
+  /** The element focused when the sheet opens (a search field); the panel itself otherwise. */
+  initialFocus?: React.RefObject<HTMLElement | null>;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -180,7 +183,7 @@ export function SheetContent({
   React.useEffect(() => {
     if (!open || !mounted) return;
     returnTo.current = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus({ preventScroll: true });
+    (initialFocus?.current ?? panelRef.current)?.focus({ preventScroll: true });
 
     const bar = window.innerWidth - document.documentElement.clientWidth;
     const { overflow, paddingRight } = document.body.style;
@@ -197,7 +200,7 @@ export function SheetContent({
       document.removeEventListener("keydown", onKey);
       returnTo.current?.focus({ preventScroll: true });
     };
-  }, [open, mounted, setOpen]);
+  }, [open, mounted, setOpen, initialFocus]);
 
   const trapTab = (e: React.KeyboardEvent) => {
     if (e.key !== "Tab") return;

@@ -393,6 +393,7 @@ function Panel({
         )}
 
         <nav
+          data-tour="menu"
           aria-label="Navigation principale"
           onMouseLeave={() => {
             setHovering(false);

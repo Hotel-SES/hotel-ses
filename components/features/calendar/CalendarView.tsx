@@ -41,6 +41,7 @@ import {
 } from "@/lib/calendar";
 import { plural } from "@/lib/format";
 import { formatDifference, formatDuration, parseTime } from "@/lib/hours";
+import { AvatarStack } from "@/components/ui/avatar-stack";
 import { cn } from "@/lib/utils";
 import { addAbsence, paintDays, removeAbsence, setDay, type DayInput } from "@/app/schedule-actions";
 import { DayEditorSheet } from "./DayEditorSheet";
@@ -479,7 +480,20 @@ function DayView({
       )}
       {people.length > 1 && !compact && (
         <KpiGrid>
-          {isToday && <Kpi label="En poste maintenant" value={rows.filter((r) => r.here).length} hint={`À ${now}`} tone="success" icon={<UserCheck />} />}
+          {isToday && (
+            <Kpi
+              label="En poste maintenant"
+              value={hereCount}
+              hint={
+                <span className="flex items-center gap-2">
+                  À {now}
+                  <AvatarStack people={rows.filter((r) => r.here).map((r) => r.person)} label="En poste" />
+                </span>
+              }
+              tone="success"
+              icon={<UserCheck />}
+            />
+          )}
           <Kpi label="Prévus ce jour" value={working.length} hint={`Sur ${plural(people.length, "personne")}`} tone="info" icon={<Clock />} />
           <Kpi label="Absents" value={away.length} hint="Congé, maladie ou autre" tone={away.length ? "warning" : "neutral"} icon={<CalendarOff />} />
           <Kpi label="En repos" value={offCount} hint="Rien de prévu ce jour" tone="neutral" icon={<CalendarDays />} />

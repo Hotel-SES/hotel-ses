@@ -20,6 +20,9 @@ import { TICKET_PRIORITY } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
 import { cycleRoomCleaning } from "@/app/actions";
 import { resolveRequest, takeRequest } from "@/app/work-actions";
+import { setRoomsCleaning, undoRequestStatus, undoRoomsCleaning } from "@/app/bulk-actions";
+import { SelectionBar } from "@/components/ui/selection-bar";
+import { RequestPhotosDisclosure } from "@/components/features/RequestPhotos";
 
 type TabId = "mine" | "open" | "team" | "rooms";
 type Step = "take" | "resolve";
@@ -54,6 +57,14 @@ export function WorkspaceView({
   const blocks = useBlocks();
   const [tickets, setTickets] = useSyncedState(serverTickets);
   const [rooms, setRooms] = useSyncedState(serverRooms);
+  /** Rooms ticked for one change at once. */
+  const [picked, setPicked] = useState<Set<number>>(() => new Set());
+  const togglePick = (id: number) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [tab, setTab] = useState<TabId>(me.staffId ? "mine" : "team");
   /** The request a team lead is choosing a person for. */
   const [choosing, setChoosing] = useState<{ ticket: Reclamation; step: Step } | null>(null);
@@ -85,7 +96,17 @@ export function WorkspaceView({
         )
       );
       const who = forMember ? ` pour ${forMember.full_name}` : "";
-      flash("success", step === "take" ? `Chambre ${ticket.room?.room_number ?? ""} : prise en charge${who}.` : `Chambre ${ticket.room?.room_number ?? ""} : résolue${who}.`);
+      const before = res.data.before;
+      flash("success", step === "take" ? `Chambre ${ticket.room?.room_number ?? ""} : prise en charge${who}.` : `Chambre ${ticket.room?.room_number ?? ""} : résolue${who}.`, {
+        label: "Annuler",
+        onClick: () =>
+          run(async () => {
+            const undone = await undoRequestStatus([before]);
+            if (!undone.success) return flash("danger", undone.error || "Impossible d’annuler.");
+            setTickets((prev) => prev.map((t) => (t.id === ticket.id ? ticket : t)));
+            flash("success", `Annulé : chambre ${ticket.room?.room_number ?? ""}, la demande est revenue à son état d’avant.`);
+          }),
+      });
     });
 
   const advanceRoom = (room: HotelRoom) =>
@@ -97,7 +118,46 @@ export function WorkspaceView({
         return;
       }
       setRooms((prev) => (next === "CLEAN" ? prev.filter((r) => r.id !== room.id) : prev.map((r) => (r.id === room.id ? { ...r, cleaning_status: next } : r))));
-      flash("success", `Chambre ${room.room_number} : ${CLEANING_LABEL[next].toLowerCase()}.`);
+      flash("success", `Chambre ${room.room_number} : ${CLEANING_LABEL[next].toLowerCase()}.`, {
+        label: "Annuler",
+        onClick: () =>
+          run(async () => {
+            const undone = await cycleRoomCleaning(room.id, room.cleaning_status);
+            if (!undone.success) return flash("danger", undone.error || "Impossible d’annuler.");
+            putBack([room]);
+            flash("success", `Annulé : chambre ${room.room_number}, ${CLEANING_LABEL[room.cleaning_status].toLowerCase()}.`);
+          }),
+      });
+    });
+
+  /** Rooms back in the list as they were (an undo), in room order. */
+  const putBack = (back: HotelRoom[]) =>
+    setRooms((prev) => {
+      const ids = new Set(back.map((r) => r.id));
+      return [...prev.filter((r) => !ids.has(r.id)), ...back].sort((a, b) => a.room_number.localeCompare(b.room_number, "fr", { numeric: true }));
+    });
+
+  /** The ticked rooms to one state at once (« Propre » takes them off the list), with « Annuler ». */
+  const setPickedRooms = (status: HotelRoom["cleaning_status"]) =>
+    run(async () => {
+      const chosen = rooms.filter((r) => picked.has(r.id));
+      if (!chosen.length) return;
+      const res = await setRoomsCleaning(chosen.map((r) => r.id), status);
+      if (!res.success) return flash("danger", res.error || "Impossible de mettre à jour ces chambres.");
+      const ids = new Set(chosen.map((r) => r.id));
+      setRooms((prev) => (status === "CLEAN" ? prev.filter((r) => !ids.has(r.id)) : prev.map((r) => (ids.has(r.id) ? { ...r, cleaning_status: status } : r))));
+      setPicked(new Set());
+      const before = res.data.before;
+      flash("success", `${plural(chosen.length, "chambre")} : ${CLEANING_LABEL[status].toLowerCase()}.`, before.length ? {
+        label: "Annuler",
+        onClick: () =>
+          run(async () => {
+            const undone = await undoRoomsCleaning(before);
+            if (!undone.success) return flash("danger", undone.error || "Impossible d’annuler.");
+            putBack(chosen);
+            flash("success", `Annulé : ${plural(chosen.length, "chambre")} ${chosen.length > 1 ? "sont revenues" : "est revenue"} à leur état d’avant.`);
+          }),
+      } : undefined);
     });
 
   const card = (ticket: Reclamation, showAssignee: boolean) => {
@@ -121,6 +181,7 @@ export function WorkspaceView({
               {catalog.label(ticket)} · <span className="text-fg-muted">{formatIncidentDate(ticket.created_at).relative}, {formatIncidentDate(ticket.created_at).time}</span>
             </p>
             {ticket.description && <p className="mt-2 text-sm text-fg">{ticket.description}</p>}
+            <RequestPhotosDisclosure requestId={ticket.id} />
             {showAssignee && (
               <p className="mt-2 flex items-center gap-2 text-sm text-fg-muted">
                 {assignee ? (
@@ -215,7 +276,10 @@ export function WorkspaceView({
               {rooms.map((room) => {
                 const next = NEXT_CLEANING[room.cleaning_status] ?? "DIRTY";
                 return (
-                  <li key={room.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4 shadow-card">
+                  <li key={room.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border bg-surface p-4 shadow-card transition-colors", picked.has(room.id) ? "border-brand" : "border-border")}>
+                    <label className="-m-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-surface-hover">
+                      <input type="checkbox" checked={picked.has(room.id)} onChange={() => togglePick(room.id)} aria-label={`Sélectionner la chambre ${room.room_number}`} className="size-5 accent-[var(--color-brand)]" />
+                    </label>
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2">
                         <span className="text-base font-semibold tracking-tight">Chambre {room.room_number}</span>
@@ -235,6 +299,19 @@ export function WorkspaceView({
           ) : (
             <EmptyState icon={<BedDouble />} title="Toutes les chambres sont propres" description="Une chambre apparaît ici dès qu’elle est à nettoyer." />
           ))}
+        {tab === "rooms" && (
+          <SelectionBar count={rooms.filter((r) => picked.has(r.id)).length} noun={["chambre", "chambres"]} onClear={() => setPicked(new Set())}>
+            <Button size="sm" variant="secondary" disabled={isPending} onClick={() => setPickedRooms("CLEANING")}>
+              {CLEANING_LABEL.CLEANING}
+            </Button>
+            <Button size="sm" variant="secondary" disabled={isPending} onClick={() => setPickedRooms("INSPECTING")}>
+              {CLEANING_LABEL.INSPECTING}
+            </Button>
+            <Button size="sm" variant="primary" disabled={isPending} onClick={() => setPickedRooms("CLEAN")}>
+              {CLEANING_LABEL.CLEAN}
+            </Button>
+          </SelectionBar>
+        )}
       </Panel>
 
       <ResponsiveSheet

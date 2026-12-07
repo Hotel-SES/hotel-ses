@@ -12,6 +12,7 @@ import { useActions } from "@/hooks/useActions";
 import { ABSENCE_LABEL, MONTH_NAMES, WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, addMonths, formatDay, formatHours, weekdayOf, type DayPlan } from "@/lib/calendar";
 import { formatTime, toHotelDateTimeValue } from "@/lib/datetime";
 import { REMINDER_NOTE_MAX, REMINDER_TITLE_MAX, reminderDay, type Reminder } from "@/lib/reminders";
+import { AvatarStack } from "@/components/ui/avatar-stack";
 import { cn } from "@/lib/utils";
 import { addReminder, deleteReminder, setReminderDone, updateReminder } from "@/app/reminder-actions";
 import { addEvent, deleteEvent, updateEvent } from "@/app/event-actions";
@@ -378,9 +379,9 @@ function EventLine({ event: e, day, serviceName, onOpen }: { event: CalendarEven
         <span className="mt-0.5 block text-xs text-fg-muted">
           {e.layer === "service" && e.department ? serviceName(e.department) : e.layer === "marketing" ? `Marketing${e.status ? ` · ${EVENT_STATUS_LABEL[e.status]}` : ""}` : "Tout l’hôtel"}
           {e.departments.length > 0 && ` · ${e.departments.map(serviceName).join(", ")}`}
-          {e.people.length > 0 && ` · ${e.people.length} personne${e.people.length > 1 ? "s" : ""} concernée${e.people.length > 1 ? "s" : ""}`}
         </span>
       </span>
+      <AvatarStack people={e.people} label="Personnes concernées" className="mt-0.5" />
     </button>
   );
 }

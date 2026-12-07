@@ -1,7 +1,7 @@
 "use client";
 
 import type { TicketActionsRender } from "@/components/features/TicketActions";
-import { memo, useMemo } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 import { ClipboardList, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Reclamation } from "@/utils/roomsData";
@@ -31,10 +31,13 @@ export const TicketsView = memo(function TicketsView({
   departmentName: nameProp,
   onOpenTicket,
   canEdit = false,
+  bulkActions,
 }: {
   tickets: readonly Reclamation[];
   /** Per-ticket buttons (see `useTicketActions`); omit for a read-only list. */
   actions?: TicketActionsRender;
+  /** Buttons for the selected requests (take, resolve); given, rows can be selected. Must be stable. */
+  bulkActions?: (ids: number[], clear: () => void) => ReactNode;
   /** Department codes to list even with no tickets. */
   departments?: readonly string[];
   /** Label for a department code. Must be stable. */
@@ -120,7 +123,7 @@ export const TicketsView = memo(function TicketsView({
           </Button>
         </p>
       )}
-      <TicketTable tickets={filtered} actions={actions} onRowClick={onOpenTicket} onEdit={canEdit ? onOpenTicket : undefined} />
+      <TicketTable tickets={filtered} actions={actions} onRowClick={onOpenTicket} onEdit={canEdit ? onOpenTicket : undefined} bulkActions={bulkActions} />
     </Panel>
   );
 });

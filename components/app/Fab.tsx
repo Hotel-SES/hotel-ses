@@ -24,6 +24,7 @@ export function Fab({
     <button
       type="button"
       data-fab
+      data-tour="fab"
       onClick={onClick}
       aria-label={label}
       title={label}

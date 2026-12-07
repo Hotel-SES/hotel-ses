@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PERIOD_DAYS, byDepartment, change, formatDuration, occupancyByDay, receivedByDay, receivedByHour, resolvePeriod, summarize } from "./analytics";
+import { MAX_PERIOD_DAYS, byDepartment, change, formatDuration, occupancyByDay, receivedByDay, receivedByHour, receivedByWeekdayHour, heatLevel, resolvePeriod, summarize } from "./analytics";
 
 const TODAY = "2026-12-01";
 
@@ -47,6 +47,21 @@ describe("request numbers", () => {
     const hours = receivedByHour(tickets, "2026-11-30", "2026-12-01");
     expect(hours[9]).toBe(1); // 08:00 UTC = 09:00 in Tunis
     expect(hours[0]).toBe(1); // 23:30 UTC = 00:30 the next day
+  });
+
+  it("puts a request on its hotel weekday and hour, for one service or all", () => {
+    // 2026-11-30 is a Monday; 23:30 UTC is 00:30 on Tuesday in Tunis
+    const all = receivedByWeekdayHour(tickets, "2026-11-30", "2026-12-01");
+    expect(all[0][9]).toBe(1);
+    expect(all[1][0]).toBe(1);
+    expect(all.flat().reduce((a, b) => a + b, 0)).toBe(2);
+    expect(receivedByWeekdayHour(tickets, "2026-11-30", "2026-12-01", "HOUSEKEEPING").flat().every((v) => v === 0)).toBe(true);
+    expect(receivedByWeekdayHour(tickets, "2026-11-20", "2026-11-21", "HOUSEKEEPING")[4][11]).toBe(1); // Friday 11:00
+  });
+
+  it("shades a count by its share of the busiest", () => {
+    expect([0, 1, 2, 3, 4, 8].map((c) => heatLevel(c, 8))).toEqual([0, 1, 1, 2, 2, 4]);
+    expect(heatLevel(3, 0)).toBe(0);
   });
 
   it("compares departments with the period before, busiest first", () => {

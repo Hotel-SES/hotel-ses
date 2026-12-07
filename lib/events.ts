@@ -235,7 +235,8 @@ export interface CalendarEvent {
   channel: string | null;
   created_by_staff_id: number | null;
   by_name: string | null;
-  people: { id: number; full_name: string }[];
+  /** `username`: for their avatar. */
+  people: { id: number; full_name: string; username?: string | null }[];
   /** Services concerned: everyone in them sees the event, read only, and gets its rappels. */
   departments: string[];
   /** Minutes before each occurrence. */

@@ -11,6 +11,7 @@ export const ACTIVITY_LABEL = {
   "request.resolve": "Demande résolue",
   "request.edit": "Demande modifiée",
   "request.delete": "Demande supprimée",
+  "request.undo": "Changement de statut annulé",
 
   "room.stay": "Arrivée ou départ enregistré",
   "room.cleaning": "État de ménage changé",

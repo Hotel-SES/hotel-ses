@@ -51,7 +51,7 @@ export function BottomNav({
 
   return (
     <>
-      <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-40 print:hidden border-t border-border bg-surface pb-[var(--safe-bottom)] md:hidden">
+      <nav data-tour="menu" aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-40 print:hidden border-t border-border bg-surface pb-[var(--safe-bottom)] md:hidden">
         <ul className="mx-auto grid max-w-lg grid-cols-2">
           <li>
             {home && <Tab active={home.isActive && !menuOpen} onClick={home.onClick} icon={<House aria-hidden />} label="Accueil" ariaLabel={`Accueil : ${home.label}`} />}

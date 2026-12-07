@@ -10,6 +10,9 @@ import { signOutToLogin } from "@/lib/session";
 import { ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
 import { homeFor } from "@/lib/routes";
 import { NotificationButton } from "./NotificationBell";
+import { CommandSearch } from "./CommandSearch";
+import { PullToRefresh } from "./PullToRefresh";
+import { ProductTour } from "./ProductTour";
 import { HotelLogo } from "./HotelLogo";
 import { useHotel } from "./HotelLists";
 import { AppBadge } from "./AppBadge";
@@ -60,6 +63,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, childre
   const homeItem = [...items, ...barItems].find((i) => i.id === home);
   const messagesItem = barItems.find((i) => i.id === "/messages");
   const menuItems = items;
+  const searchPages = useMemo(() => [...items, ...barItems], [items, barItems]);
 
   // Latest items behind a ref so the sidebar callback never changes identity.
   const itemsRef = useRef(items);
@@ -102,6 +106,8 @@ export default function AppShell({ role, chef, user, badges: pageBadges, childre
   return (
     <div className="flex min-h-dvh">
       <AppBadge messages={badges.messages} />
+      <PullToRefresh />
+      <ProductTour role={role} name={user.name} />
       <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -112,6 +118,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, childre
 
             {/* messages, the calendar and the bell, on every screen size */}
             <div className="flex shrink-0 items-center gap-0.5 md:gap-1">
+              <CommandSearch pages={searchPages} />
               {barItems.map((item) => (
                 <BarLink key={item.id} item={item} />
               ))}
@@ -272,6 +279,7 @@ function BarLink({ item }: { item: NavTabItem }) {
   return (
     <Link
       href={item.id}
+      data-tour={item.id.slice(1)}
       aria-label={label}
       title={item.label}
       aria-current={item.isActive ? "page" : undefined}

@@ -11,6 +11,9 @@ import {
   resolveReclamation,
   updateReclamation,
 } from "@/app/actions";
+import { acknowledgeRequests, resolveRequests, undoRequestStatus } from "@/app/bulk-actions";
+import type { RequestStatusFields } from "@/lib/tickets";
+import { plural } from "@/lib/format";
 import type { HotelState } from "./useHotelState";
 import { useProblems } from "@/components/app/HotelLists";
 
@@ -32,8 +35,24 @@ export function useTicketMutations(p: HotelState, actor: string) {
   const { run, runForResult, setTickets, flash, selectedRoom } = p;
   const problems = useProblems();
 
+  /**
+   * « Annuler » after a status change: the server puts the requests back as they were
+   * (`before`, only one's own recent change), then the rows show their old state.
+   */
+  const undoStatus = useCallback(
+    (before: RequestStatusFields[], rows: Reclamation[]) =>
+      run(async () => {
+        const res = await undoRequestStatus(before);
+        if (!res.success) return flash("danger", res.error || "Impossible d’annuler.");
+        const old = new Map(rows.map((t) => [t.id, t]));
+        setTickets((prev) => prev.map((t) => old.get(t.id) ?? t));
+        flash("success", rows.length > 1 ? `Annulé : les ${rows.length} demandes sont revenues à leur état d’avant.` : "Annulé : la demande est revenue à son état d’avant.");
+      }),
+    [run, setTickets, flash]
+  );
+
   const updateTicket = useCallback(
-    (id: number, patch: Partial<Reclamation>, action: () => Promise<{ success: boolean }>, ok: string, fail: string) =>
+    (id: number, patch: Partial<Reclamation>, action: () => Promise<{ success: boolean; data?: unknown }>, ok: string, fail: string) =>
       // optimistic patch inside `run`, so nothing changes on screen when the action is refused (offline)
       run(async () => {
         let previous: Reclamation | undefined;
@@ -45,13 +64,49 @@ export function useTicketMutations(p: HotelState, actor: string) {
           })
         );
         const res = await action();
-        if (res.success) return flash("success", ok);
         const before = previous;
+        if (res.success) {
+          // a status change returns what it replaced: offer to put it back
+          const replaced = (res.data as { before?: RequestStatusFields | null } | undefined)?.before;
+          return flash("success", ok, replaced && before ? { label: "Annuler", onClick: () => undoStatus([replaced], [before]) } : undefined);
+        }
         if (before) setTickets((prev) => prev.map((t) => (t.id === id ? before : t)));
         flash("danger", fail);
       }),
-    [run, setTickets, flash]
+    [run, setTickets, flash, undoStatus]
   );
+
+  /** Takes or resolves the selected requests at once, with « Annuler ». */
+  const bulkStatus = useCallback(
+    (ids: number[], step: "acknowledge" | "resolve") =>
+      run(async () => {
+        const wanted = new Set(ids);
+        // the rows as they were (a map: an updater may run twice)
+        const rows = new Map<number, Reclamation>();
+        const patch: Partial<Reclamation> = step === "acknowledge" ? { status: "IN_PROGRESS" } : { status: "RESOLVED", resolved_at: new Date().toISOString() };
+        setTickets((prev) =>
+          prev.map((t) => {
+            if (!wanted.has(t.id) || t.status === "RESOLVED" || (step === "acknowledge" && t.status !== "OPEN")) return t;
+            rows.set(t.id, t);
+            return { ...t, ...patch };
+          })
+        );
+        const res = step === "acknowledge" ? await acknowledgeRequests(ids) : await resolveRequests(ids);
+        if (!res.success) {
+          setTickets((prev) => prev.map((t) => rows.get(t.id) ?? t));
+          return flash("danger", res.error || "Impossible de mettre à jour ces demandes.");
+        }
+        const changed = res.data.before;
+        const done = step === "acknowledge" ? "prise(s) en charge" : "résolue(s)";
+        flash("success", `${plural(changed.length, "demande")} ${done.replace("(s)", changed.length > 1 ? "s" : "")}.`, {
+          label: "Annuler",
+          onClick: () => undoStatus(changed, changed.flatMap((c) => rows.get(c.id) ?? [])),
+        });
+      }),
+    [run, setTickets, flash, undoStatus]
+  );
+  const bulkAcknowledge = useCallback((ids: number[]) => bulkStatus(ids, "acknowledge"), [bulkStatus]);
+  const bulkResolve = useCallback((ids: number[]) => bulkStatus(ids, "resolve"), [bulkStatus]);
 
   const acknowledge = useCallback(
     (id: number) => updateTicket(id, { status: "IN_PROGRESS" }, () => acknowledgeReclamation(id), "Demande passée en cours.", "Impossible de mettre à jour la demande."),
@@ -164,5 +219,5 @@ export function useTicketMutations(p: HotelState, actor: string) {
     [selectedRoom, recordPast]
   );
 
-  return { acknowledge, resolve, editTicket, deleteTicket, createTicket, recordPast, createInSelectedRoom, recordInSelectedRoom };
+  return { acknowledge, resolve, bulkAcknowledge, bulkResolve, editTicket, deleteTicket, createTicket, recordPast, createInSelectedRoom, recordInSelectedRoom };
 }

@@ -140,6 +140,7 @@ export function NotificationButton({ className }: { className?: string }) {
     <button
       type="button"
       onClick={show}
+      data-tour="bell"
       aria-label={unreadLabel(unread)}
       aria-haspopup="dialog"
       title="Notifications"
