@@ -1,0 +1,5 @@
+# Files that run on the Linux VPS keep LF line endings in every checkout,
+# Windows included (core.autocrlf would turn them into CRLF and break bash).
+deploy/** text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
