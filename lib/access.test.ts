@@ -43,7 +43,7 @@ describe("permissions", () => {
 
   it("gives the IT manager the accounts and the lists, direction rights on the calendar, and nothing of daily operations", () => {
     const held = listed.filter((capability) => can(defaultRights("it"), capability));
-    expect(held).toEqual(["calendar.view", "reminders.assign", "events.manage", "marketing.view", "planning.view", "messages.use", "channels.manage", "accounts.manage", "access.view", "audit.view", "lists.manage"]);
+    expect(held).toEqual(["calendar.view", "reminders.assign", "events.manage", "marketing.view", "planning.view", "messages.use", "accounts.manage", "access.view", "audit.view", "lists.manage"]);
     expect(ROLES.filter((role) => can(defaultRights(role), "lists.manage"))).toEqual(["it", "admin"]);
     expect(ROLES.filter((role) => can(defaultRights(role), "accounts.manage"))).toEqual(["it", "admin"]);
   });
@@ -146,9 +146,9 @@ describe("routes", () => {
     for (const role of ROLES) expect(homeFor(defaultRights(role)) === "/calendar").toBe(role === "staff" || role === "marketing");
   });
 
-  it("gives everyone messaging, and channel creation to management, the IT manager and the admin", () => {
+  it("gives everyone messaging, and the groups of every service to direction, HR and the admin", () => {
     for (const role of ROLES) expect(canOpenPath(defaultRights(role), "/messages/12")).toBe(true);
-    expect(ROLES.filter((role) => can(defaultRights(role), "channels.manage"))).toEqual(["gm", "it", "admin"]);
+    expect(ROLES.filter((role) => can(defaultRights(role), "groups.manage")).sort()).toEqual(["admin", "gm", "rh"]);
     for (const role of ROLES) expect(homeFor(defaultRights(role))).not.toBe("/messages");
   });
 
@@ -229,7 +229,17 @@ describe("editable rights", () => {
 
   it("are seeded in the database with exactly these defaults", () => {
     const sql = readFileSync(new URL("../supabase/migrations/20261207160000_role_capabilities.sql", import.meta.url), "utf8");
-    const rows = [...sql.matchAll(/^\s+\('([a-z]+)', '([a-z.]+)'\),?$/gm)].map(([, role, capability]) => `${role} ${capability}`);
+    const seeded = [...sql.matchAll(/^\s+\('([a-z]+)', '([a-z.]+)'\),?$/gm)].map(([, role, capability]) => `${role} ${capability}`);
+    // then groups replaced channels: channels.manage taken from every role, groups.manage given
+    const groups = readFileSync(new URL("../supabase/migrations/20261208130000_groups_replace_channels.sql", import.meta.url), "utf8");
+    const dropped = [...groups.matchAll(/^delete from public\.role_capabilities where capability = '([a-z.]+)';$/gm)].map(([, capability]) => capability);
+    const given = groups.match(/^select h\.id, v\.role, '([a-z.]+)'\nfrom public\.hotels h, \(values (.+)\) as v \(role\)$/m);
+    expect(dropped).toEqual(["channels.manage"]);
+    expect(given).not.toBeNull();
+    const rows = [
+      ...seeded.filter((row) => !dropped.includes(row.split(" ")[1])),
+      ...[...given![2].matchAll(/'([a-z]+)'/g)].map(([, role]) => `${role} ${given![1]}`),
+    ];
     const expected = editable.flatMap((role) => defaultCapabilities(role).map((capability) => `${role} ${capability}`));
     expect(rows.sort()).toEqual(expected.sort());
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, unreadTotal } from "./messages";
+import { canCreateGroups, canManageGroup, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, unreadTotal } from "./messages";
 
 describe("conversations", () => {
   it("names a direct conversation after the other person, the others by their name", () => {
@@ -9,12 +9,26 @@ describe("conversations", () => {
   });
 
   it("says what kind it is", () => {
-    const base = { is_public: false, scope_role: null, scope_department: null, member_count: 3 };
+    const base = { department: null, member_count: 3 };
     expect(conversationKindLabel({ ...base, kind: "direct" })).toBe("Message direct");
-    expect(conversationKindLabel({ ...base, kind: "group" })).toBe("Groupe privé · 3 membres");
-    expect(conversationKindLabel({ ...base, kind: "channel", is_public: true, member_count: 1 })).toBe("Canal public · 1 membre");
-    expect(conversationKindLabel({ ...base, kind: "channel", scope_department: "HOUSEKEEPING" })).toBe("Canal du service Gouvernance · 3 membres");
-    expect(conversationKindLabel({ ...base, kind: "channel", scope_role: "it" })).toBe("Canal Accès informatique · 3 membres");
+    expect(conversationKindLabel({ ...base, kind: "group" })).toBe("Groupe · 3 membres");
+    expect(conversationKindLabel({ ...base, kind: "group", member_count: 1 })).toBe("Groupe · 1 membre");
+    expect(conversationKindLabel({ ...base, kind: "group", department: "HOUSEKEEPING" })).toBe("Groupe du service Gouvernance · 3 membres");
+  });
+
+  it("lets direction, HR and the admin manage every group, a chef only their service's, with its people", () => {
+    const all = { all: true, department: null };
+    const chef = { all: false, department: "HOUSEKEEPING" };
+    const none = { all: false, department: null };
+    expect([all, chef, none].map(canCreateGroups)).toEqual([true, true, false]);
+    expect(canManageGroup(all, null)).toBe(true);
+    expect(canManageGroup(chef, "HOUSEKEEPING")).toBe(true);
+    expect(canManageGroup(chef, "TECHNICAL")).toBe(false);
+    expect(canManageGroup(chef, null)).toBe(false);
+    expect(canManageGroup(none, "HOUSEKEEPING")).toBe(false);
+    expect(canPickForGroup(all, "HOUSEKEEPING", { department: "MANAGEMENT" })).toBe(true);
+    expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "HOUSEKEEPING" })).toBe(true);
+    expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "MANAGEMENT" })).toBe(false);
   });
 
   it("previews the last message with who said it", () => {

@@ -6,7 +6,6 @@ import { deny, getOwnStaff } from "@/lib/server/session";
 import { MESSAGES_BUCKET } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
 import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
-import { isRole } from "@/lib/roles";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
@@ -233,48 +232,54 @@ export async function openDirectConversation(staffId: number) {
   return ok({ id: data });
 }
 
-/** A private group with the people chosen; they are told. */
-export async function createGroup(name: string, memberIds: number[]) {
+/**
+ * A group with the people chosen, of a service or of several (null); they are told.
+ * Direction, HR and the admin create any group; a chef de service, groups of their own
+ * service with its people only (the database checks it: group_people_check).
+ */
+export async function createGroup(name: string, memberIds: number[], department: string | null) {
   const denied = await deny("messages.use");
   if (denied) return denied;
   const title = name.trim();
   if (!title || title.length > 80) return refuse("Donnez un nom au groupe (80 caractères au plus).");
-  const members = [...new Set(memberIds)].filter((id) => Number.isInteger(id));
+  const members = cleanIds(memberIds);
   if (members.length === 0) return refuse("Choisissez au moins une personne.");
   const supabase = await db();
-  const { data, error } = await supabase.rpc("create_group_conversation", { p_name: title, p_members: members });
+  const { data, error } = await supabase.rpc("create_group_conversation", { p_name: title, p_members: members, p_department: department || null });
   if (error || typeof data !== "number") return failed("create group", error ?? { message: "No conversation" });
   await notify(members, { kind: "conversation.added", title: "Vous avez été ajouté à un groupe", body: title, link: `/messages/${data}` });
   revalidateApp();
   return ok({ id: data });
 }
 
-/** A channel: public, or kept for an access role or a service (capability channels.manage). */
-export async function createChannel(name: string, scope: { role?: string; department?: string }) {
-  const denied = await deny("channels.manage");
-  if (denied) return denied;
-  const title = name.trim();
-  if (!title || title.length > 80) return refuse("Donnez un nom au canal (80 caractères au plus).");
-  if (scope.role && !isRole(scope.role)) return refuse("Rôle non valide.");
-  const supabase = await db();
-  const { data, error } = await supabase.rpc("create_channel", { p_name: title, p_scope_role: scope.role || null, p_scope_department: scope.department || null });
-  if (error || typeof data !== "number") {
-    if (error?.code === "23505") return refuse("Un canal existe déjà pour ce rôle ou ce service.");
-    return failed("create channel", error ?? { message: "No conversation" });
-  }
-  revalidateApp();
-  return ok({ id: data });
-}
-
-export async function joinChannel(conversationId: number) {
+/** People added to a group by whoever manages it; they are told. */
+export async function addGroupMembers(conversationId: number, memberIds: number[]) {
   const denied = await deny("messages.use");
   if (denied) return denied;
+  const members = cleanIds(memberIds);
+  if (!Number.isInteger(conversationId) || members.length === 0) return refuse("Choisissez au moins une personne.");
   const supabase = await db();
-  const { error } = await supabase.rpc("join_channel", { p_conversation: conversationId });
-  if (error) return failed("join channel", error);
+  const { error } = await supabase.rpc("add_conversation_members", { p_conversation: conversationId, p_members: members });
+  if (error) return failed("add group members", error);
+  const { data: group } = await supabase.from("conversations").select("name").eq("id", conversationId).maybeSingle();
+  await notify(members, { kind: "conversation.added", title: "Vous avez été ajouté à un groupe", body: group?.name ?? "", link: `/messages/${conversationId}` });
   revalidateApp();
-  return ok({ id: conversationId });
+  return ok();
 }
+
+/** Someone taken out of a group by whoever manages it. */
+export async function removeGroupMember(conversationId: number, staffId: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  if (!Number.isInteger(conversationId) || !Number.isInteger(staffId)) return refuse("Personne introuvable.");
+  const supabase = await db();
+  const { error } = await supabase.rpc("remove_conversation_member", { p_conversation: conversationId, p_staff: staffId });
+  if (error) return failed("remove group member", error);
+  revalidateApp();
+  return ok();
+}
+
+const cleanIds = (ids: number[]) => [...new Set(ids)].filter((id) => Number.isInteger(id));
 
 export async function leaveConversation(conversationId: number) {
   const denied = await deny("messages.use");

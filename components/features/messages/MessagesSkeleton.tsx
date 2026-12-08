@@ -11,7 +11,8 @@ export function MessagesSkeleton({ thread }: { thread: boolean }) {
     <div className="grid h-full min-h-0 grid-cols-1 overflow-hidden bg-surface pb-[var(--safe-bottom)] pt-[var(--safe-top)] md:grid-cols-[4rem_minmax(20rem,28rem)_minmax(0,1fr)]" aria-busy="true" aria-live="polite">
       <span className="sr-only">Chargement des discussions…</span>
       <div className="hidden flex-col items-center gap-3 border-r border-border bg-surface-raised py-3 md:flex" aria-hidden>
-        {Array.from({ length: 5 }, (_, i) => (
+        {/* the back arrow, Discussions, Réunions */}
+        {Array.from({ length: 3 }, (_, i) => (
           <Bone key={i} className="size-10 rounded-full" />
         ))}
       </div>
@@ -26,7 +27,8 @@ export function MessagesSkeleton({ thread }: { thread: boolean }) {
           <Bone className="h-10 w-full" />
         </div>
         <div className="flex gap-2 px-3 pb-3">
-          {[16, 20, 20, 16].map((w, i) => (
+          {/* Toutes, Non lues, Groupes */}
+          {[16, 20, 20].map((w, i) => (
             <Bone key={i} className="h-8 rounded-full" style={{ width: `${w * 4}px` }} />
           ))}
         </div>

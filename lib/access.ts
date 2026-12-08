@@ -40,8 +40,8 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "planning.view": { label: "Voir l’emploi du temps de tous les services (un chef de service : le sien)", read: true },
   "planning.edit": { label: "Planifier tous les services : horaires et absences (un chef de service : le sien)" },
 
-  "messages.use": { label: "Écrire à ses collègues, créer un groupe, rejoindre un canal public" },
-  "channels.manage": { label: "Créer un canal (public, ou pour un rôle ou un service)" },
+  "messages.use": { label: "Écrire à ses collègues et dans ses groupes" },
+  "groups.manage": { label: "Créer les groupes et choisir leurs membres, pour tous les services (un chef de service : ceux du sien)" },
 
   "staff.manage": { label: "Gérer l’annuaire, les horaires et les absences" },
 
@@ -71,7 +71,7 @@ export const SECTIONS: readonly AccessSection[] = [
   { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work"] },
   { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign", "events.manage", "marketing.view"] },
   { id: "planning", label: "Emploi du temps", capabilities: ["planning.view", "planning.edit"] },
-  { id: "messages", label: "Messages", capabilities: ["messages.use", "channels.manage"] },
+  { id: "messages", label: "Messages", capabilities: ["messages.use", "groups.manage"] },
   { id: "staff", label: "Personnel", capabilities: ["staff.manage"] },
   { id: "analytics", label: "Analyses", capabilities: ["analytics.view", "analytics.rooms", "analytics.staff"] },
   { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "access.manage", "audit.view", "lists.manage", "hotel.manage"] },
@@ -123,7 +123,7 @@ export const REQUIRES: Partial<Record<Capability, readonly Capability[]>> = {
   "events.manage": ["calendar.view"],
   "marketing.view": ["calendar.view"],
   "planning.edit": ["planning.view"],
-  "channels.manage": ["messages.use"],
+  "groups.manage": ["messages.use"],
 };
 
 /** Whether the admin may give or take this right from a role (access.manage stays the admin's). */

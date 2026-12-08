@@ -61,11 +61,3 @@ export async function loadChatPeople(): Promise<ChatPerson[]> {
   if (error) throw new Error(`Could not load the directory: ${error.message}`);
   return (data ?? []) as ChatPerson[];
 }
-
-/** Public channels I have not joined yet. */
-export async function loadOpenChannels(joined: readonly number[]): Promise<{ id: number; name: string }[]> {
-  const supabase = createClient(await cookies());
-  const { data, error } = await supabase.from("conversations").select("id, name").eq("kind", "channel").eq("is_public", true).order("name");
-  if (error) throw new Error(`Could not load channels: ${error.message}`);
-  return ((data ?? []) as { id: number; name: string }[]).filter((c) => !joined.includes(c.id));
-}

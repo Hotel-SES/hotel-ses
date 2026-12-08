@@ -57,9 +57,12 @@ const RULES = {
   "planning.view": ["rh", "gm", "it"],
   "planning.edit": ["rh"], // every service's hours, dated days and absences
 
-  // messaging: everyone writes; channels are created by management and the IT manager
+  // messaging: everyone writes in their conversations. Groups are managed (created,
+  // people added and removed) by direction and HR, for every service; a chef de service
+  // (staff.is_supervisor) manages their own service's groups, with its people only
+  // (lib/messages.ts groupRights; also enforced by the database: group_people_check)
   "messages.use": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it", "marketing"],
-  "channels.manage": ["gm", "it"],
+  "groups.manage": ["gm", "rh"],
 
   // people
   "staff.manage": ["rh"], // directory, shifts, absences

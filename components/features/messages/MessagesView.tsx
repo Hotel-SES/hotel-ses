@@ -8,7 +8,6 @@ import {
   Ban,
   BellOff,
   BellRing,
-  CalendarDays,
   CalendarPlus,
   CircleAlert,
   Clock,
@@ -27,7 +26,6 @@ import {
   Mic,
   Paperclip,
   Pencil,
-  Phone,
   Plus,
   RotateCw,
   Search,
@@ -65,6 +63,7 @@ import {
   type Attachment,
   type ChatPerson,
   type ConversationSummary,
+  type GroupRights,
   type Message,
   groupReactions,
   nextReaction,
@@ -73,8 +72,8 @@ import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
 import { attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, markConversationRead, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
-import { ChannelIcon } from "./icons";
-import { ChannelsDirectory, NewChannelPanel, NewChatPanel, type NewChatStep } from "./NewChatPanel";
+import { GroupMembers } from "./GroupMembers";
+import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 
 export interface Thread {
   conversation: ConversationSummary;
@@ -85,30 +84,31 @@ export interface Thread {
 
 type Me = { staffId: number; name: string; username: string | null };
 
-/** The sections of the messenger: the rail on a computer, the bottom bar on a phone. */
-type Section = "chats" | "calls" | "meetings" | "channels";
+/**
+ * The sections of the messenger: the rail on a computer, the bottom bar on a phone.
+ * There are no phone calls, only meetings: a call is a meeting started now (Réunions).
+ * Groups live in Discussions (the « Groupes » filter).
+ */
+type Section = "chats" | "meetings";
 const SECTIONS: { id: Section; label: string; icon: ReactNode }[] = [
   { id: "chats", label: "Discussions", icon: <MessageSquareText aria-hidden /> },
-  { id: "calls", label: "Appels", icon: <Phone aria-hidden /> },
-  { id: "meetings", label: "Réunions", icon: <CalendarDays aria-hidden /> },
-  { id: "channels", label: "Canaux", icon: <ChannelIcon aria-hidden /> },
+  { id: "meetings", label: "Réunions", icon: <Video aria-hidden /> },
 ];
 
 /** Filters above the list. */
-type Filter = "all" | "unread" | "groups" | "channels";
+type Filter = "all" | "unread" | "groups";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Toutes" },
   { id: "unread", label: "Non lues" },
   { id: "groups", label: "Groupes" },
-  { id: "channels", label: "Canaux" },
 ];
 const matchesFilter = (c: ConversationSummary, filter: Filter) =>
-  filter === "all" || (filter === "unread" ? c.unread > 0 : filter === "groups" ? c.kind === "group" : c.kind === "channel");
+  filter === "all" || (filter === "unread" ? c.unread > 0 : c.kind === "group");
 
 const ICON_BUTTON = "focus-ring grid size-10 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50 [&>svg]:size-5";
 
-/** Who is signed in, and every sender's username: shared by the list and the open conversation. */
-const MessengerContext = createContext<{ me: Me; usernames: Map<number, string | null> } | null>(null);
+/** Who is signed in, every sender's username, the directory and what one may do with groups: shared by the list and the open conversation. */
+const MessengerContext = createContext<{ me: Me; usernames: Map<number, string | null>; people: ChatPerson[]; groupRights: GroupRights } | null>(null);
 const useMessenger = () => {
   const value = useContext(MessengerContext);
   if (!value) throw new Error("useMessenger needs <MessengerShell>");
@@ -133,18 +133,18 @@ export function MessengerShell({
   me,
   conversations,
   people,
-  openChannels,
   departments,
-  canCreateChannels,
+  groupRights,
   backHref,
   children,
 }: {
   me: Me;
   conversations: ConversationSummary[];
   people: ChatPerson[];
-  openChannels: { id: number; name: string }[];
+  /** The services a new group may belong to. */
   departments: { value: string; label: string }[];
-  canCreateChannels: boolean;
+  /** Who creates and manages which groups (lib/messages.ts). */
+  groupRights: GroupRights;
   /** Where the back arrow leads: the role's home page. */
   backHref: string;
   /** The open conversation (or the welcome pane). */
@@ -156,7 +156,6 @@ export function MessengerShell({
   const [filter, setFilter] = useState<Filter>("all");
   const [section, setSection] = useState<Section>("chats");
   const [newChat, setNewChat] = useState<NewChatStep | null>(null);
-  const [newChannel, setNewChannel] = useState(false);
   const activeId = conversationInPath(pathname);
   const [opening, startOpening] = useTransition();
   const [openingId, setOpeningId] = useState<number | null>(null);
@@ -168,7 +167,7 @@ export function MessengerShell({
   const pendingId = opening ? openingId : null;
   // every sender's username, members or not (someone who left still wrote what they wrote)
   const usernames = useMemo(() => new Map(people.map((p) => [p.id, p.username])), [people]);
-  const context = useMemo(() => ({ me, usernames }), [me, usernames]);
+  const context = useMemo(() => ({ me, usernames, people, groupRights }), [me, usernames, people, groupRights]);
 
   // Live: the app-wide updates (RealtimeRefresh) cover messages and read marks.
 
@@ -177,13 +176,11 @@ export function MessengerShell({
     return conversations.filter((c) => matchesFilter(c, filter) && (!q || conversationTitle(c).toLocaleLowerCase("fr").includes(q)));
   }, [conversations, search, filter]);
 
-  const myChannels = useMemo(() => conversations.filter((c) => c.kind === "channel"), [conversations]);
   const unreadCount = conversations.filter((c) => c.unread > 0).length;
 
   const openSection = (next: Section) => {
     setSection(next);
     setNewChat(null);
-    setNewChannel(false);
   };
 
   return (
@@ -213,17 +210,10 @@ export function MessengerShell({
             onClose={() => setNewChat(null)}
             meId={me.staffId}
             people={people}
+            groupRights={groupRights}
+            departments={departments}
             onOpened={(conversationId) => {
               setNewChat(null);
-              openConversation(conversationId);
-            }}
-          />
-        ) : newChannel ? (
-          <NewChannelPanel
-            departments={departments}
-            onClose={() => setNewChannel(false)}
-            onOpened={(conversationId) => {
-              setNewChannel(false);
               openConversation(conversationId);
             }}
           />
@@ -237,11 +227,6 @@ export function MessengerShell({
               {section === "chats" && (
                 <Button variant="primary" size="icon" onClick={() => setNewChat("start")} aria-label="Nouvelle discussion" title="Nouvelle discussion">
                   <MessageSquarePlus className="size-5" aria-hidden />
-                </Button>
-              )}
-              {section === "channels" && canCreateChannels && (
-                <Button variant="primary" size="icon" onClick={() => setNewChannel(true)} aria-label="Nouveau canal" title="Nouveau canal">
-                  <Plus className="size-5" aria-hidden />
                 </Button>
               )}
             </div>
@@ -279,31 +264,15 @@ export function MessengerShell({
                   ))}
                 </ul>
               </>
-            ) : section === "channels" ? (
-              <div className="chat-scroll min-h-0 flex-1 overflow-y-auto pb-2">
-                <h2 className="px-5 pb-1 pt-1 text-sm font-medium text-fg-secondary">Vos canaux</h2>
-                {myChannels.length === 0 ? (
-                  <p className="px-5 py-2 text-sm text-fg-muted">Vous ne faites partie d’aucun canal.</p>
-                ) : (
-                  <ul className="px-2">
-                    {myChannels.map((c) => (
-                      <li key={c.id}>
-                        <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <ChannelsDirectory openChannels={openChannels} onOpened={openConversation} />
-              </div>
             ) : (
-              <ComingSoon section={section} />
+              <Meetings />
             )}
           </>
         )}
 
         {/* the sections (phone) */}
-        {!newChat && !newChannel && (
-          <nav aria-label="Messagerie" className="grid shrink-0 grid-cols-4 border-t border-border md:hidden">
+        {!newChat && (
+          <nav aria-label="Messagerie" className="grid shrink-0 grid-cols-2 border-t border-border md:hidden">
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
@@ -405,16 +374,28 @@ function ConversationRow({
   );
 }
 
-/** The Appels and Réunions sections, until they exist. */
-function ComingSoon({ section }: { section: "calls" | "meetings" }) {
-  const calls = section === "calls";
+/**
+ * Réunions, until meetings exist: a meeting starts now (what a call would be) or is
+ * planned; from a conversation, the camera starts one with its members. Both buttons
+ * are there and say « Bientôt ».
+ */
+function Meetings() {
   return (
     <div className="flex flex-1 flex-col items-center px-6 pt-16 text-center">
-      <span className="grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">{calls ? <Phone aria-hidden /> : <CalendarPlus aria-hidden />}</span>
-      <p className="mt-4 text-base font-medium text-fg">{calls ? "Appels vocaux et vidéo" : "Réunions"}</p>
-      <p className="mt-1 max-w-72 text-sm text-fg-muted">
-        {calls ? "Appelez un collègue ou un groupe depuis une discussion, et retrouvez ici vos appels. Bientôt disponible." : "Planifiez une réunion, retrouvez-la dans le calendrier et rejoignez-la en vidéo. Bientôt disponible."}
-      </p>
+      <span className="grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">
+        <Video aria-hidden />
+      </span>
+      <p className="mt-4 text-base font-medium text-fg">Réunions vidéo</p>
+      <p className="mt-1 max-w-72 text-sm text-fg-muted">Démarrez une réunion tout de suite ou planifiez-la. Depuis une discussion, la caméra la lance avec ses membres.</p>
+      <div className="mt-6 flex w-full max-w-72 flex-col gap-2">
+        <Button variant="primary" disabled leftIcon={<Video className="size-4" aria-hidden />} className="justify-center">
+          Démarrer maintenant
+        </Button>
+        <Button variant="outline" disabled leftIcon={<CalendarPlus className="size-4" aria-hidden />} className="justify-center">
+          Planifier
+        </Button>
+      </div>
+      <p className="mt-3 rounded-full bg-surface-hover px-2.5 py-0.5 text-xs font-medium text-fg-secondary">Bientôt disponible</p>
     </div>
   );
 }
@@ -447,29 +428,23 @@ function ConversationAvatar({ conversation, size }: { conversation: Conversation
   }
   return (
     <span className={cn("grid shrink-0 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-5", box)} aria-hidden>
-      {conversation.kind === "channel" ? <ChannelIcon /> : <UsersRound />}
+      <UsersRound />
     </span>
   );
 }
 
-/**
- * The line under a conversation's name: for a person, their job and service; for a
- * group, who is in it ("Amira, Sami, Vous"); for a channel, what it is for.
- */
+/** The line under a conversation's name: for a person, their job and service; for a group, who is in it ("Amira, Sami, Vous"). */
 function headerLine(thread: Thread, me: Me, jobLabel: (code: string) => string, serviceName: (code: string) => string): string {
   const { conversation, members } = thread;
   if (conversation.kind === "direct") {
     const other = members.find((m) => m.id !== me.staffId);
     return other ? `${jobLabel(other.role)} · ${serviceName(other.department)}` : conversationKindLabel(conversation, serviceName);
   }
-  if (conversation.kind === "group") {
-    const names = members
-      .filter((m) => m.id !== me.staffId)
-      .map((m) => m.full_name.split(" ")[0])
-      .sort((a, b) => a.localeCompare(b, "fr"));
-    return [...names, "Vous"].join(", ");
-  }
-  return conversationKindLabel(conversation, serviceName);
+  const names = members
+    .filter((m) => m.id !== me.staffId)
+    .map((m) => m.full_name.split(" ")[0])
+    .sort((a, b) => a.localeCompare(b, "fr"));
+  return [...names, "Vous"].join(", ");
 }
 
 /* ───────────── the open conversation ───────────── */
@@ -493,8 +468,8 @@ function recordViewing(query: () => PromiseLike<{ error: { message: string } | n
 
 /** The open conversation (the page /messages/<id>, inside the shell). */
 export function ThreadView({ thread }: { thread: Thread }) {
-  const { me, usernames } = useMessenger();
-  return <ThreadPane key={thread.conversation.id} me={me} thread={thread} usernames={usernames} />;
+  const { me, usernames, people, groupRights } = useMessenger();
+  return <ThreadPane key={thread.conversation.id} me={me} thread={thread} usernames={usernames} people={people} groupRights={groupRights} />;
 }
 
 /** No conversation open (/messages): an invitation, on a computer only. */
@@ -561,7 +536,7 @@ function useImageLinks(messages: Message[]) {
   return { urls, gaveUp, broken };
 }
 
-function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernames: Map<number, string | null> }) {
+function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; thread: Thread; usernames: Map<number, string | null>; people: ChatPerson[]; groupRights: GroupRights }) {
   const jobs = useJobs();
   const services = useServices();
   const router = useRouter();
@@ -617,8 +592,8 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
   }, [messages]);
   useEffect(() => setMutedNow(conversation.muted), [conversation.muted]);
   const lastId = messages.at(-1)?.id ?? 0;
-  const canLeave = conversation.kind === "group" || (conversation.kind === "channel" && conversation.is_public);
-  const isGroup = conversation.kind !== "direct";
+  const isGroup = conversation.kind === "group";
+  const [membersOpen, setMembersOpen] = useState(false);
   const somethingToSend = Boolean(text.trim()) || files.length > 0;
   const outboxSize = outbox.length;
 
@@ -863,20 +838,16 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
           <h2 className="truncate text-base font-medium leading-tight text-fg">{conversationTitle(conversation)}</h2>
           <p className="truncate text-[13px] leading-tight text-fg-muted">{headerLine(thread, me, jobs.label, services.name)}</p>
         </div>
-        <SoonButton
-          label={isGroup ? "Appel de groupe" : "Appeler"}
-          soon="Appels vocaux et vidéo : bientôt disponibles dans la messagerie."
-          className="w-auto gap-0.5 rounded-full px-2.5 [&>svg:first-child]:size-5 [&>svg:last-child]:size-3.5"
-        >
+        <SoonButton label="Démarrer une réunion" soon={isGroup ? "Réunions vidéo : bientôt, la caméra démarrera une réunion avec les membres du groupe." : "Réunions vidéo : bientôt, la caméra démarrera une réunion avec cette personne."}>
           <Video aria-hidden />
-          <ChevronDown aria-hidden />
         </SoonButton>
         <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
         <SoonButton label="Rechercher dans la discussion" soon="La recherche dans les messages arrive bientôt." className="hidden sm:grid">
           <Search aria-hidden />
         </SoonButton>
-        <ThreadMenu muted={mutedNow} canLeave={canLeave} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} />
+        <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen(true)} />
       </header>
+      {isGroup && <GroupMembers open={membersOpen} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />}
       {leaving && (
         <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border bg-surface-raised py-2 text-sm text-fg-secondary" role="status">
           <LoaderCircle className="size-4 animate-spin" aria-hidden />
@@ -1073,7 +1044,22 @@ function EmojiButton({ onPick }: { onPick: (emoji: string) => void }) {
 }
 
 /** The conversation's other settings, behind ⋮: a meeting, the alerts, leaving. */
-function ThreadMenu({ muted, canLeave, disabled, onToggleMute, onLeave }: { muted: boolean; canLeave: boolean; disabled: boolean; onToggleMute: () => void; onLeave: () => void }) {
+function ThreadMenu({
+  muted,
+  isGroup,
+  disabled,
+  onToggleMute,
+  onLeave,
+  onMembers,
+}: {
+  muted: boolean;
+  /** A group: its members, and leaving it (a direct conversation is never left). */
+  isGroup: boolean;
+  disabled: boolean;
+  onToggleMute: () => void;
+  onLeave: () => void;
+  onMembers: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [soon, setSoon] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -1091,9 +1077,10 @@ function ThreadMenu({ muted, canLeave, disabled, onToggleMute, onLeave }: { mute
           <p className="px-3 py-2.5 text-sm text-fg-secondary">Planifier une réunion avec les membres : bientôt disponible.</p>
         ) : (
           <>
+            {isGroup && <MenuItem icon={<UsersRound />} label="Membres du groupe" onClick={() => (close(), onMembers())} />}
             <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => setSoon(true)} />
             <MenuItem icon={muted ? <BellRing /> : <BellOff />} label={muted ? "Réactiver les alertes" : "Mettre en sourdine"} onClick={() => (close(), onToggleMute())} />
-            {canLeave && <MenuItem icon={<LogOut />} label="Quitter la discussion" tone="danger" onClick={() => (close(), onLeave())} />}
+            {isGroup && <MenuItem icon={<LogOut />} label="Quitter le groupe" tone="danger" onClick={() => (close(), onLeave())} />}
           </>
         )}
       </AnchoredPopover>
@@ -1215,7 +1202,7 @@ function Bubble({
   message: Message;
   mine: boolean;
   firstOfRun: boolean;
-  /** Groups and channels: the sender's name and face on the first message of their run. */
+  /** Groups: the sender's name and face on the first message of their run. */
   showSender: boolean;
   username: string | null;
   quoted?: Message;

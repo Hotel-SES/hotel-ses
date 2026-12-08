@@ -290,38 +290,39 @@ export async function refreshDemoData(db, log = console.log) {
     }
   }
 
-  /* ───────────── messaging: channels with a few messages ───────────── */
-  const { count: channels } = await db.from("conversations").select("id", { count: "exact", head: true }).eq("kind", "channel");
-  if (!channels) {
+  /* ───────────── messaging: three groups with a few messages ───────────── */
+  // (they were channels until 08/12/2026; the hotel-wide one belongs to no service)
+  const { count: groups } = await db.from("conversations").select("id", { count: "exact", head: true }).eq("kind", "group").eq("name", "Annonces");
+  if (!groups) {
     const withAccount = staff.filter((s) => s.user_id);
     const lead = withAccount.find((s) => s.app_role === "gm") ?? withAccount[0];
     const hr = withAccount.find((s) => s.app_role === "rh") ?? lead;
-    const channel = async (row, members, lines) => {
+    const group = async (row, members, lines) => {
       if (!lead || members.length === 0) return;
-      const created = await must(`create channel ${row.name}`, db.from("conversations").insert({ kind: "channel", created_by_staff_id: lead.id, ...row }).select("id").single());
-      await must("add members", db.from("conversation_members").insert(members.map((m) => ({ conversation_id: created.id, staff_id: m.id, is_owner: m.id === lead.id && row.is_public === true }))));
+      const created = await must(`create group ${row.name}`, db.from("conversations").insert({ kind: "group", created_by_staff_id: lead.id, ...row }).select("id").single());
+      await must("add members", db.from("conversation_members").insert(members.map((m) => ({ conversation_id: created.id, staff_id: m.id, is_owner: m.id === lead.id }))));
       const start = now - lines.length * 47 * MINUTE - 3 * 60 * MINUTE;
       for (const [i, [sender, body]] of lines.entries()) {
         if (!sender) continue;
         await must("add message", db.from("messages").insert({ conversation_id: created.id, sender_staff_id: sender.id, sender_name: sender.full_name, body, created_at: iso(start + i * 47 * MINUTE) }));
       }
-      count("messaging: channels added");
+      count("messaging: groups added");
     };
     const tech = (byService.get("TECHNICAL") ?? []).filter((s) => s.user_id);
     const rooms = (byService.get("HOUSEKEEPING") ?? []).filter((s) => s.user_id);
     const governess = rooms.find((s) => s.role === "governance") ?? rooms[0];
-    await channel({ name: "Annonces", is_public: true }, withAccount, [
+    await group({ name: "Annonces" }, withAccount, [
       [lead, "Bienvenue sur la messagerie de l’hôtel. Les annonces qui concernent tout le monde sont publiées ici."],
       [hr, "Les horaires de la semaine prochaine sont dans le calendrier. Vérifiez les vôtres et signalez toute erreur aux ressources humaines."],
       [lead, "Rappel : réunion des responsables de service demain à 9 h."],
     ]);
-    await channel({ name: "Service technique", scope_department: "TECHNICAL" }, tech, [
+    await group({ name: "Service technique", department: "TECHNICAL" }, tech, [
       [tech[0], "La climatisation de la 3007 est réparée, il fallait remplacer le condensateur."],
       [tech[1], "Bien reçu. Je prends la fuite signalée au premier étage après la pause."],
       [tech[2], "Qui a la clé du local technique du deuxième ?"],
       [tech[0], "C’est moi, je la remets au poste à 15 h."],
     ]);
-    await channel({ name: "Gouvernance", scope_department: "HOUSEKEEPING" }, rooms, [
+    await group({ name: "Gouvernance", department: "HOUSEKEEPING" }, rooms, [
       [governess, "Bonjour à toutes et à tous. Priorité ce matin : les départs du bloc A, premier étage."],
       [rooms.find((s) => s.id !== governess?.id), "Premier étage terminé, il reste une chambre à contrôler."],
       [governess, "Merci, je passe la contrôler dans dix minutes."],

@@ -10,6 +10,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Messages
 - **Réactions** : un émoji par personne sur un message, comme sur WhatsApp. Un autre émoji remplace le sien, le même le retire ; « + » ouvre tous les émojis. Toucher une réaction montre qui a réagi. Elles arrivent en direct ; un message supprimé perd ses réactions.
 - Sur téléphone, choisir « Réagir », « Répondre » ou un émoji ne rouvre plus le menu du message.
+- **Groupes à la place des canaux** : « Canaux » disparaît. Annonces, Service technique et Gouvernance deviennent des groupes, avec leurs membres et leurs messages. On ne rejoint plus un groupe de soi-même : on y est ajouté.
+- **Qui gère les groupes** : la direction, les RH et l’administrateur créent des groupes pour n’importe quel service, ou plusieurs, et ajoutent ou retirent n’importe qui ; un chef de service crée les groupes de son service et y ajoute ou en retire les personnes de son service. Les autres écrivent dans leurs groupes et peuvent en sortir. La base de données applique la même règle.
+- **Membres du groupe** (menu ⋮ d’un groupe) : la liste des membres pour tous ; « Ajouter des personnes » et « Retirer » pour qui gère le groupe. Une personne ajoutée est prévenue.
+- **Réunions remplace Appels** : il n’y a pas d’appels téléphoniques, seulement des réunions ; un appel est une réunion démarrée tout de suite. L’onglet Réunions propose « Démarrer maintenant » et « Planifier », la caméra d’une discussion lancera une réunion avec ses membres. Toujours « Bientôt disponible ».
+- Sur téléphone, la barre du bas n’a plus que Discussions et Réunions ; les groupes sont dans Discussions (filtre « Groupes »).
 
 ### Mises à jour en direct
 - Après une longue veille (ordinateur ou téléphone), la connexion en direct se rétablit d’elle-même. Avant, « Mises à jour en direct suspendues » pouvait rester affiché jusqu’au rechargement de la page, sans que rien n’arrive.
@@ -30,7 +35,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Fiche d’une chambre : « Séjour » ne propose que l’action possible, « Enregistrer l’arrivée » pour une chambre libre, « Enregistrer le départ » pour une chambre occupée. Le serveur refuse l’autre.
 
 ### Base de données
-- 6 migrations (41 à 46 du README), appliquées sur la base de production le 08/12/2026.
+- 7 migrations (41 à 47 du README), appliquées sur la base de production le 08/12/2026.
 
 ## 0.3.0 — 08/12/2026
 

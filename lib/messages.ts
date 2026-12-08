@@ -1,23 +1,22 @@
 import { departmentLabel } from "./format";
 import { isShrinkable } from "./image-shrink";
-import { ROLE_LABEL, isRole } from "./roles";
 
 /**
  * Messaging: the shapes the screens read and the words they show. A conversation is
- * direct (two people), a group (private, by invitation) or a channel (public, or kept
- * for a role or a service). Plain module: used by server pages, the client and tests.
+ * direct (two people) or a group, which may belong to a service. Nobody joins a group
+ * by themselves: direction, HR and the admin manage every group, a chef de service
+ * those of their service (groupRights). Plain module: used by server pages, the client and tests.
  */
 
-export type ConversationKind = "direct" | "group" | "channel";
+export type ConversationKind = "direct" | "group";
 
 /** One of my conversations, as the database function my_conversations() returns it. */
 export interface ConversationSummary {
   id: number;
   kind: ConversationKind;
   name: string | null;
-  is_public: boolean;
-  scope_role: string | null;
-  scope_department: string | null;
+  /** A group's service: its chef manages it. Null for a direct conversation or a group of several services. */
+  department: string | null;
   is_owner: boolean;
   muted: boolean;
   last_message_at: string;
@@ -113,16 +112,35 @@ export function conversationTitle(c: Pick<ConversationSummary, "kind" | "name" |
 
 /** What kind of conversation it is, in a few words, under its name. */
 export function conversationKindLabel(
-  c: Pick<ConversationSummary, "kind" | "is_public" | "scope_role" | "scope_department" | "member_count">,
+  c: Pick<ConversationSummary, "kind" | "department" | "member_count">,
   serviceName: (code: string) => string = departmentLabel
 ): string {
   if (c.kind === "direct") return "Message direct";
   const people = `${c.member_count} membre${c.member_count > 1 ? "s" : ""}`;
-  if (c.kind === "group") return `Groupe privé · ${people}`;
-  if (c.scope_role) return `Canal ${isRole(c.scope_role) ? ROLE_LABEL[c.scope_role] : c.scope_role} · ${people}`;
-  if (c.scope_department) return `Canal du service ${serviceName(c.scope_department)} · ${people}`;
-  return `Canal public · ${people}`;
+  return c.department ? `Groupe du service ${serviceName(c.department)} · ${people}` : `Groupe · ${people}`;
 }
+
+/**
+ * What the signed-in person may do with groups: `all` (groups.manage: direction, HR, the
+ * admin) manages every group and adds anyone; a chef de service, `department`, manages
+ * the groups of that service with its people only. The database applies the same rule
+ * (group_people_check).
+ */
+export interface GroupRights {
+  all: boolean;
+  department: string | null;
+}
+
+/** Whether these rights create groups at all. */
+export const canCreateGroups = (rights: GroupRights) => rights.all || rights.department !== null;
+
+/** Whether these rights manage a group of this service (null: of several services). */
+export const canManageGroup = (rights: GroupRights, groupDepartment: string | null) =>
+  rights.all || (groupDepartment !== null && rights.department === groupDepartment);
+
+/** Whether these rights may add this person to (or take them out of) a group of this service. */
+export const canPickForGroup = (rights: GroupRights, groupDepartment: string | null, person: Pick<ChatPerson, "department">) =>
+  canManageGroup(rights, groupDepartment) && (rights.all || person.department === groupDepartment);
 
 /** The line under a conversation's name in the list: who said what last. */
 export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted">, myName: string): string {
