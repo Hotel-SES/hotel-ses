@@ -43,20 +43,21 @@ export function NotificationsProvider({ staffId, notifications: fromServer, chil
   useEffect(() => {
     if (!staffId) return;
     const supabase = createClient();
-    const channel = supabase
-      .channel(`notifications-${staffId}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `staff_id=eq.${staffId}` }, (payload) => {
-        const line = payload.new as NotificationLine;
-        setNotifications((prev) => (prev.some((n) => n.id === line.id) ? prev : [line, ...prev].slice(0, NOTIFICATIONS_SHOWN)));
-        flash("success", line.body ? `${line.title} : ${line.body}` : line.title);
-      })
-      // a notification withdrawn by the server (a resolve undone: lib/server/notify.ts).
-      // Deletions cannot be filtered and carry only the id, so match on it.
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "notifications" }, (payload) => {
-        const id = (payload.old as { id?: number }).id;
-        if (typeof id === "number") setNotifications((prev) => (prev.some((n) => n.id === id) ? prev.filter((n) => n.id !== id) : prev));
-      });
-    return subscribeSignedIn(supabase, channel);
+    const build = () =>
+      supabase
+        .channel(`notifications-${staffId}`)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `staff_id=eq.${staffId}` }, (payload) => {
+          const line = payload.new as NotificationLine;
+          setNotifications((prev) => (prev.some((n) => n.id === line.id) ? prev : [line, ...prev].slice(0, NOTIFICATIONS_SHOWN)));
+          flash("success", line.body ? `${line.title} : ${line.body}` : line.title);
+        })
+        // a notification withdrawn by the server (a resolve undone: lib/server/notify.ts).
+        // Deletions cannot be filtered and carry only the id, so match on it.
+        .on("postgres_changes", { event: "DELETE", schema: "public", table: "notifications" }, (payload) => {
+          const id = (payload.old as { id?: number }).id;
+          if (typeof id === "number") setNotifications((prev) => (prev.some((n) => n.id === id) ? prev.filter((n) => n.id !== id) : prev));
+        });
+    return subscribeSignedIn(supabase, build);
   }, [staffId, setNotifications, flash]);
 
   const markRead = useCallback(

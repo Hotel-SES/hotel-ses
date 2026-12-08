@@ -49,12 +49,13 @@ export function LiveBadgesProvider({ staffId, messages, calendar, children }: { 
       }, 150);
     };
     const mine = `staff_id=eq.${staffId}`;
-    const channel = supabase
-      .channel(`live-counts-${staffId}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, reread)
-      .on("postgres_changes", { event: "*", schema: "public", table: "conversation_members", filter: mine }, reread)
-      .on("postgres_changes", { event: "*", schema: "public", table: "reminders", filter: mine }, reread);
-    const leave = subscribeSignedIn(supabase, channel, (status) => {
+    const build = () =>
+      supabase
+        .channel(`live-counts-${staffId}`)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, reread)
+        .on("postgres_changes", { event: "*", schema: "public", table: "conversation_members", filter: mine }, reread)
+        .on("postgres_changes", { event: "*", schema: "public", table: "reminders", filter: mine }, reread);
+    const leave = subscribeSignedIn(supabase, build, (status) => {
       if (disposed) return;
       if (status === "SUBSCRIBED") {
         if (wasDown) reread(); // catch up on what came while disconnected

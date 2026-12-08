@@ -11,6 +11,10 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Réactions** : un émoji par personne sur un message, comme sur WhatsApp. Un autre émoji remplace le sien, le même le retire ; « + » ouvre tous les émojis. Toucher une réaction montre qui a réagi. Elles arrivent en direct ; un message supprimé perd ses réactions.
 - Sur téléphone, choisir « Réagir », « Répondre » ou un émoji ne rouvre plus le menu du message.
 
+### Mises à jour en direct
+- Après une longue veille (ordinateur ou téléphone), la connexion en direct se rétablit d’elle-même. Avant, « Mises à jour en direct suspendues » pouvait rester affiché jusqu’au rechargement de la page, sans que rien n’arrive.
+- Une coupure de quelques secondes ne déclenche plus l’avertissement : il n’apparaît qu’après 8 secondes sans connexion.
+
 ### Base de données
 - 1 migration (41 du README), appliquée sur la base de production le 08/12/2026.
 
