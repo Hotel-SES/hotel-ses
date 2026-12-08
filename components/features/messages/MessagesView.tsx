@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -43,6 +43,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { AnchoredPopover } from "@/components/ui/anchored-popover";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { Button } from "@/components/ui/button";
+import { ImageViewer } from "@/components/ui/image-viewer";
 import { TextInput } from "@/components/features/Forms";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
@@ -58,6 +59,7 @@ import {
   formatBytes,
   isAllowedAttachment,
   isImage,
+  isViewableImage,
   lastMessagePreview,
   type Attachment,
   type ChatPerson,
@@ -66,7 +68,7 @@ import {
 } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
-import { attachmentLink, deleteMessage, editMessage, leaveConversation, markConversationRead, prepareAttachment, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
+import { attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, markConversationRead, prepareAttachment, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { ChannelIcon } from "./icons";
 import { ChannelsDirectory, NewChannelPanel, NewChatPanel, type NewChatStep } from "./NewChatPanel";
 
@@ -506,6 +508,55 @@ export function NoConversation() {
   );
 }
 
+/**
+ * Links to draw the thread's pictures (app/message-actions.ts imageLinks), asked for
+ * the ones not asked yet, as messages arrive. A link lasts an hour: a picture that
+ * stops loading asks once for a fresh one (`broken`), then shows as a file.
+ */
+/** A picture in a bubble: one fixed box (cropped to fill), so the thread never jumps
+ *  while pictures load; the whole picture is in the open view. */
+const IMAGE_BOX = "h-56 w-[min(16rem,65vw)] rounded-md";
+
+function useImageLinks(messages: Message[]) {
+  const [urls, setUrls] = useState<Record<number, string>>({});
+  const [gaveUp, setGaveUp] = useState<ReadonlySet<number>>(new Set());
+  const asked = useRef(new Set<number>());
+  const retried = useRef(new Set<number>());
+  const wanted = messages
+    .flatMap((m) => (m.deleted_at ? [] : m.attachments.filter((a) => isViewableImage(a.mime_type)).map((a) => a.id)))
+    .join(",");
+
+  const fetchLinks = useCallback((ids: number[]) => {
+    ids.forEach((id) => asked.current.add(id));
+    void imageLinks(ids)
+      .then((res) => {
+        if (res.success) setUrls((u) => ({ ...u, ...res.data.urls }));
+        else ids.forEach((id) => asked.current.delete(id)); // asked again with the next message
+      })
+      .catch(() => ids.forEach((id) => asked.current.delete(id)));
+  }, []);
+
+  useEffect(() => {
+    const missing = wanted ? wanted.split(",").map(Number).filter((id) => !asked.current.has(id)) : [];
+    if (missing.length) fetchLinks(missing);
+  }, [wanted, fetchLinks]);
+
+  const broken = useCallback(
+    (id: number) => {
+      if (retried.current.has(id)) {
+        setGaveUp((s) => new Set(s).add(id));
+        return;
+      }
+      retried.current.add(id);
+      setUrls(({ [id]: _expired, ...rest }) => rest);
+      fetchLinks([id]);
+    },
+    [fetchLinks]
+  );
+
+  return { urls, gaveUp, broken };
+}
+
 function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernames: Map<number, string | null> }) {
   const jobs = useJobs();
   const services = useServices();
@@ -538,6 +589,7 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
     [messages, edits, removed]
   );
   const byId = useMemo(() => new Map(shown.map((m) => [m.id, m])), [shown]);
+  const images = useImageLinks(shown);
 
   // once the server shows them, the sent messages leave the outbox and the overrides go
   useEffect(() => {
@@ -817,6 +869,7 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
                   quoted={message.reply_to_id ? byId.get(message.reply_to_id) : undefined}
                   readBy={message.sender_staff_id === me.staffId ? readersOf(message).length > 0 : null}
                   onOpenAttachment={openAttachment}
+                  images={images}
                   onReply={reply}
                   onEdit={edit}
                   onDelete={(m) => void remove(m)}
@@ -1103,6 +1156,7 @@ function Bubble({
   quoted,
   readBy,
   onOpenAttachment,
+  images,
   onReply,
   onEdit,
   onDelete,
@@ -1117,6 +1171,8 @@ function Bubble({
   /** My message: whether someone else has read it; null for someone else's message. */
   readBy: boolean | null;
   onOpenAttachment: (a: Attachment) => void;
+  /** The thread's picture links (useImageLinks). */
+  images: ReturnType<typeof useImageLinks>;
   onReply: (m: Message) => void;
   onEdit: (m: Message) => void;
   onDelete: (m: Message) => void;
@@ -1195,7 +1251,31 @@ function Bubble({
 
         {message.attachments.length > 0 && !deleted && (
           <ul className="mb-1 flex flex-col gap-1">
-            {message.attachments.map((a) => (
+            {message.attachments.map((a) =>
+              isViewableImage(a.mime_type) && !images.gaveUp.has(a.id) ? (
+                <li key={a.id}>
+                  {images.urls[a.id] ? (
+                    <ImageViewer
+                      src={images.urls[a.id]}
+                      alt={`Image envoyée par ${message.sender_name}`}
+                      caption={
+                        <>
+                          <span className="block truncate font-medium">{message.sender_name}</span>
+                          <span className="block text-xs text-white/75">
+                            {formatDate(message.created_at)} · {formatTime(message.created_at)}
+                          </span>
+                        </>
+                      }
+                      onDownload={() => onOpenAttachment(a)}
+                      onError={() => images.broken(a.id)}
+                      className={IMAGE_BOX}
+                    />
+                  ) : (
+                    // the link is on its way: the picture's place, so nothing moves when it comes
+                    <span className={cn(IMAGE_BOX, "block animate-pulse bg-black/10 motion-reduce:animate-none")} aria-hidden />
+                  )}
+                </li>
+              ) : (
               <li key={a.id}>
                 <button
                   type="button"
@@ -1212,7 +1292,8 @@ function Bubble({
                   </span>
                 </button>
               </li>
-            ))}
+              )
+            )}
           </ul>
         )}
 

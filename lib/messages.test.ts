@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conversationKindLabel, conversationTitle, formatBytes, isAllowedAttachment, lastMessagePreview, safeFileName, unreadTotal } from "./messages";
+import { conversationKindLabel, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, safeFileName, unreadTotal } from "./messages";
 
 describe("conversations", () => {
   it("names a direct conversation after the other person, the others by their name", () => {
@@ -36,6 +36,12 @@ describe("attachments", () => {
   it("accepts images, PDFs and office documents, nothing that runs", () => {
     for (const type of ["image/png", "image/jpeg", "image/heic", "application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel"]) expect(isAllowedAttachment(type)).toBe(true);
     for (const type of ["image/svg+xml", "text/html", "application/javascript", "application/x-msdownload", "application/zip", ""]) expect(isAllowedAttachment(type)).toBe(false);
+  });
+
+  it("draws in the thread only the images every browser can show", () => {
+    for (const type of ["image/png", "image/jpeg", "image/webp", "image/gif"]) expect(isViewableImage(type)).toBe(true);
+    // HEIC (iPhone) only Safari draws; svg is not even accepted
+    for (const type of ["image/heic", "image/heif", "image/svg+xml", "application/pdf", "image/pngx"]) expect(isViewableImage(type)).toBe(false);
   });
 
   it("keeps a file name that cannot leave its folder", () => {

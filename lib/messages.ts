@@ -126,3 +126,10 @@ export function isAllowedAttachment(mimeType: string): boolean {
 }
 
 export const isImage = (mimeType: string) => mimeType.startsWith("image/");
+
+/** An image every browser can draw, shown as a picture in the thread. HEIC/HEIF (iPhone
+ *  photos) only Safari draws, so those stay a file to download. */
+export const isViewableImage = (mimeType: string) => /^image\/(png|jpeg|webp|gif)$/.test(mimeType);
+
+/** At most this many picture links asked for at once (one thread's worth). */
+export const IMAGE_LINKS_MAX = 100;

@@ -5,7 +5,7 @@ import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit"
 import { deny, getOwnStaff } from "@/lib/server/session";
 import { MESSAGES_BUCKET } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
-import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, MESSAGE_MAX_LENGTH, isAllowedAttachment, safeFileName } from "@/lib/messages";
+import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, isAllowedAttachment, isViewableImage, safeFileName } from "@/lib/messages";
 import { isRole } from "@/lib/roles";
 import { createAdminClient } from "@/utils/supabase/admin";
 
@@ -176,6 +176,32 @@ export async function attachmentLink(attachmentId: number) {
   const { data, error } = await createAdminClient().storage.from(MESSAGES_BUCKET).createSignedUrl(attachment.path, 300, { download: attachment.name });
   if (error || !data) return failed("open attachment", error ?? { message: "No link" });
   return ok({ url: data.signedUrl });
+}
+
+/**
+ * Links to show pictures in the thread, valid an hour: id → url. Only the images of
+ * the given ones that the database lets me read (a member of their conversation).
+ * Shown, not downloaded: no download name on the link.
+ */
+export async function imageLinks(attachmentIds: number[]) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const ids = [...new Set(attachmentIds)].filter((id) => Number.isInteger(id) && id > 0).slice(0, IMAGE_LINKS_MAX);
+  if (!ids.length) return ok({ urls: {} as Record<number, string> });
+  const supabase = await db();
+  const { data: rows, error } = await supabase.from("message_attachments").select("id, path, mime_type").in("id", ids);
+  if (error) return failed("read image attachments", error);
+  const images = (rows ?? []).filter((r) => isViewableImage(r.mime_type as string));
+  if (!images.length) return ok({ urls: {} as Record<number, string> });
+  const { data: links, error: linkError } = await createAdminClient().storage.from(MESSAGES_BUCKET).createSignedUrls(images.map((r) => r.path as string), 3600);
+  if (linkError || !links) return failed("sign image attachments", linkError ?? { message: "No links" });
+  const byPath = new Map(links.flatMap((l) => (l.signedUrl && l.path ? [[l.path, l.signedUrl] as const] : [])));
+  const urls: Record<number, string> = {};
+  for (const r of images) {
+    const url = byPath.get(r.path as string);
+    if (url) urls[r.id as number] = url;
+  }
+  return ok({ urls });
 }
 
 /* ───────────── conversations ───────────── */
