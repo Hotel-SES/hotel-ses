@@ -2,22 +2,15 @@ import { Bone } from "@/components/app/PortalSkeleton";
 import { cn } from "@/lib/utils";
 
 /**
- * The messenger's shape while it loads (/messages, /messages/<id>): the rail, the
- * list and a conversation, at the same sizes as MessagesView, so nothing jumps when
+ * The messenger's shape while it loads (/messages, /messages/<id>): the list and a
+ * conversation, at the same sizes as MessagesView, so nothing jumps when
  * it arrives. `thread` draws the open conversation (on a phone, in place of the list).
  */
 export function MessagesSkeleton({ thread }: { thread: boolean }) {
   return (
-    <div className="grid h-full min-h-0 grid-cols-1 overflow-hidden bg-surface pb-[var(--safe-bottom)] pt-[var(--safe-top)] md:grid-cols-[4rem_minmax(20rem,28rem)_minmax(0,1fr)]" aria-busy="true" aria-live="polite">
+    <div className={cn("grid h-full min-h-0 grid-cols-1 overflow-hidden bg-surface pt-[var(--safe-top)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] md:pt-0", thread && "pb-[var(--safe-bottom)]")} aria-busy="true" aria-live="polite">
       <span className="sr-only">Chargement des discussions…</span>
-      <div className="hidden flex-col items-center gap-3 border-r border-border bg-surface-raised py-3 md:flex" aria-hidden>
-        {/* the back arrow, Discussions, Réunions */}
-        {Array.from({ length: 3 }, (_, i) => (
-          <Bone key={i} className="size-10 rounded-full" />
-        ))}
-      </div>
-
-      <div className={cn("min-h-0 flex-col border-border md:flex md:border-r", thread ? "hidden" : "flex")} aria-hidden>
+      <div className={cn("min-h-0 flex-col border-border xl:flex xl:border-r", thread ? "hidden" : "flex")} aria-hidden>
         <div className="flex h-16 items-center gap-3 px-4">
           <Bone className="h-6 w-36" />
           <span className="flex-1" />
@@ -43,7 +36,7 @@ export function MessagesSkeleton({ thread }: { thread: boolean }) {
         ))}
       </div>
 
-      <div className={cn("min-h-0 flex-col md:flex", thread ? "flex" : "hidden")} aria-hidden>
+      <div className={cn("min-h-0 flex-col xl:flex", thread ? "flex" : "hidden")} aria-hidden>
         {thread ? (
           <ThreadSkeleton />
         ) : (

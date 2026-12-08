@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { LogOut, Settings } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Sidebar, useSidebar, type SidebarItem, type SidebarSection } from "@/components/ui/sidebar";
@@ -61,6 +62,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const badges = useMemo<NavBadges>(() => ({ ...pageBadges, ...live }), [pageBadges, live]);
   const rights = useRights();
   const { items, barItems, title } = useAppNav(rights, chef, badges);
+  const pathname = usePathname();
 
   // Phone: tabs for home, messages, the calendar and the bell; « Menu » (top right) has
   // the role's pages. Computer: messages, the calendar and the bell in the top bar.
@@ -92,18 +94,49 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
     [navKey]
   );
 
-  // Messages take the whole screen, like a messenger: no menu, no bars. The page has
-  // its own way back (MessagesView). Pinned to the visible screen (fixed, inset 0), not
-  // sized in dvh: in the installed app on Android, 100dvh came out taller than the
-  // screen, so the page scrolled and hid the header or the tabs under the system bars.
+  // The top bar: the page's title, the search; messages, the calendar and the bell on a
+  // computer (tabs on a phone); « Menu » on a phone.
+  const header = (
+    // z-40, the tab bar's layer: the header's menus open over the page's floating buttons (« + », selection bars: z-30)
+    <header className="sticky top-0 z-40 border-b print:hidden border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md">
+      <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-2 px-page sm:gap-3">
+        <Brand className="md:hidden max-[359px]:hidden" wordmarkClassName="sr-only" />
+        <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
+        <div className="flex shrink-0 items-center gap-0.5 md:gap-1">
+          <CommandSearch pages={searchPages} tour={tour} />
+          <div className="hidden items-center gap-1 md:flex">
+            {barItems.map((item) => (
+              <BarLink key={item.id} item={item} />
+            ))}
+            <NotificationButton />
+          </div>
+          <MenuButton className="md:hidden" menu={menuItems} user={user} who={<WhoIsSignedIn role={role} user={user} />} onSignOut={signOut} />
+        </div>
+      </div>
+    </header>
+  );
+
+  // Messages fill the screen below the app's bars instead of scrolling as a page: the
+  // menu and the top bar stay on a computer; on a phone the list keeps the tab bar (its
+  // own title replaces the top bar) and an open conversation takes the whole screen, its
+  // composer where the tab bar was (as WhatsApp or Teams do: the keyboard needs the room).
+  // Pinned to the visible screen (fixed, inset 0), not sized in dvh: in the installed app
+  // on Android, 100dvh came out taller than the screen, so the page scrolled and hid the
+  // header or the tabs under the system bars.
   if (messagesItem?.isActive) {
+    const inConversation = /^\/messages\/\d+/.test(pathname);
     return (
-      <div className="fixed inset-0 flex flex-col overflow-hidden">
+      <div className="fixed inset-0 flex overflow-hidden">
         <AppBadge messages={badges.messages} />
-        <ConnectionBanner />
-        <main id="main" className="min-h-0 flex-1 overflow-hidden">
-          {children}
-        </main>
+        <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} fill />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="hidden md:block">{header}</div>
+          <ConnectionBanner />
+          <main id="main" className="min-h-0 flex-1 overflow-hidden">
+            {children}
+          </main>
+          {!inConversation && <BottomNav home={homeItem} bar={barItems} placement="static" />}
+        </div>
       </div>
     );
   }
@@ -116,25 +149,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
       <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* z-40, the tab bar's layer: the header's menus open over the page's floating buttons (« + », selection bars: z-30) */}
-        <header className="sticky top-0 z-40 border-b print:hidden border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md">
-          <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-2 px-page sm:gap-3">
-            <Brand className="md:hidden max-[359px]:hidden" wordmarkClassName="sr-only" />
-            <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
-
-            {/* the search; messages, the calendar and the bell on a computer (tabs on a phone); « Menu » on a phone */}
-            <div className="flex shrink-0 items-center gap-0.5 md:gap-1">
-              <CommandSearch pages={searchPages} tour={tour} />
-              <div className="hidden items-center gap-1 md:flex">
-                {barItems.map((item) => (
-                  <BarLink key={item.id} item={item} />
-                ))}
-                <NotificationButton />
-              </div>
-              <MenuButton className="md:hidden" menu={menuItems} user={user} who={<WhoIsSignedIn role={role} user={user} />} onSignOut={signOut} />
-            </div>
-          </div>
-        </header>
+        {header}
 
         <main id="main" className="flex-1 px-page pb-[calc(5rem+var(--safe-bottom))] pt-section md:pb-8 print:p-0!">
           <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-section">
@@ -157,19 +172,22 @@ const ShellSidebar = memo(function ShellSidebar({
   onActiveChange,
   role,
   user,
+  fill = false,
 }: {
   sections: SidebarSection[];
   activeId: string;
   onActiveChange: (id: string) => void;
   role: Role;
   user: ShellUser;
+  /** In a pinned screen (messages): as tall as it, not the window (dvh can be taller there). */
+  fill?: boolean;
 }) {
   // rebuilt only when the person shown changes (the layout passes a new object each time)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const footer = useMemo(() => <SidebarFooter role={role} user={user} />, [role, user.name, user.avatar]);
   return (
     <Sidebar
-      className="sticky top-0 h-dvh print:hidden!"
+      className={cn("sticky top-0 print:hidden!", fill ? "h-full" : "h-dvh")}
       sections={sections}
       activeId={activeId}
       onActiveChange={onActiveChange}

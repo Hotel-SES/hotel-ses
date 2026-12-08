@@ -27,17 +27,20 @@ import type { NavTabItem } from "./nav";
 export function BottomNav({
   home,
   bar,
+  placement = "fixed",
 }: {
   /** The role's home page. */
   home?: NavTabItem;
   /** Messages and the calendar (lib/routes.ts barFor). */
   bar: NavTabItem[];
+  /** fixed: over the page's bottom (pages that scroll); static: the last row of a screen that does not (messages). */
+  placement?: "fixed" | "static";
 }) {
   const { bell } = useNotifications();
   const tabs = (home ? 1 : 0) + bar.length + 1;
 
   return (
-    <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-40 print:hidden border-t border-border bg-surface pb-[var(--safe-bottom)] md:hidden">
+    <nav aria-label="Navigation" className={cn(placement === "fixed" ? "fixed inset-x-0 bottom-0" : "relative shrink-0", "z-40 print:hidden border-t border-border bg-surface pb-[var(--safe-bottom)] md:hidden")}>
       <ul className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabs}, minmax(0, 1fr))` }}>
         {home && (
           <li>

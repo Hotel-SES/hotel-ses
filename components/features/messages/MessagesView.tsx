@@ -59,6 +59,7 @@ import {
   isAllowedAttachment,
   isImage,
   isViewableImage,
+  canCreateGroups,
   lastMessagePreview,
   pickLimit,
   type Attachment,
@@ -84,17 +85,6 @@ export interface Thread {
 }
 
 type Me = { staffId: number; name: string; username: string | null };
-
-/**
- * The sections of the messenger: the rail on a computer, the bottom bar on a phone.
- * There are no phone calls, only meetings: a call is a meeting started now (Réunions).
- * Groups live in Discussions (the « Groupes » filter).
- */
-type Section = "chats" | "meetings";
-const SECTIONS: { id: Section; label: string; icon: ReactNode }[] = [
-  { id: "chats", label: "Discussions", icon: <MessageSquareText aria-hidden /> },
-  { id: "meetings", label: "Réunions", icon: <Video aria-hidden /> },
-];
 
 /** Filters above the list. */
 type Filter = "all" | "unread" | "groups";
@@ -123,12 +113,13 @@ const conversationInPath = (pathname: string) => {
 };
 
 /**
- * Messaging, laid out like a messenger and on the whole screen (the app's menu and
- * bars step aside for it, AppShell). This is the part that stays (the messages
- * layout renders it once): the rail of sections and the conversations. The open
- * one is `children` (its own page), the only part that changes from one
- * conversation to the next; on a phone, one screen at a time. Messages arrive live:
- * the database sends each person only the messages of their own conversations.
+ * Messaging, laid out like a messenger inside the app (AppShell keeps its menu and
+ * bars; on a phone the tab bar steps aside while a conversation is open). This is the
+ * part that stays (the messages layout renders it once): the conversations, with
+ * « + » for a conversation, a group or a meeting. The open one is `children` (its own
+ * page), the only part that changes from one conversation to the next; on a phone,
+ * one screen at a time. Messages arrive live: the database sends each person only the
+ * messages of their own conversations.
  */
 export function MessengerShell({
   me,
@@ -136,7 +127,6 @@ export function MessengerShell({
   people,
   departments,
   groupRights,
-  backHref,
   children,
 }: {
   me: Me;
@@ -146,8 +136,6 @@ export function MessengerShell({
   departments: { value: string; label: string }[];
   /** Who creates and manages which groups (lib/messages.ts). */
   groupRights: GroupRights;
-  /** Where the back arrow leads: the role's home page. */
-  backHref: string;
   /** The open conversation (or the welcome pane). */
   children: ReactNode;
 }) {
@@ -155,7 +143,6 @@ export function MessengerShell({
   const pathname = usePathname();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [section, setSection] = useState<Section>("chats");
   const [newChat, setNewChat] = useState<NewChatStep | null>(null);
   const activeId = conversationInPath(pathname);
   const [opening, startOpening] = useTransition();
@@ -178,32 +165,19 @@ export function MessengerShell({
   }, [conversations, search, filter]);
 
   const unreadCount = conversations.filter((c) => c.unread > 0).length;
-
-  const openSection = (next: Section) => {
-    setSection(next);
-    setNewChat(null);
-  };
+  const searchField = (
+    <label className="relative block">
+      <span className="sr-only">Rechercher une discussion</span>
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
+      <TextInput type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une discussion" className="h-10 pl-9" />
+    </label>
+  );
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-1 overflow-hidden bg-surface pb-[var(--safe-bottom)] pt-[var(--safe-top)] md:grid-cols-[4rem_minmax(20rem,28rem)_minmax(0,1fr)]">
-      {/* the rail (computer) */}
-      <nav aria-label="Messagerie" className="hidden flex-col items-center gap-1 border-r border-border bg-surface-raised py-3 md:flex">
-        <Link href={backHref} aria-label="Retour à l’application" title="Retour à l’application" className={ICON_BUTTON}>
-          <ArrowLeft aria-hidden />
-        </Link>
-        <span className="my-2 h-px w-8 bg-border" aria-hidden />
-        {SECTIONS.map((s) => (
-          <RailButton key={s.id} label={s.label} active={section === s.id} onClick={() => openSection(s.id)} badge={s.id === "chats" ? conversations.filter((c) => c.unread > 0 && !c.muted).length : 0}>
-            {s.icon}
-          </RailButton>
-        ))}
-        <span className="flex-1" />
-        <Link href="/settings" aria-label={`Paramètres : ${me.name}`} title="Paramètres" className="focus-ring grid size-10 place-items-center rounded-full">
-          <Avatar src={avatarSrc({ username: me.username })} name={me.name} />
-        </Link>
-      </nav>
-
-      <aside className={cn("flex min-h-0 flex-col border-border md:border-r", activeId !== null && "hidden md:flex")} aria-label="Discussions">
+    // on a phone the app's tab bar is under the list (AppShell) and steps aside in a conversation, whose composer then sits on the safe area
+    // side by side from xl (1280px): below it the app's menu leaves a conversation too little room, so the list and a conversation take turns as on a phone
+    <div className={cn("grid h-full min-h-0 grid-cols-1 overflow-hidden bg-surface pt-[var(--safe-top)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] md:pt-0", activeId !== null && "pb-[var(--safe-bottom)]")}>
+      <aside className={cn("flex min-h-0 flex-col border-border xl:border-r", activeId !== null && "hidden xl:flex")} aria-label="Discussions">
         {newChat ? (
           <NewChatPanel
             step={newChat}
@@ -220,101 +194,80 @@ export function MessengerShell({
           />
         ) : (
           <>
-            <div className="flex h-16 shrink-0 items-center gap-1 pl-2 pr-3 md:pl-4">
-              <Link href={backHref} aria-label="Retour à l’application" className={cn(ICON_BUTTON, "md:hidden")}>
-                <ArrowLeft aria-hidden />
-              </Link>
-              <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold tracking-tight text-fg">{SECTIONS.find((s) => s.id === section)!.label}</h1>
-              {section === "chats" && (
-                <Button variant="primary" size="icon" onClick={() => setNewChat("start")} aria-label="Nouvelle discussion" title="Nouvelle discussion">
-                  <MessageSquarePlus className="size-5" aria-hidden />
-                </Button>
-              )}
+            {/* phone: the page's title (the app's top bar steps aside); computer: the top bar has it, so the search comes up beside « + » */}
+            <div className="flex h-16 shrink-0 items-center gap-2 pl-4 pr-3">
+              <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
+              <div className="hidden min-w-0 flex-1 md:block">{searchField}</div>
+              <NewMenu canGroup={canCreateGroups(groupRights)} onNew={setNewChat} />
             </div>
-
-            {section === "chats" ? (
-              <>
-                <div className="px-3 pb-2">
-                  <label className="relative block">
-                    <span className="sr-only">Rechercher une discussion</span>
-                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
-                    <TextInput type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une discussion" className="h-10 pl-9" />
-                  </label>
-                </div>
-                <div className="px-3 pb-2">
-                  <AnimatedTabs
-                    tabs={FILTERS.map((f) => ({ id: f.id, label: f.label, badge: f.id === "unread" && unreadCount ? unreadCount : undefined }))}
-                    activeTab={filter}
-                    onChange={(id) => setFilter(id as Filter)}
-                    renderContent={false}
-                    tabsContainerClassName="no-scrollbar max-w-full overflow-x-auto"
-                  />
-                </div>
-                <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-                  {shown.length === 0 && (
-                    <li className="px-6 py-12 text-center">
-                      <MessageSquareText className="mx-auto size-8 text-fg-subtle" aria-hidden />
-                      <p className="mt-3 text-sm font-medium text-fg">{search || filter !== "all" ? "Aucune discussion ici" : "Aucune discussion"}</p>
-                      {!search && filter === "all" && <p className="mt-1 text-sm text-fg-muted">Écrivez à un collègue avec le bouton vert.</p>}
-                    </li>
-                  )}
-                  {shown.map((c) => (
-                    <li key={c.id}>
-                      <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <Meetings />
-            )}
+            <div className="px-3 pb-2 md:hidden">{searchField}</div>
+            <div className="px-3 pb-2">
+              <AnimatedTabs
+                tabs={FILTERS.map((f) => ({ id: f.id, label: f.label, badge: f.id === "unread" && unreadCount ? unreadCount : undefined }))}
+                activeTab={filter}
+                onChange={(id) => setFilter(id as Filter)}
+                renderContent={false}
+                tabsContainerClassName="no-scrollbar max-w-full overflow-x-auto"
+              />
+            </div>
+            <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+              {shown.length === 0 && (
+                <li className="px-6 py-12 text-center">
+                  <MessageSquareText className="mx-auto size-8 text-fg-subtle" aria-hidden />
+                  <p className="mt-3 text-sm font-medium text-fg">{search || filter !== "all" ? "Aucune discussion ici" : "Aucune discussion"}</p>
+                  {!search && filter === "all" && <p className="mt-1 text-sm text-fg-muted">Écrivez à un collègue avec le bouton « + ».</p>}
+                </li>
+              )}
+              {shown.map((c) => (
+                <li key={c.id}>
+                  <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
+                </li>
+              ))}
+            </ul>
           </>
-        )}
-
-        {/* the sections (phone) */}
-        {!newChat && (
-          <nav aria-label="Messagerie" className="grid shrink-0 grid-cols-2 border-t border-border md:hidden">
-            {SECTIONS.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => openSection(s.id)}
-                aria-current={section === s.id ? "page" : undefined}
-                className={cn("focus-ring flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium", section === s.id ? "text-fg" : "text-fg-muted")}
-              >
-                <span className={cn("grid h-8 w-14 place-items-center rounded-full [&>svg]:size-5", section === s.id && "bg-surface-hover text-brand")}>{s.icon}</span>
-                {s.label}
-              </button>
-            ))}
-          </nav>
         )}
       </aside>
 
       {/* the open conversation: on a phone, in place of the list */}
-      <section className={cn("relative min-h-0 flex-col", activeId === null ? "hidden md:flex" : "flex")} aria-label="Discussion ouverte">
+      <section className={cn("relative min-h-0 flex-col", activeId === null ? "hidden xl:flex" : "flex")} aria-label="Discussion ouverte">
         <MessengerContext.Provider value={context}>{children}</MessengerContext.Provider>
       </section>
     </div>
   );
 }
 
-function RailButton({ label, active, onClick, badge, children }: { label: string; active: boolean; onClick: () => void; badge: number; children: ReactNode }) {
+/**
+ * « + » above the list: a conversation, a group (for whoever manages groups), and
+ * meetings, which live beside the conversations rather than in a tab of their own: a
+ * meeting started now (there are no phone calls) or planned. Meetings say « Bientôt ».
+ */
+function NewMenu({ canGroup, onNew }: { canGroup: boolean; onNew: (step: NewChatStep) => void }) {
+  const [open, setOpen] = useState(false);
+  const [soon, setSoon] = useState<string | null>(null);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    setSoon(null);
+  };
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={badge ? `${label} : ${badge} non lues` : label}
-      aria-current={active ? "page" : undefined}
-      title={label}
-      className={cn("focus-ring relative grid size-10 place-items-center rounded-full transition-colors [&>svg]:size-5", active ? "bg-surface-hover text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg")}
-    >
-      {children}
-      {badge > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger-solid px-1 text-[10px] font-semibold text-white" aria-hidden>
-          {badge > 99 ? "99+" : badge}
-        </span>
-      )}
-    </button>
+    <>
+      <Button ref={anchor} variant="primary" size="icon" onClick={() => setOpen(true)} aria-label="Nouveau" title="Nouveau" aria-haspopup="menu" aria-expanded={open}>
+        <Plus className="size-5" aria-hidden />
+      </Button>
+      <AnchoredPopover open={open} onClose={close} anchorRef={anchor} align="end" role="menu" aria-label="Nouveau" className="w-72 max-w-[calc(100vw-1.5rem)] p-1">
+        {soon ? (
+          <p className="px-3 py-2.5 text-sm text-fg-secondary">{soon}</p>
+        ) : (
+          <>
+            <MenuItem icon={<MessageSquarePlus />} label="Nouvelle discussion" onClick={() => (close(), onNew("start"))} />
+            {canGroup && <MenuItem icon={<UsersRound />} label="Nouveau groupe" onClick={() => (close(), onNew("group"))} />}
+            <span className="my-1 block h-px bg-border" aria-hidden />
+            <MenuItem icon={<Video />} label="Démarrer une réunion" badge="Bientôt" onClick={() => setSoon("Réunions vidéo : bientôt, une réunion démarrée tout de suite, avec qui vous voulez.")} />
+            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => setSoon("Planifier une réunion : bientôt, elle sera aussi dans le calendrier de chacun.")} />
+          </>
+        )}
+      </AnchoredPopover>
+    </>
   );
 }
 
@@ -372,32 +325,6 @@ function ConversationRow({
         </span>
       </span>
     </Link>
-  );
-}
-
-/**
- * Réunions, until meetings exist: a meeting starts now (what a call would be) or is
- * planned; from a conversation, the camera starts one with its members. Both buttons
- * are there and say « Bientôt ».
- */
-function Meetings() {
-  return (
-    <div className="flex flex-1 flex-col items-center px-6 pt-16 text-center">
-      <span className="grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">
-        <Video aria-hidden />
-      </span>
-      <p className="mt-4 text-base font-medium text-fg">Réunions vidéo</p>
-      <p className="mt-1 max-w-72 text-sm text-fg-muted">Démarrez une réunion tout de suite ou planifiez-la. Depuis une discussion, la caméra la lance avec ses membres.</p>
-      <div className="mt-6 flex w-full max-w-72 flex-col gap-2">
-        <Button variant="primary" disabled leftIcon={<Video className="size-4" aria-hidden />} className="justify-center">
-          Démarrer maintenant
-        </Button>
-        <Button variant="outline" disabled leftIcon={<CalendarPlus className="size-4" aria-hidden />} className="justify-center">
-          Planifier
-        </Button>
-      </div>
-      <p className="mt-3 rounded-full bg-surface-hover px-2.5 py-0.5 text-xs font-medium text-fg-secondary">Bientôt disponible</p>
-    </div>
   );
 }
 
@@ -842,7 +769,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   return (
     <>
       <header className="flex h-16 shrink-0 items-center gap-3 bg-surface-raised px-2 md:px-4">
-        <Link href="/messages" aria-label="Retour aux discussions" className={cn(ICON_BUTTON, "md:hidden")}>
+        <Link href="/messages" aria-label="Retour aux discussions" className={cn(ICON_BUTTON, "xl:hidden")}>
           <ArrowLeft aria-hidden />
         </Link>
         <ConversationAvatar conversation={conversation} size="md" />
