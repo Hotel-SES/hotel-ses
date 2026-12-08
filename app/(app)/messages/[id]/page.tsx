@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Messages · Hotel SES" };
 /**
  * One conversation (/messages/<id>), the only part of the messenger that loads again
  * when moving between conversations (the list is the layout). Only a member reads it
- * (the admin sees a group they are not in, without its messages): anyone else, or an
+ * (the admin also reads every group, without writing in it): anyone else, or an
  * unknown number, gets "not found".
  */
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {

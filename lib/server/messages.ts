@@ -27,7 +27,7 @@ export async function loadUnreadMessages(): Promise<number> {
 /**
  * One conversation: its most recent messages (oldest first) with their attachments
  * and reactions, and its members. Null when I may not see it, or it does not exist. The
- * admin sees the members of a group they are not in, but none of its messages.
+ * admin reads every group, including one they are not in.
  */
 export async function loadThread(conversationId: number) {
   const supabase = createClient(await cookies());

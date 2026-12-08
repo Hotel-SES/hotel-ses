@@ -39,7 +39,6 @@ describe("conversations", () => {
     expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: false }, "x")).toBe("Pièce jointe");
     expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: true }, "x")).toBe("Message supprimé");
     expect(lastMessagePreview({ kind: "direct", last_body: null, last_sender: null, last_deleted: null }, "x")).toBe("Aucun message pour l’instant");
-    expect(lastMessagePreview({ kind: "group", last_body: null, last_sender: null, last_deleted: null, is_member: false }, "x")).toBe("Vous n’êtes pas membre de ce groupe");
   });
 
   it("counts unread messages without the muted conversations", () => {

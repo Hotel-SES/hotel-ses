@@ -445,7 +445,7 @@ function headerLine(thread: Thread, me: Me, jobLabel: (code: string) => string, 
     .filter((m) => m.id !== me.staffId)
     .map((m) => m.full_name.split(" ")[0])
     .sort((a, b) => a.localeCompare(b, "fr"));
-  return [...names, "Vous"].join(", ");
+  return (conversation.is_member ? [...names, "Vous"] : names).join(", ");
 }
 
 /* ───────────── the open conversation ───────────── */
@@ -470,65 +470,7 @@ function recordViewing(query: () => PromiseLike<{ error: { message: string } | n
 /** The open conversation (the page /messages/<id>, inside the shell). */
 export function ThreadView({ thread }: { thread: Thread }) {
   const { me, usernames, people, groupRights } = useMessenger();
-  if (!thread.conversation.is_member) return <OutsiderPane key={thread.conversation.id} me={me} thread={thread} people={people} groupRights={groupRights} />;
   return <ThreadPane key={thread.conversation.id} me={me} thread={thread} usernames={usernames} people={people} groupRights={groupRights} />;
-}
-
-/**
- * A group the admin is not in: its name and members, never its messages. The admin
- * manages it from the member list, or adds themselves to read and write (the members
- * see it there).
- */
-function OutsiderPane({ me, thread, people, groupRights }: { me: Me; thread: Thread; people: ChatPerson[]; groupRights: GroupRights }) {
-  const services = useServices();
-  const router = useRouter();
-  const { run, flash, isPending } = useActions();
-  const { conversation } = thread;
-  const [membersOpen, setMembersOpen] = useState(false);
-
-  const join = () =>
-    run(async () => {
-      const res = await addGroupMembers(conversation.id, [me.staffId]);
-      if (!res.success) return flash("danger", res.error || "Impossible de vous ajouter au groupe.");
-      flash("success", `Vous êtes maintenant membre de « ${conversationTitle(conversation)} ».`);
-      router.refresh();
-    });
-
-  return (
-    <>
-      <header className="flex h-16 shrink-0 items-center gap-3 bg-surface-raised px-2 md:px-4">
-        <Link href="/messages" aria-label="Retour aux discussions" className={cn(ICON_BUTTON, "md:hidden")}>
-          <ArrowLeft aria-hidden />
-        </Link>
-        <ConversationAvatar conversation={conversation} size="md" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-medium leading-tight text-fg">{conversationTitle(conversation)}</h2>
-          <p className="truncate text-[13px] leading-tight text-fg-muted">{conversationKindLabel(conversation, services.name)}</p>
-        </div>
-        <button type="button" aria-label="Membres du groupe" title="Membres du groupe" className={ICON_BUTTON} onClick={() => setMembersOpen(true)}>
-          <UsersRound aria-hidden />
-        </button>
-      </header>
-      <GroupMembers open={membersOpen} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />
-      <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto bg-bg p-6">
-        <div className="max-w-sm text-center">
-          <span className="mx-auto grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">
-            <UsersRound aria-hidden />
-          </span>
-          <p className="mt-5 text-lg font-medium text-fg">Vous n’êtes pas membre de ce groupe</p>
-          <p className="mt-2 text-sm text-fg-muted">Ses messages sont réservés à ses membres. Ajoutez-vous pour les lire et écrire : les membres vous verront dans la liste.</p>
-          <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-            <Button leftIcon={<UserPlus aria-hidden />} onClick={join} disabled={isPending}>
-              M’ajouter au groupe
-            </Button>
-            <Button variant="secondary" onClick={() => setMembersOpen(true)}>
-              Voir les membres
-            </Button>
-          </div>
-        </div>
-      </div>
-    </>
-  );
 }
 
 /** No conversation open (/messages): an invitation, on a computer only. */
@@ -540,7 +482,7 @@ export function NoConversation() {
           <MessageSquareText aria-hidden />
         </span>
         <p className="mt-6 text-2xl font-light text-fg">Messagerie de l’hôtel</p>
-        <p className="mt-3 text-sm text-fg-muted">Écrivez à un collègue, à un groupe ou à tout un service. Seuls les membres d’une discussion peuvent la lire.</p>
+        <p className="mt-3 text-sm text-fg-muted">Écrivez à un collègue, à un groupe ou à tout un service. Seuls les membres d’une discussion la lisent ; l’administrateur peut aussi lire les groupes.</p>
       </div>
     </div>
   );
@@ -599,8 +541,10 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const jobs = useJobs();
   const services = useServices();
   const router = useRouter();
-  const { run, flash } = useActions();
+  const { run, flash, isPending } = useActions();
   const { conversation, messages } = thread;
+  // the admin reading a group they are not in: no writing, reacting or read marks
+  const reading = !conversation.is_member;
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
@@ -679,13 +623,14 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     if (!opened.current && newMark.current) newMark.current.scrollIntoView({ block: "start" });
     else bottom.current?.scrollIntoView({ block: "end" });
     opened.current = true;
-    if (conversation.unread > 0 || lastId) void markConversationRead(conversation.id).then(() => conversation.unread > 0 && router.refresh());
+    if (!reading && (conversation.unread > 0 || lastId)) void markConversationRead(conversation.id).then(() => conversation.unread > 0 && router.refresh());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastId, conversation.id]);
 
   // While this conversation is on screen, the database knows it (renewed every 30 s,
   // valid 45 s): a new message here sends me no phone alert. Hidden or closed, it goes.
   useEffect(() => {
+    if (reading) return;
     const supabase = createClient();
     const id = conversation.id;
     const clear = () => recordViewing(() => supabase.from("conversation_viewers").delete().eq("conversation_id", id));
@@ -702,7 +647,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
       document.removeEventListener("visibilitychange", mark);
       clear();
     };
-  }, [conversation.id]);
+  }, [conversation.id, reading]);
 
   const refusal = (file: File) =>
     !isAllowedAttachment(file.type) ? `${file.name} : ce type de fichier n’est pas accepté.` : `${file.name} dépasse ${Math.round(pickLimit(file.type) / 1024 / 1024)} Mo.`;
@@ -873,6 +818,14 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     }
   };
 
+  const join = () =>
+    run(async () => {
+      const res = await addGroupMembers(conversation.id, [me.staffId]);
+      if (!res.success) return flash("danger", res.error || "Impossible de vous ajouter au groupe.");
+      flash("success", `Vous êtes maintenant membre de « ${conversationTitle(conversation)} ».`);
+      router.refresh();
+    });
+
   const reply = (message: Message) => {
     setEditing(null);
     setReplyTo(message);
@@ -904,7 +857,13 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         <SoonButton label="Rechercher dans la discussion" soon="La recherche dans les messages arrive bientôt." className="hidden sm:grid">
           <Search aria-hidden />
         </SoonButton>
-        <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen(true)} />
+        {reading ? (
+          <button type="button" aria-label="Membres du groupe" title="Membres du groupe" className={ICON_BUTTON} onClick={() => setMembersOpen(true)}>
+            <UsersRound aria-hidden />
+          </button>
+        ) : (
+          <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen(true)} />
+        )}
       </header>
       {isGroup && <GroupMembers open={membersOpen} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />}
       {leaving && (
@@ -917,7 +876,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
       <div className="chat-scroll min-h-0 flex-1 overflow-y-auto bg-bg" role="log" aria-live="polite">
         <div className="flex flex-col px-3 py-3 md:px-[5%]">
           {shown.length === 0 && outbox.length === 0 && (
-            <p className="mx-auto mt-8 rounded-lg bg-surface px-4 py-2 text-center text-sm text-fg-muted shadow-sm">Aucun message pour l’instant. Écrivez le premier.</p>
+            <p className="mx-auto mt-8 rounded-lg bg-surface px-4 py-2 text-center text-sm text-fg-muted shadow-sm">{reading ? "Aucun message pour l’instant." : "Aucun message pour l’instant. Écrivez le premier."}</p>
           )}
           {shown.map((message, i) => {
             const day = formatDate(message.created_at);
@@ -951,6 +910,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                   me={me.staffId}
                   nameOf={nameOf}
                   onReact={(m, emoji) => void react(m, emoji)}
+                  readOnly={reading}
                 />
               </div>
             );
@@ -962,6 +922,14 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         </div>
       </div>
 
+      {reading ? (
+        <div className="flex shrink-0 flex-col items-center gap-2 border-t border-border bg-surface px-4 py-3 sm:flex-row sm:justify-between">
+          <p className="text-center text-sm text-fg-secondary sm:text-left">Vous lisez ce groupe sans en être membre.</p>
+          <Button size="sm" leftIcon={<UserPlus aria-hidden />} onClick={join} disabled={isPending} className="w-full sm:w-auto">
+            M’ajouter pour écrire
+          </Button>
+        </div>
+      ) : (
       <form
         className="shrink-0 border-t border-border bg-surface px-2 py-2 md:px-4"
         onSubmit={(e) => {
@@ -1062,6 +1030,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           )}
         </div>
       </form>
+      )}
     </>
   );
 }
@@ -1257,6 +1226,7 @@ function Bubble({
   me,
   nameOf,
   onReact,
+  readOnly = false,
 }: {
   message: Message;
   mine: boolean;
@@ -1279,6 +1249,8 @@ function Bubble({
   nameOf: (staffId: number) => string;
   /** Picks a reaction (the same emoji again takes it back). */
   onReact: (m: Message, emoji: string) => void;
+  /** Read without being a member (the admin in a group): copy only. */
+  readOnly?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [reactOpen, setReactOpen] = useState(false);
@@ -1506,10 +1478,10 @@ function Bubble({
         </AnchoredPopover>
 
         <AnchoredPopover open={menuOpen} onClose={closeMenu} anchorRef={bubble} align={mine ? "end" : "start"} role="menu" aria-label="Actions sur le message" className="w-56 p-1">
-          <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />
+          {!readOnly && <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />}
           {message.body && <MenuItem icon={<Copy />} label="Copier" onClick={() => void copy()} />}
-          <MenuItem icon={<SmilePlus />} label="Réagir" onClick={() => (closeMenu(), setReactOpen(true))} />
-          {mine && (
+          {!readOnly && <MenuItem icon={<SmilePlus />} label="Réagir" onClick={() => (closeMenu(), setReactOpen(true))} />}
+          {mine && !readOnly && (
             <>
               <MenuItem icon={<Pencil />} label="Modifier" onClick={() => (closeMenu(), onEdit(message))} />
               <span className="my-1 block h-px bg-border" aria-hidden />
