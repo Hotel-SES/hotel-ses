@@ -10,7 +10,7 @@ import { DateTimeField } from "@/components/features/DateTimeField";
 import { Field, Segmented, Select, TextArea, TextInput } from "@/components/features/Forms";
 import { PageStack, Panel } from "@/components/features/Panel";
 import { useActions } from "@/hooks/useActions";
-import { ABSENCE_LABEL, MONTH_NAMES, WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, addMonths, formatDay, formatHours, weekdayOf, type DayPlan } from "@/lib/calendar";
+import { ABSENCE_LABEL, AGENDA_VIEW_COOKIE, MONTH_NAMES, WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, addMonths, formatDay, formatHours, weekdayOf, type DayPlan } from "@/lib/calendar";
 import { formatTime, toHotelDateTimeValue } from "@/lib/datetime";
 import { REMINDER_NOTE_MAX, REMINDER_TITLE_MAX, reminderDay, type Reminder } from "@/lib/reminders";
 import { AvatarStack } from "@/components/ui/avatar-stack";
@@ -41,11 +41,15 @@ const eventSeen = (e: CalendarEvent): EventSeen => ({
   rappels: e.rappels,
 });
 
-/** How each shared layer is drawn: hotel, service and marketing events apart at a glance. */
+/**
+ * How each shared layer is drawn: hotel, service and marketing events apart at a glance
+ * (« Moi » is the brand). Their own hues, not the status colours (app/globals.css
+ * --layer-*); text stays in the text colour, the hue marks the line.
+ */
 const LAYER_TONE = {
-  hotel: { dot: "bg-special", chip: "bg-special-subtle text-special" },
-  service: { dot: "bg-info", chip: "bg-info-subtle text-info" },
-  marketing: { dot: "bg-success", chip: "bg-success-subtle text-success" },
+  hotel: { dot: "bg-layer-hotel", chip: "border-l-2 border-layer-hotel bg-layer-hotel/10 text-fg" },
+  service: { dot: "bg-layer-service", chip: "border-l-2 border-layer-service bg-layer-service/10 text-fg" },
+  marketing: { dot: "bg-layer-marketing", chip: "border-l-2 border-layer-marketing bg-layer-marketing/10 text-fg" },
 } as const;
 
 /** What « Me le rappeler » opens: a reminder about one occurrence of an event. */
@@ -134,6 +138,7 @@ export function AgendaView({
   }, [agenda.reminders]);
 
   const go = (change: { view?: AgendaViewId; date?: string; layers?: string }) => {
+    if (change.view) document.cookie = `${AGENDA_VIEW_COOKIE}=${change.view}; path=/; max-age=31536000; samesite=lax`;
     const next = new URLSearchParams(searchParams);
     next.delete("event");
     for (const [key, value] of Object.entries(change)) {
@@ -267,10 +272,10 @@ export function AgendaView({
                 onClick={() => setForm({ reminder: null, at: newAt(dates.includes(today) ? today : dates[0]) })}
                 aria-label="Nouveau rappel"
                 title="Nouveau rappel"
-                className={cn("justify-center", canCreateEvents(rights) && "px-2.5 sm:px-3")}
+                leftIcon={canCreateEvents(rights) ? <Bell className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+                className={cn("justify-center", canCreateEvents(rights) && "gap-0 px-2.5 sm:gap-1.5 sm:px-3")}
               >
-                {canCreateEvents(rights) ? <Bell className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
-                {/* beside « Événement » a phone shows only the bell */}
+                {/* beside « Événement » a phone shows only the bell (no gap for the hidden word) */}
                 <span aria-hidden className={cn(canCreateEvents(rights) && "hidden sm:inline")}>Rappel</span>
               </Button>
               {canCreateEvents(rights) && (

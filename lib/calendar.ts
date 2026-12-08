@@ -44,6 +44,9 @@ export interface Absence {
   note: string | null;
 }
 
+/** The calendar view last chosen, kept on this device for a year: /calendar opens on it. */
+export const AGENDA_VIEW_COOKIE = "calendar_view";
+
 export const ABSENCE_LABEL: Record<AbsenceKind, string> = { leave: "Congé", sick: "Maladie", other: "Absence" };
 
 export const WEEKDAY_NAMES = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];

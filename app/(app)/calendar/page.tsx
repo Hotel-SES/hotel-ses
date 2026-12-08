@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { AgendaView, type AgendaViewId } from "@/components/features/calendar/AgendaView";
-import { isDate, monthDates, weekDates } from "@/lib/calendar";
+import { AGENDA_VIEW_COOKIE, isDate, monthDates, weekDates } from "@/lib/calendar";
 import { hotelParts, pad2 } from "@/lib/datetime";
 import { canCreateEvents, eventRights, parseLayers, visibleLayers } from "@/lib/events";
 import { can } from "@/lib/permissions";
@@ -25,7 +26,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const now = hotelParts(Date.now());
   const today = `${now.year}-${pad2(now.month)}-${pad2(now.day)}`;
   const date = isDate(params.date) ? params.date : today;
-  const view = VIEWS.includes(params.view as AgendaViewId) ? (params.view as AgendaViewId) : "week";
+  // the view in the address, else the one last chosen on this device, else the week
+  const saved = (await cookies()).get(AGENDA_VIEW_COOKIE)?.value;
+  const view = [params.view, saved].find((v): v is AgendaViewId => VIEWS.includes(v as AgendaViewId)) ?? "week";
   const dates = view === "week" ? weekDates(date) : monthDates(date);
   const rights = eventRights(session.rights, await getOwnStaff());
   const canAssign = can(session.rights, "reminders.assign");

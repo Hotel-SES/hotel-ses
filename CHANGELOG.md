@@ -25,6 +25,8 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Téléphone
 - Le texte revient à la taille standard (14 px, 12 px pour les libellés), comme sur ordinateur : la taille un cran plus grande de la 0.3.0 chargeait trop les écrans. Les champs de saisie restent à 16 px pour que l’iPhone ne zoome pas.
 - Calendrier : l’en-tête tient sur une ligne (période précédente, aujourd’hui, période suivante, rappel, « Événement ») et deux fois moins haut ; les quatre calques (Moi, Hôtel, Services, Marketing) tiennent sur une ligne ; un rappel garde la largeur pour son texte.
+- Calendrier : chaque calque a sa couleur, bien distincte même pour un daltonien (Moi en noir, Hôtel en bleu, Services en orange, Marketing en vert d’eau). Avant, Moi, Services et Marketing se ressemblaient.
+- Calendrier : la vue choisie (Semaine ou Mois) est gardée sur l’appareil et revient à la prochaine ouverture.
 - Fiche d’une chambre : « Séjour » ne propose que l’action possible, « Enregistrer l’arrivée » pour une chambre libre, « Enregistrer le départ » pour une chambre occupée. Le serveur refuse l’autre.
 
 ### Base de données
