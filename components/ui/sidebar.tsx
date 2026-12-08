@@ -47,8 +47,9 @@ export type SidebarItem = {
 };
 export type SidebarSection = { title?: string; items: SidebarItem[] };
 
-/** Hotel SES: `showTip` / `hideTip` let footer rows use the same rail tooltip as nav items
- *  (the rail clips overflow, so the tooltip is fixed-positioned and owned by the panel). */
+/** Hotel SES: `showTip` / `hideTip` let footer controls use the same tooltip as nav items
+ *  (the rail clips overflow, so the tooltip is fixed-positioned and owned by the panel).
+ *  It shows whenever asked: the caller decides (an icon-only button always, a labelled row only on the rail). */
 const SidebarContext = React.createContext<{
   collapsed: boolean;
   showTip: (el: HTMLElement, label: string) => void;
@@ -198,7 +199,8 @@ function Panel({
   const uid = React.useId();
   const [hoverBox, setHoverBox] = React.useState<{ y: number; h: number } | null>(null);
   const [hovering, setHovering] = React.useState(false);
-  const [tip, setTip] = React.useState<{ label: string; x: number; y: number } | null>(null);
+  // `rail`: the state it was shown in; a tip never outlives a collapse or an expand
+  const [tip, setTip] = React.useState<{ label: string; x: number; y: number; rail: boolean } | null>(null);
   // The tooltip portal mounts after hydration (no <body> on the server).
   const [portalReady, setPortalReady] = React.useState(false);
   React.useEffect(() => setPortalReady(true), []);
@@ -214,9 +216,8 @@ function Panel({
 
   const showTip = React.useCallback(
     (el: HTMLElement, label: string) => {
-      if (!collapsed) return;
       const r = el.getBoundingClientRect();
-      setTip({ label, x: r.right + 10, y: r.top + r.height / 2 });
+      setTip({ label, x: r.right + 10, y: r.top + r.height / 2, rail: collapsed });
     },
     [collapsed]
   );
@@ -227,10 +228,8 @@ function Panel({
     const el = e.currentTarget;
     setHoverBox({ y: el.offsetTop, h: el.offsetHeight });
     setHovering(true);
-    if (collapsed) {
-      const r = el.getBoundingClientRect();
-      setTip({ label, x: r.right + 10, y: r.top + r.height / 2 });
-    } else setTip(null);
+    if (collapsed) showTip(el, label);
+    else setTip(null);
   };
 
   const renderItem = (item: SidebarItem) => {
@@ -436,7 +435,7 @@ function Panel({
       {portalReady &&
         createPortal(
           <AnimatePresence>
-            {collapsed && tip && (
+            {tip && tip.rail === collapsed && (
               <div
                 key="tip"
                 className="pointer-events-none fixed z-[60] -translate-y-1/2"

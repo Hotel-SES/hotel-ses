@@ -211,72 +211,36 @@ function WhoIsSignedIn({ role, user, className }: { role: Role; user: ShellUser;
 function SidebarFooter({ role, user }: { role: Role; user: ShellUser }) {
   const { collapsed, showTip, hideTip } = useSidebar();
   const tip = `${user.name} · ${ROLE_LABEL[role]}`;
+  // the sidebar's styled tooltip (same as nav items), never the browser's `title`
+  const tipFor = (label: string, when = true) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => when && showTip(e.currentTarget, label),
+    onFocus: (e: React.FocusEvent<HTMLElement>) => when && showTip(e.currentTarget, label),
+    onMouseLeave: hideTip,
+    onBlur: hideTip,
+  });
   return (
-    <>
+    // one row: the account (opens Paramètres, the gear says so) and « Se déconnecter » beside it; stacked on the rail
+    <div className={cn("mb-1 flex items-center gap-1", collapsed && "flex-col")}>
       <Link
         href="/settings"
         aria-label={`Paramètres : ${user.name}, ${ROLE_LABEL[role]}`}
-        className={cn("focus-ring mb-1 flex w-full items-center gap-2.5 rounded-lg py-1.5 transition-colors hover:bg-surface-hover", collapsed ? "justify-center px-0" : "px-1.5")}
-        onMouseEnter={(e) => collapsed && showTip(e.currentTarget, tip)}
-        onFocus={(e) => collapsed && showTip(e.currentTarget, tip)}
-        onMouseLeave={hideTip}
-        onBlur={hideTip}
+        className={cn("focus-ring flex min-w-0 items-center gap-2.5 rounded-lg py-1.5 transition-colors hover:bg-surface-hover", collapsed ? "w-full justify-center px-0" : "flex-1 px-1.5")}
+        {...tipFor(tip, collapsed)}
       >
         <Avatar src={user.avatar} name={user.name} />
         {!collapsed && <WhoIsSignedIn role={role} user={user} className="flex-1" />}
-        {/* the whole row opens Paramètres; the gear says so */}
         {!collapsed && <Settings className="mr-1 size-[18px] shrink-0 text-fg-muted" aria-hidden />}
       </Link>
-      <FooterRow onClick={signOut} icon={<LogOut />} label="Se déconnecter" collapsed={collapsed} className="hover:bg-danger-subtle hover:text-danger" />
-    </>
-  );
-}
-
-/** A sidebar footer action: link or button, icon-only when collapsed. */
-function FooterRow({
-  href,
-  onClick,
-  icon,
-  label,
-  collapsed,
-  className,
-}: {
-  href?: string;
-  onClick?: () => void;
-  icon: ReactNode;
-  label: string;
-  collapsed: boolean;
-  className?: string;
-}) {
-  const cls = cn(
-    "focus-ring flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg",
-    className
-  );
-  const content = (
-    <>
-      <span className="grid size-5 shrink-0 place-items-center [&>svg]:size-[18px]" aria-hidden>
-        {icon}
-      </span>
-      {!collapsed && <span className="flex-1 truncate text-left">{label}</span>}
-    </>
-  );
-  // Collapsed: the rail's styled tooltip (same as nav items), never the browser's `title`.
-  const { showTip, hideTip } = useSidebar();
-  const a11y = {
-    "aria-label": collapsed ? label : undefined,
-    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => showTip(e.currentTarget, label),
-    onFocus: (e: React.FocusEvent<HTMLElement>) => showTip(e.currentTarget, label),
-    onMouseLeave: hideTip,
-    onBlur: hideTip,
-  };
-  return href ? (
-    <Link href={href} className={cls} {...a11y}>
-      {content}
-    </Link>
-  ) : (
-    <button type="button" onClick={onClick} className={cls} {...a11y}>
-      {content}
-    </button>
+      <button
+        type="button"
+        onClick={signOut}
+        aria-label="Se déconnecter"
+        className="focus-ring grid size-9 shrink-0 place-items-center rounded-lg text-fg-muted transition-colors hover:bg-danger-subtle hover:text-danger [&>svg]:size-[18px]"
+        {...tipFor("Se déconnecter")}
+      >
+        <LogOut aria-hidden />
+      </button>
+    </div>
   );
 }
 
