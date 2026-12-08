@@ -11,6 +11,7 @@ import { createSerwistRoute } from "@serwist/turbopack";
 // Revision for /offline (a page, so it has no content hash): the deployed commit.
 const revision =
   process.env.VERCEL_GIT_COMMIT_SHA ||
+  process.env.GIT_COMMIT ||
   spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf-8" }).stdout?.trim() ||
   randomUUID();
 

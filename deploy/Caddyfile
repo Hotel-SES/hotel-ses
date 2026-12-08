@@ -1,0 +1,16 @@
+# One hostname for both: Supabase's APIs under their own paths, the app for the rest.
+# The app has no route named auth, rest, realtime or storage, so nothing collides.
+# Caddy gets and renews the Let's Encrypt certificate itself.
+{$SITE_HOST} {
+	encode zstd gzip
+
+	@supabase path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/*
+	handle @supabase {
+		# the gateway checks the API key; websockets (realtime) pass through as is
+		reverse_proxy api-gw:8000
+	}
+
+	handle {
+		reverse_proxy app:3000
+	}
+}

@@ -1,0 +1,12 @@
+# Only the source goes into the image build: no secrets, no local builds.
+.git
+.next
+node_modules
+coverage
+.env*
+!.env.example
+*.local.txt
+supabase/.temp
+.agents
+.claude
+deploy

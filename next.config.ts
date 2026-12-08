@@ -6,8 +6,9 @@ import { withSerwist } from "@serwist/turbopack";
 /** The release (package.json) and the commit it was built from, shown in the app (lib/version.ts). */
 const version: string = JSON.parse(readFileSync("package.json", "utf8")).version;
 function buildCommit(): string {
-  // Vercel sets it on its builds; a local build asks git; neither: no commit shown
-  const sha = process.env.VERCEL_GIT_COMMIT_SHA;
+  // Vercel sets VERCEL_GIT_COMMIT_SHA; the Docker build passes GIT_COMMIT (no .git inside);
+  // a local build asks git; none of them: no commit shown
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GIT_COMMIT;
   if (sha) return sha.slice(0, 7);
   try {
     return execSync("git rev-parse --short=7 HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
@@ -17,6 +18,9 @@ function buildCommit(): string {
 }
 
 const nextConfig: NextConfig = {
+  // A self-contained server in .next/standalone (server.js + only the traced node_modules),
+  // run by the Docker image on the VPS (see Dockerfile).
+  output: "standalone",
   // fixed at build time, in the server and the browser bundles alike
   env: { APP_VERSION: version, APP_COMMIT: buildCommit() },
   // Dev server only: also serve dev assets (scripts, HMR) to http://127.0.0.1:3000,

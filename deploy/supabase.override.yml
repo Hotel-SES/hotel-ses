@@ -1,0 +1,23 @@
+# Layered on Supabase's official docker-compose.yml (self-hosted, pinned release in
+# /opt/supabase). Copy it there as docker-compose.override.yml; compose reads it on its own.
+#
+# Only these services are started (deploy/README.md):
+#   docker compose up -d db auth rest realtime storage api-gw supavisor
+# Not started: functions (the app has none), imgproxy (the app never asks Supabase to
+# resize), studio and meta (started on demand, reached through an SSH tunnel).
+#
+# Published ports bypass ufw (Docker writes its own iptables rules), so nothing here
+# is published on a public address: Caddy reaches the gateway over the Docker network.
+services:
+  api-gw:
+    ports: !reset []
+  supavisor:
+    # Postgres for the operator only: `ssh -L 5432:127.0.0.1:5432 <vps>`
+    ports: !override
+      - 127.0.0.1:5432:5432
+  storage:
+    depends_on: !override
+      db:
+        condition: service_healthy
+    environment:
+      ENABLE_IMAGE_TRANSFORMATION: "false"

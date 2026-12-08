@@ -1,6 +1,7 @@
 # Checks every push and pull request: types, tests, production build.
-# It does not deploy: Vercel deploys main on its own. A red run here means the
-# pushed commit is broken; Vercel may already be serving it.
+# On main, once the VPS is live (repository variable DEPLOY_ENABLED = true), it then
+# deploys: builds the app image here and loads it on the VPS (deploy/README.md).
+# Until then Vercel deploys main on its own.
 name: CI
 
 on:
@@ -42,3 +43,42 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # one deploy at a time, and never cut one off halfway
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      # NEXT_PUBLIC_* are public by design (they end up in the browser code), so they
+      # are repository variables, not secrets.
+      - name: Build the image
+        run: >-
+          docker build
+          --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ vars.NEXT_PUBLIC_SUPABASE_URL }}"
+          --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}"
+          --build-arg NEXT_PUBLIC_VAPID_PUBLIC_KEY="${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}"
+          --build-arg GIT_COMMIT="${{ github.sha }}"
+          -t hotel-ses:${{ github.sha }} .
+
+      # No registry: the image goes straight to the VPS over SSH, so the VPS needs
+      # no registry credentials. Older images stay there for a rollback.
+      - name: Ship and start it on the VPS
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          docker save hotel-ses:${{ github.sha }} | gzip | ssh "$TARGET" 'gunzip | docker load'
+          # APP_TAG lives in /opt/hotel-ses/.env, so a reboot or a later `compose up`
+          # runs the same commit; images unused for 30 days are removed (rollback window)
+          ssh "$TARGET" 'cd /opt/hotel-ses && sed -i "s/^APP_TAG=.*/APP_TAG=${{ github.sha }}/" .env && docker compose up -d app && docker image prune -af --filter "until=720h"'
