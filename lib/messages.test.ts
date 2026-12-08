@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conversationKindLabel, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, safeFileName, unreadTotal } from "./messages";
+import { conversationKindLabel, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, unreadTotal } from "./messages";
 
 describe("conversations", () => {
   it("names a direct conversation after the other person, the others by their name", () => {
@@ -36,6 +36,13 @@ describe("attachments", () => {
   it("accepts images, PDFs and office documents, nothing that runs", () => {
     for (const type of ["image/png", "image/jpeg", "image/heic", "application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel"]) expect(isAllowedAttachment(type)).toBe(true);
     for (const type of ["image/svg+xml", "text/html", "application/javascript", "application/x-msdownload", "application/zip", ""]) expect(isAllowedAttachment(type)).toBe(false);
+  });
+
+  it("lets a heavy picture be chosen (it is shrunk first), not a heavy document", () => {
+    expect(pickLimit("image/jpeg")).toBe(IMAGE_PICK_MAX_BYTES);
+    expect(pickLimit("image/heic")).toBe(IMAGE_PICK_MAX_BYTES);
+    expect(pickLimit("image/gif")).toBe(ATTACHMENT_MAX_BYTES);
+    expect(pickLimit("application/pdf")).toBe(ATTACHMENT_MAX_BYTES);
   });
 
   it("draws in the thread only the images every browser can show", () => {

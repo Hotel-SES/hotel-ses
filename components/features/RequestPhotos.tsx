@@ -5,33 +5,13 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Camera, ImagePlus, Loader2, X } from "lucide-react";
 import { addPhoto, preparePhoto, removePhoto, requestPhotos } from "@/app/photo-actions";
 import { useFlash } from "@/components/app/notice";
-import { PHOTOS_BUCKET, PHOTOS_PER_REQUEST, fitWithin, photoProblem, type RequestPhoto } from "@/lib/photos";
+import { PHOTOS_BUCKET, PHOTOS_PER_REQUEST, photoProblem, type RequestPhoto } from "@/lib/photos";
+import { shrinkImage } from "@/lib/image-shrink";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 
 /** A photo on its way: shown at once from the device, while it is shrunk and sent. */
 type Sending = { key: string; preview: string };
-
-/**
- * Shrinks a photo before it is sent (longest side 1600 px, JPEG): a phone's 4 MB
- * picture becomes about 300 KB, which the hotel's Wi-Fi and the staff's data plans
- * both welcome. The browser applies the camera's orientation; a transparent PNG
- * gets a white background.
- */
-async function shrink(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const { width, height } = fitWithin(bitmap.width, bitmap.height);
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("No canvas");
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, width, height);
-  context.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No JPEG"))), "image/jpeg", 0.82));
-}
 
 /**
  * The photos of a request: what the problem looks like. Anyone who sees the request
@@ -67,13 +47,9 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
         const item = { key: `${file.name}-${file.size}-${Math.random()}`, preview: URL.createObjectURL(file) };
         setSending((prev) => [...prev, item]);
         try {
-          let blob: Blob;
-          try {
-            blob = await shrink(file);
-          } catch {
-            // a format this browser cannot draw (HEIC on a computer): send it as it is if the server takes it
-            blob = file;
-          }
+          // lighter before it goes (lib/image-shrink.ts); a format this browser cannot
+          // draw (HEIC on a computer) goes as it is, if the server takes it
+          const blob = await shrinkImage(file);
           const problem = photoProblem(blob.type, blob.size);
           if (problem) return flash("danger", problem);
           const ticket = await preparePhoto(requestId, { type: blob.type, size: blob.size });

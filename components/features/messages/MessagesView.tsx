@@ -61,6 +61,7 @@ import {
   isImage,
   isViewableImage,
   lastMessagePreview,
+  pickLimit,
   type Attachment,
   type ChatPerson,
   type ConversationSummary,
@@ -68,6 +69,7 @@ import {
 } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
+import { shrinkImage } from "@/lib/image-shrink";
 import { attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, markConversationRead, prepareAttachment, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { ChannelIcon } from "./icons";
 import { ChannelsDirectory, NewChannelPanel, NewChatPanel, type NewChatStep } from "./NewChatPanel";
@@ -653,12 +655,15 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
     };
   }, [conversation.id]);
 
-  const refusal = (file: File) => (file.size > ATTACHMENT_MAX_BYTES ? `${file.name} dépasse 10 Mo.` : `${file.name} : ce type de fichier n’est pas accepté.`);
+  const refusal = (file: File) =>
+    !isAllowedAttachment(file.type) ? `${file.name} : ce type de fichier n’est pas accepté.` : `${file.name} dépasse ${Math.round(pickLimit(file.type) / 1024 / 1024)} Mo.`;
+  // a picture may be heavier: it is made lighter before it is sent
+  const acceptable = (f: File) => isAllowedAttachment(f.type) && f.size <= pickLimit(f.type);
   const pick = (list: FileList | null) => {
     const picked = [...(list ?? [])];
-    const refused = picked.find((f) => !isAllowedAttachment(f.type) || f.size > ATTACHMENT_MAX_BYTES);
+    const refused = picked.find((f) => !acceptable(f));
     if (refused) flash("danger", refusal(refused));
-    setFiles((prev) => [...prev, ...picked.filter((f) => isAllowedAttachment(f.type) && f.size <= ATTACHMENT_MAX_BYTES)].slice(0, ATTACHMENTS_PER_MESSAGE));
+    setFiles((prev) => [...prev, ...picked.filter(acceptable)].slice(0, ATTACHMENTS_PER_MESSAGE));
     if (fileInput.current) fileInput.current.value = "";
   };
 
@@ -697,17 +702,23 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
           continue;
         }
         setFileState(key, i, { state: "uploading" });
-        const ticket = await prepareAttachment(conversation.id, { name: f.file.name, mimeType: f.file.type, size: f.file.size });
+        // a picture goes lighter (lib/image-shrink.ts); other files as they are
+        const file = await shrinkImage(f.file);
+        if (file.size > ATTACHMENT_MAX_BYTES) {
+          setFileState(key, i, { state: "failed" });
+          throw new Error(`${f.file.name} dépasse 10 Mo.`);
+        }
+        const ticket = await prepareAttachment(conversation.id, { name: file.name, mimeType: file.type, size: file.size });
         if (!ticket.success) {
           setFileState(key, i, { state: "failed" });
           throw new Error(ticket.error || `Impossible d’envoyer ${f.file.name}.`);
         }
-        const { error } = await supabase.storage.from("messages").uploadToSignedUrl(ticket.data.path, ticket.data.token, f.file, { contentType: f.file.type });
+        const { error } = await supabase.storage.from("messages").uploadToSignedUrl(ticket.data.path, ticket.data.token, file, { contentType: file.type });
         if (error) {
           setFileState(key, i, { state: "failed" });
           throw new Error(`Impossible d’envoyer ${f.file.name}.`);
         }
-        const uploaded = { path: ticket.data.path, name: ticket.data.name, mimeType: f.file.type, size: f.file.size };
+        const uploaded = { path: ticket.data.path, name: ticket.data.name, mimeType: file.type, size: file.size };
         setFileState(key, i, { state: "sent", uploaded });
         attachments.push(uploaded);
       }

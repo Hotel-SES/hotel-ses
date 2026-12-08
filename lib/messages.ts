@@ -1,4 +1,5 @@
 import { departmentLabel } from "./format";
+import { isShrinkable } from "./image-shrink";
 import { ROLE_LABEL, isRole } from "./roles";
 
 /**
@@ -62,6 +63,12 @@ export interface ChatPerson {
 /** Limits, the same in the form, the server action and the database. */
 export const MESSAGE_MAX_LENGTH = 4000;
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+/** A picture may be chosen heavier: it is shrunk before it is sent (lib/image-shrink.ts),
+ *  and the server checks ATTACHMENT_MAX_BYTES on what arrives. */
+export const IMAGE_PICK_MAX_BYTES = 40 * 1024 * 1024;
+
+/** The most a chosen file may weigh, before any shrinking. */
+export const pickLimit = (mimeType: string) => (isShrinkable(mimeType) ? IMAGE_PICK_MAX_BYTES : ATTACHMENT_MAX_BYTES);
 export const ATTACHMENTS_PER_MESSAGE = 5;
 /** How many messages a conversation shows: the most recent ones. */
 export const MESSAGES_SHOWN = 200;
