@@ -168,13 +168,19 @@ export function MessengerShell({
   }, [conversations, search, filter]);
 
   const unreadCount = conversations.filter((c) => c.unread > 0).length;
-  // the same box on every filter, so nothing moves; on « Réunions » it will search the
-  // meetings, and waits for them until they exist
-  const meetings = filter === "meetings";
-  const searchField = meetings ? (
-    <SearchField label="Rechercher une réunion" value="" onChange={() => {}} placeholder="Rechercher une réunion" disabled inputClassName="h-10" />
-  ) : (
-    <SearchField label="Rechercher une discussion" value={search} onChange={setSearch} placeholder="Rechercher une discussion" inputClassName="h-10" />
+  // the same box on every filter, so nothing moves. « Réunions » has no list to search yet:
+  // typing there brings back all the discussions, where the results are
+  const searchField = (
+    <SearchField
+      label="Rechercher une discussion"
+      value={search}
+      onChange={(value) => {
+        setSearch(value);
+        if (filter === "meetings" && value.trim()) setFilter("all");
+      }}
+      placeholder="Rechercher une discussion"
+      inputClassName="h-10"
+    />
   );
 
   return (
