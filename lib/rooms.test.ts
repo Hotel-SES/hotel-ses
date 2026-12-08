@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockOptions, floorLabel, floorOptions, floorProblem, rangeNumbers, roomLayout, roomLocation, roomNumberProblem, roomParity, skippedRoomsNote, type LayoutOptions } from "./rooms";
+import { blockOptions, floorLabel, floorOptions, floorProblem, nextStay, rangeNumbers, roomLayout, roomLocation, roomNumberProblem, roomParity, skippedRoomsNote, type LayoutOptions } from "./rooms";
 import { blockCatalog, type BlockItem } from "./lists";
 import type { HotelRoom } from "@/utils/roomsData";
 
@@ -104,5 +104,12 @@ describe("skippedRoomsNote", () => {
     expect(skippedRoomsNote(0)).toBe("");
     expect(skippedRoomsNote(1)).toBe("1 chambre modifiée entre-temps est restée telle quelle.");
     expect(skippedRoomsNote(3)).toBe("3 chambres modifiées entre-temps sont restées telles quelles.");
+  });
+});
+
+describe("nextStay", () => {
+  it("offers an arrival for a free room and a departure for an occupied one", () => {
+    expect(nextStay({ is_occupied: false })).toBe("OCCUPIED");
+    expect(nextStay({ is_occupied: true })).toBe("VACANT_DIRTY");
   });
 });

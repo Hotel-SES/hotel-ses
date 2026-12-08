@@ -174,7 +174,8 @@ export function SpringSelect<V extends string | number = string>({
         onKeyDown={onKeyDown}
         className={cn(
           "focus-ring relative flex w-full min-w-0 items-center gap-2 rounded-lg border bg-surface text-left transition-colors",
-          sm ? "h-9 pr-2.5 text-sm" : "h-11 pr-9 text-base md:text-sm",
+          // a button, not a text field: no iOS zoom on focus, so the body size on a phone too
+          sm ? "h-9 pr-2.5 text-sm" : "h-11 pr-9 text-sm",
           sm && !icon && "justify-center",
           icon ? (sm ? "pl-8" : "pl-9") : sm ? "pl-2.5" : "pl-3",
           open ? "border-border-hover" : error ? "border-danger" : "border-border-strong hover:border-border-hover",
@@ -229,7 +230,7 @@ export function SpringSelect<V extends string | number = string>({
               onPointerMove={() => !opt.disabled && active !== i && setActive(i)}
               onClick={() => pick(i)}
               className={cn(
-                "flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-base md:text-sm",
+                "flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm",
                 isSelected ? "font-medium text-fg" : "text-fg-secondary",
                 i === active && !opt.disabled && "bg-surface-hover text-fg",
                 opt.disabled && "cursor-not-allowed opacity-40"

@@ -22,6 +22,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Actions groupées : les éléments encore tels quels sont modifiés, les autres restent comme ils sont et le message dit combien.
 - Une demande supprimée affiche « Cette demande a été supprimée » au lieu de la page introuvable.
 
+### Téléphone
+- Le texte revient à la taille standard (14 px, 12 px pour les libellés), comme sur ordinateur : la taille un cran plus grande de la 0.3.0 chargeait trop les écrans. Les champs de saisie restent à 16 px pour que l’iPhone ne zoome pas.
+- Calendrier : l’en-tête tient sur une ligne (période précédente, aujourd’hui, période suivante, rappel, « Événement ») et deux fois moins haut ; les quatre calques (Moi, Hôtel, Services, Marketing) tiennent sur une ligne ; un rappel garde la largeur pour son texte.
+- Fiche d’une chambre : « Séjour » ne propose que l’action possible, « Enregistrer l’arrivée » pour une chambre libre, « Enregistrer le départ » pour une chambre occupée. Le serveur refuse l’autre.
+
 ### Base de données
 - 6 migrations (41 à 46 du README), appliquées sur la base de production le 08/12/2026.
 

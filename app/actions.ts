@@ -8,6 +8,7 @@ import { workspaceForDepartment } from "@/lib/workspaces";
 import { isRequestSeen, REQUEST_STATUS_COLUMNS, type RequestSeen, type RequestStatusFields } from "@/lib/tickets";
 import { clash, requestClash, roomClash, stillAs } from "@/lib/server/clash";
 import type { HotelRoom } from "@/utils/roomsData";
+import { nextStay } from "@/lib/rooms";
 import { createPerson, otherActiveAdmins, removalProblem, removeSignIn, setAppMetadata } from "@/lib/server/people";
 import { notify, notifyRequestAssigned, notifyRequestResolved, staffWithRole } from "@/lib/server/notify";
 import { OTHER_PROBLEM, labelProblem, tidyLabel } from "@/lib/problems";
@@ -191,6 +192,8 @@ export async function updateRoomStayState(roomId: number, stayState: "OCCUPIED" 
   if (denied) return denied;
   if (stayState !== "OCCUPIED" && stayState !== "VACANT_DIRTY") return refuse("Statut de séjour non valide.");
   if (typeof seen?.is_occupied !== "boolean" || !CLEANING_STATES.includes(seen.cleaning_status)) return refuse("Statut de séjour non valide.");
+  // an arrival is for a free room, a departure for an occupied one (as seen; changed since: roomClash)
+  if (stayState !== nextStay(seen)) return refuse(seen.is_occupied ? "La chambre est déjà occupée." : "La chambre est déjà libre.");
   const supabase = await db();
 
   // a departure leaves the room to clean

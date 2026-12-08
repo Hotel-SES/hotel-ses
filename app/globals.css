@@ -254,17 +254,10 @@
       --spacing-page: 2rem;
     }
   }
-  /* Phone: the small sizes one step up. A phone is read at arm's length, often on
-     the move, and 14px running text is below what iOS and Android use for body text
-     (15-17px). text-sm and text-xs are most of the app's text, so every page follows
-     from here; headings and 16px+ stay the same. Line heights are ratios, so they
-     follow. */
-  @media (width < 48rem) {
-    :root {
-      --text-xs: 0.8125rem;
-      --text-sm: 0.9375rem;
-    }
-  }
+  /* One type scale on every screen: 14px body (text-sm), 12px labels (text-xs), as
+     Material's body and label sizes for dense app screens. A phone-only step up (15/13px)
+     made every page too big for a 375px screen and was removed on 08/12/2026. Fields stay
+     16px on a phone (text-base md:text-sm) so iOS does not zoom in on focus. */
   html {
     -webkit-text-size-adjust: 100%;
     font-family: var(--font-sans);

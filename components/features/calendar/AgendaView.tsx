@@ -190,8 +190,9 @@ export function AgendaView({
     const reminders = mine ? (byDay.get(day) ?? []) : [];
     const events = eventsByDay.get(day) ?? [];
     return (
-      <li key={day} className={cn("flex gap-4 p-3 sm:p-4", day === today && "bg-surface-hover/50")}>
-        <div className="w-12 shrink-0 text-center">
+      // on a phone a narrower date column leaves the day's lines room for their words
+      <li key={day} className={cn("flex gap-3 p-3 sm:gap-4 sm:p-4", day === today && "bg-surface-hover/50")}>
+        <div className="w-10 shrink-0 text-center sm:w-12">
           <p className="text-xs font-medium uppercase text-fg-muted">{WEEKDAY_SHORT[weekdayOf(day) - 1]}</p>
           <p className={cn("mx-auto mt-0.5 grid size-9 place-items-center rounded-full text-lg font-semibold tabular-nums", day === today ? "bg-brand text-brand-foreground" : "text-fg")}>{Number(day.slice(8))}</p>
         </div>
@@ -232,21 +233,26 @@ export function AgendaView({
         title={<span className="first-letter:uppercase">{title}</span>}
         description={
           <>
-            Vos horaires et vos rappels, les événements de votre service et ceux de l’hôtel.
+            {/* on a phone the title says enough: the sentence would take two lines */}
+            <span className="hidden sm:inline">Vos horaires et vos rappels, les événements de votre service et ceux de l’hôtel.</span>
             <HotelTimeNote inline />
           </>
         }
         icon={<CalendarDays />}
+        actionsClassName="w-full sm:w-auto"
         actions={
-          // two groups: moving through time, then creating. On a phone each is a row of the
-          // same width (grid), so no button is left alone on a line.
-          <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+          // two groups: moving through time, then creating. On a phone both share one row
+          // (375px screen): « Aujourd’hui » shows as today's date and « Rappel » as its bell.
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
             <div className="flex items-center gap-1">
               <Button variant="outline" size="touch" onClick={() => step(-1)} aria-label="Période précédente" className="px-2.5">
                 <ChevronLeft className="size-4" aria-hidden />
               </Button>
-              <Button variant="outline" size="touch" onClick={() => go({ date: today })} disabled={dates.includes(today)} className="flex-1 sm:flex-none">
-                Aujourd’hui
+              <Button variant="outline" size="touch" onClick={() => go({ date: today })} disabled={dates.includes(today)} aria-label="Aujourd’hui" title="Aujourd’hui" className="px-2.5 sm:px-3">
+                <span aria-hidden className="grid size-5 place-items-center rounded-[5px] border-[1.5px] border-current text-[10px] font-semibold leading-none tabular-nums sm:hidden">
+                  {Number(today.slice(8))}
+                </span>
+                <span aria-hidden className="hidden sm:inline">Aujourd’hui</span>
               </Button>
               <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-2.5">
                 <ChevronRight className="size-4" aria-hidden />
@@ -259,10 +265,13 @@ export function AgendaView({
                 variant={canCreateEvents(rights) ? "secondary" : "primary"}
                 size="touch"
                 onClick={() => setForm({ reminder: null, at: newAt(dates.includes(today) ? today : dates[0]) })}
-                leftIcon={canCreateEvents(rights) ? <Bell className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
-                className="flex-1 justify-center sm:flex-none"
+                aria-label="Nouveau rappel"
+                title="Nouveau rappel"
+                className={cn("justify-center", canCreateEvents(rights) && "px-2.5 sm:px-3")}
               >
-                Rappel
+                {canCreateEvents(rights) ? <Bell className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+                {/* beside « Événement » a phone shows only the bell */}
+                <span aria-hidden className={cn(canCreateEvents(rights) && "hidden sm:inline")}>Rappel</span>
               </Button>
               {canCreateEvents(rights) && (
                 <Button
@@ -270,7 +279,7 @@ export function AgendaView({
                   size="touch"
                   onClick={() => setEventForm({ event: null, day: dates.includes(today) ? today : dates[0] })}
                   leftIcon={<Plus className="size-4" aria-hidden />}
-                  className="flex-1 justify-center sm:flex-none"
+                  className="justify-center"
                 >
                   Événement
                 </Button>
@@ -283,7 +292,8 @@ export function AgendaView({
           <div className="w-full sm:w-56">
             <Segmented label="Vue" hideLabel value={view} onChange={(v) => go({ view: v })} options={VIEW_OPTIONS} />
           </div>
-          <div role="group" aria-label="Afficher" className="flex flex-wrap gap-1.5">
+          {/* on a phone the four layers fit one row (375px screen) */}
+          <div role="group" aria-label="Afficher" className="flex flex-wrap gap-1 sm:gap-1.5">
             {shownLayers.map((layer) => {
               const on = layers.includes(layer);
               return (
@@ -294,7 +304,7 @@ export function AgendaView({
                   aria-checked={on}
                   onClick={() => toggleLayer(layer)}
                   className={cn(
-                    "focus-ring flex h-9 items-center gap-2 rounded-full border px-3 text-sm transition-colors",
+                    "focus-ring flex h-8 items-center gap-1.5 rounded-full border px-2 text-xs transition-colors sm:h-9 sm:gap-2 sm:px-3 sm:text-sm",
                     on ? "border-border-strong bg-surface-raised font-medium text-fg" : "border-border text-fg-muted hover:text-fg"
                   )}
                 >
@@ -503,7 +513,8 @@ function ReminderLine({
           </p>
         )}
       </div>
-      <div className="flex shrink-0 gap-0.5">
+      {/* stacked on a phone: side by side they took a third of the line from the title */}
+      <div className="-my-1 -mr-1 flex shrink-0 flex-col gap-0.5 sm:my-0 sm:mr-0 sm:flex-row">
         {mine && (
           <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label={`Modifier le rappel ${r.title}`} disabled={pending}>
             <Pencil className="size-4" aria-hidden />

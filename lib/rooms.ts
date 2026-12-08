@@ -121,6 +121,9 @@ export function matchesRoomFilter(room: HotelRoom, filter: RoomFilter, stats?: R
 /** Stay states the front desk can set (check in / check out). */
 export type StayState = "OCCUPIED" | "VACANT_DIRTY";
 
+/** The one stay change that fits the room: a free room gets an arrival, an occupied one a departure. */
+export const nextStay = (room: Pick<HotelRoom, "is_occupied">): StayState => (room.is_occupied ? "VACANT_DIRTY" : "OCCUPIED");
+
 /** Optimistic room patch after a successful stay change. */
 export const STAY_RESULT: Record<StayState, Partial<HotelRoom>> = {
   OCCUPIED: { is_occupied: true },

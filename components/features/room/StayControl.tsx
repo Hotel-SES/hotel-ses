@@ -5,12 +5,12 @@ import { memo, type ReactNode } from "react";
 import { LogIn, LogOut, Minus, Plus } from "lucide-react";
 import type { HotelRoom } from "@/utils/roomsData";
 import { Button } from "@/components/ui/button";
-import type { StayState } from "@/lib/rooms";
+import { nextStay, type StayState } from "@/lib/rooms";
 
-const STAY_ACTIONS: { state: StayState; label: string; icon: ReactNode }[] = [
-  { state: "OCCUPIED", label: "Enregistrer l’arrivée", icon: <LogIn className="size-4" aria-hidden /> },
-  { state: "VACANT_DIRTY", label: "Enregistrer le départ", icon: <LogOut className="size-4" aria-hidden /> },
-];
+const STAY_ACTIONS: Record<StayState, { label: string; icon: ReactNode }> = {
+  OCCUPIED: { label: "Enregistrer l’arrivée", icon: <LogIn className="size-4" aria-hidden /> },
+  VACANT_DIRTY: { label: "Enregistrer le départ", icon: <LogOut className="size-4" aria-hidden /> },
+};
 
 /** − value + stepper for a guest count. */
 function GuestStepper({ label, value, min, disabled, onChange }: { label: string; value: number; min: number; disabled: boolean; onChange: (value: number) => void }) {
@@ -32,7 +32,7 @@ function GuestStepper({ label, value, min, disabled, onChange }: { label: string
   );
 }
 
-/** Room detail control: check a guest in or out, and (occupied) correct the guest count. */
+/** Room detail control: the arrival of a free room or the departure of an occupied one, and (occupied) the guest count. */
 export const StayControl = memo(function StayControl({
   room,
   pending,
@@ -46,6 +46,8 @@ export const StayControl = memo(function StayControl({
 }) {
   const adults = room.adult_count ?? 0;
   const children = room.child_count ?? 0;
+  const next = nextStay(room);
+  const action = STAY_ACTIONS[next];
   return (
     <ControlSection title="Séjour">
       {room.is_occupied && onHeadcount && (
@@ -54,21 +56,9 @@ export const StayControl = memo(function StayControl({
           <GuestStepper label="Enfants" value={children} min={0} disabled={pending} onChange={(n) => onHeadcount(room, adults, n)} />
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        {STAY_ACTIONS.map((a) => (
-          <Button
-            key={a.state}
-            variant="secondary"
-            size="touch"
-            onClick={() => onChange(room, a.state)}
-            disabled={pending}
-            leftIcon={a.icon}
-            className="justify-center"
-          >
-            {a.label}
-          </Button>
-        ))}
-      </div>
+      <Button variant="secondary" size="touch" onClick={() => onChange(room, next)} disabled={pending} leftIcon={action.icon} className="w-full justify-center">
+        {action.label}
+      </Button>
     </ControlSection>
   );
 });

@@ -8,6 +8,7 @@ export function Panel({
   actions,
   icon,
   className,
+  actionsClassName,
   bodyClassName,
   children,
 }: {
@@ -16,6 +17,8 @@ export function Panel({
   actions?: ReactNode;
   icon?: ReactNode;
   className?: string;
+  /** e.g. `w-full sm:w-auto`: a toolbar that spans the header on a phone */
+  actionsClassName?: string;
   bodyClassName?: string;
   children: ReactNode;
 }) {
@@ -32,7 +35,7 @@ export function Panel({
             </div>
           </div>
           {/* never wider than the header: on a phone the buttons wrap instead of spilling out */}
-          {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
+          {actions && <div className={cn("flex max-w-full flex-wrap items-center gap-2", actionsClassName)}>{actions}</div>}
         </header>
       )}
       <div className={cn("p-card", bodyClassName)}>{children}</div>
