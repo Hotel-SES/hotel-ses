@@ -5,12 +5,13 @@ import { isShrinkable } from "./image-shrink";
  * Messaging: the shapes the screens read and the words they show. A conversation is
  * direct (two people) or a group, which may belong to a service. Nobody joins a group
  * by themselves: direction, HR and the admin manage every group, a chef de service
- * those of their service (groupRights). Plain module: used by server pages, the client and tests.
+ * those of their service (groupRights). The admin also sees the groups they are not in
+ * (is_member false), never their messages. Plain module: used by server pages, the client and tests.
  */
 
 export type ConversationKind = "direct" | "group";
 
-/** One of my conversations, as the database function my_conversations() returns it. */
+/** One of my conversations (for the admin, also every group), as the database function my_conversations() returns it. */
 export interface ConversationSummary {
   id: number;
   kind: ConversationKind;
@@ -29,6 +30,8 @@ export interface ConversationSummary {
   other_name: string | null;
   other_username: string | null;
   member_count: number;
+  /** False only for the admin, on a group they are not in: no message, no preview. */
+  is_member: boolean;
 }
 
 export interface Attachment {
@@ -143,7 +146,8 @@ export const canPickForGroup = (rights: GroupRights, groupDepartment: string | n
   canManageGroup(rights, groupDepartment) && (rights.all || person.department === groupDepartment);
 
 /** The line under a conversation's name in the list: who said what last. */
-export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted">, myName: string): string {
+export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted"> & { is_member?: boolean }, myName: string): string {
+  if (c.is_member === false) return "Vous n’êtes pas membre de ce groupe";
   if (c.last_sender === null) return "Aucun message pour l’instant";
   const text = c.last_deleted ? "Message supprimé" : c.last_body || "Pièce jointe";
   if (c.last_sender === myName) return `Vous : ${text}`;

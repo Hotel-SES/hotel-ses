@@ -6,7 +6,7 @@ import { MESSAGES_SHOWN, type Attachment, type ChatPerson, type ConversationSumm
 /** The private bucket that holds message attachments; reached only through the server. */
 export const MESSAGES_BUCKET = "messages";
 
-/** My conversations, most recent first. The database returns only those I am in. */
+/** My conversations, most recent first: those I am in, and for the admin every group (is_member false when not in it). */
 export async function loadConversations(): Promise<ConversationSummary[]> {
   const supabase = createClient(await cookies());
   const { data, error } = await supabase.rpc("my_conversations");
@@ -25,8 +25,9 @@ export async function loadUnreadMessages(): Promise<number> {
 }
 
 /**
- * One conversation I am in: its most recent messages (oldest first) with their
- * attachments and reactions, and its members. Null when I am not in it, or it does not exist.
+ * One conversation: its most recent messages (oldest first) with their attachments
+ * and reactions, and its members. Null when I may not see it, or it does not exist. The
+ * admin sees the members of a group they are not in, but none of its messages.
  */
 export async function loadThread(conversationId: number) {
   const supabase = createClient(await cookies());
@@ -42,7 +43,7 @@ export async function loadThread(conversationId: number) {
   ]);
   const failed = messages.error ?? members.error;
   if (failed) throw new Error(`Could not load conversation ${conversationId}: ${failed.message}`);
-  if (!members.data?.length) return null; // not a member: the database shows me nothing of it
+  if (!members.data?.length) return null; // the database shows me nothing of it
 
   return {
     messages: ((messages.data ?? []) as unknown as (Omit<Message, "attachments" | "reactions"> & { attachments: Attachment[] | null; reactions: Reaction[] | null })[])

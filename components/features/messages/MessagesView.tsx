@@ -33,6 +33,7 @@ import {
   Smile,
   SmilePlus,
   Trash2,
+  UserPlus,
   UsersRound,
   Video,
   X,
@@ -71,7 +72,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
-import { attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, markConversationRead, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
+import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, markConversationRead, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 
@@ -469,7 +470,65 @@ function recordViewing(query: () => PromiseLike<{ error: { message: string } | n
 /** The open conversation (the page /messages/<id>, inside the shell). */
 export function ThreadView({ thread }: { thread: Thread }) {
   const { me, usernames, people, groupRights } = useMessenger();
+  if (!thread.conversation.is_member) return <OutsiderPane key={thread.conversation.id} me={me} thread={thread} people={people} groupRights={groupRights} />;
   return <ThreadPane key={thread.conversation.id} me={me} thread={thread} usernames={usernames} people={people} groupRights={groupRights} />;
+}
+
+/**
+ * A group the admin is not in: its name and members, never its messages. The admin
+ * manages it from the member list, or adds themselves to read and write (the members
+ * see it there).
+ */
+function OutsiderPane({ me, thread, people, groupRights }: { me: Me; thread: Thread; people: ChatPerson[]; groupRights: GroupRights }) {
+  const services = useServices();
+  const router = useRouter();
+  const { run, flash, isPending } = useActions();
+  const { conversation } = thread;
+  const [membersOpen, setMembersOpen] = useState(false);
+
+  const join = () =>
+    run(async () => {
+      const res = await addGroupMembers(conversation.id, [me.staffId]);
+      if (!res.success) return flash("danger", res.error || "Impossible de vous ajouter au groupe.");
+      flash("success", `Vous êtes maintenant membre de « ${conversationTitle(conversation)} ».`);
+      router.refresh();
+    });
+
+  return (
+    <>
+      <header className="flex h-16 shrink-0 items-center gap-3 bg-surface-raised px-2 md:px-4">
+        <Link href="/messages" aria-label="Retour aux discussions" className={cn(ICON_BUTTON, "md:hidden")}>
+          <ArrowLeft aria-hidden />
+        </Link>
+        <ConversationAvatar conversation={conversation} size="md" />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-medium leading-tight text-fg">{conversationTitle(conversation)}</h2>
+          <p className="truncate text-[13px] leading-tight text-fg-muted">{conversationKindLabel(conversation, services.name)}</p>
+        </div>
+        <button type="button" aria-label="Membres du groupe" title="Membres du groupe" className={ICON_BUTTON} onClick={() => setMembersOpen(true)}>
+          <UsersRound aria-hidden />
+        </button>
+      </header>
+      <GroupMembers open={membersOpen} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />
+      <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto bg-bg p-6">
+        <div className="max-w-sm text-center">
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">
+            <UsersRound aria-hidden />
+          </span>
+          <p className="mt-5 text-lg font-medium text-fg">Vous n’êtes pas membre de ce groupe</p>
+          <p className="mt-2 text-sm text-fg-muted">Ses messages sont réservés à ses membres. Ajoutez-vous pour les lire et écrire : les membres vous verront dans la liste.</p>
+          <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+            <Button leftIcon={<UserPlus aria-hidden />} onClick={join} disabled={isPending}>
+              M’ajouter au groupe
+            </Button>
+            <Button variant="secondary" onClick={() => setMembersOpen(true)}>
+              Voir les membres
+            </Button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
 }
 
 /** No conversation open (/messages): an invitation, on a computer only. */
