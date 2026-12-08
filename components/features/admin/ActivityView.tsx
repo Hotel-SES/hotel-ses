@@ -12,6 +12,7 @@ import { ACTIVITY_ENTITY_LABEL, activityLabel } from "@/lib/activity";
 import { avatarSrc } from "@/lib/avatar";
 import { formatDateTime } from "@/lib/datetime";
 import { plural } from "@/lib/format";
+import { matchesWords } from "@/lib/search";
 
 /** A line of the log, ready to show (built by the page). */
 export interface ActivityRow {
@@ -37,11 +38,11 @@ const ABOUT_FILTER = [{ value: "ALL", label: "Toutes les rubriques" }, ...Object
 export const ActivityView = memo(function ActivityView({ rows, limit }: { rows: readonly ActivityRow[]; limit: number }) {
   const [filters, setFilters] = useUrlFilters(ACTIVITY_FILTERS);
   const shown = useMemo(() => {
-    const q = filters.q.trim().toLocaleLowerCase("fr");
+    const q = filters.q.trim();
     return rows.filter(
       (r) =>
         (filters.about === "ALL" || r.entity === filters.about) &&
-        (!q || [r.actor_name, r.on_behalf_of_name ?? "", activityLabel(r.action), r.subject.text, r.detail].some((value) => value.toLocaleLowerCase("fr").includes(q)))
+        (!q || matchesWords([r.actor_name, r.on_behalf_of_name ?? "", activityLabel(r.action), r.subject.text, r.detail].join(" "), q))
     );
   }, [rows, filters.q, filters.about]);
 

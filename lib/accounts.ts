@@ -1,3 +1,5 @@
+import { stripAccents } from "./search";
+
 /**
  * Account rules shared by the login form, the admin screens and the server.
  * (Plain module: no "use client", no server-only imports.)
@@ -19,9 +21,7 @@ export const isValidUsername = (value: string) => USERNAME_PATTERN.test(value);
 
 /** "Élodie Ben Saïd" -> "elodie", "ben", "said": lowercase ASCII words. */
 function nameWords(fullName: string): string[] {
-  return fullName
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
+  return stripAccents(fullName)
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);

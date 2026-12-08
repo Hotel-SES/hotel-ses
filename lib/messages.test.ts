@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCreateGroups, canManageGroup, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, servicePicked, servicesOf, toggleService, unreadTotal } from "./messages";
+import { canCreateGroups, canManageGroup, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, personMatches, servicePicked, servicesOf, toggleService, unreadTotal } from "./messages";
 
 describe("conversations", () => {
   it("names a direct conversation after the other person, the others by their name", () => {
@@ -136,5 +136,18 @@ describe("picking a whole service", () => {
   it("adds the missing people, or takes the whole service back out", () => {
     expect(toggleService([2, 1], [1, 3])).toEqual([2, 1, 3]);
     expect(toggleService([2, 1, 3], [1, 3])).toEqual([2]);
+  });
+});
+
+describe("finding a person in a picker", () => {
+  const ahmed = { full_name: "Ahmed Dridi", department: "RECEPTION", role: "RECEPTIONIST" };
+  const name = (code: string) => (code === "RECEPTION" ? "Réception" : code);
+  const job = (code: string) => (code === "RECEPTIONIST" ? "Réceptionniste" : code);
+
+  it("matches the name, the job or the service, accents ignored", () => {
+    expect(personMatches(ahmed, "", name, job)).toBe(true);
+    expect(personMatches(ahmed, "dridi", name, job)).toBe(true);
+    expect(personMatches(ahmed, "reception ahmed", name, job)).toBe(true);
+    expect(personMatches(ahmed, "gouvernance", name, job)).toBe(false);
   });
 });

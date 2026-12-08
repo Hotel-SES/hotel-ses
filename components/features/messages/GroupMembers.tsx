@@ -2,16 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Search, UserMinus, UserPlus } from "lucide-react";
+import { UserMinus, UserPlus } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
-import { TextInput } from "@/components/features/Forms";
+import { SearchField } from "@/components/features/Forms";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
-import { canManageGroup, canPickForGroup, conversationKindLabel, type ChatPerson, type ConversationSummary, type GroupRights } from "@/lib/messages";
-import { cn } from "@/lib/utils";
+import { canManageGroup, canPickForGroup, conversationKindLabel, personMatches, type ChatPerson, type ConversationSummary, type GroupRights } from "@/lib/messages";
 import { addGroupMembers, removeGroupMember } from "@/app/message-actions";
-import { PersonLine } from "./NewChatPanel";
+import { PersonCheckRow, PersonLine } from "./parts";
 import { ServiceChips } from "./ServiceChips";
 
 /**
@@ -51,12 +50,10 @@ export function GroupMembers({
     const inGroup = new Set(members.map((m) => m.id));
     return people.filter((p) => !inGroup.has(p.id) && canPickForGroup(rights, conversation.department, p));
   }, [people, members, rights, conversation.department]);
-  const candidates = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase("fr");
-    return addable
-      .filter((p) => !q || p.full_name.toLocaleLowerCase("fr").includes(q) || services.name(p.department).toLocaleLowerCase("fr").includes(q) || jobs.label(p.role).toLocaleLowerCase("fr").includes(q))
-      .sort((a, b) => a.full_name.localeCompare(b.full_name, "fr"));
-  }, [addable, search, services, jobs]);
+  const candidates = useMemo(
+    () => addable.filter((p) => personMatches(p, search, services.name, jobs.label)).sort((a, b) => a.full_name.localeCompare(b.full_name, "fr")),
+    [addable, search, services, jobs]
+  );
 
   const close = () => {
     setAdding(false);
@@ -104,29 +101,17 @@ export function GroupMembers({
     >
       {adding ? (
         <div className="flex flex-col gap-2">
-          <label className="relative block">
-            <span className="sr-only">Rechercher une personne</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
-            <TextInput type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un nom, une fonction ou un service" className="h-10 pl-9" />
-          </label>
+          <SearchField label="Rechercher une personne" value={search} onChange={setSearch} placeholder="Rechercher un nom, une fonction ou un service" inputClassName="h-10" />
           <ServiceChips people={addable} chosen={chosen} onChange={setChosen} className="pt-1" />
           {candidates.length === 0 ? (
             <p className="py-6 text-center text-sm text-fg-muted">{search ? "Personne ne correspond à cette recherche." : "Tout le monde fait déjà partie du groupe."}</p>
           ) : (
             <ul className="-mx-2">
-              {candidates.map((p) => {
-                const on = chosen.includes(p.id);
-                return (
-                  <li key={p.id}>
-                    <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(p.id)} className="focus-ring flex h-16 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-surface-hover">
-                      <PersonLine person={p} compact />
-                      <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", on ? "border-brand bg-brand text-brand-foreground" : "border-border-strong")} aria-hidden>
-                        {on && <Check className="size-3" strokeWidth={3} />}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
+              {candidates.map((p) => (
+                <li key={p.id}>
+                  <PersonCheckRow person={p} checked={chosen.includes(p.id)} onToggle={() => toggle(p.id)} compact />
+                </li>
+              ))}
             </ul>
           )}
         </div>

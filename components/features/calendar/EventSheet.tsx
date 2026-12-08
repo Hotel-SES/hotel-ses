@@ -2,12 +2,15 @@
 
 import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useId, useMemo, useState } from "react";
-import { Bell, BellPlus, Building2, CalendarDays, Check, Megaphone, Plus, Repeat, Trash2, Users, X } from "lucide-react";
+import { Bell, BellPlus, Building2, CalendarDays, Megaphone, Plus, Repeat, Trash2, Users, X } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { DateTimeField } from "@/components/features/DateTimeField";
-import { Field, Segmented, Select, TextArea, TextInput } from "@/components/features/Forms";
+import { Field, SearchField, Segmented, Select, TextArea, TextInput } from "@/components/features/Forms";
+import { ToggleChip } from "@/components/ui/toggle-chip";
+import { CheckCircle } from "@/components/ui/check-circle";
+import { matchesWords } from "@/lib/search";
 import { useServices } from "@/components/app/HotelLists";
 import { WEEKDAY_NAMES, WEEKDAY_SHORT, formatDay, weekdayOf } from "@/lib/calendar";
 import {
@@ -177,9 +180,9 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
   const toggleService = (code: string) => setChosenServices((prev) => (prev.includes(code) ? prev.filter((x) => x !== code) : [...prev, code]));
   const togglePerson = (personId: number) => setChosen((prev) => (prev.includes(personId) ? prev.filter((x) => x !== personId) : [...prev, personId]));
   const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     // the people chosen first, then everyone else who matches
-    return [...people].filter((p) => !q || p.full_name.toLowerCase().includes(q)).sort((a, b) => Number(chosen.includes(b.id)) - Number(chosen.includes(a.id)));
+    return [...people].filter((p) => !q || matchesWords(p.full_name, q)).sort((a, b) => Number(chosen.includes(b.id)) - Number(chosen.includes(a.id)));
     // the order is fixed when the sheet opens or the search changes, not on each tick
   }, [people, search]);
 
@@ -356,22 +359,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
           <p className="-mt-1 text-xs text-fg-muted">Tout le service voit l’événement, sans pouvoir le modifier, et reçoit ses rappels.</p>
           <div className="flex flex-wrap gap-2">
             {concernedOptions.map((s) => {
-              const on = chosenServices.includes(s.value);
-              return (
-                <button
-                  key={s.value}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => toggleService(s.value)}
-                  className={cn(
-                    "focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
-                    on ? "border-brand bg-brand text-brand-foreground" : "border-border text-fg-secondary hover:bg-surface-hover"
-                  )}
-                >
-                  {on && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
-                  {s.label}
-                </button>
-              );
+              return <ToggleChip key={s.value} pressed={chosenServices.includes(s.value)} onClick={() => toggleService(s.value)} label={s.label} />;
             })}
           </div>
         </fieldset>
@@ -380,7 +368,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
           <legend className="mb-1.5 text-sm font-medium text-fg-secondary">
             Personnes concernées {chosen.length > 0 && <span className="tabular-nums text-fg-muted">({chosen.length})</span>}
           </legend>
-          <TextInput aria-label="Chercher une personne" placeholder="Chercher une personne" value={search} onChange={(e) => setSearch(e.target.value)} className="h-10" />
+          <SearchField label="Chercher une personne" placeholder="Chercher une personne" value={search} onChange={setSearch} inputClassName="h-10" />
           <div className="max-h-56 overflow-y-auto rounded-lg border border-border">
             {shown.length ? (
               shown.map((p) => {
@@ -394,9 +382,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
                     onClick={() => togglePerson(p.id)}
                     className="focus-ring flex min-h-11 w-full items-center gap-3 border-b border-border-subtle px-3 text-left text-sm last:border-b-0 hover:bg-surface-hover"
                   >
-                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", on ? "border-brand bg-brand text-brand-foreground" : "border-border-strong")} aria-hidden>
-                      {on && <Check className="size-3" strokeWidth={3} />}
-                    </span>
+                    <CheckCircle checked={on} />
                     <span className="min-w-0 flex-1 truncate">{p.full_name}</span>
                     {p.id === me && <span className="text-xs text-fg-muted">vous</span>}
                   </button>

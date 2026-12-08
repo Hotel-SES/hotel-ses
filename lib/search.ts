@@ -20,9 +20,17 @@ export function likePattern(words: string, where: "starts" | "contains"): string
   return where === "starts" ? `${literal}%` : `%${literal}%`;
 }
 
+/**
+ * Accents dropped, nothing else changed: « Élodie Saïd » -> « Elodie Said ». Only the
+ * combining marks go (U+0300–U+036F), not lone signs such as ` ´ ^ (foldLabel reads them).
+ */
+export function stripAccents(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
 /** Lower case, accents dropped, spaces collapsed: « Réception » matches « recep ». */
 export function fold(text: string): string {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  return stripAccents(text).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 /** Whether every word typed is found in the text (any order, accents ignored). */

@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { Check } from "lucide-react";
 import { useServices } from "@/components/app/HotelLists";
 import { servicePicked, servicesOf, toggleService, type ChatPerson } from "@/lib/messages";
+import { ToggleChip } from "@/components/ui/toggle-chip";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,23 +24,14 @@ export function ServiceChips({ people, chosen, onChange, className }: { people: 
           const picked = g.ids.filter((id) => chosen.includes(id)).length;
           const label = services.name(g.department);
           return (
-            <button
+            <ToggleChip
               key={g.department}
-              type="button"
-              aria-pressed={state === "all" ? true : state === "some" ? "mixed" : false}
-              aria-label={`${label}, ${g.ids.length} ${g.ids.length > 1 ? "personnes" : "personne"}`}
+              pressed={state === "all" ? true : state === "some" ? "mixed" : false}
               onClick={() => onChange(toggleService(chosen, g.ids))}
-              className={cn(
-                "focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
-                state === "all" ? "border-brand bg-brand text-brand-foreground" : state === "some" ? "border-brand text-fg hover:bg-surface-hover" : "border-border text-fg-secondary hover:bg-surface-hover"
-              )}
-            >
-              {state === "all" && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
-              {label}
-              <span className={cn("tabular-nums", state === "all" ? "opacity-80" : "text-fg-muted")} aria-hidden>
-                {state === "some" ? `${picked}/${g.ids.length}` : g.ids.length}
-              </span>
-            </button>
+              label={label}
+              trailing={state === "some" ? `${picked}/${g.ids.length}` : g.ids.length}
+              ariaLabel={`${label}, ${g.ids.length} ${g.ids.length > 1 ? "personnes" : "personne"}`}
+            />
           );
         })}
       </div>

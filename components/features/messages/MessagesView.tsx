@@ -43,7 +43,7 @@ import { AnchoredPopover } from "@/components/ui/anchored-popover";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { Button } from "@/components/ui/button";
 import { ImageViewer } from "@/components/ui/image-viewer";
-import { TextInput } from "@/components/features/Forms";
+import { SearchField } from "@/components/features/Forms";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
@@ -76,6 +76,8 @@ import { shrinkImage } from "@/lib/image-shrink";
 import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, markConversationRead, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
+import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem } from "./parts";
+import { matchesWords } from "@/lib/search";
 
 export interface Thread {
   conversation: ConversationSummary;
@@ -87,16 +89,17 @@ export interface Thread {
 type Me = { staffId: number; name: string; username: string | null };
 
 /** Filters above the list. */
-type Filter = "all" | "unread" | "groups";
+type Filter = "all" | "unread" | "groups" | "meetings";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Toutes" },
   { id: "unread", label: "Non lues" },
   { id: "groups", label: "Groupes" },
+  // meetings sit beside the conversations, not in a tab of their own (MeetingsPane)
+  { id: "meetings", label: "Réunions" },
 ];
 const matchesFilter = (c: ConversationSummary, filter: Filter) =>
-  filter === "all" || (filter === "unread" ? c.unread > 0 : c.kind === "group");
+  filter === "all" || (filter === "unread" ? c.unread > 0 : filter === "groups" && c.kind === "group");
 
-const ICON_BUTTON = "focus-ring grid size-10 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50 [&>svg]:size-5";
 
 /** Who is signed in, every sender's username, the directory and what one may do with groups: shared by the list and the open conversation. */
 const MessengerContext = createContext<{ me: Me; usernames: Map<number, string | null>; people: ChatPerson[]; groupRights: GroupRights } | null>(null);
@@ -160,18 +163,14 @@ export function MessengerShell({
   // Live: the app-wide updates (RealtimeRefresh) cover messages and read marks.
 
   const shown = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase("fr");
-    return conversations.filter((c) => matchesFilter(c, filter) && (!q || conversationTitle(c).toLocaleLowerCase("fr").includes(q)));
+    const q = search.trim();
+    return conversations.filter((c) => matchesFilter(c, filter) && (!q || matchesWords(conversationTitle(c), q)));
   }, [conversations, search, filter]);
 
   const unreadCount = conversations.filter((c) => c.unread > 0).length;
-  const searchField = (
-    <label className="relative block">
-      <span className="sr-only">Rechercher une discussion</span>
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
-      <TextInput type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une discussion" className="h-10 pl-9" />
-    </label>
-  );
+  // the conversations are searched; « Réunions » has none to search
+  const searching = filter !== "meetings";
+  const searchField = <SearchField label="Rechercher une discussion" value={search} onChange={setSearch} placeholder="Rechercher une discussion" inputClassName="h-10" />;
 
   return (
     // on a phone the app's tab bar is under the list (AppShell) and steps aside in a conversation, whose composer then sits on the safe area
@@ -197,10 +196,10 @@ export function MessengerShell({
             {/* phone: the page's title (the app's top bar steps aside); computer: the top bar has it, so the search comes up beside « + » */}
             <div className="flex h-16 shrink-0 items-center gap-2 pl-4 pr-3">
               <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
-              <div className="hidden min-w-0 flex-1 md:block">{searchField}</div>
+              <div className="hidden min-w-0 flex-1 md:block">{searching && searchField}</div>
               <NewMenu canGroup={canCreateGroups(groupRights)} onNew={setNewChat} />
             </div>
-            <div className="px-3 pb-2 md:hidden">{searchField}</div>
+            {searching && <div className="px-3 pb-2 md:hidden">{searchField}</div>}
             <div className="px-3 pb-2">
               <AnimatedTabs
                 tabs={FILTERS.map((f) => ({ id: f.id, label: f.label, badge: f.id === "unread" && unreadCount ? unreadCount : undefined }))}
@@ -210,20 +209,24 @@ export function MessengerShell({
                 tabsContainerClassName="no-scrollbar max-w-full overflow-x-auto"
               />
             </div>
-            <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-              {shown.length === 0 && (
-                <li className="px-6 py-12 text-center">
-                  <MessageSquareText className="mx-auto size-8 text-fg-subtle" aria-hidden />
-                  <p className="mt-3 text-sm font-medium text-fg">{search || filter !== "all" ? "Aucune discussion ici" : "Aucune discussion"}</p>
-                  {!search && filter === "all" && <p className="mt-1 text-sm text-fg-muted">Écrivez à un collègue avec le bouton « + ».</p>}
-                </li>
-              )}
-              {shown.map((c) => (
-                <li key={c.id}>
-                  <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
-                </li>
-              ))}
-            </ul>
+            {filter === "meetings" ? (
+              <MeetingsPane />
+            ) : (
+              <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+                {shown.length === 0 && (
+                  <li className="px-6 py-12 text-center">
+                    <MessageSquareText className="mx-auto size-8 text-fg-subtle" aria-hidden />
+                    <p className="mt-3 text-sm font-medium text-fg">{search || filter !== "all" ? "Aucune discussion ici" : "Aucune discussion"}</p>
+                    {!search && filter === "all" && <p className="mt-1 text-sm text-fg-muted">Écrivez à un collègue avec le bouton « + ».</p>}
+                  </li>
+                )}
+                {shown.map((c) => (
+                  <li key={c.id}>
+                    <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
       </aside>
@@ -243,31 +246,50 @@ export function MessengerShell({
  */
 function NewMenu({ canGroup, onNew }: { canGroup: boolean; onNew: (step: NewChatStep) => void }) {
   const [open, setOpen] = useState(false);
-  const [soon, setSoon] = useState<string | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
-  const close = () => {
-    setOpen(false);
-    setSoon(null);
-  };
+  const close = () => setOpen(false);
   return (
     <>
       <Button ref={anchor} variant="primary" size="icon" onClick={() => setOpen(true)} aria-label="Nouveau" title="Nouveau" aria-haspopup="menu" aria-expanded={open}>
         <Plus className="size-5" aria-hidden />
       </Button>
-      <AnchoredPopover open={open} onClose={close} anchorRef={anchor} align="end" role="menu" aria-label="Nouveau" className="w-72 max-w-[calc(100vw-1.5rem)] p-1">
-        {soon ? (
-          <p className="px-3 py-2.5 text-sm text-fg-secondary">{soon}</p>
-        ) : (
+      <Menu open={open} onClose={close} anchorRef={anchor} label="Nouveau">
+        {(soon) => (
           <>
             <MenuItem icon={<MessageSquarePlus />} label="Nouvelle discussion" onClick={() => (close(), onNew("start"))} />
             {canGroup && <MenuItem icon={<UsersRound />} label="Nouveau groupe" onClick={() => (close(), onNew("group"))} />}
             <span className="my-1 block h-px bg-border" aria-hidden />
-            <MenuItem icon={<Video />} label="Démarrer une réunion" badge="Bientôt" onClick={() => setSoon("Réunions vidéo : bientôt, une réunion démarrée tout de suite, avec qui vous voulez.")} />
-            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => setSoon("Planifier une réunion : bientôt, elle sera aussi dans le calendrier de chacun.")} />
+            <MenuItem icon={<Video />} label="Démarrer une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.start)} />
+            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.plan)} />
           </>
         )}
-      </AnchoredPopover>
+      </Menu>
     </>
+  );
+}
+
+/**
+ * « Réunions », a filter of the list: meetings live beside the conversations. Until
+ * they exist it says what they will be; « + » and a conversation's camera offer them too.
+ */
+function MeetingsPane() {
+  return (
+    <div className="chat-scroll flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pb-6 pt-12 text-center">
+      <span className="grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">
+        <Video aria-hidden />
+      </span>
+      <p className="mt-4 text-base font-medium text-fg">Réunions vidéo</p>
+      <p className="mt-1 max-w-72 text-sm text-fg-muted">Les réunions en cours et à venir s’afficheront ici. Démarrez-en une tout de suite ou planifiez-la ; depuis une discussion, la caméra la lance avec ses membres.</p>
+      <div className="mt-6 flex w-full max-w-72 flex-col gap-2">
+        <Button variant="primary" disabled leftIcon={<Video className="size-4" aria-hidden />} className="justify-center">
+          Démarrer une réunion
+        </Button>
+        <Button variant="outline" disabled leftIcon={<CalendarPlus className="size-4" aria-hidden />} className="justify-center">
+          Planifier une réunion
+        </Button>
+      </div>
+      <p className="mt-3 rounded-full bg-surface-hover px-2.5 py-0.5 text-xs font-medium text-fg-secondary">Bientôt disponible</p>
+    </div>
   );
 }
 
@@ -777,7 +799,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           <h2 className="truncate text-base font-medium leading-tight text-fg">{conversationTitle(conversation)}</h2>
           <p className="truncate text-[13px] leading-tight text-fg-muted">{headerLine(thread, me, jobs.label, services.name)}</p>
         </div>
-        <SoonButton label="Démarrer une réunion" soon={isGroup ? "Réunions vidéo : bientôt, la caméra démarrera une réunion avec les membres du groupe." : "Réunions vidéo : bientôt, la caméra démarrera une réunion avec cette personne."}>
+        <SoonButton label="Démarrer une réunion" soon={MEETINGS_SOON.startWith(isGroup)}>
           <Video aria-hidden />
         </SoonButton>
         <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
@@ -1016,29 +1038,23 @@ function ThreadMenu({
   onMembers: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [soon, setSoon] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
-  const close = () => {
-    setOpen(false);
-    setSoon(false);
-  };
+  const close = () => setOpen(false);
   return (
     <>
       <button ref={anchor} type="button" onClick={() => setOpen(true)} disabled={disabled} aria-label="Plus d’options" title="Plus d’options" aria-haspopup="menu" aria-expanded={open} className={ICON_BUTTON}>
         <EllipsisVertical aria-hidden />
       </button>
-      <AnchoredPopover open={open} onClose={close} anchorRef={anchor} align="end" role="menu" aria-label="Options de la discussion" className="w-60 p-1">
-        {soon ? (
-          <p className="px-3 py-2.5 text-sm text-fg-secondary">Planifier une réunion avec les membres : bientôt disponible.</p>
-        ) : (
+      <Menu open={open} onClose={close} anchorRef={anchor} label="Options de la discussion" className="w-64">
+        {(soon) => (
           <>
             {isGroup && <MenuItem icon={<UsersRound />} label="Membres du groupe" onClick={() => (close(), onMembers())} />}
-            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => setSoon(true)} />
+            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.planWith)} />
             <MenuItem icon={muted ? <BellRing /> : <BellOff />} label={muted ? "Réactiver les alertes" : "Mettre en sourdine"} onClick={() => (close(), onToggleMute())} />
             {isGroup && <MenuItem icon={<LogOut />} label="Quitter le groupe" tone="danger" onClick={() => (close(), onLeave())} />}
           </>
         )}
-      </AnchoredPopover>
+      </Menu>
     </>
   );
 }
@@ -1498,20 +1514,3 @@ function Bubble({
   );
 }
 
-function MenuItem({ icon, label, onClick, tone, badge }: { icon: ReactNode; label: string; onClick: () => void; tone?: "danger"; badge?: string }) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={onClick}
-      className={cn(
-        "focus-ring flex h-10 w-full items-center gap-3 rounded-md px-3 text-left text-sm transition-colors [&>svg]:size-4",
-        tone === "danger" ? "text-danger hover:bg-danger-subtle" : "text-fg hover:bg-surface-hover"
-      )}
-    >
-      {icon}
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {badge && <span className="shrink-0 rounded-full bg-surface-hover px-2 py-0.5 text-[11px] text-fg-muted">{badge}</span>}
-    </button>
-  );
-}

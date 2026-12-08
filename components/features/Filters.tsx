@@ -1,8 +1,7 @@
 "use client";
 
-import { INPUT_ICON } from "@/lib/styles";
 import type { ReactNode } from "react";
-import { Search } from "lucide-react";
+import { SearchField } from "@/components/features/Forms";
 import { SpringSelect } from "@/components/ui/spring-select";
 import { cn } from "@/lib/utils";
 
@@ -18,34 +17,9 @@ const CONTROL_H = "h-11 md:h-10";
 const SEARCH_SIZE = "min-w-0 basis-full md:min-w-56 md:flex-1 md:basis-0";
 const SELECT_SIZE = "min-w-0 basis-full md:w-52 md:flex-none md:basis-auto";
 
-/** Search field with icon. 16px text on phones (no iOS zoom). */
-export function SearchInput({
-  value,
-  onChange,
-  placeholder,
-  label,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  placeholder: string;
-  label: string;
-}) {
-  return (
-    <label className={cn("relative block", SEARCH_SIZE)}>
-      <span className="sr-only">{label}</span>
-      <Search className={INPUT_ICON} aria-hidden />
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className={cn(
-          "focus-ring w-full rounded-lg border border-border-strong bg-surface pl-9 pr-3 text-base text-fg placeholder:text-fg-muted md:text-sm",
-          CONTROL_H
-        )}
-      />
-    </label>
-  );
+/** The toolbar's search: the app's SearchField, sized for the bar. */
+export function SearchInput({ value, onChange, placeholder, label }: { value: string; onChange: (value: string) => void; placeholder: string; label: string }) {
+  return <SearchField label={label} placeholder={placeholder} value={value} onChange={onChange} className={SEARCH_SIZE} inputClassName={CONTROL_H} />;
 }
 
 /** Filter dropdown: easyui SpringSelect, text only (no icon); the label is for screen readers. */

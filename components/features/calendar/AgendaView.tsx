@@ -3,7 +3,7 @@
 import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, Briefcase, CalendarDays, Check, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Repeat, Trash2 } from "lucide-react";
+import { Bell, Briefcase, CalendarDays, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Repeat, Trash2 } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/features/DateTimeField";
@@ -14,6 +14,7 @@ import { ABSENCE_LABEL, AGENDA_VIEW_COOKIE, MONTH_NAMES, WEEKDAY_NAMES, WEEKDAY_
 import { formatTime, toHotelDateTimeValue } from "@/lib/datetime";
 import { REMINDER_NOTE_MAX, REMINDER_TITLE_MAX, reminderDay, type Reminder } from "@/lib/reminders";
 import { AvatarStack } from "@/components/ui/avatar-stack";
+import { CHECK_CIRCLE, CheckMark, checkCircle } from "@/components/ui/check-circle";
 import { cn } from "@/lib/utils";
 import { addReminder, deleteReminder, setReminderDone, updateReminder } from "@/app/reminder-actions";
 import { addEvent, deleteEvent, updateEvent, type EventSeen } from "@/app/event-actions";
@@ -488,14 +489,14 @@ function ReminderLine({
           aria-label={done ? "Marquer comme à faire" : "Marquer comme fait"}
           disabled={pending}
           onClick={onToggle}
-          className={cn("focus-ring mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors", done ? "border-brand bg-brand text-brand-foreground" : "border-border-strong hover:border-fg-muted")}
+          className={cn("focus-ring mt-0.5 transition-colors", checkCircle(done), !done && "hover:border-fg-muted")}
         >
-          {done && <Check className="size-3" strokeWidth={3} aria-hidden />}
+          {done && <CheckMark />}
         </button>
       ) : (
         // left for a colleague: they tick it, the author sees whether they did
-        <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2", done ? "border-fg-muted bg-fg-muted text-bg" : "border-dashed border-border-strong")} aria-label={done ? `${firstName(r.for_name)} l’a fait` : `En attente de ${firstName(r.for_name)}`}>
-          {done && <Check className="size-3" strokeWidth={3} aria-hidden />}
+        <span className={cn(CHECK_CIRCLE, "mt-0.5", done ? "border-fg-muted bg-fg-muted text-bg" : "border-dashed border-border-strong")} aria-label={done ? `${firstName(r.for_name)} l’a fait` : `En attente de ${firstName(r.for_name)}`}>
+          {done && <CheckMark />}
         </span>
       )}
       <div className="min-w-0 flex-1">

@@ -1,17 +1,17 @@
 "use client";
 
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, LoaderCircle, Search, UsersRound } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { ArrowLeft, LoaderCircle, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, Select, TextInput } from "@/components/features/Forms";
+import { Field, SearchField, Select, TextInput } from "@/components/features/Forms";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
-import { avatarSrc } from "@/lib/avatar";
-import { canCreateGroups, canPickForGroup, type ChatPerson, type GroupRights } from "@/lib/messages";
+import { canCreateGroups, canPickForGroup, personMatches, type ChatPerson, type GroupRights } from "@/lib/messages";
+import { fold } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { createGroup, openDirectConversation } from "@/app/message-actions";
 import { ServiceChips } from "./ServiceChips";
+import { ICON_BUTTON, PersonCheckRow, PersonLine } from "./parts";
 
 export type NewChatStep = "start" | "group";
 type Outcome = { success: boolean; error?: string; data?: { id: number } };
@@ -20,7 +20,7 @@ type Outcome = { success: boolean; error?: string; data?: { id: number } };
 const SEVERAL = "";
 
 /** First letter for the A–Z headings, accents removed ("Émna" under E). */
-const letterOf = (name: string) => name.normalize("NFD").replace(/\p{Diacritic}/gu, "").charAt(0).toLocaleUpperCase("fr") || "#";
+const letterOf = (name: string) => fold(name).charAt(0).toLocaleUpperCase("fr") || "#";
 
 /** Runs a create/open action and opens the conversation it returns. */
 function useOpener(onOpened: (conversationId: number) => void, reset: () => void) {
@@ -84,12 +84,10 @@ export function NewChatPanel({
   });
 
   const everyoneElse = useMemo(() => people.filter((p) => p.id !== meId), [people, meId]);
-  const others = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase("fr");
-    return everyoneElse
-      .filter((p) => !q || p.full_name.toLocaleLowerCase("fr").includes(q) || services.name(p.department).toLocaleLowerCase("fr").includes(q) || jobs.label(p.role).toLocaleLowerCase("fr").includes(q))
-      .sort((a, b) => a.full_name.localeCompare(b.full_name, "fr"));
-  }, [everyoneElse, search, jobs, services]);
+  const others = useMemo(
+    () => everyoneElse.filter((p) => personMatches(p, search, services.name, jobs.label)).sort((a, b) => a.full_name.localeCompare(b.full_name, "fr")),
+    [everyoneElse, search, jobs, services]
+  );
   // who may be in the group being made: anyone, or the chef's own service (the chips ignore the search)
   const mayPick = (p: ChatPerson) => canPickForGroup(groupRights, groupDepartment, p);
   const pickable = others.filter(mayPick);
@@ -105,18 +103,14 @@ export function NewChatPanel({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-16 shrink-0 items-center gap-2 pl-2 pr-3">
-        <button type="button" onClick={back} aria-label="Retour" className="focus-ring grid size-10 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-5">
+        <button type="button" onClick={back} aria-label="Retour" className={ICON_BUTTON}>
           <ArrowLeft aria-hidden />
         </button>
         <h1 className="min-w-0 flex-1 truncate text-base font-medium text-fg">{step === "group" ? "Nouveau groupe" : "Nouvelle discussion"}</h1>
       </div>
 
       <div className="px-3 pb-2">
-        <label className="relative block">
-          <span className="sr-only">Rechercher une personne</span>
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
-          <TextInput type="search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un nom, une fonction ou un service" className="h-10 pl-9" />
-        </label>
+        <SearchField label="Rechercher une personne" autoFocus value={search} onChange={setSearch} placeholder="Rechercher un nom, une fonction ou un service" inputClassName="h-10" />
       </div>
 
       <div className="chat-scroll min-h-0 flex-1 overflow-y-auto pb-3">
@@ -169,23 +163,7 @@ export function NewChatPanel({
               <ServiceChips people={pickableAll} chosen={chosen} onChange={setChosen} />
             </div>
             <PeopleAZ people={pickable} empty="Personne ne correspond à cette recherche.">
-              {(p) => {
-                const on = chosen.includes(p.id);
-                return (
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    onClick={() => toggle(p.id)}
-                    className="focus-ring flex h-[4.5rem] w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-surface-hover"
-                  >
-                    <PersonLine person={p} />
-                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", on ? "border-brand bg-brand text-brand-foreground" : "border-border-strong")} aria-hidden>
-                      {on && <Check className="size-3" strokeWidth={3} />}
-                    </span>
-                  </button>
-                );
-              }}
+              {(p) => <PersonCheckRow person={p} checked={chosen.includes(p.id)} onToggle={() => toggle(p.id)} />}
             </PeopleAZ>
           </>
         )}
@@ -231,26 +209,6 @@ function PeopleAZ({ people, empty, children }: { people: ChatPerson[]; empty: st
         );
       })}
     </ul>
-  );
-}
-
-/** A person: face, name, then job and service. `compact`: in a sheet; `suffix`: e.g. « Vous ». */
-export function PersonLine({ person, compact = false, suffix }: { person: ChatPerson; compact?: boolean; suffix?: string }) {
-  const jobs = useJobs();
-  const services = useServices();
-  return (
-    <>
-      <Avatar src={avatarSrc({ username: person.username })} name={person.full_name} size="md" className={compact ? "size-10" : "size-12"} />
-      <span className="min-w-0 flex-1">
-        <span className={cn("block truncate text-fg", compact ? "text-sm font-medium" : "text-[15px]")}>
-          {person.full_name}
-          {suffix && <span className="ml-1.5 font-normal text-fg-muted">· {suffix}</span>}
-        </span>
-        <span className="block truncate text-sm text-fg-muted">
-          {jobs.label(person.role)} · {services.name(person.department)}
-        </span>
-      </span>
-    </>
   );
 }
 

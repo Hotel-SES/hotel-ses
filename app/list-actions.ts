@@ -8,6 +8,7 @@ import { db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/se
 import { clash as changedSince, stale, stillAs } from "@/lib/server/clash";
 import { deny } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { stripAccents } from "@/lib/search";
 
 /**
  * The hotel's own lists (« Configuration »): the services; the fonctions, each in one
@@ -399,9 +400,7 @@ const SERVICE_NAME_MAX = 60;
 
 /** Stable service code from its name: « Spa & thalasso » -> "SPA_THALASSO". Stored on staff, requests and fonctions; never changes. */
 function serviceCode(name: string) {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+  return stripAccents(name)
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")

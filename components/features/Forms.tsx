@@ -2,12 +2,13 @@
 
 import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useId, useState, type ReactNode } from "react";
-import { History, Send } from "lucide-react";
+import { History, Search, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SpringSelect, type SpringSelectProps } from "@/components/ui/spring-select";
 import { OTHER_PROBLEM, PROBLEM_LABEL_MAX, PROBLEM_LABEL_MIN, tidyLabel } from "@/lib/problems";
 import { useProblems, useServices } from "@/components/app/HotelLists";
 import { cn } from "@/lib/utils";
+import { INPUT_ICON } from "@/lib/styles";
 import { DAY_MS, toHotelDateTimeValue } from "@/lib/datetime";
 import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
 import type { Reclamation } from "@/utils/roomsData";
@@ -32,6 +33,28 @@ export function Field({ label, htmlFor, hint, children }: { label: string; htmlF
 
 export function TextInput(props: React.ComponentProps<"input">) {
   return <input {...props} className={cn(control, "h-11", props.className)} />;
+}
+
+/**
+ * A search box: the magnifier inside, its label for screen readers. The one search
+ * field of the app (toolbars, the messenger, pickers); `className` sizes the box,
+ * `inputClassName` the field (its height).
+ */
+export function SearchField({
+  label,
+  value,
+  onChange,
+  className,
+  inputClassName,
+  ...input
+}: { label: string; value: string; onChange: (value: string) => void; className?: string; inputClassName?: string } & Omit<React.ComponentProps<"input">, "value" | "onChange" | "className" | "type">) {
+  return (
+    <label className={cn("relative block", className)}>
+      <span className="sr-only">{label}</span>
+      <Search className={INPUT_ICON} aria-hidden />
+      <input type="search" {...input} value={value} onChange={(e) => onChange(e.target.value)} className={cn(control, "h-11 pl-9", inputClassName)} />
+    </label>
+  );
 }
 
 export function TextArea(props: React.ComponentProps<"textarea">) {

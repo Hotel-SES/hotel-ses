@@ -1,3 +1,4 @@
+import { matchesWords, stripAccents } from "./search";
 import { departmentLabel } from "./format";
 import { isShrinkable } from "./image-shrink";
 
@@ -169,6 +170,19 @@ export function toggleService(chosen: readonly number[], ids: readonly number[])
   return [...chosen, ...ids.filter((id) => !chosen.includes(id))];
 }
 
+/**
+ * Whether a person answers what was typed in a picker: every word found in their name,
+ * job or service, accents ignored (lib/search.ts). Nothing typed: everyone.
+ */
+export function personMatches(
+  person: Pick<ChatPerson, "full_name" | "department" | "role">,
+  query: string,
+  serviceName: (code: string) => string,
+  jobLabel: (code: string) => string
+): boolean {
+  return !query.trim() || matchesWords(`${person.full_name} ${jobLabel(person.role)} ${serviceName(person.department)}`, query);
+}
+
 /** The line under a conversation's name in the list: who said what last. */
 export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted">, myName: string): string {
   if (c.last_sender === null) return "Aucun message pour l’instant";
@@ -190,9 +204,7 @@ export function formatBytes(bytes: number): string {
 /** A file name safe to store: no path, no odd characters, a sane length. */
 export function safeFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? "";
-  const clean = base
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
+  const clean = stripAccents(base)
     .replace(/[^A-Za-z0-9._-]+/g, "-")
     .replace(/^[-.]+|-+$/g, "");
   return (clean || "fichier").slice(-120);

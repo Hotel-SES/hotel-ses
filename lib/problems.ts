@@ -1,3 +1,5 @@
+import { stripAccents } from "./search";
+
 /**
  * The problems a request is about: the hotel's own list (table list_items, list
  * 'problem'), managed on the « Configuration » page, plus « Autre », always offered, which
@@ -86,9 +88,7 @@ export function problemCatalog(items: readonly ProblemItem[]): ProblemCatalog {
 
 /** Words compared as one: case, accents, apostrophes and spacing ignored (« odeur d'HUMIDITE » = « Odeur d’humidité »). */
 export const foldLabel = (text: string) =>
-  tidyLabel(text)
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+  stripAccents(tidyLabel(text))
     .replace(/[’‘`´]/g, "'")
     .toLowerCase();
 
@@ -142,9 +142,7 @@ export function countProblems(tickets: readonly (ProblemSubject & { department?:
 /** A code for a new item, from its label: "Odeur d’humidité" -> "odeur-d-humidite" ("-2"… when taken; `fallback` when no letter is left). */
 export function codeFor(label: string, taken: ReadonlySet<string>, fallback = "probleme"): string {
   const base =
-    tidyLabel(label)
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
+    stripAccents(tidyLabel(label))
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
