@@ -11,6 +11,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { canCreateGroups, canPickForGroup, type ChatPerson, type GroupRights } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 import { createGroup, openDirectConversation } from "@/app/message-actions";
+import { ServiceChips } from "./ServiceChips";
 
 export type NewChatStep = "start" | "group";
 type Outcome = { success: boolean; error?: string; data?: { id: number } };
@@ -82,15 +83,17 @@ export function NewChatPanel({
     setDepartment(firstDepartment);
   });
 
+  const everyoneElse = useMemo(() => people.filter((p) => p.id !== meId), [people, meId]);
   const others = useMemo(() => {
     const q = search.trim().toLocaleLowerCase("fr");
-    return people
-      .filter((p) => p.id !== meId)
+    return everyoneElse
       .filter((p) => !q || p.full_name.toLocaleLowerCase("fr").includes(q) || services.name(p.department).toLocaleLowerCase("fr").includes(q) || jobs.label(p.role).toLocaleLowerCase("fr").includes(q))
       .sort((a, b) => a.full_name.localeCompare(b.full_name, "fr"));
-  }, [people, meId, search, jobs, services]);
-  // who may be in the group being made: anyone, or the chef's own service
-  const pickable = useMemo(() => others.filter((p) => canPickForGroup(groupRights, groupDepartment, p)), [others, groupRights, groupDepartment]);
+  }, [everyoneElse, search, jobs, services]);
+  // who may be in the group being made: anyone, or the chef's own service (the chips ignore the search)
+  const mayPick = (p: ChatPerson) => canPickForGroup(groupRights, groupDepartment, p);
+  const pickable = others.filter(mayPick);
+  const pickableAll = everyoneElse.filter(mayPick);
 
   const back = () => {
     setSearch("");
@@ -163,6 +166,7 @@ export function NewChatPanel({
               ) : (
                 <p className="text-sm text-fg-muted">Un groupe du service {services.name(groupRights.department ?? "")}, avec ses membres.</p>
               )}
+              <ServiceChips people={pickableAll} chosen={chosen} onChange={setChosen} />
             </div>
             <PeopleAZ people={pickable} empty="Personne ne correspond à cette recherche.">
               {(p) => {

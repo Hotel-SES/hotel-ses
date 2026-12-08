@@ -145,6 +145,30 @@ export const canManageGroup = (rights: GroupRights, groupDepartment: string | nu
 export const canPickForGroup = (rights: GroupRights, groupDepartment: string | null, person: Pick<ChatPerson, "department">) =>
   canManageGroup(rights, groupDepartment) && (rights.all || person.department === groupDepartment);
 
+/**
+ * The services among the people a group may take, each with who is in it, by service
+ * name: picking a service picks its people at that moment. A group stays a list of
+ * people (no membership that follows a service, unlike an event's « Services
+ * concernés »): someone who joins the service later is added by hand.
+ */
+export function servicesOf(people: readonly Pick<ChatPerson, "id" | "department">[], name: (code: string) => string): { department: string; ids: number[] }[] {
+  const by = new Map<string, number[]>();
+  for (const p of people) by.set(p.department, [...(by.get(p.department) ?? []), p.id]);
+  return [...by].map(([department, ids]) => ({ department, ids })).sort((a, b) => name(a.department).localeCompare(name(b.department), "fr"));
+}
+
+/** Whether a service is picked: all of its people, some, or none. */
+export function servicePicked(chosen: readonly number[], ids: readonly number[]): "all" | "some" | "none" {
+  const n = ids.filter((id) => chosen.includes(id)).length;
+  return n === 0 ? "none" : n === ids.length ? "all" : "some";
+}
+
+/** Picks a whole service (its missing people), or takes it all back out when it was all picked. */
+export function toggleService(chosen: readonly number[], ids: readonly number[]): number[] {
+  if (servicePicked(chosen, ids) === "all") return chosen.filter((id) => !ids.includes(id));
+  return [...chosen, ...ids.filter((id) => !chosen.includes(id))];
+}
+
 /** The line under a conversation's name in the list: who said what last. */
 export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted">, myName: string): string {
   if (c.last_sender === null) return "Aucun message pour l’instant";

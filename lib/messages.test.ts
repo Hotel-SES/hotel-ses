@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCreateGroups, canManageGroup, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, unreadTotal } from "./messages";
+import { canCreateGroups, canManageGroup, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, servicePicked, servicesOf, toggleService, unreadTotal } from "./messages";
 
 describe("conversations", () => {
   it("names a direct conversation after the other person, the others by their name", () => {
@@ -109,5 +109,32 @@ describe("reactions", () => {
     expect(nextReaction(null, "👍")).toBe("👍");
     expect(nextReaction("👍", "❤️")).toBe("❤️");
     expect(nextReaction("👍", "👍")).toBeNull();
+  });
+});
+
+describe("picking a whole service", () => {
+  const people = [
+    { id: 1, department: "RECEPTION" },
+    { id: 2, department: "TECHNICAL" },
+    { id: 3, department: "RECEPTION" },
+  ];
+  const name = (code: string) => ({ RECEPTION: "Réception", TECHNICAL: "Service technique" })[code] ?? code;
+
+  it("groups people by service, sorted by service name", () => {
+    expect(servicesOf(people, name)).toEqual([
+      { department: "RECEPTION", ids: [1, 3] },
+      { department: "TECHNICAL", ids: [2] },
+    ]);
+  });
+
+  it("says whether a service is picked", () => {
+    expect(servicePicked([], [1, 3])).toBe("none");
+    expect(servicePicked([1], [1, 3])).toBe("some");
+    expect(servicePicked([3, 1, 2], [1, 3])).toBe("all");
+  });
+
+  it("adds the missing people, or takes the whole service back out", () => {
+    expect(toggleService([2, 1], [1, 3])).toEqual([2, 1, 3]);
+    expect(toggleService([2, 1, 3], [1, 3])).toEqual([2]);
   });
 });

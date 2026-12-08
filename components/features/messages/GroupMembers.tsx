@@ -12,6 +12,7 @@ import { canManageGroup, canPickForGroup, conversationKindLabel, type ChatPerson
 import { cn } from "@/lib/utils";
 import { addGroupMembers, removeGroupMember } from "@/app/message-actions";
 import { PersonLine } from "./NewChatPanel";
+import { ServiceChips } from "./ServiceChips";
 
 /**
  * A group's members, for everyone in it; whoever manages the group (lib/messages.ts
@@ -45,14 +46,17 @@ export function GroupMembers({
   const manage = canManageGroup(rights, conversation.department);
 
   const sorted = useMemo(() => [...members].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : a.full_name.localeCompare(b.full_name, "fr"))), [members, meId]);
-  const candidates = useMemo(() => {
+  // who may still be added; the chips pick from all of them, whatever the search
+  const addable = useMemo(() => {
     const inGroup = new Set(members.map((m) => m.id));
+    return people.filter((p) => !inGroup.has(p.id) && canPickForGroup(rights, conversation.department, p));
+  }, [people, members, rights, conversation.department]);
+  const candidates = useMemo(() => {
     const q = search.trim().toLocaleLowerCase("fr");
-    return people
-      .filter((p) => !inGroup.has(p.id) && canPickForGroup(rights, conversation.department, p))
+    return addable
       .filter((p) => !q || p.full_name.toLocaleLowerCase("fr").includes(q) || services.name(p.department).toLocaleLowerCase("fr").includes(q) || jobs.label(p.role).toLocaleLowerCase("fr").includes(q))
       .sort((a, b) => a.full_name.localeCompare(b.full_name, "fr"));
-  }, [people, members, rights, conversation.department, search, services, jobs]);
+  }, [addable, search, services, jobs]);
 
   const close = () => {
     setAdding(false);
@@ -105,6 +109,7 @@ export function GroupMembers({
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
             <TextInput type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un nom, une fonction ou un service" className="h-10 pl-9" />
           </label>
+          <ServiceChips people={addable} chosen={chosen} onChange={setChosen} className="pt-1" />
           {candidates.length === 0 ? (
             <p className="py-6 text-center text-sm text-fg-muted">{search ? "Personne ne correspond à cette recherche." : "Tout le monde fait déjà partie du groupe."}</p>
           ) : (
