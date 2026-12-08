@@ -23,7 +23,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Une demande supprimée affiche « Cette demande a été supprimée » au lieu de la page introuvable.
 
 ### Base de données
-- 5 migrations (41 à 45 du README), appliquées sur la base de production le 08/12/2026.
+- 6 migrations (41 à 46 du README), appliquées sur la base de production le 08/12/2026.
 
 ## 0.3.0 — 08/12/2026
 
