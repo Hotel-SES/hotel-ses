@@ -35,7 +35,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Fiche d’une chambre : « Séjour » ne propose que l’action possible, « Enregistrer l’arrivée » pour une chambre libre, « Enregistrer le départ » pour une chambre occupée. Le serveur refuse l’autre.
 
 ### Base de données
-- 7 migrations (41 à 47 du README), appliquées sur la base de production le 08/12/2026.
+- 8 migrations (41 à 48 du README), appliquées sur la base de production le 08/12/2026.
 
 ## 0.3.0 — 08/12/2026
 
