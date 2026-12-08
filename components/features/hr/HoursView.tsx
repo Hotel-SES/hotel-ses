@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useId, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CalendarDays, Clock, Copy, Moon, Save, UserX } from "lucide-react";
 import type { Staff } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
@@ -14,17 +15,20 @@ import { EmptyState, Panel } from "@/components/features/Panel";
 import { useActions, useSyncedState } from "@/hooks/useActions";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { avatarSrc } from "@/lib/avatar";
-import { WEEKDAY_NAMES, WEEKDAY_SHORT, formatHours, indexCalendar, minutesOf, usualHours, usualWeekMinutes, type Hours, type UsualDay } from "@/lib/calendar";
+import { WEEKDAY_NAMES, WEEKDAY_SHORT, formatHours, indexCalendar, minutesOf, usualHours, usualWeekMinutes, type CalendarIndex, type Hours, type UsualDay } from "@/lib/calendar";
 import { plural } from "@/lib/format";
 import { formatDuration } from "@/lib/hours";
 import { cn } from "@/lib/utils";
-import { copyUsualWeek, setUsualHours } from "@/app/schedule-actions";
+import { copyUsualWeek, setUsualHours, type UsualSeen } from "@/app/schedule-actions";
 import { HoursFields } from "./HoursFields";
 import { useJobs } from "@/components/app/HotelLists";
 
 const HOURS_FILTERS = { q: "", service: "ALL" };
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 const NO_DATED_ROWS = { entries: [], absences: [] };
+
+/** Someone's whole usual week as shown: the sheet can apply to any of its days (app/schedule-actions.ts). */
+const weekSeen = (index: CalendarIndex, staffId: number): UsualSeen[] => WEEKDAYS.map((weekday) => ({ weekday, hours: usualHours(index, staffId, weekday) }));
 
 /**
  * HR « Horaires »: each employee's usual week, with exact hours per day. A cell opens
@@ -42,11 +46,13 @@ export const HoursView = memo(function HoursView({
   departmentOptions: readonly { value: string; label: string }[];
 }) {
   const jobs = useJobs();
-  const { run, flash, isPending } = useActions();
+  const router = useRouter();
+  const { run, refused, flash, isPending } = useActions();
   const [usual, setUsual] = useSyncedState(serverUsual);
   const [filters, setFilters] = useUrlFilters(HOURS_FILTERS);
-  const [editing, setEditing] = useState<{ person: Staff; weekday: number } | null>(null);
-  const [copying, setCopying] = useState<Staff | null>(null);
+  // what the screen showed when a sheet opened: the save applies only where it still holds
+  const [editing, setEditing] = useState<{ person: Staff; weekday: number; seen: UsualSeen[] } | null>(null);
+  const [copying, setCopying] = useState<{ person: Staff; seen: UsualDay[] } | null>(null);
 
   const index = useMemo(() => indexCalendar({ usual, ...NO_DATED_ROWS }), [usual]);
   const rows = useMemo(() => {
@@ -66,33 +72,39 @@ export const HoursView = memo(function HoursView({
     };
   }, [staff, usual, index]);
 
-  const save = (person: Staff, weekdays: number[], hours: Hours | null) =>
+  const save = (person: Staff, weekdays: number[], hours: Hours | null, seen: UsualSeen[]) =>
     run(async () => {
-      const res = await setUsualHours(person.id, weekdays, hours);
+      const res = await setUsualHours(person.id, weekdays, hours, seen);
       if (!res.success) {
-        flash("danger", res.error || "Impossible d’enregistrer les horaires.");
-        return;
+        // changed since: the sheet was built on old hours, so it closes on the latest ones
+        if ("stale" in res) setEditing(null);
+        return refused(res, res.error || "Impossible d’enregistrer les horaires.");
       }
+      const saved = res.data.weekdays;
+      if (res.data.skipped) router.refresh(); // show what the other days are now
       setUsual((prev) => [
-        ...prev.filter((u) => !(u.staff_id === person.id && weekdays.includes(u.weekday))),
-        ...(hours ? weekdays.map((weekday) => ({ staff_id: person.id, weekday, start_time: hours.start, end_time: hours.end })) : []),
+        ...prev.filter((u) => !(u.staff_id === person.id && saved.includes(u.weekday))),
+        ...(hours ? saved.map((weekday) => ({ staff_id: person.id, weekday, start_time: hours.start, end_time: hours.end })) : []),
       ]);
       setEditing(null);
-      const days = weekdays.length === 7 ? "toute la semaine" : weekdays.map((d) => WEEKDAY_NAMES[d - 1].toLowerCase()).join(", ");
-      flash("success", `${person.full_name}, ${days} : ${hours ? formatHours(hours) : "repos"}.`);
+      const days = saved.length === 7 ? "toute la semaine" : saved.map((d) => WEEKDAY_NAMES[d - 1].toLowerCase()).join(", ");
+      flash("success", `${person.full_name}, ${days} : ${hours ? formatHours(hours) : "repos"}. ${res.data.note}`.trim());
     });
 
-  const copy = (from: Staff, toIds: number[]) =>
+  const copy = (from: Staff, toIds: number[], seen: UsualDay[]) =>
     run(async () => {
-      const res = await copyUsualWeek(from.id, toIds);
+      const res = await copyUsualWeek(from.id, toIds, seen);
       if (!res.success) {
-        flash("danger", res.error || "Impossible de copier la semaine.");
-        return;
+        if ("stale" in res) setCopying(null);
+        return refused(res, res.error || "Impossible de copier la semaine.");
       }
-      const week = usual.filter((u) => u.staff_id === from.id);
-      setUsual((prev) => [...prev.filter((u) => !toIds.includes(u.staff_id)), ...toIds.flatMap((staff_id) => week.map((day) => ({ ...day, staff_id })))]);
+      const copied = res.data.copied;
+      if (res.data.skipped) router.refresh(); // show the weeks left as they were
+      // the week shown is the one copied: the server refuses otherwise
+      const week = seen.filter((u) => u.staff_id === from.id);
+      setUsual((prev) => [...prev.filter((u) => !copied.includes(u.staff_id)), ...copied.flatMap((staff_id) => week.map((day) => ({ ...day, staff_id })))]);
       setCopying(null);
-      flash("success", `La semaine de ${from.full_name} a été copiée pour ${plural(toIds.length, "employé")}.`);
+      flash("success", `La semaine de ${from.full_name} a été copiée pour ${plural(copied.length, "employé")}. ${res.data.note}`.trim());
     });
 
   const columns = useMemo<DataTableColumn<Staff>[]>(
@@ -127,7 +139,7 @@ export const HoursView = memo(function HoursView({
           return (
             <button
               type="button"
-              onClick={() => setEditing({ person: m, weekday })}
+              onClick={() => setEditing({ person: m, weekday, seen: weekSeen(index, m.id) })}
               aria-label={`${m.full_name}, ${WEEKDAY_NAMES[weekday - 1]} : ${hours ? formatHours(hours) : "repos"}. Modifier`}
               className={cn(
                 "focus-ring min-h-9 w-full rounded-md border px-1.5 text-center text-xs tabular-nums transition-colors hover:border-border-strong hover:bg-surface-hover",
@@ -164,13 +176,13 @@ export const HoursView = memo(function HoursView({
         mobileLabel: "",
         accessor: () => "",
         cell: (m) => (
-          <Button variant="ghost" size={ROW_ICON_BUTTON} title={`Copier la semaine de ${m.full_name} vers d’autres employés`} aria-label={`Copier la semaine de ${m.full_name} vers d’autres employés`} onClick={() => setCopying(m)} disabled={isPending}>
+          <Button variant="ghost" size={ROW_ICON_BUTTON} title={`Copier la semaine de ${m.full_name} vers d’autres employés`} aria-label={`Copier la semaine de ${m.full_name} vers d’autres employés`} onClick={() => setCopying({ person: m, seen: usual })} disabled={isPending}>
             <Copy className="size-3.5" aria-hidden />
           </Button>
         ),
       },
     ],
-    [index, isPending, jobs]
+    [index, isPending, jobs, usual]
   );
 
   return (
@@ -219,18 +231,18 @@ export const HoursView = memo(function HoursView({
           hours={usualHours(index, editing.person.id, editing.weekday)}
           pending={isPending}
           onClose={() => setEditing(null)}
-          onSave={(weekdays, hours) => save(editing.person, weekdays, hours)}
+          onSave={(weekdays, hours) => save(editing.person, weekdays, hours, editing.seen)}
         />
       )}
       {copying && (
         <CopyWeekSheet
-          key={copying.id}
-          from={copying}
-          weekMinutes={usualWeekMinutes(index, copying.id)}
+          key={copying.person.id}
+          from={copying.person}
+          weekMinutes={usualWeekMinutes(index, copying.person.id)}
           staff={staff}
           pending={isPending}
           onClose={() => setCopying(null)}
-          onCopy={(ids) => copy(copying, ids)}
+          onCopy={(ids) => copy(copying.person, ids, copying.seen)}
         />
       )}
     </>

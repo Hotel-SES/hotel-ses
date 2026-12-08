@@ -65,10 +65,15 @@ http
       const { error } = await client.auth.verifyOtp({ type: "magiclink", token_hash: link.data.properties.hashed_token });
       if (error) throw error;
       const to = u.searchParams.get("to") || "/";
+      // A session is one cookie, or several chunks (.0, .1, …) when it is long. The previous
+      // account's other form would stay beside the new one and may win: expire it.
+      const base = cookies[0].name.replace(/\.\d+$/, "");
+      const stale = [base, ...Array.from({ length: 5 }, (_, i) => `${base}.${i}`)].filter((name) => !cookies.some((c) => c.name === name));
       res.writeHead(302, {
-        "Set-Cookie": cookies.map(({ name, value, options }) =>
-          serializeCookieHeader(name, value, { ...options, path: "/", domain: undefined, secure: false }),
-        ),
+        "Set-Cookie": [
+          ...cookies.map(({ name, value, options }) => serializeCookieHeader(name, value, { ...options, path: "/", domain: undefined, secure: false })),
+          ...stale.map((name) => serializeCookieHeader(name, "", { path: "/", maxAge: 0 })),
+        ],
         Location: `http://localhost:${appPort}${to.startsWith("/") && !to.startsWith("//") ? to : "/"}`,
       });
       res.end();

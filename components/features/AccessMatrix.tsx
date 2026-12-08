@@ -66,13 +66,17 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
   const [picked, setPicked] = useState<Role>(ROLES[0]);
   /** The rights being edited; null when only reading. */
   const [draft, setDraft] = useState<RoleRights | null>(null);
+  /** The saved rights the edit started from: what each save says it saw (lib/server/clash.ts). */
+  const [base, setBase] = useState<RoleRights | null>(null);
   /** What the last tick also changed, said once (« … demande aussi … »). */
   const [hint, setHint] = useState("");
   const [confirming, setConfirming] = useState(false);
 
   const shown = draft ?? saved;
+  // changes are counted and listed against the rights the edit started from, the ones the admin saw
+  const from = base ?? saved;
   const rightsOf = (role: Role): Rights => ({ role, capabilities: role === "admin" ? CAPABILITIES : shown[role] });
-  const changed = EDITABLE_ROLES.filter((role) => !sameRights(shown[role], saved[role]));
+  const changed = EDITABLE_ROLES.filter((role) => !sameRights(shown[role], from[role]));
   // a role's cells: always shown from medium up; on a phone only for the picked role
   const roleCell = (role: Role) => (role === picked ? "" : "hidden @2xl:table-cell");
 
@@ -91,19 +95,28 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
     );
   };
 
+  const stopEditing = () => {
+    setDraft(null);
+    setBase(null);
+    setHint("");
+  };
+
   const save = () =>
     actions.run(async () => {
       for (const role of changed) {
-        const res = await setRoleRights(role, [...shown[role]]);
+        const res = await setRoleRights(role, [...shown[role]], [...from[role]]);
         if (!res.success) {
           setConfirming(false);
-          return actions.flash("danger", `${ROLE_LABEL[role]} : ${res.error || "les droits n’ont pas été enregistrés."}`);
+          // another admin changed this access first: the edit was made on rights that no
+          // longer exist, so it is dropped and `refused` loads the current rights (accesses
+          // saved before this one in the loop stay saved)
+          if ("stale" in res) stopEditing();
+          return actions.refused(res, `${ROLE_LABEL[role]} : ${res.error || "les droits n’ont pas été enregistrés."}`);
         }
       }
       actions.flash("success", changed.length > 1 ? "Droits enregistrés. Ils s’appliquent à la prochaine page ouverte par chacun." : `${ROLE_LABEL[changed[0]]} : droits enregistrés. Ils s’appliquent à la prochaine page ouverte par chacun.`);
       setConfirming(false);
-      setDraft(null);
-      setHint("");
+      stopEditing();
     });
 
   return (
@@ -119,10 +132,7 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
                 variant="outline"
                 size="touch"
                 disabled={actions.isPending}
-                onClick={() => {
-                  setDraft(null);
-                  setHint("");
-                }}
+                onClick={stopEditing}
               >
                 Annuler
               </Button>
@@ -133,7 +143,15 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
           ) : (
             <>
               <p className="mr-auto min-w-0 text-sm text-fg-secondary">Les changements s’appliquent à la prochaine page ouverte par chacun.</p>
-              <Button variant="secondary" size="touch" leftIcon={<Pencil className="size-4" aria-hidden />} onClick={() => setDraft(saved)}>
+              <Button
+                variant="secondary"
+                size="touch"
+                leftIcon={<Pencil className="size-4" aria-hidden />}
+                onClick={() => {
+                  setDraft(saved);
+                  setBase(saved);
+                }}
+              >
                 Modifier
               </Button>
             </>
@@ -277,8 +295,8 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
       >
         <div className="flex flex-col gap-4">
           {changed.map((role) => {
-            const added = inOrder(shown[role].filter((c) => !saved[role].includes(c)));
-            const removed = inOrder(saved[role].filter((c) => !shown[role].includes(c)));
+            const added = inOrder(shown[role].filter((c) => !from[role].includes(c)));
+            const removed = inOrder(from[role].filter((c) => !shown[role].includes(c)));
             return (
               <section key={role} aria-label={ROLE_LABEL[role]}>
                 <h3 className="text-sm font-semibold">

@@ -343,6 +343,10 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 39 | `supabase/migrations/20261207170000_rules_use_app_can.sql` | Applied 2026-12-07. Every row rule that listed roles asks `app_can('<capability>')`; with the seeded rights every role reads exactly what it did (checked per table) |
 | 40 | `supabase/migrations/20261207180000_set_role_rights.sql` | Applied 2026-12-07. `set_role_rights()`: a role's rights saved in one transaction, as the caller, so only the admin can |
 | 41 | `supabase/migrations/20261208100000_message_reactions.sql` | Applied 2026-12-08. `message_reactions`: one emoji per person per message, read by the conversation's members, each writing only their own (`set_message_reaction()`); its conversation copied from the message; dropped with a deleted message; in the realtime publication |
+| 42 | `supabase/migrations/20261208110000_calendar_event_seen.sql` | Applied 2026-12-08. `calendar_event_save()` gains `p_seen`: an edit applies only to the event as the editor loaded it; `calendar_event_delete()`: the check and the delete (or one occurrence's exception) under the event's lock |
+| 43 | `supabase/migrations/20261208110100_planning_seen.sql` | Applied 2026-12-08. `planning_paint()` with `p_seen`: each day takes the value only if it still shows what the screen showed, the others are returned as skipped; `planning_copy_week()`: the usual week copied only over the weeks as shown. The 6-argument `planning_paint()` stays for the previous app; drop it later |
+| 44 | `supabase/migrations/20261208110200_lists_seen.sql` | Applied 2026-12-08. `move_list_item()`: a list item swaps with the neighbour the screen showed, refused if the order changed meanwhile |
+| 45 | `supabase/migrations/20261208110300_settings_seen.sql` | Applied 2026-12-08. `set_role_rights(role, caps, seen)`: an access's rights replaced only if they are still the ones shown, under an advisory lock per (hotel, role). The 2-argument version stays for the previous app; drop it later |
 
 ### Accounts
 

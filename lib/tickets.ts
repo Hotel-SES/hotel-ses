@@ -139,6 +139,45 @@ export type RequestStatusFields = Pick<Reclamation, "id" | "status" | "acknowled
 
 export const REQUEST_STATUS_COLUMNS = "id, status, acknowledged_at, acknowledged_by_staff_id, assigned_staff_id, resolved_at, resolved_by_staff_id";
 
+/**
+ * What the request editor shows and saves. An edit or a delete sends these as the screen
+ * had them; the server refuses if any changed since (lib/server/clash.ts), so a stale
+ * screen never overwrites or deletes someone else's change.
+ */
+export type RequestSeen = {
+  department: string;
+  category: string;
+  other_problem: string | null;
+  priority: Reclamation["priority"];
+  description: string;
+  assigned_staff_id: number | null;
+};
+
+export const requestSeen = (t: Reclamation): RequestSeen => ({
+  department: t.department,
+  category: t.category,
+  other_problem: t.other_problem ?? null,
+  priority: t.priority,
+  description: t.description,
+  assigned_staff_id: t.assigned_staff_id ?? null,
+});
+
+/** Checks a RequestSeen sent by a client (shape only; the database compares the values). */
+export function isRequestSeen(v: unknown): v is RequestSeen {
+  if (typeof v !== "object" || v === null) return false;
+  const s = v as Record<string, unknown>;
+  const text = (x: unknown) => typeof x === "string";
+  return (
+    text(s.department) &&
+    text(s.category) &&
+    (s.other_problem === null || text(s.other_problem)) &&
+    text(s.priority) &&
+    text(s.description) &&
+    (s.assigned_staff_id === null || Number.isSafeInteger(s.assigned_staff_id)) &&
+    Object.keys(s).length === 6
+  );
+}
+
 /** How long « Annuler » stays possible after taking or resolving a request. */
 export const UNDO_WINDOW_MS = 10 * 60_000;
 

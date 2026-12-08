@@ -1,10 +1,11 @@
 "use server";
 
-import { PROBLEM_COLUMNS, PROBLEM_LABEL_MAX, byPosition, codeFor, labelProblem, tidyLabel, type ProblemItem } from "@/lib/problems";
+import { PROBLEM_COLUMNS, PROBLEM_LABEL_MAX, codeFor, labelProblem, tidyLabel, type ProblemItem } from "@/lib/problems";
 import { JOB_COLUMNS } from "@/lib/lists";
 import { isRole, type Role } from "@/lib/roles";
 import type { Capability } from "@/lib/permissions";
 import { db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
+import { clash as changedSince, stale, stillAs } from "@/lib/server/clash";
 import { deny } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 
@@ -16,6 +17,11 @@ import { createAdminClient } from "@/utils/supabase/admin";
  * rooms); the database checks the same. Items and services are archived, never
  * deleted, and keep their code: old requests and employees keep their label, and a
  * renamed item is renamed everywhere. « Administrateur » is locked (database).
+ *
+ * A rename, an access, a service or an order changes only what the person saw
+ * (lib/server/clash.ts): each sends the value on screen, and the database applies the
+ * change only if it still holds. Archive / restore and « Reçoit les demandes » set an
+ * explicit target: done by someone else first, the result is the same, and they say so.
  */
 
 type List = "problem" | "job" | "block" | "channel";
@@ -32,6 +38,20 @@ const NOUN: Record<List, { already: string; archived: string; fallback: string }
   block: { already: "Ce bloc est déjà dans la liste.", archived: "Ce bloc existe déjà, archivé : rétablissez-le.", fallback: "bloc" },
   channel: { already: "Ce canal est déjà dans la liste.", archived: "Ce canal existe déjà, archivé : rétablissez-le.", fallback: "canal" },
 };
+
+/** How a refusal names an item: with its article, as people say it. */
+const NAMED: Record<List, { the: string; feminine: boolean }> = {
+  problem: { the: "Le problème", feminine: false },
+  job: { the: "La fonction", feminine: true },
+  block: { the: "Le bloc", feminine: false },
+  channel: { the: "Le canal", feminine: false },
+};
+
+/** Why a change to an item touched nothing: « La fonction « Réceptionniste » a été modifiée entre-temps… ». */
+const itemChanged = (supabase: Db, list: List, id: number, label: string) => changedSince(supabase, "list_items", { id }, `${NAMED[list].the} « ${label} »`, NAMED[list].feminine);
+
+/** A value the screen says it saw: a short text (a name, a code, an access). */
+const isSeenText = (seen: unknown): seen is string => typeof seen === "string" && seen.length <= 200;
 
 async function itemsOf(supabase: Db, list: List): Promise<Item[] | { error: { message: string } }> {
   const { data, error } = await supabase.from("list_items").select(`${list === "job" ? JOB_COLUMNS : PROBLEM_COLUMNS}, list`).eq("list", list);
@@ -144,28 +164,36 @@ async function editableJob(supabase: Db, id: number): Promise<{ refusal: Refused
 /**
  * The access a fonction gives. It applies to the people given this fonction from now on;
  * those who already have it keep their access (Comptes changes one person's).
+ * `seen`: the access on screen; refused if someone changed it since (raised or lowered on
+ * purpose, maybe). Already the one wanted: nothing to do, done.
  */
-export async function setJobAccess(id: number, accessRole: Role) {
+export async function setJobAccess(id: number, accessRole: Role, seen: string | null) {
   const denied = await deny("lists.manage");
   if (denied) return denied;
   const problem = accessRefusal(accessRole);
   if (problem) return refuse(problem);
+  if (seen !== null && !isSeenText(seen)) return refuse("Accès non valide.");
   const supabase = await db();
   const found = await editableJob(supabase, id);
   if ("refusal" in found) return found.refusal;
   if (found.job.access_role === accessRole) return ok();
 
-  const { error } = await supabase.from("list_items").update({ access_role: accessRole }).eq("id", id);
+  const { data, error } = await stillAs(supabase.from("list_items").update({ access_role: accessRole }).eq("id", id), { access_role: seen }).select("id");
   if (error) return failed("set a fonction's access", error);
-  await record("list.access", id, { list: "job", department: found.job.department, code: found.job.code, label: found.job.label, access_role: accessRole, previous_access_role: found.job.access_role });
+  if (!data?.length) return itemChanged(supabase, "job", id, found.job.label);
+  await record("list.access", id, { list: "job", department: found.job.department, code: found.job.code, label: found.job.label, access_role: accessRole, previous_access_role: seen });
   revalidateApp();
   return ok();
 }
 
-/** Moves a fonction to another service, last there. Its holders keep it until HR changes them. */
-export async function moveJobToService(id: number, department: string) {
+/**
+ * Moves a fonction to another service, last there. Its holders keep it until HR changes them.
+ * `seen`: its service on screen; refused if someone moved it since. Already there: done.
+ */
+export async function moveJobToService(id: number, department: string, seen: string) {
   const denied = await deny("lists.manage");
   if (denied) return denied;
+  if (typeof department !== "string" || !isSeenText(seen)) return refuse("Ce service n’est pas dans la liste des services.");
   const supabase = await db();
   const found = await editableJob(supabase, id);
   if ("refusal" in found) return found.refusal;
@@ -175,9 +203,11 @@ export async function moveJobToService(id: number, department: string) {
   const items = await itemsOf(supabase, "job");
   if ("error" in items) return failed("read the list job", items.error);
   const last = Math.max(0, ...items.filter((i) => i.department === department && !i.archived_at).map((i) => i.position));
-  const { error } = await supabase.from("list_items").update({ department, position: last + STEP }).eq("id", id);
+  // its place, last in the new service, is not something the person saw: like an addition
+  const { data, error } = await stillAs(supabase.from("list_items").update({ department, position: last + STEP }).eq("id", id), { department: seen }).select("id");
   if (error) return failed("move a fonction to another service", error);
-  await record("list.service", id, { list: "job", department, previous_department: found.job.department, code: found.job.code, label: found.job.label });
+  if (!data?.length) return itemChanged(supabase, "job", id, found.job.label);
+  await record("list.service", id, { list: "job", department, previous_department: seen, code: found.job.code, label: found.job.label });
   revalidateApp();
   return ok();
 }
@@ -212,8 +242,12 @@ export async function addChannel(label: string) {
   return added;
 }
 
-/** Renames an item: every request, employee or room that names it shows the new words. */
-export async function renameListItem(id: number, label: string) {
+/**
+ * Renames an item: every request, employee or room that names it shows the new words.
+ * `seen`: its name on screen; refused if someone renamed it since. Already so named: done.
+ */
+export async function renameListItem(id: number, label: string, seen: string) {
+  if (!isSeenText(seen)) return refuse("Élément introuvable.");
   const supabase = await db();
   const managed = await managedList(supabase, id);
   if ("denied" in managed) return managed.denied;
@@ -230,37 +264,34 @@ export async function renameListItem(id: number, label: string) {
   if (item.label === words) return ok();
   if (clash(items, list, item.department, words, id)) return refuse(NOUN[list].already);
 
-  const { error } = await supabase.from("list_items").update({ label: words }).eq("id", id);
+  const { data, error } = await supabase.from("list_items").update({ label: words }).eq("id", id).eq("label", seen).select("id");
   if (error) return failed(`rename an item of ${list}`, error);
-  await record("list.rename", id, { list, department: item.department, code: item.code, label: words, previous_label: item.label });
+  if (!data?.length) return itemChanged(supabase, list, id, seen);
+  await record("list.rename", id, { list, department: item.department, code: item.code, label: words, previous_label: seen });
   revalidateApp();
   return ok();
 }
 
-/** Moves an item one place up or down in its group (the order of the form). */
-export async function moveListItem(id: number, direction: "up" | "down") {
+/**
+ * Moves an item one place up or down in its group (the order of the form). `neighbor`: the
+ * item the screen showed just above (up) or below (down), the one it trades places with.
+ * A move counted from the order now would, on a screen out of date, pass another item than
+ * the one shown; so the database swaps the two only if they are still side by side that
+ * way, and renumbers the group, in one transaction (move_list_item).
+ */
+export async function moveListItem(id: number, direction: "up" | "down", neighbor: number) {
+  if ((direction !== "up" && direction !== "down") || !Number.isSafeInteger(neighbor)) return refuse("Élément introuvable.");
   const supabase = await db();
   const managed = await managedList(supabase, id);
   if ("denied" in managed) return managed.denied;
   const { list } = managed;
-  const items = await itemsOf(supabase, list);
-  if ("error" in items) return failed(`read the list ${list}`, items.error);
-  const item = items.find((i) => i.id === id);
-  if (!item || item.archived_at) return refuse("Élément introuvable.");
 
-  const group = items.filter((i) => i.department === item.department && !i.archived_at).sort(byPosition);
-  const from = group.findIndex((i) => i.id === id);
-  const to = direction === "up" ? from - 1 : from + 1;
-  if (to < 0 || to >= group.length) return ok();
-  [group[from], group[to]] = [group[to], group[from]];
-
-  // positions 10, 20, 30…: only the items whose place changed are written
-  const changed = group.map((i, n) => ({ id: i.id, position: (n + 1) * STEP, before: i.position })).filter((i) => i.position !== i.before);
-  for (const c of changed) {
-    const { error } = await supabase.from("list_items").update({ position: c.position }).eq("id", c.id);
-    if (error) return failed(`reorder the list ${list}`, error);
-  }
-  await record("list.move", id, { list, department: item.department, code: item.code, label: item.label, direction });
+  const { data: moved, error } = await supabase.rpc("move_list_item", { p_id: id, p_up: direction === "up", p_neighbor: neighbor });
+  if (error) return failed(`reorder the list ${list}`, error);
+  if (!moved) return stale("L’ordre a changé entre-temps. Rien n’a été enregistré : voici l’ordre à jour.");
+  // for the activity log only
+  const { data: item } = await supabase.from("list_items").select("department, code, label").eq("id", id).maybeSingle();
+  await record("list.move", id, { list, department: item?.department ?? null, code: item?.code ?? null, label: item?.label ?? null, direction });
   revalidateApp();
   return ok();
 }
@@ -319,6 +350,10 @@ export async function setServiceReceivesRequests(code: string, receives: boolean
  * item already named so) and, when asked, moves onto it the requests whose « Autre »
  * words are one of `names` (exactly as stored). The words cleared from those requests
  * are kept in the activity log.
+ * Nothing seen to check: the item is found by its name, or added (an addition); and
+ * move_other_problems moves only the requests that, in its own UPDATE, are still in
+ * « Autre » with exactly one of those words. One edited since stays as it is; one written
+ * since with the same words moves too, as the person asked. The count said is the server's.
  */
 export async function adoptOtherProblem(input: { department: string; label: string; names: string[]; move: boolean }) {
   const denied = await deny("lists.manage");
@@ -407,10 +442,14 @@ export async function addService(name: string) {
   return ok(data);
 }
 
-/** Renames a service: every person, fonction and request that names it shows the new name. */
-export async function renameService(code: string, name: string) {
+/**
+ * Renames a service: every person, fonction and request that names it shows the new name.
+ * `seen`: its name on screen; refused if someone renamed it since. Already so named: done.
+ */
+export async function renameService(code: string, name: string, seen: string) {
   const denied = await deny("lists.manage");
   if (denied) return denied;
+  if (!isSeenText(seen)) return refuse("Service introuvable.");
   const words = tidyLabel(name);
   const problem = nameProblem(words);
   if (problem) return refuse(problem);
@@ -422,9 +461,10 @@ export async function renameService(code: string, name: string) {
   if (service.name === words) return ok();
   if (services.some((s) => s.code !== code && sameLabel(s.name, words))) return refuse("Ce service est déjà dans la liste.");
 
-  const { error } = await supabase.from("departments").update({ name: words, updated_at: new Date().toISOString() }).eq("id", service.id);
+  const { data, error } = await supabase.from("departments").update({ name: words, updated_at: new Date().toISOString() }).eq("id", service.id).eq("name", seen).select("id");
   if (error) return failed("rename a service", error);
-  await record("service.edit", service.id, { code, name: words, previous_name: service.name });
+  if (!data?.length) return changedSince(supabase, "departments", { id: service.id }, `Le service « ${seen} »`);
+  await record("service.edit", service.id, { code, name: words, previous_name: seen });
   revalidateApp();
   return ok();
 }

@@ -3,8 +3,9 @@
 import { createHash } from "node:crypto";
 import { authEmail, isValidUsername, normalizeUsername, temporaryPasswordExpiry } from "@/lib/accounts";
 import { isRole, type Role } from "@/lib/roles";
-import { blockRefusal, db, failed, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
+import { blockRefusal, db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
 import { floorProblem, rangeNumbers, roomNumberProblem, type RoomRange } from "@/lib/rooms";
+import { stale, stillAs } from "@/lib/server/clash";
 import { loadHotel } from "@/lib/server/hotel";
 import { deny, getSession } from "@/lib/server/session";
 import { ACCOUNT_COLUMNS, toAccount, type AccountRow } from "@/lib/server/accounts";
@@ -38,20 +39,33 @@ async function accountRow(admin: Admin, userId: string) {
 /** Only an administrator touches an administrator's account, or makes someone one. */
 const ADMIN_ONLY = "Seul un administrateur peut gérer le compte d’un administrateur.";
 
+/** What an account edit saw of the account (lib/server/clash.ts): its access and username as listed. */
+export type AccountSeen = { app_role: string; username: string };
+
+/** Why an account write touched nothing: the account is gone, or changed since. */
+async function accountClash(admin: Admin, id: string, username: string) {
+  const changed = await accountRow(admin, id);
+  if (!changed) return stale(`Le compte ${username} a été supprimé entre-temps. Rien n’a été enregistré.`);
+  return stale(`Le compte ${username} a été modifié entre-temps. Rien n’a été enregistré : voici la version à jour.`);
+}
+
 /**
  * Changes an account's access role and, if asked, its username. Everything else in
  * the database points to the employee's number, so a new username changes only what
  * the person types to sign in. Nobody removes their own admin role or the last admin's.
+ * `seen`: the access and username as the list showed them; refused if either changed since.
  */
-export async function updateAccount(id: string, input: { role: Role; username?: string }) {
+export async function updateAccount(id: string, input: { role: Role; username?: string }, seen: AccountSeen) {
   const denied = await deny("accounts.manage");
   if (denied) return denied;
   if (!isRole(input.role)) return refuse("Accès non valide.");
+  if (typeof seen?.app_role !== "string" || typeof seen?.username !== "string" || Object.keys(seen).length !== 2) return refuse("Compte non valide.");
   const session = await getSession();
   const admin = createAdminClient();
 
+  // the rules below are judged on this row: it must be the account the list showed
   const current = await accountRow(admin, id);
-  if (!current) return refuse("Compte introuvable.");
+  if (!current || current.app_role !== seen.app_role || current.username !== seen.username) return accountClash(admin, id, seen.username);
   const username = input.username === undefined ? current.username : normalizeUsername(input.username);
   const renamed = username !== current.username;
   if (renamed) {
@@ -65,16 +79,36 @@ export async function updateAccount(id: string, input: { role: Role; username?: 
     if ((await otherActiveAdmins(admin, id)) === 0) return refuse("Il doit toujours rester au moins un administrateur actif.");
   }
 
+  // The row first, and only if it is still as seen: the sign-in is changed only once the
+  // write is decided, so a refused save changes nothing anywhere. A username taken in
+  // the meantime is refused here too (unique), before the sign-in is renamed.
+  // chef de service is set in Personnel (updateStaffMember), whatever the access
+  const { data: saved, error } = await stillAs(admin.from("staff").update({ app_role: input.role, username }).eq("user_id", id), seen).select("id");
+  if (error) return failed("update account", error);
+  if (!saved?.length) return accountClash(admin, id, seen.username);
+  // the sign-in could not follow: the row goes back to what it was, so the row and the
+  // session never disagree about the access or the username
+  const undo = async () => {
+    const { error: undoError } = await stillAs(admin.from("staff").update({ app_role: seen.app_role, username: seen.username }).eq("user_id", id), { app_role: input.role, username }).select("id");
+    if (undoError) console.error("Failed to put the account back after a sign-in error:", undoError);
+  };
   if (renamed) {
     // the sign-in address follows the username (never shown, never mailed)
     const { error: renameError } = await admin.auth.admin.updateUserById(id, { email: authEmail(username), email_confirm: true });
-    if (renameError) return failed("rename account", renameError);
+    if (renameError) {
+      await undo();
+      return failed("rename account", renameError);
+    }
   }
   const metaError = await setAppMetadata(admin, id, { role: input.role, username });
-  if (metaError) return failed("update account role", metaError);
-  // chef de service is set in Personnel (updateStaffMember), whatever the access
-  const { error } = await admin.from("staff").update({ app_role: input.role, username }).eq("user_id", id);
-  if (error) return failed("update account", error);
+  if (metaError) {
+    await undo();
+    if (renamed) {
+      const { error: backError } = await admin.auth.admin.updateUserById(id, { email: authEmail(seen.username), email_confirm: true });
+      if (backError) console.error("Failed to put the sign-in address back:", backError);
+    }
+    return failed("update account role", metaError);
+  }
   await record("account.edit", current.id, {
     username,
     role: input.role,
@@ -194,26 +228,46 @@ export async function createRoomRange(input: RoomRange & { floor: number; block:
   return ok({ created: fresh.length, skipped: taken.size });
 }
 
-export async function updateRoom(id: number, input: RoomInput) {
+/** What a room edit or deletion saw of the room (lib/server/clash.ts): its number, floor and block as listed. */
+export type RoomSeen = RoomInput;
+
+const isRoomSeen = (v: unknown): v is RoomSeen => {
+  if (typeof v !== "object" || v === null) return false;
+  const s = v as Record<string, unknown>;
+  return typeof s.room_number === "string" && Number.isSafeInteger(s.floor) && typeof s.block === "string" && Object.keys(s).length === 3;
+};
+
+/** Why a room write touched nothing: the room is gone, or changed since. Named as the person saw it. */
+async function roomInventoryClash(supabase: Db, id: number, seen: RoomSeen) {
+  const { data } = await supabase.from("rooms").select("id").eq("id", id).maybeSingle();
+  if (!data) return stale(`La chambre ${seen.room_number} a été supprimée entre-temps. Rien n’a été enregistré.`);
+  return stale(`La chambre ${seen.room_number} a été modifiée entre-temps. Rien n’a été enregistré : voici sa version à jour.`);
+}
+
+/** Changes a room's number, floor and block. `seen`: those three as listed; refused if any changed since. */
+export async function updateRoom(id: number, input: RoomInput, seen: RoomSeen) {
   const denied = await deny("rooms.inventory");
   if (denied) return denied;
+  if (!isRoomSeen(seen)) return refuse("Chambre non valide.");
   const checked = checkRoom(input);
   if (!checked.valid) return checked.refusal;
   const supabase = await db();
-  const { data: current, error: readError } = await supabase.from("rooms").select("room_number, block").eq("id", id).maybeSingle();
-  if (readError) return failed("read room", readError);
-  if (!current) return refuse("Chambre introuvable.");
-  const blockProblem = await blockRefusal(supabase, input.block, current.block);
+  // the write below applies only to the room as seen, so its block and number stand for the current ones
+  const blockProblem = await blockRefusal(supabase, input.block, seen.block);
   if (blockProblem) return refuse(blockProblem);
   const { data: taken } = await supabase.from("rooms").select("id").eq("room_number", checked.number).neq("id", id).maybeSingle();
   if (taken) return refuse(`La chambre ${checked.number} existe déjà.`);
   // the door's QR code changes only with the number: a printed code stays valid otherwise
-  const renumbered = current.room_number !== checked.number;
-  const { error } = await supabase
-    .from("rooms")
-    .update({ room_number: checked.number, floor: checked.floor, block: input.block, ...(renumbered ? { qr_code_hash: roomQrCode(checked.number, input.block) } : {}) })
-    .eq("id", id);
+  const renumbered = seen.room_number !== checked.number;
+  const { data: saved, error } = await stillAs(
+    supabase
+      .from("rooms")
+      .update({ room_number: checked.number, floor: checked.floor, block: input.block, ...(renumbered ? { qr_code_hash: roomQrCode(checked.number, input.block) } : {}) })
+      .eq("id", id),
+    seen
+  ).select("id");
   if (error) return failed("update room", error);
+  if (!saved?.length) return roomInventoryClash(supabase, id, seen);
   await record("room.edit", id, { room_number: checked.number, floor: checked.floor, block: input.block });
   revalidateApp();
   return ok();
@@ -231,10 +285,14 @@ export async function setRoomSidesByParity(on: boolean) {
   return ok();
 }
 
-/** Deletes a room, refused while it has requests or guests (their history would go with it). */
-export async function deleteRoom(id: number) {
+/**
+ * Deletes a room, refused while it has requests or guests (their history would go with it).
+ * `seen`: its number, floor and block as listed; a room changed since (renumbered, moved) is kept.
+ */
+export async function deleteRoom(id: number, seen: RoomSeen) {
   const denied = await deny("rooms.inventory");
   if (denied) return denied;
+  if (!isRoomSeen(seen)) return refuse("Chambre non valide.");
   const supabase = await db();
   const [{ count: requests }, { count: guests }] = await Promise.all([
     supabase.from("reclamations").select("id", { count: "exact", head: true }).eq("room_id", id),
@@ -244,10 +302,10 @@ export async function deleteRoom(id: number) {
     return refuse(
       `Cette chambre a ${[requests ? `${requests} demande${requests > 1 ? "s" : ""}` : "", guests ? `${guests} client${guests > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")} : suppression impossible.`
     );
-  const { data: room } = await supabase.from("rooms").select("room_number").eq("id", id).maybeSingle();
-  const { error } = await supabase.from("rooms").delete().eq("id", id);
+  const { data: deleted, error } = await stillAs(supabase.from("rooms").delete().eq("id", id), seen).select("id");
   if (error) return failed("delete room", error);
-  await record("room.delete", id, { room_number: room?.room_number ?? null });
+  if (!deleted?.length) return roomInventoryClash(supabase, id, seen);
+  await record("room.delete", id, { room_number: seen.room_number });
   revalidateApp();
   return ok();
 }

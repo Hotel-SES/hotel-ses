@@ -18,6 +18,9 @@ import { plural } from "@/lib/format";
 import { useSyncedState } from "./useActions";
 import type { ConfirmRequest, PortalRunner } from "./useConfirm";
 
+/** What an edit, a removal or an anonymisation saw of a record: what the list and form show (app/actions.ts StaffSeen). */
+const staffSeen = (m: Staff) => ({ full_name: m.full_name, role: m.role, department: m.department, phone_number: m.phone_number ?? null, is_supervisor: m.is_supervisor === true });
+
 /**
  * The staff directory: list, search and service filter, shift (undo), absence
  * (confirm + undo), removal, anonymisation and the add / edit form. A new employee
@@ -31,7 +34,7 @@ export function useStaffDirectory(
   /** The signed-in person is an administrator (may give the « Administrateur » fonction). */
   isAdmin: boolean
 ) {
-  const { run, runForResult, flash, isPending } = p;
+  const { run, runForResult, refused, flash, isPending } = p;
   const [staff, setStaff] = useSyncedState<Staff[]>(staffList);
 
   /* ───────────── list ───────────── */
@@ -104,14 +107,14 @@ export function useStaffDirectory(
         pendingLabel: "Retrait en cours",
         tone: "danger",
         action: async () => {
-          const res = await deleteStaffMember(member.id);
+          const res = await deleteStaffMember(member.id, staffSeen(member));
           if (res.success) {
             setStaff((prev) => prev.filter((s) => s.id !== member.id));
             flash("success", `${member.full_name} a été retiré(e) de l’annuaire.`);
-          } else flash("danger", res.error || `Impossible de retirer ${member.full_name}.`);
+          } else refused(res, res.error || `Impossible de retirer ${member.full_name}.`);
         },
       }),
-    [ask, setStaff, flash]
+    [ask, setStaff, flash, refused]
   );
 
   /* ───────────── add / edit (one form) + anonymise ───────────── */
@@ -133,29 +136,34 @@ export function useStaffDirectory(
         pendingLabel: "Anonymisation",
         tone: "danger",
         action: async () => {
-          const res = await anonymizeStaffRecord(member.id);
+          const res = await anonymizeStaffRecord(member.id, staffSeen(member));
           if (res.success) {
+            // as stored, so a later change to this record says what it saw truthfully
             setStaff((prev) =>
-              prev.map((s) => (s.id === member.id ? { ...s, full_name: "Ancien collaborateur", phone_number: "", shift_status: "OFF_SHIFT", is_present: false } : s))
+              prev.map((s) => (s.id === member.id ? { ...s, full_name: "Ancien collaborateur", phone_number: undefined, skill_tags: [], shift_status: "OFF_SHIFT", is_present: false, is_supervisor: false, username: null, app_role: null, user_id: null } : s))
             );
             flash("success", "La fiche a été anonymisée.");
-          } else flash("danger", res.error || `Impossible d’anonymiser la fiche de ${member.full_name}.`);
+          } else refused(res, res.error || `Impossible d’anonymiser la fiche de ${member.full_name}.`);
         },
       });
     },
-    [ask, setStaff, flash]
+    [ask, setStaff, flash, refused]
   );
 
   const save = (input: NewStaffInput) =>
     runForResult(async () => {
       const member = form.member;
       if (member) {
-        const res = await updateStaffMember(member.id, { ...input, phone_number: input.phone_number ?? "" });
+        const res = await updateStaffMember(member.id, { ...input, phone_number: input.phone_number ?? "" }, staffSeen(member));
         if (res.success) {
           setStaff((prev) => prev.map((s) => (s.id === member.id ? { ...s, ...input, phone_number: input.phone_number ?? "" } : s)));
           setFormOpen(false);
           flash("success", `La fiche de ${input.full_name} a été mise à jour.`);
-        } else flash("danger", res.error || `Impossible de mettre à jour la fiche de ${member.full_name}.`);
+        } else {
+          // a stale form is closed: the list reloads with the current record
+          if ("stale" in res) setFormOpen(false);
+          refused(res, res.error || `Impossible de mettre à jour la fiche de ${member.full_name}.`);
+        }
         return Boolean(res.success);
       }
       const res = await createStaffMember({ ...input, shift_status: "ON_SHIFT" });

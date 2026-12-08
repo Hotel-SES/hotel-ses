@@ -6,6 +6,7 @@ import { notifyRequestAssigned, notifyRequestResolved } from "@/lib/server/notif
 import { can } from "@/lib/permissions";
 import { isTeamMember, workspaceForDepartment } from "@/lib/workspaces";
 import { REQUEST_STATUS_COLUMNS, type RequestStatusFields } from "@/lib/tickets";
+import { requestClash, stillAs } from "@/lib/server/clash";
 
 /**
  * The team workspaces' two actions: take a request in charge and resolve it, for
@@ -26,7 +27,8 @@ async function open(reclamationId: number, forStaffId: number | undefined) {
   if (!session || session.mustChangePassword) return { ready: false as const, refusal: NOT_ALLOWED };
   const supabase = await db();
   const { data: ticket, error } = await supabase.from("reclamations").select(`department, ${REQUEST_STATUS_COLUMNS}`).eq("id", reclamationId).maybeSingle();
-  if (error || !ticket) return { ready: false as const, refusal: refuse("Demande introuvable.") };
+  if (error) return { ready: false as const, refusal: failed("read request", error) };
+  if (!ticket) return { ready: false as const, refusal: await requestClash(supabase, reclamationId) };
 
   const workspace = workspaceForDepartment(ticket.department);
   if (!workspace || !can(session.rights, workspace.capability)) return { ready: false as const, refusal: NOT_ALLOWED };
@@ -50,18 +52,21 @@ async function open(reclamationId: number, forStaffId: number | undefined) {
   return { ready: true as const, supabase, ticket, me, doneFor, onBehalfOf };
 }
 
-/** Takes a request in charge: it is assigned to the person it is done by (or for) and is in progress. */
+/** Takes an open request in charge: it is assigned to the person it is done by (or for) and is in progress. Refused once someone else took, resolved or deleted it. */
 export async function takeRequest(reclamationId: number, forStaffId?: number) {
   const ctx = await open(reclamationId, forStaffId);
   if (!ctx.ready) return ctx.refusal;
   const { supabase, ticket, me, doneFor, onBehalfOf } = ctx;
-  if (ticket.status === "RESOLVED") return refuse("Cette demande est déjà résolue.");
+  if (ticket.status !== "OPEN") return requestClash(supabase, reclamationId);
 
-  const { error } = await supabase
+  const { data: taken, error } = await supabase
     .from("reclamations")
     .update({ status: "IN_PROGRESS", acknowledged_at: new Date().toISOString(), acknowledged_by_staff_id: me?.id ?? null, assigned_staff_id: doneFor.id })
-    .eq("id", reclamationId);
+    .eq("id", reclamationId)
+    .eq("status", "OPEN")
+    .select("id");
   if (error) return failed("take request", error);
+  if (!taken?.length) return requestClash(supabase, reclamationId);
 
   if (onBehalfOf) await notifyRequestAssigned(reclamationId, onBehalfOf.id);
   await record("request.acknowledge", reclamationId, { assigned_staff_id: doneFor.id }, onBehalfOf);
@@ -74,19 +79,24 @@ export async function resolveRequest(reclamationId: number, forStaffId?: number)
   const ctx = await open(reclamationId, forStaffId);
   if (!ctx.ready) return ctx.refusal;
   const { supabase, ticket, me, doneFor, onBehalfOf } = ctx;
-  if (ticket.status === "RESOLVED") return refuse("Cette demande est déjà résolue.");
+  if (ticket.status === "RESOLVED") return requestClash(supabase, reclamationId);
 
-  const { error } = await supabase
-    .from("reclamations")
-    .update({
-      status: "RESOLVED",
-      resolved_at: new Date().toISOString(),
-      resolved_by_staff_id: me?.id ?? null,
-      // nobody had it, or it is resolved for someone: it is that person's
-      ...(ticket.assigned_staff_id === null || onBehalfOf ? { assigned_staff_id: doneFor.id } : {}),
-    })
-    .eq("id", reclamationId);
+  const { data: resolved, error } = await stillAs(
+    supabase
+      .from("reclamations")
+      .update({
+        status: "RESOLVED",
+        resolved_at: new Date().toISOString(),
+        resolved_by_staff_id: me?.id ?? null,
+        // nobody had it, or it is resolved for someone: it is that person's
+        ...(ticket.assigned_staff_id === null || onBehalfOf ? { assigned_staff_id: doneFor.id } : {}),
+      })
+      .eq("id", reclamationId),
+    // the state just read, which decided who it is for
+    { status: ticket.status, assigned_staff_id: ticket.assigned_staff_id }
+  ).select("id");
   if (error) return failed("resolve request", error);
+  if (!resolved?.length) return requestClash(supabase, reclamationId);
 
   await notifyRequestResolved(reclamationId);
   await record("request.resolve", reclamationId, {}, onBehalfOf);

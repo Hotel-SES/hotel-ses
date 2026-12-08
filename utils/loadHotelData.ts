@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/utils/supabase/admin";
 import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
 import { can, type Rights } from "@/lib/permissions";
 
@@ -82,11 +83,24 @@ export async function loadRequest(id: number) {
 
 /**
  * A request for its detail route, plus the staff its assignee list needs (only when the
- * role may edit it). Null for an id that isn't a positive integer or doesn't exist.
+ * role may edit it). `gone` for a request that was deleted (the activity log says so), so
+ * the screen can say it instead of a 404: open while a colleague deletes it, or an old
+ * link. Null for an id that isn't a positive integer, never existed, or isn't visible.
  */
 export async function loadRequestDetail(rights: Rights, rawId: string) {
   const id = Number(rawId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   const [ticket, data] = await Promise.all([loadRequest(id), loadHotelData({ staff: can(rights, "requests.edit") })]);
-  return ticket && { ticket, staff: data.staffList };
+  if (ticket) return { ticket, staff: data.staffList };
+  return (await requestWasDeleted(id)) ? ({ gone: true } as const) : null;
+}
+
+/**
+ * Whether request `id` was deleted. The activity log is readable only with audit.view, so
+ * this asks with the server key, and answers yes or no only.
+ */
+async function requestWasDeleted(id: number): Promise<boolean> {
+  const { data, error } = await createAdminClient().from("activity_log").select("id").eq("action", "request.delete").eq("entity_id", String(id)).limit(1);
+  if (error) console.error(`Could not check whether request ${id} was deleted:`, error);
+  return Boolean(data?.length);
 }

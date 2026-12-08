@@ -2,10 +2,11 @@
 
 import type { HotelRoom } from "@/utils/roomsData";
 import { db, failed, ok, record, recordMany, refuse, revalidateApp } from "@/lib/server/actions-kit";
+import { stale } from "@/lib/server/clash";
 import { deny, getOwnStaffId, getSession, NOT_ALLOWED } from "@/lib/server/session";
 import { notifyRequestResolved, withdrawRequestResolved } from "@/lib/server/notify";
 import { BULK_MAX, ROOMS_BULK_MAX, REQUEST_STATUS_COLUMNS, undoRefusal, type RequestStatusFields } from "@/lib/tickets";
-import { CLEANING_LABEL } from "@/lib/rooms";
+import { CLEANING_LABEL, skippedRoomsNote } from "@/lib/rooms";
 
 /**
  * Many requests or rooms at once (a selection), and « Annuler » right after a change.
@@ -88,7 +89,7 @@ export async function undoRequestStatus(before: RequestStatusFields[]) {
     if (refusal) return refuse(refusal);
   }
   for (const b of before) {
-    const { error } = await supabase
+    const { data: undone, error } = await supabase
       .from("reclamations")
       .update({
         status: b.status,
@@ -98,8 +99,11 @@ export async function undoRequestStatus(before: RequestStatusFields[]) {
         resolved_at: b.resolved_at,
         resolved_by_staff_id: b.resolved_by_staff_id ?? null,
       })
-      .eq("id", b.id);
+      .eq("id", b.id)
+      .eq("status", current.get(b.id)!.status) // still the change undoRefusal checked
+      .select("id");
     if (error) return failed("undo request status", error);
+    if (!undone?.length) return stale("Cette demande a été modifiée entre-temps : ce changement ne peut plus être annulé.");
     await record("request.undo", b.id, { status: b.status });
     // a resolve taken back: its « résolue » notification is no longer true
     const was = current.get(b.id);
@@ -112,39 +116,60 @@ export async function undoRequestStatus(before: RequestStatusFields[]) {
 type Cleaning = HotelRoom["cleaning_status"];
 const CLEANING = Object.keys(CLEANING_LABEL) as Cleaning[];
 
-/** Several rooms to one cleaning state; returns each room's state before, for « Annuler ». */
-export async function setRoomsCleaning(ids: number[], status: Cleaning) {
+/** One room as the screen showed it, for a change that applies only if it still is. */
+type RoomCleaningSeen = { id: number; cleaning_status: Cleaning };
+const isSeenList = (seen: unknown, max: number): seen is RoomCleaningSeen[] =>
+  Array.isArray(seen) && seen.length > 0 && seen.length <= max && seen.every((s) => Number.isInteger(s?.id) && s.id > 0 && CLEANING.includes(s?.cleaning_status));
+
+/**
+ * Several rooms to one cleaning state; returns each changed room's state before, for
+ * « Annuler ». `seen`: each room's state on screen. A room changed since (a departure
+ * made it dirty, a colleague cleaned it) is left as it is and counted in `skipped`.
+ */
+export async function setRoomsCleaning(seen: RoomCleaningSeen[], status: Cleaning) {
   const denied = await deny("rooms.cleaning");
   if (denied) return denied;
   if (!CLEANING.includes(status)) return refuse("État de ménage non valide.");
-  const wanted = cleanIds(ids);
-  if (!wanted.length || wanted.length > ROOMS_BULK_MAX) return refuse(`Choisissez de 1 à ${ROOMS_BULK_MAX} chambres.`);
+  if (!isSeenList(seen, ROOMS_BULK_MAX)) return refuse(`Choisissez de 1 à ${ROOMS_BULK_MAX} chambres.`);
   const supabase = await db();
-  const { data: before, error: readError } = await supabase.from("rooms").select("id, cleaning_status").in("id", wanted).neq("cleaning_status", status);
-  if (readError) return failed("read rooms", readError);
-  const changed = (before ?? []) as { id: number; cleaning_status: Cleaning }[];
-  if (!changed.length) return ok({ before: changed });
 
-  const { error } = await supabase.from("rooms").update({ cleaning_status: status }).in("id", changed.map((r) => r.id));
-  if (error) return failed("update cleaning status", error);
+  const changed: RoomCleaningSeen[] = [];
+  let skipped = 0;
+  for (const from of CLEANING) {
+    if (from === status) continue; // already in that state: nothing to do
+    const ids = cleanIds(seen.filter((s) => s.cleaning_status === from).map((s) => s.id));
+    if (!ids.length) continue;
+    const { data, error } = await supabase.from("rooms").update({ cleaning_status: status }).in("id", ids).eq("cleaning_status", from).select("id");
+    if (error) return failed("update cleaning status", error);
+    const done = new Set((data ?? []).map((r: { id: number }) => r.id));
+    for (const id of ids) {
+      if (done.has(id)) changed.push({ id, cleaning_status: from });
+      else skipped++;
+    }
+  }
+  if (!changed.length && skipped) return stale(`${skippedRoomsNote(skipped)} Rien n’a été enregistré : voici leur état à jour.`);
   await recordMany("room.cleaning", changed.map((r) => ({ entityId: r.id, details: { status, bulk: changed.length } })));
   revalidateApp();
-  return ok({ before: changed });
+  return ok({ before: changed, skipped });
 }
 
-/** « Annuler » after changing rooms' cleaning state: each room back to its state before. */
-export async function undoRoomsCleaning(before: { id: number; cleaning_status: Cleaning }[]) {
+/** « Annuler » after changing rooms' cleaning state to `from`: each room still in that state goes back to its state before. */
+export async function undoRoomsCleaning(before: RoomCleaningSeen[], from: Cleaning) {
   const denied = await deny("rooms.cleaning");
   if (denied) return denied;
-  if (!Array.isArray(before) || !before.length || before.length > ROOMS_BULK_MAX || before.some((b) => !CLEANING.includes(b.cleaning_status))) return refuse("Rien à annuler.");
+  if (!CLEANING.includes(from) || !isSeenList(before, ROOMS_BULK_MAX)) return refuse("Rien à annuler.");
   const supabase = await db();
+  let skipped = 0;
   for (const status of CLEANING) {
     const ids = cleanIds(before.filter((b) => b.cleaning_status === status).map((b) => b.id));
     if (!ids.length) continue;
-    const { error } = await supabase.from("rooms").update({ cleaning_status: status }).in("id", ids);
+    const { data, error } = await supabase.from("rooms").update({ cleaning_status: status }).in("id", ids).eq("cleaning_status", from).select("id");
     if (error) return failed("undo cleaning status", error);
-    await recordMany("room.cleaning", ids.map((id) => ({ entityId: id, details: { status, undo: true } })));
+    const done = (data ?? []).map((r: { id: number }) => r.id);
+    skipped += ids.length - done.length;
+    await recordMany("room.cleaning", done.map((id: number) => ({ entityId: id, details: { status, undo: true } })));
   }
+  if (skipped === before.length) return stale("Ces chambres ont été modifiées entre-temps : ce changement ne peut plus être annulé.");
   revalidateApp();
-  return ok();
+  return ok({ skipped });
 }

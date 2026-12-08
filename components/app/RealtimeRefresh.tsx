@@ -9,7 +9,9 @@ import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 // realtime publication first, migration 20261204200000: one missing table refuses the whole channel)
 // calendar_event_exceptions: an occurrence of a series deleted on its own (migration 20261207100000)
 // message_reactions: a reaction shows at once in the open conversation (migration 20261208100000)
-const TABLES = ["rooms", "reclamations", "staff", "departments", "messages", "message_reactions", "conversation_members", "reminders", "calendar_events", "calendar_event_exceptions"] as const;
+// work_schedule, shift_entries, absences: the Emploi du temps and the hours in the calendar show a
+// colleague's change at once (published since migration 20261130200000)
+const TABLES = ["rooms", "reclamations", "staff", "departments", "messages", "message_reactions", "conversation_members", "reminders", "calendar_events", "calendar_event_exceptions", "work_schedule", "shift_entries", "absences"] as const;
 
 /** One live-updates subscription for the whole app (mounted once by the app layout). */
 export function RealtimeRefresh({ enabled }: { enabled: boolean }) {

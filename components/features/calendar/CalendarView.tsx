@@ -44,12 +44,35 @@ import { plural } from "@/lib/format";
 import { formatDifference, formatDuration, parseTime } from "@/lib/hours";
 import { AvatarStack } from "@/components/ui/avatar-stack";
 import { cn } from "@/lib/utils";
-import { addAbsence, paintDays, removeAbsence, setDay, type DayInput } from "@/app/schedule-actions";
+import { addAbsence, paintDays, removeAbsence, setDay, type CellSeen, type DayInput, type DaySeen } from "@/app/schedule-actions";
 import { DayEditorSheet } from "./DayEditorSheet";
 import { PaintBar } from "./PaintBar";
 
 /** "12:2026-12-14": one person's day. */
 const cellKey = (staffId: number, date: string) => staffId + ":" + date;
+
+/*
+ * What the planning shows of a day, sent with a save: the save applies only if the day is
+ * still like that, so a colleague's change made meanwhile is never overwritten unseen
+ * (app/schedule-actions.ts, lib/server/clash.ts).
+ */
+
+/** The day's own row as shown (null: none), for the day editor: its save rewrites the whole row. */
+function daySeen(index: CalendarIndex, staffId: number, date: string): DaySeen | null {
+  const entry = index.entries.get(cellKey(staffId, date));
+  return entry ? { is_day_off: entry.is_day_off, planned_start: entry.planned_start, planned_end: entry.planned_end, actual_start: entry.actual_start, actual_end: entry.actual_end, note: entry.note } : null;
+}
+
+/** A cell as shown, for painting: the day's own plan and every absence over it. */
+function cellSeen(index: CalendarIndex, staffId: number, date: string): CellSeen {
+  const entry = index.entries.get(cellKey(staffId, date));
+  return {
+    off: entry?.is_day_off ?? false,
+    start: entry?.planned_start ?? null,
+    end: entry?.planned_end ?? null,
+    absences: (index.absences.get(staffId) ?? []).filter((a) => a.starts_on <= date && date <= a.ends_on).map((a) => a.id),
+  };
+}
 
 /**
  * The days a stroke crossed from `from` to `to`: a fast swipe skips cells between two
@@ -76,7 +99,8 @@ interface Painting {
   preview: string;
   /** "23:00 – 07:00": fits a week cell without widening its column. */
   short: string;
-  selected: ReadonlySet<string>;
+  /** The chosen days, each with what it showed when chosen. */
+  selected: ReadonlyMap<string, CellSeen>;
   /** Pointer down on a day: starts a stroke. */
   down: (key: string) => void;
   /** Keyboard (Enter, Space) on a day: toggles it. */
@@ -177,22 +201,28 @@ export function CalendarView({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { run, flash, isPending } = useActions();
+  const { run, refused, flash, isPending } = useActions();
   const [loading, startLoading] = useTransition();
-  const [editing, setEditing] = useState<{ person: CalendarPerson; date: string } | null>(null);
+  // `seen`: the day when its editor opened, which its form starts from
+  const [editing, setEditing] = useState<{ person: CalendarPerson; date: string; seen: DaySeen | null } | null>(null);
   const [paint, setPaint] = useState<Paint | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const index = useMemo(() => indexCalendar(data), [data]);
+  // each chosen day keeps what it showed when chosen: a change arriving live under the
+  // selection is then refused at « Appliquer », never painted over unseen
+  const [selected, setSelected] = useState<Map<string, CellSeen>>(new Map());
   const strokeAdds = useRef(true);
   const setKey = useMemo(
     () => (key: string, on: boolean) =>
       setSelected((prev) => {
         if (prev.has(key) === on) return prev;
-        const next = new Set(prev);
-        if (on) next.add(key);
-        else next.delete(key);
+        const next = new Map(prev);
+        if (on) {
+          const [staffId, date] = key.split(":");
+          next.set(key, cellSeen(index, Number(staffId), date));
+        } else next.delete(key);
         return next;
       }),
-    []
+    [index]
   );
   const over = useMemo(() => (key: string) => setKey(key, strokeAdds.current), [setKey]);
   const stroke = useStroke(paint !== null, over);
@@ -209,7 +239,6 @@ export function CalendarView({
         toggle: (key) => setKey(key, !selected.has(key)),
       }
     : null;
-  const index = useMemo(() => indexCalendar(data), [data]);
 
   const service = searchParams.get("service") ?? "ALL";
   const go = (change: { view?: CalendarViewId; date?: string; service?: string }) => {
@@ -231,34 +260,36 @@ export function CalendarView({
         ? `Semaine du ${formatDay(dates[0])} au ${formatDay(dates[6])}`
         : `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
 
-  const refreshAfter = (action: () => Promise<{ success: boolean; error?: string }>, done: string) =>
+  const refreshAfter = (action: () => Promise<{ success: boolean; error?: string; stale?: true }>, done: string) =>
     run(async () => {
       const res = await action();
       if (!res.success) {
-        flash("danger", res.error || "Impossible d’enregistrer.");
-        return;
+        // changed since: the editor's form was built on the old day, so it closes on the latest one
+        if (res.stale) setEditing(null);
+        return refused(res, res.error || "Impossible d’enregistrer.");
       }
       setEditing(null);
       flash("success", done);
       router.refresh();
     });
 
-  const open = canEdit ? (person: CalendarPerson, day: string) => setEditing({ person, date: day }) : undefined;
+  const open = canEdit ? (person: CalendarPerson, day: string) => setEditing({ person, date: day, seen: daySeen(index, person.id, day) }) : undefined;
   const apply = () => {
     if (!paint || selected.size === 0) return;
-    const cells = [...selected].map((key) => {
+    const cells = [...selected].map(([key, seen]) => {
       const [staffId, date] = key.split(":");
-      return { staffId: Number(staffId), date };
+      return { staffId: Number(staffId), date, seen };
     });
-    const count = new Set(cells.map((c) => c.staffId)).size;
     run(async () => {
       const res = await paintDays(cells, paint);
       if (!res.success) {
-        flash("danger", res.error || "Impossible d’enregistrer.");
-        return;
+        // changed since: the selection hid the days, so it goes and the latest ones show
+        if ("stale" in res) setSelected(new Map());
+        return refused(res, res.error || "Impossible d’enregistrer.");
       }
-      setSelected(new Set());
-      flash("success", plural(cells.length, "jour") + " → " + paintLabel(paint) + ". " + (count > 1 ? "Les " + count + " personnes sont prévenues" : "La personne est prévenue") + ", une seule fois.");
+      setSelected(new Map());
+      const { days, people: count, note } = res.data;
+      flash("success", (plural(days, "jour") + " → " + paintLabel(paint) + ". " + (count > 1 ? "Les " + count + " personnes sont prévenues" : "La personne est prévenue") + ", une seule fois. " + note).trim());
       router.refresh();
     });
   };
@@ -307,12 +338,12 @@ export function CalendarView({
             paint={paint}
             onPaint={(next) => {
               setPaint(next);
-              if (!next) setSelected(new Set());
+              if (!next) setSelected(new Map());
             }}
             count={selected.size}
             pending={isPending}
             onApply={apply}
-            onClearSelection={() => setSelected(new Set())}
+            onClearSelection={() => setSelected(new Map())}
           />
         )}
 
@@ -346,7 +377,7 @@ export function CalendarView({
           usual={usualHours(index, editing.person.id, weekdayOf(editing.date))}
           pending={isPending}
           onClose={() => setEditing(null)}
-          onSave={(input: DayInput) => refreshAfter(() => setDay(editing.person.id, editing.date, input), `${editing.person.full_name}, ${formatDay(editing.date)} : enregistré.`)}
+          onSave={(input: DayInput) => refreshAfter(() => setDay(editing.person.id, editing.date, input, editing.seen), `${editing.person.full_name}, ${formatDay(editing.date)} : enregistré.`)}
           onAddAbsence={(input: { from: string; to: string; kind: AbsenceKind }) => refreshAfter(() => addAbsence(editing.person.id, input), `${editing.person.full_name} : absence déclarée.`)}
           onRemoveAbsence={(absenceId) => refreshAfter(() => removeAbsence(absenceId), `${editing.person.full_name} : absence supprimée.`)}
         />

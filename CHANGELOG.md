@@ -14,9 +14,16 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Mises à jour en direct
 - Après une longue veille (ordinateur ou téléphone), la connexion en direct se rétablit d’elle-même. Avant, « Mises à jour en direct suspendues » pouvait rester affiché jusqu’au rechargement de la page, sans que rien n’arrive.
 - Une coupure de quelques secondes ne déclenche plus l’avertissement : il n’apparaît qu’après 8 secondes sans connexion.
+- L’emploi du temps (et les horaires dans le calendrier) se met à jour en direct : un changement fait par un collègue s’affiche sans recharger.
+
+### Modifications simultanées
+- Une modification ne s’enregistre que si ce qu’elle change est encore tel que vous l’avez vu. Si quelqu’un l’a changé entre-temps, rien n’est enregistré : un message le dit et l’écran montre la version à jour, pour décider à nouveau en connaissance de cause. Avant, la dernière personne à enregistrer effaçait sans le savoir le changement de l’autre.
+- La règle vaut partout : demandes (modifier, supprimer, prendre en charge, résoudre), chambres (séjour, clients, ménage, actions groupées et leur « Annuler »), calendrier, emploi du temps, Configuration, fiche de l’hôtel, droits d’accès, Personnel et Comptes.
+- Actions groupées : les éléments encore tels quels sont modifiés, les autres restent comme ils sont et le message dit combien.
+- Une demande supprimée affiche « Cette demande a été supprimée » au lieu de la page introuvable.
 
 ### Base de données
-- 1 migration (41 du README), appliquée sur la base de production le 08/12/2026.
+- 5 migrations (41 à 45 du README), appliquées sur la base de production le 08/12/2026.
 
 ## 0.3.0 — 08/12/2026
 

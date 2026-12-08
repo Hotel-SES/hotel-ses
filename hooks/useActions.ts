@@ -29,6 +29,12 @@ export interface Actions {
   run: (action: () => Promise<void>) => void;
   /** `run` for forms: resolves `true` when the action succeeded (the form then resets). */
   runForResult: (action: () => Promise<boolean>) => Promise<boolean>;
+  /**
+   * Shows why an action was refused. Refused because the screen was out of date (someone
+   * changed or deleted the item first: lib/server/clash.ts): the server's reason, and the
+   * latest data is loaded, which also drops the optimistic change. Otherwise `message`.
+   */
+  refused: (res: { error?: string; stale?: true }, message: string) => void;
   flash: Flash;
 }
 
@@ -81,5 +87,13 @@ export function useActions(): Actions {
     [flash, lostConnection]
   );
 
-  return { isPending, run, runForResult, flash };
+  const refused = useCallback(
+    (res: { error?: string; stale?: true }, message: string) => {
+      flash("danger", res.stale && res.error ? res.error : message);
+      if (res.stale) router.refresh();
+    },
+    [flash, router]
+  );
+
+  return { isPending, run, runForResult, refused, flash };
 }

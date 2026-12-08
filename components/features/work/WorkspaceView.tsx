@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { BedDouble, CalendarRange, CheckCircle2, ClipboardList, Hand, Inbox, UserRoundCheck, UsersRound } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
@@ -15,7 +16,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { formatIncidentDate, plural } from "@/lib/format";
 import { useBlocks, useJobs, useProblems } from "@/components/app/HotelLists";
 import { categoryIcon } from "@/lib/icons";
-import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, roomLocation } from "@/lib/rooms";
+import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, roomLocation, skippedRoomsNote } from "@/lib/rooms";
 import { TICKET_PRIORITY } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
 import { cycleRoomCleaning } from "@/app/actions";
@@ -51,7 +52,8 @@ export function WorkspaceView({
   me: { staffId: number | null; lead: boolean };
   withRooms: boolean;
 }) {
-  const { run, flash, isPending } = useActions();
+  const router = useRouter();
+  const { run, refused, flash, isPending } = useActions();
   const catalog = useProblems();
   const jobs = useJobs();
   const blocks = useBlocks();
@@ -78,10 +80,7 @@ export function WorkspaceView({
   const act = (ticket: Reclamation, step: Step, forMember?: TeamMember) =>
     run(async () => {
       const res = step === "take" ? await takeRequest(ticket.id, forMember?.id) : await resolveRequest(ticket.id, forMember?.id);
-      if (!res.success) {
-        flash("danger", res.error || "Action impossible.");
-        return;
-      }
+      if (!res.success) return refused(res, res.error || "Action impossible.");
       const assigned = res.data.assignedTo;
       setTickets((prev) =>
         prev.map((t) =>
@@ -102,7 +101,7 @@ export function WorkspaceView({
         onClick: () =>
           run(async () => {
             const undone = await undoRequestStatus([before]);
-            if (!undone.success) return flash("danger", undone.error || "Impossible d’annuler.");
+            if (!undone.success) return refused(undone, undone.error || "Impossible d’annuler.");
             setTickets((prev) => prev.map((t) => (t.id === ticket.id ? ticket : t)));
             flash("success", `Annulé : chambre ${ticket.room?.room_number ?? ""}, la demande est revenue à son état d’avant.`);
           }),
@@ -112,18 +111,16 @@ export function WorkspaceView({
   const advanceRoom = (room: HotelRoom) =>
     run(async () => {
       const next = NEXT_CLEANING[room.cleaning_status] ?? "DIRTY";
-      const res = await cycleRoomCleaning(room.id, next);
-      if (!res.success) {
-        flash("danger", res.error || "Impossible de mettre à jour l’état de ménage.");
-        return;
-      }
+      // applies only if the room is still in the state shown (lib/server/clash.ts)
+      const res = await cycleRoomCleaning(room.id, next, room.cleaning_status);
+      if (!res.success) return refused(res, res.error || "Impossible de mettre à jour l’état de ménage.");
       setRooms((prev) => (next === "CLEAN" ? prev.filter((r) => r.id !== room.id) : prev.map((r) => (r.id === room.id ? { ...r, cleaning_status: next } : r))));
       flash("success", `Chambre ${room.room_number} : ${CLEANING_LABEL[next].toLowerCase()}.`, {
         label: "Annuler",
         onClick: () =>
           run(async () => {
-            const undone = await cycleRoomCleaning(room.id, room.cleaning_status);
-            if (!undone.success) return flash("danger", undone.error || "Impossible d’annuler.");
+            const undone = await cycleRoomCleaning(room.id, room.cleaning_status, next);
+            if (!undone.success) return refused(undone, undone.error || "Impossible d’annuler.");
             putBack([room]);
             flash("success", `Annulé : chambre ${room.room_number}, ${CLEANING_LABEL[room.cleaning_status].toLowerCase()}.`);
           }),
@@ -142,20 +139,26 @@ export function WorkspaceView({
     run(async () => {
       const chosen = rooms.filter((r) => picked.has(r.id));
       if (!chosen.length) return;
-      const res = await setRoomsCleaning(chosen.map((r) => r.id), status);
-      if (!res.success) return flash("danger", res.error || "Impossible de mettre à jour ces chambres.");
-      const ids = new Set(chosen.map((r) => r.id));
+      // only rooms still in the state shown change (lib/server/clash.ts)
+      const res = await setRoomsCleaning(chosen.map((r) => ({ id: r.id, cleaning_status: r.cleaning_status })), status);
+      if (!res.success) return refused(res, res.error || "Impossible de mettre à jour ces chambres.");
+      const ids = new Set(res.data.before.map((r) => r.id));
+      if (res.data.skipped) router.refresh(); // show what the others are now
       setRooms((prev) => (status === "CLEAN" ? prev.filter((r) => !ids.has(r.id)) : prev.map((r) => (ids.has(r.id) ? { ...r, cleaning_status: status } : r))));
       setPicked(new Set());
       const before = res.data.before;
-      flash("success", `${plural(chosen.length, "chambre")} : ${CLEANING_LABEL[status].toLowerCase()}.`, before.length ? {
+      const count = chosen.length - res.data.skipped;
+      flash("success", `${plural(count, "chambre")} : ${CLEANING_LABEL[status].toLowerCase()}. ${skippedRoomsNote(res.data.skipped)}`.trim(), before.length ? {
         label: "Annuler",
         onClick: () =>
           run(async () => {
-            const undone = await undoRoomsCleaning(before);
-            if (!undone.success) return flash("danger", undone.error || "Impossible d’annuler.");
-            putBack(chosen);
-            flash("success", `Annulé : ${plural(chosen.length, "chambre")} ${chosen.length > 1 ? "sont revenues" : "est revenue"} à leur état d’avant.`);
+            const undone = await undoRoomsCleaning(before, status);
+            if (!undone.success) return refused(undone, undone.error || "Impossible d’annuler.");
+            if (undone.data.skipped) router.refresh();
+            const back = chosen.filter((r) => ids.has(r.id));
+            putBack(back);
+            const n = back.length - undone.data.skipped;
+            flash("success", `Annulé : ${plural(n, "chambre")} ${n > 1 ? "sont revenues" : "est revenue"} à leur état d’avant. ${skippedRoomsNote(undone.data.skipped)}`.trim());
           }),
       } : undefined);
     });

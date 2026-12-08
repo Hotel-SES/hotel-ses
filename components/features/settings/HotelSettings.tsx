@@ -17,12 +17,14 @@ import { createClient } from "@/utils/supabase/client";
  * Paramètres › Hôtel (the admin): the hotel's name, description, city and country, and
  * its logo. They show on the sign-in page, in the menu, on printed slips and reports,
  * and in the privacy and terms pages. « Hotel SES » stays the product's name.
- * Render with a key from the saved values, so a save shows them as stored.
+ * Render with a key from the saved values, so a save shows them as stored. Each save
+ * sends `hotel` as what it replaces: refused if someone changed it since, and the
+ * current values are then loaded (useActions `refused`).
  */
 export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
   const id = useId();
   const router = useRouter();
-  const { run, runForResult, flash, isPending } = useActions();
+  const { run, runForResult, refused, flash, isPending } = useActions();
   const [name, setName] = useState(hotel.name);
   const [description, setDescription] = useState(hotel.description);
   const [city, setCity] = useState(hotel.city);
@@ -31,12 +33,13 @@ export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
   const [uploading, setUploading] = useState(false);
   const changed = name !== hotel.name || description !== hotel.description || city !== hotel.city || country !== hotel.country;
   const busy = isPending || uploading;
+  const logo = hotel.logo_path;
 
   const save = () =>
     runForResult(async () => {
-      const res = await updateHotelIdentity({ name, description, city, country });
+      const res = await updateHotelIdentity({ name, description, city, country }, { name: hotel.name, description: hotel.description, city: hotel.city, country: hotel.country });
       if (!res.success) {
-        flash("danger", res.error || "La fiche de l’hôtel n’a pas été enregistrée.");
+        refused(res, res.error || "La fiche de l’hôtel n’a pas été enregistrée.");
         return false;
       }
       router.refresh();
@@ -54,8 +57,8 @@ export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
       if (!ticket.success) return flash("danger", ticket.error || "Impossible d’envoyer le logo.");
       const { error } = await createClient().storage.from(HOTEL_BUCKET).uploadToSignedUrl(ticket.data.path, ticket.data.token, picked, { contentType: picked.type });
       if (error) return flash("danger", "Impossible d’envoyer le logo. Réessayez.");
-      const res = await setHotelLogo(ticket.data.path);
-      if (!res.success) return flash("danger", res.error || "Le logo n’a pas été enregistré.");
+      const res = await setHotelLogo(ticket.data.path, hotel.logo_path);
+      if (!res.success) return refused(res, res.error || "Le logo n’a pas été enregistré.");
       router.refresh();
       flash("success", "Logo changé.");
     } catch {
@@ -67,10 +70,10 @@ export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
     }
   };
 
-  const remove = () =>
+  const remove = (seen: string) =>
     run(async () => {
-      const res = await removeHotelLogo();
-      if (!res.success) return flash("danger", res.error || "Le logo n’a pas été retiré.");
+      const res = await removeHotelLogo(seen);
+      if (!res.success) return refused(res, res.error || "Le logo n’a pas été retiré.");
       router.refresh();
       flash("success", "Logo retiré : l’initiale de l’hôtel s’affiche à sa place.");
     });
@@ -98,8 +101,8 @@ export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
               <Button type="button" variant="outline" size="touch" isLoading={uploading} loadingText="Envoi" disabled={busy} onClick={() => file.current?.click()} leftIcon={<ImageUp className="size-4" aria-hidden />}>
                 {hotel.logo_path ? "Changer le logo" : "Ajouter un logo"}
               </Button>
-              {hotel.logo_path && (
-                <Button type="button" variant="ghost" size="touch" disabled={busy} onClick={remove} leftIcon={<Trash2 className="size-4 text-danger" aria-hidden />}>
+              {logo && (
+                <Button type="button" variant="ghost" size="touch" disabled={busy} onClick={() => remove(logo)} leftIcon={<Trash2 className="size-4 text-danger" aria-hidden />}>
                   Retirer
                 </Button>
               )}

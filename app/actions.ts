@@ -5,7 +5,9 @@ import { db, failed, offeredJob, ok, record, refuse, revalidateApp, type Db } fr
 import { deny, getOwnStaffId, getSession } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { workspaceForDepartment } from "@/lib/workspaces";
-import { REQUEST_STATUS_COLUMNS, type RequestStatusFields } from "@/lib/tickets";
+import { isRequestSeen, REQUEST_STATUS_COLUMNS, type RequestSeen, type RequestStatusFields } from "@/lib/tickets";
+import { clash, requestClash, roomClash, stillAs } from "@/lib/server/clash";
+import type { HotelRoom } from "@/utils/roomsData";
 import { createPerson, otherActiveAdmins, removalProblem, removeSignIn, setAppMetadata } from "@/lib/server/people";
 import { notify, notifyRequestAssigned, notifyRequestResolved, staffWithRole } from "@/lib/server/notify";
 import { OTHER_PROBLEM, labelProblem, tidyLabel } from "@/lib/problems";
@@ -175,32 +177,27 @@ export async function createHistoricalReclamation(data: {
   return ok(inserted || newRecord);
 }
 
-export async function updateRoomStayState(
-  roomId: number,
-  stayState: "OCCUPIED" | "VACANT_DIRTY" | "RESERVED"
-) {
+/** What a room change saw of the room: refused if the room no longer matches (lib/server/clash.ts). */
+type RoomSeen = Partial<Pick<HotelRoom, "is_occupied" | "cleaning_status" | "adult_count" | "child_count">>;
+const CLEANING_STATES: readonly HotelRoom["cleaning_status"][] = ["DIRTY", "CLEANING", "INSPECTING", "CLEAN"];
+const isCount = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
+
+/**
+ * Arrival or departure. `seen`: the room's occupancy and cleaning state on screen; a room
+ * changed since (someone else checked the guest out, housekeeping moved on) is not touched.
+ */
+export async function updateRoomStayState(roomId: number, stayState: "OCCUPIED" | "VACANT_DIRTY", seen: Pick<HotelRoom, "is_occupied" | "cleaning_status">) {
   const denied = await deny("rooms.stay");
   if (denied) return denied;
+  if (stayState !== "OCCUPIED" && stayState !== "VACANT_DIRTY") return refuse("Statut de séjour non valide.");
+  if (typeof seen?.is_occupied !== "boolean" || !CLEANING_STATES.includes(seen.cleaning_status)) return refuse("Statut de séjour non valide.");
   const supabase = await db();
 
-  let updateData: { is_occupied: boolean; cleaning_status?: "DIRTY" | "CLEAN" } = {
-    is_occupied: false,
-  };
-
-  if (stayState === "OCCUPIED") {
-    updateData = { is_occupied: true };
-  } else if (stayState === "VACANT_DIRTY") {
-    // When guest checks out, room becomes vacant and marked DIRTY for housekeeping
-    updateData = { is_occupied: false, cleaning_status: "DIRTY" };
-  } else if (stayState === "RESERVED") {
-    updateData = { is_occupied: false };
-  }
-
-  const { error } = await supabase.from("rooms").update(updateData).eq("id", roomId);
-
-  if (error) {
-    return failed("update stay state", error);
-  }
+  // a departure leaves the room to clean
+  const updateData = stayState === "OCCUPIED" ? { is_occupied: true } : { is_occupied: false, cleaning_status: "DIRTY" as const };
+  const { data, error } = await stillAs(supabase.from("rooms").update(updateData).eq("id", roomId), { is_occupied: seen.is_occupied, cleaning_status: seen.cleaning_status } satisfies RoomSeen).select("id");
+  if (error) return failed("update stay state", error);
+  if (!data?.length) return roomClash(supabase, roomId);
 
   await record("room.stay", roomId, { state: stayState });
   revalidateApp();
@@ -211,6 +208,7 @@ export async function updateRoomStayState(
 // MAINTENANCE ACTIONS
 // =====================================================================
 
+/** Takes an open request in charge. Refused once someone else took, resolved or deleted it. */
 export async function acknowledgeReclamation(reclamationId: number, staffId?: number) {
   const denied = await deny("requests.acknowledge");
   if (denied) return denied;
@@ -219,7 +217,7 @@ export async function acknowledgeReclamation(reclamationId: number, staffId?: nu
   // what « Annuler » puts back (app/bulk-actions.ts undoRequestStatus)
   const { data: before } = await supabase.from("reclamations").select(REQUEST_STATUS_COLUMNS).eq("id", reclamationId).maybeSingle();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("reclamations")
     .update({
       status: "IN_PROGRESS",
@@ -227,11 +225,14 @@ export async function acknowledgeReclamation(reclamationId: number, staffId?: nu
       acknowledged_by_staff_id: ownStaffId,
       assigned_staff_id: staffId || undefined,
     })
-    .eq("id", reclamationId);
+    .eq("id", reclamationId)
+    .eq("status", "OPEN")
+    .select("id");
 
   if (error) {
     return failed("acknowledge reclamation", error);
   }
+  if (!data?.length) return requestClash(supabase, reclamationId);
 
   await notifyRequestAssigned(reclamationId, staffId);
   await record("request.acknowledge", reclamationId, staffId ? { assigned_staff_id: staffId } : {});
@@ -239,21 +240,24 @@ export async function acknowledgeReclamation(reclamationId: number, staffId?: nu
   return ok({ before: before as RequestStatusFields | null });
 }
 
-/** Marks a ticket resolved. The guest's original description is kept as it is. */
+/** Marks a ticket resolved (refused if it already is, or was deleted). The guest's original description is kept as it is. */
 export async function resolveReclamation(reclamationId: number) {
   const denied = await deny("requests.resolve");
   if (denied) return denied;
   const supabase = await db();
   const { data: before } = await supabase.from("reclamations").select(REQUEST_STATUS_COLUMNS).eq("id", reclamationId).maybeSingle();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("reclamations")
     .update({ status: "RESOLVED", resolved_at: new Date().toISOString(), resolved_by_staff_id: await getOwnStaffId() })
-    .eq("id", reclamationId);
+    .eq("id", reclamationId)
+    .neq("status", "RESOLVED")
+    .select("id");
 
   if (error) {
     return failed("resolve reclamation", error);
   }
+  if (!data?.length) return requestClash(supabase, reclamationId);
 
   await notifyRequestResolved(reclamationId);
   await record("request.resolve", reclamationId);
@@ -264,46 +268,54 @@ export async function resolveReclamation(reclamationId: number) {
 const PRIORITIES = ["STANDARD", "HIGH", "EMERGENCY"] as const;
 
 /** Edits a request's subject, priority, details and assignee. Status changes stay with
- *  acknowledge / resolve, so the timeline (acknowledged_at, resolved_at) stays right. */
+ *  acknowledge / resolve, so the timeline (acknowledged_at, resolved_at) stays right.
+ *  `seen`: those fields as the editor loaded them; refused if any changed since. */
 export async function updateReclamation(
   reclamationId: number,
-  data: { department: string; category: string; otherProblem?: string | null; priority: string; description: string; assignedStaffId: number | null }
+  data: { department: string; category: string; otherProblem?: string | null; priority: string; description: string; assignedStaffId: number | null },
+  seen: RequestSeen
 ) {
   const denied = await deny("requests.edit");
   if (denied) return denied;
   if (!data.department.trim() || !data.category.trim()) return { success: false as const, error: "Service et problème sont obligatoires." };
   if (!(PRIORITIES as readonly string[]).includes(data.priority)) return { success: false as const, error: "Priorité non valide." };
+  if (!isRequestSeen(seen)) return refuse("Demande non valide.");
   const supabase = await db();
-  const { data: before } = await supabase.from("reclamations").select("assigned_staff_id, category, department").eq("id", reclamationId).maybeSingle();
-  const problem = await checkProblem(supabase, data, { department: before?.department, category: before?.category });
+  const problem = await checkProblem(supabase, data, { department: seen.department, category: seen.category });
   if (!problem.ok) return refuse(problem.error);
 
-  const { error } = await supabase
-    .from("reclamations")
-    .update({
-      department: data.department,
-      category: problem.category,
-      other_problem: problem.other_problem,
-      priority: data.priority,
-      description: data.description.trim(),
-      assigned_staff_id: data.assignedStaffId,
-    })
-    .eq("id", reclamationId);
+  const { data: saved, error } = await stillAs(
+    supabase
+      .from("reclamations")
+      .update({
+        department: data.department,
+        category: problem.category,
+        other_problem: problem.other_problem,
+        priority: data.priority,
+        description: data.description.trim(),
+        assigned_staff_id: data.assignedStaffId,
+      })
+      .eq("id", reclamationId),
+    seen
+  ).select("id");
   if (error) return failed("update reclamation", error);
+  if (!saved?.length) return requestClash(supabase, reclamationId);
 
-  if (data.assignedStaffId !== (before?.assigned_staff_id ?? null)) await notifyRequestAssigned(reclamationId, data.assignedStaffId);
+  if (data.assignedStaffId !== seen.assigned_staff_id) await notifyRequestAssigned(reclamationId, data.assignedStaffId);
   await record("request.edit", reclamationId, { department: data.department, category: problem.category, other_problem: problem.other_problem, priority: data.priority, assigned_staff_id: data.assignedStaffId });
   revalidateApp();
   return ok();
 }
 
-/** Deletes a request for good (entered by mistake, duplicate). */
-export async function deleteReclamation(reclamationId: number) {
+/** Deletes a request for good (entered by mistake, duplicate). `seen`: as on screen; a request changed since is kept. */
+export async function deleteReclamation(reclamationId: number, seen: RequestSeen) {
   const denied = await deny("requests.delete");
   if (denied) return denied;
+  if (!isRequestSeen(seen)) return refuse("Demande non valide.");
   const supabase = await db();
-  const { error } = await supabase.from("reclamations").delete().eq("id", reclamationId);
+  const { data, error } = await stillAs(supabase.from("reclamations").delete().eq("id", reclamationId), seen).select("id");
   if (error) return failed("delete reclamation", error);
+  if (!data?.length) return requestClash(supabase, reclamationId);
 
   await record("request.delete", reclamationId);
   revalidateApp();
@@ -314,46 +326,44 @@ export async function deleteReclamation(reclamationId: number) {
 // GOUVERNANTE (HOUSEKEEPING) ACTIONS
 // =====================================================================
 
-export async function cycleRoomCleaning(
-  roomId: number,
-  nextStatus: "DIRTY" | "CLEANING" | "INSPECTING" | "CLEAN"
-) {
+/** A room's next cleaning state. `seen`: its state on screen; refused if it moved on since. */
+export async function cycleRoomCleaning(roomId: number, nextStatus: HotelRoom["cleaning_status"], seen: HotelRoom["cleaning_status"]) {
   const denied = await deny("rooms.cleaning");
   if (denied) return denied;
+  if (!CLEANING_STATES.includes(nextStatus) || !CLEANING_STATES.includes(seen)) return refuse("État de ménage non valide.");
   const supabase = await db();
 
-  const { error } = await supabase
-    .from("rooms")
-    .update({ cleaning_status: nextStatus })
-    .eq("id", roomId);
+  const { data, error } = await supabase.from("rooms").update({ cleaning_status: nextStatus }).eq("id", roomId).eq("cleaning_status", seen).select("id");
 
   if (error) {
     return failed("update cleaning status", error);
   }
+  if (!data?.length) return roomClash(supabase, roomId);
 
   await record("room.cleaning", roomId, { status: nextStatus });
   revalidateApp();
   return ok();
 }
 
-export async function updateRoomHeadcount(roomId: number, adultCount: number, childCount: number) {
+/** Guests in a room. `seen`: the counts on screen; refused if someone changed them since. */
+export async function updateRoomHeadcount(roomId: number, adultCount: number, childCount: number, seen: { adult_count: number | null; child_count: number | null }) {
   const denied = await deny("rooms.headcount");
   if (denied) return denied;
+  if (!isCount(adultCount) || !isCount(childCount)) return refuse("Nombre de clients non valide.");
+  if (!(seen?.adult_count === null || isCount(seen?.adult_count)) || !(seen?.child_count === null || isCount(seen?.child_count))) return refuse("Nombre de clients non valide.");
   const supabase = await db();
 
-  const { error } = await supabase
-    .from("rooms")
-    .update({
-      adult_count: Math.max(0, adultCount),
-      child_count: Math.max(0, childCount),
-    })
-    .eq("id", roomId);
+  const { data, error } = await stillAs(
+    supabase.from("rooms").update({ adult_count: adultCount, child_count: childCount }).eq("id", roomId),
+    { adult_count: seen.adult_count, child_count: seen.child_count }
+  ).select("id");
 
   if (error) {
     return failed("update guest headcount", error);
   }
+  if (!data?.length) return roomClash(supabase, roomId);
 
-  await record("room.headcount", roomId, { adults: Math.max(0, adultCount), children: Math.max(0, childCount) });
+  await record("room.headcount", roomId, { adults: adultCount, children: childCount });
   revalidateApp();
   return ok();
 }
@@ -522,6 +532,28 @@ export async function createStaffMember(data: {
   return ok({ id: created.row.id, fullName: created.row.full_name, username: created.row.username, temporaryPassword: created.temporaryPassword, expiresAt: created.expiresAt });
 }
 
+/**
+ * What a change to an employee's record saw of it (lib/server/clash.ts): what the
+ * Personnel list and form show. An edit, a removal or an anonymisation applies only to
+ * the record as seen: another HR change in the meantime is never overwritten or erased.
+ */
+export type StaffSeen = { full_name: string; role: string; department: string; phone_number: string | null; is_supervisor: boolean };
+
+/** Checks a StaffSeen sent by a client (shape only; the database compares the values). */
+function isStaffSeen(v: unknown): v is StaffSeen {
+  if (typeof v !== "object" || v === null) return false;
+  const s = v as Record<string, unknown>;
+  const text = (x: unknown) => typeof x === "string";
+  return text(s.full_name) && text(s.role) && text(s.department) && (s.phone_number === null || text(s.phone_number)) && typeof s.is_supervisor === "boolean" && Object.keys(s).length === 5;
+}
+
+/** The record still holds what the screen showed (a read, before steps the database cannot undo; the write checks again). */
+const stillSeen = (row: Record<string, unknown>, seen: StaffSeen) => (Object.keys(seen) as (keyof StaffSeen)[]).every((k) => (row[k] ?? null) === seen[k]);
+
+/** Why a write to an employee's record touched nothing: removed, or changed since. */
+const staffClash = (supabase: Db, staffId: number, seen: StaffSeen) => clash(supabase, "staff", { id: staffId }, `La fiche de ${seen.full_name}`, true);
+
+/** `seen`: the record as the form loaded it; refused if any of it changed since. */
 export async function updateStaffMember(
   staffId: number,
   data: {
@@ -533,27 +565,31 @@ export async function updateStaffMember(
     shift_status?: "ON_SHIFT" | "OFF_SHIFT" | "ON_BREAK";
     /** Chef de service: plans their service. */
     is_supervisor?: boolean;
-  }
+  },
+  seen: StaffSeen
 ) {
   const denied = await deny("staff.manage");
   if (denied) return denied;
+  if (!isStaffSeen(seen)) return refuse("Fiche non valide.");
   const supabase = await db();
   const admin = createAdminClient();
   const session = await getSession();
   const { data: current } = await admin.from("staff").select("role, department, user_id, app_role").eq("id", staffId).maybeSingle();
-  if (!current || !session) return refuse("Employé introuvable.");
+  if (!session) return refuse("Employé introuvable.");
+  if (!current) return staffClash(supabase, staffId, seen);
   if (current.app_role === "admin" && session.role !== "admin") return refuse(ADMIN_ONLY);
 
   // A new fonction or service: the fonction must be one of that service, and it brings
   // its access (« Configuration »). The same fonction kept: the access is left as it is
-  // (Comptes may have given another).
-  const role = data.role ?? current.role;
-  const department = data.department ?? current.department;
+  // (Comptes may have given another). Compared with what was seen: the write below
+  // applies only if the record still has it.
+  const role = data.role ?? seen.role;
+  const department = data.department ?? seen.department;
   let access: Role | null = null;
-  if (role !== current.role || department !== current.department) {
+  if (role !== seen.role || department !== seen.department) {
     const job = await offeredJob(supabase, role, department);
     if ("refusal" in job) return refuse(job.refusal);
-    if (role !== current.role) access = job.access;
+    if (role !== seen.role) access = job.access;
   }
   if (access === "admin" && session.role !== "admin") return refuse(ADMIN_ONLY);
   if (access && current.app_role === "admin" && access !== "admin" && (await otherActiveAdmins(admin, current.user_id)) === 0) {
@@ -571,14 +607,14 @@ export async function updateStaffMember(
     updatePayload.is_present = data.shift_status === "ON_SHIFT";
   }
 
-  const { error } = await supabase
-    .from("staff")
-    .update(updatePayload)
-    .eq("id", staffId);
+  // the decision: written only if the record is still as seen (chef de service included,
+  // though the server writes it below); the steps after complete this same save
+  const { data: saved, error } = await stillAs(supabase.from("staff").update(updatePayload).eq("id", staffId), seen).select("id");
 
   if (error) {
     return failed("update staff member", error);
   }
+  if (!saved?.length) return staffClash(supabase, staffId, seen);
 
   // The access follows the new fonction: the row and the signed session. Like the
   // sign-in fields, only the server writes it.
@@ -595,13 +631,10 @@ export async function updateStaffMember(
   // chef de service decides what the person may do, like the sign-in fields: only the
   // server writes it (the column is not granted to signed-in roles)
   let chefChanged = false;
-  if (data.is_supervisor !== undefined) {
-    const { data: chef } = await admin.from("staff").select("is_supervisor").eq("id", staffId).maybeSingle();
-    if (chef && chef.is_supervisor !== data.is_supervisor) {
-      const { error: chefError } = await admin.from("staff").update({ is_supervisor: data.is_supervisor }).eq("id", staffId);
-      if (chefError) return failed("set chef de service", chefError);
-      chefChanged = true;
-    }
+  if (data.is_supervisor !== undefined && data.is_supervisor !== seen.is_supervisor) {
+    const { error: chefError } = await admin.from("staff").update({ is_supervisor: data.is_supervisor }).eq("id", staffId).eq("is_supervisor", seen.is_supervisor);
+    if (chefError) return failed("set chef de service", chefError);
+    chefChanged = true;
   }
 
   // The session shows the employee's name: keep the sign-in's copy the same.
@@ -617,34 +650,35 @@ export async function updateStaffMember(
   return ok();
 }
 
-export async function deleteStaffMember(staffId: number) {
+/** `seen`: the record as listed; a record changed since is kept. */
+export async function deleteStaffMember(staffId: number, seen: StaffSeen) {
   const denied = await deny("staff.manage");
   if (denied) return denied;
+  if (!isStaffSeen(seen)) return refuse("Fiche non valide.");
   const supabase = await db();
 
   const session = await getSession();
   const admin = createAdminClient();
-  const { data: leaving } = await admin.from("staff").select("full_name, department, user_id, username, app_role").eq("id", staffId).maybeSingle();
-  if (!leaving || !session) return refuse("Employé introuvable.");
+  const { data: leaving } = await admin.from("staff").select("full_name, role, department, phone_number, is_supervisor, user_id, username, app_role").eq("id", staffId).maybeSingle();
+  if (!session) return refuse("Employé introuvable.");
+  // checked before the sign-in goes: that cannot be undone if the delete is then refused
+  if (!leaving || !stillSeen(leaving, seen)) return staffClash(supabase, staffId, seen);
   // the person leaves with their account
   const problem = await removalProblem(admin, leaving, session);
   if (problem) return refuse(problem);
   const signInError = await removeSignIn(admin, leaving.user_id);
   if (signInError) return failed("remove sign-in", signInError);
-  // Clear references in reclamations before deleting (requests keep their history)
-  const { error: assignedError } = await supabase.from("reclamations").update({ assigned_staff_id: null }).eq("assigned_staff_id", staffId);
-  if (assignedError) return failed("unassign staff requests", assignedError);
-  const { error: createdError } = await supabase.from("reclamations").update({ created_by_staff_id: null }).eq("created_by_staff_id", staffId);
-  if (createdError) return failed("clear staff request authorship", createdError);
 
-  const { error } = await supabase
-    .from("staff")
-    .delete()
-    .eq("id", staffId);
+  // Requests keep their history: their links to the person are emptied by the database
+  // itself (every foreign key to staff from reclamations is ON DELETE SET NULL), in
+  // this same delete, so nothing changes unless the delete applies.
+  const { data: deleted, error } = await stillAs(supabase.from("staff").delete().eq("id", staffId), seen).select("id");
 
   if (error) {
     return failed("delete staff member", error);
   }
+  // changed in the instant since the check above: the record stays, without its sign-in
+  if (!deleted?.length) return staffClash(supabase, staffId, seen);
 
 
   await record("staff.delete", staffId, { full_name: leaving.full_name, department: leaving.department, username: leaving.username });
@@ -656,38 +690,49 @@ export async function deleteStaffMember(staffId: number) {
 // DATA PRIVACY & COMPLIANCE ACTIONS (GDPR / RIGHT TO BE FORGOTTEN)
 // =====================================================================
 
-export async function anonymizeStaffRecord(staffId: number) {
+/** `seen`: the record as shown; a record changed since is kept as it is. */
+export async function anonymizeStaffRecord(staffId: number, seen: StaffSeen) {
   const denied = await deny("staff.manage");
   if (denied) return denied;
+  if (!isStaffSeen(seen)) return refuse("Fiche non valide.");
   const supabase = await db();
 
   // A former employee: the record stays for the history of requests, without a name
   // and without an account.
   const session = await getSession();
   const admin = createAdminClient();
-  const { data: leaving } = await admin.from("staff").select("user_id, app_role").eq("id", staffId).maybeSingle();
-  if (!leaving || !session) return refuse("Employé introuvable.");
+  const { data: leaving } = await admin.from("staff").select("full_name, role, department, phone_number, is_supervisor, user_id, app_role").eq("id", staffId).maybeSingle();
+  if (!session) return refuse("Employé introuvable.");
+  // checked before the sign-in goes: that cannot be undone if the change is then refused
+  if (!leaving || !stillSeen(leaving, seen)) return staffClash(supabase, staffId, seen);
   const problem = await removalProblem(admin, leaving, session);
   if (problem) return refuse(problem);
   const signInError = await removeSignIn(admin, leaving.user_id);
   if (signInError) return failed("remove sign-in", signInError);
-  const { error: clearError } = await admin.from("staff").update({ username: null, app_role: null, is_supervisor: false }).eq("id", staffId);
-  if (clearError) return failed("clear sign-in fields", clearError);
 
-  const { error } = await supabase
-    .from("staff")
-    .update({
-      full_name: "Ancien collaborateur",
-      phone_number: null,
-      skill_tags: [],
-      shift_status: "OFF_SHIFT",
-      is_present: false,
-    })
-    .eq("id", staffId);
+  // the decision: anonymised only if the record is still as seen; the sign-in fields
+  // are cleared after, as part of this same change
+  const { data: saved, error } = await stillAs(
+    supabase
+      .from("staff")
+      .update({
+        full_name: "Ancien collaborateur",
+        phone_number: null,
+        skill_tags: [],
+        shift_status: "OFF_SHIFT",
+        is_present: false,
+      })
+      .eq("id", staffId),
+    seen
+  ).select("id");
 
   if (error) {
     return failed("anonymize staff record", error);
   }
+  // changed in the instant since the check above: the record stays, without its sign-in
+  if (!saved?.length) return staffClash(supabase, staffId, seen);
+  const { error: clearError } = await admin.from("staff").update({ username: null, app_role: null, is_supervisor: false }).eq("id", staffId);
+  if (clearError) return failed("clear sign-in fields", clearError);
 
   await record("staff.anonymize", staffId);
   revalidateApp();

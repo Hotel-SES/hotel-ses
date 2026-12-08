@@ -34,9 +34,13 @@ import type { HotelRoom } from "@/utils/roomsData";
 import { OTHER_PROBLEM_LABEL, PROBLEM_LABEL_MAX, PROBLEM_LABEL_MIN, byPosition, type OtherSuggestion, type ProblemItem } from "@/lib/problems";
 import { InventoryClient } from "./InventoryClient";
 
-type Result = { success: boolean; error?: string };
-/** Runs one change, says how it went, and on success runs `after`. */
-type Change = (send: () => Promise<Result>, done: string, after?: () => void) => void;
+type Result = { success: boolean; error?: string; stale?: true; data?: unknown };
+/**
+ * Runs one change and says how it went (`done`: the words, or built from the result).
+ * `after` (closing a form) runs once it saved, and also when it was refused because the
+ * screen was out of date: the latest data is then loaded, and an open form would hide it.
+ */
+type Change = (send: () => Promise<Result>, done: string | ((res: Result) => string), after?: () => void) => void;
 
 type TabId = "rooms" | "blocks" | "services" | "jobs" | "problems" | "channels";
 
@@ -92,8 +96,12 @@ export function ConfigClient({
   const change: Change = (send, done, after) =>
     actions.run(async () => {
       const res = await send();
-      if (!res.success) return actions.flash("danger", res.error || "La modification n’a pas été enregistrée.");
-      actions.flash("success", done);
+      if (!res.success) {
+        actions.refused(res, res.error || "La modification n’a pas été enregistrée.");
+        if (res.stale) after?.();
+        return;
+      }
+      actions.flash("success", typeof done === "function" ? done(res) : done);
       after?.();
     });
   const open = services.filter((s) => !s.archived_at);
@@ -263,7 +271,9 @@ function ServicesPanel({ services, jobs, pending, change }: { services: Service[
 function ServiceRow({ service, fonctions, pending, change }: { service: Service; fonctions: number; pending: boolean; change: Change }) {
   const id = useId();
   const Icon = departmentIcon(service.code);
-  const [editing, setEditing] = useState<string | null>(null);
+  // the draft name, and the name the row showed when the field opened: what the save says it saw
+  // (a live update may change `service.name` while the field is open)
+  const [editing, setEditing] = useState<{ text: string; seen: string } | null>(null);
   return (
     // phone: name and actions on line 1, the switch on line 2 under the name; from sm: one row.
     // Every column is the same width on every row, so the rows line up.
@@ -276,7 +286,7 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
           className="col-span-2 col-start-2 row-start-1 flex min-w-0 items-center gap-1.5 sm:col-span-1"
           onSubmit={(e) => {
             e.preventDefault();
-            change(() => renameService(service.code, editing), "Nom modifié.", () => setEditing(null));
+            change(() => renameService(service.code, editing.text, editing.seen), "Nom modifié.", () => setEditing(null));
           }}
         >
           <TextInput
@@ -285,8 +295,8 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
             required
             minLength={2}
             maxLength={60}
-            value={editing}
-            onChange={(e) => setEditing(e.target.value)}
+            value={editing.text}
+            onChange={(e) => setEditing({ ...editing, text: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === "Escape") setEditing(null);
             }}
@@ -332,7 +342,7 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
       </label>
       {editing === null && (
       <span className="col-start-3 row-start-1 flex shrink-0 items-center sm:col-start-4">
-        <Button size="icon-sm" variant="ghost" disabled={pending} onClick={() => setEditing(service.name)} aria-label={`Renommer « ${service.name} »`} title="Renommer">
+        <Button size="icon-sm" variant="ghost" disabled={pending} onClick={() => setEditing({ text: service.name, seen: service.name })} aria-label={`Renommer « ${service.name} »`} title="Renommer">
           <Pencil className="size-4" aria-hidden />
         </Button>
         {/* a system service keeps the archive slot, locked: every row has the same columns */}
@@ -369,7 +379,7 @@ function JobAccess({ job, pending, change }: { job: JobItem; pending: boolean; c
       value={access}
       options={ACCESS_OPTIONS}
       disabled={pending}
-      onChange={(value) => change(() => setJobAccess(job.id, value), `« ${job.label} » donne maintenant : ${ROLE_LABEL[value]}.`)}
+      onChange={(value) => change(() => setJobAccess(job.id, value, job.access_role), `« ${job.label} » donne maintenant : ${ROLE_LABEL[value]}.`)}
       triggerClassName="h-9"
     />
   );
@@ -382,7 +392,6 @@ function SuggestionCard({ suggestion, services, days, pending, change }: { sugge
   const [chosen, setChosen] = useState<string[]>(suggestion.names.map((n) => n.text));
   const [move, setMove] = useState(true);
   const toggle = (text: string) => setChosen((c) => (c.includes(text) ? c.filter((t) => t !== text) : [...c, text]));
-  const moving = move ? suggestion.names.filter((n) => chosen.includes(n.text)).reduce((sum, n) => sum + n.count, 0) : 0;
   const onto = suggestion.existing && suggestion.existing.department === department ? suggestion.existing : null;
 
   return (
@@ -391,9 +400,13 @@ function SuggestionCard({ suggestion, services, days, pending, change }: { sugge
       aria-labelledby={`${id}-title`}
       onSubmit={(e) => {
         e.preventDefault();
+        // the count the server moved: requests may have been written or edited since this screen loaded
         change(
           () => adoptOtherProblem({ department, label, names: chosen, move }),
-          moving ? `« ${label.trim()} » est dans la liste ; ${plural(moving, "demande déplacée", "demandes déplacées")}.` : `« ${label.trim()} » est dans la liste.`
+          (res) => {
+            const moved = (res.data as { moved?: number } | undefined)?.moved ?? 0;
+            return moved ? `« ${label.trim()} » est dans la liste ; ${plural(moved, "demande déplacée", "demandes déplacées")}.` : `« ${label.trim()} » est dans la liste.`;
+          }
         );
       }}
     >
@@ -463,7 +476,7 @@ function ItemList({
   /** A setting shown with each active item, beside its name in a wide card (a fonction's access). */
   aside?: (item: ProblemItem) => ReactNode;
   /** The edit form also offers to move the item to another group (a fonction to another service). */
-  moveTo?: { label: string; options: { value: string; label: string }[]; send: (id: number, group: string) => Promise<Result> };
+  moveTo?: { label: string; options: { value: string; label: string }[]; send: (id: number, group: string, seen: string) => Promise<Result> };
   add: (label: string, access?: Role) => Promise<Result>;
   pending: boolean;
   change: Change;
@@ -473,21 +486,23 @@ function ItemList({
   const archived = items.filter((i) => i.archived_at).sort((a, b) => a.label.localeCompare(b.label, "fr"));
   const [adding, setAdding] = useState("");
   const [access, setAccess] = useState<Role>("staff");
-  const [editing, setEditing] = useState<{ id: number; label: string; group: string } | null>(null);
+  // the draft, and the name and group the row showed when the form opened (`seen*`): what the save
+  // says it saw, since a live update may change `item` while the form is open
+  const [editing, setEditing] = useState<{ id: number; label: string; group: string; seenLabel: string; seenGroup: string } | null>(null);
   const [one, placeholder, many] = noun;
 
   /** Saves the edit form: the name if it changed, then the group if it changed. */
-  const save = (item: ProblemItem, draft: { label: string; group: string }) => {
-    const renamed = draft.label.trim() !== item.label;
-    const moved = Boolean(moveTo) && draft.group !== (item.department ?? "");
+  const save = (item: ProblemItem, draft: { label: string; group: string; seenLabel: string; seenGroup: string }) => {
+    const renamed = draft.label.trim() !== draft.seenLabel;
+    const moved = Boolean(moveTo) && draft.group !== draft.seenGroup;
     if (!renamed && !moved) return setEditing(null);
     change(
       async () => {
         if (renamed) {
-          const res = await renameListItem(item.id, draft.label);
+          const res = await renameListItem(item.id, draft.label, draft.seenLabel);
           if (!res.success || !moved) return res;
         }
-        return moveTo!.send(item.id, draft.group);
+        return moveTo!.send(item.id, draft.group, draft.seenGroup);
       },
       moved ? `« ${draft.label.trim()} » est maintenant dans ${moveTo!.options.find((o) => o.value === draft.group)?.label ?? draft.group}.` : "Nom modifié.",
       () => setEditing(null)
@@ -560,7 +575,7 @@ function ItemList({
                       size="icon-sm"
                       variant="ghost"
                       disabled={pending || n === 0}
-                      onClick={() => change(() => moveListItem(item.id, "up"), "Ordre modifié.")}
+                      onClick={() => change(() => moveListItem(item.id, "up", active[n - 1].id), "Ordre modifié.")}
                       aria-label={`Monter « ${item.label} »`}
                       title="Monter"
                     >
@@ -570,7 +585,7 @@ function ItemList({
                       size="icon-sm"
                       variant="ghost"
                       disabled={pending || n === active.length - 1}
-                      onClick={() => change(() => moveListItem(item.id, "down"), "Ordre modifié.")}
+                      onClick={() => change(() => moveListItem(item.id, "down", active[n + 1].id), "Ordre modifié.")}
                       aria-label={`Descendre « ${item.label} »`}
                       title="Descendre"
                     >
@@ -581,7 +596,7 @@ function ItemList({
                       size="icon-sm"
                       variant="ghost"
                       disabled={pending || locked(item)}
-                      onClick={() => setEditing({ id: item.id, label: item.label, group: item.department ?? "" })}
+                      onClick={() => setEditing({ id: item.id, label: item.label, group: item.department ?? "", seenLabel: item.label, seenGroup: item.department ?? "" })}
                       aria-label={locked(item) ? `« ${item.label} » est protégé` : moveTo ? `Modifier « ${item.label} »` : `Renommer « ${item.label} »`}
                       title={locked(item) ? "Protégé" : moveTo ? "Modifier (nom, service)" : "Renommer"}
                     >

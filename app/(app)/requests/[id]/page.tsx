@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { RequestDetailView } from "@/components/features/detail/RequestDetailView";
+import { RequestDetailView, RequestGone } from "@/components/features/detail/RequestDetailView";
 import { requireRoute } from "@/lib/server/session";
 import { loadRequestDetail } from "@/utils/loadHotelData";
 
@@ -14,5 +14,6 @@ export default async function RequestPage({ params }: PageProps<"/requests/[id]"
   const session = await requireRoute("/requests");
   const detail = await loadRequestDetail(session.rights, (await params).id);
   if (!detail) notFound();
+  if ("gone" in detail) return <RequestGone frame="page" />;
   return <RequestDetailView role={session.role} ticket={detail.ticket} staff={detail.staff} frame="page" />;
 }

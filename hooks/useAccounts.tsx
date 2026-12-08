@@ -20,7 +20,7 @@ export function useAccounts(
   canMakeAdmin: boolean,
   ask: (r: ConfirmRequest) => void
 ) {
-  const { run, runForResult, flash, isPending } = p;
+  const { run, runForResult, refused, flash, isPending } = p;
   const [accounts, setAccounts] = useSyncedState<Account[]>(accountList);
   const [form, setForm] = useState<{ open: boolean; account: Account | null }>({ open: false, account: null });
   const [credentials, setCredentials] = useState<HandOver | null>(null);
@@ -32,7 +32,8 @@ export function useAccounts(
     runForResult(async () => {
       const account = form.account;
       if (!account) return false;
-      const res = await updateAccount(account.id, { role: input.role, username: input.username });
+      // what the list showed: refused if someone changed the access or username since
+      const res = await updateAccount(account.id, { role: input.role, username: input.username }, { app_role: account.role, username: account.username });
       if (res.success) {
         const username = res.data.username;
         patch(account.id, { role: input.role, username });
@@ -43,7 +44,11 @@ export function useAccounts(
             ? `Le compte ${username} a été mis à jour.`
             : `L’identifiant ${account.username} devient ${username} : prévenez ${account.display_name}, qui se connectera désormais avec le nouveau.`
         );
-      } else flash("danger", res.error || `Impossible de mettre à jour le compte ${account.username}.`);
+      } else {
+        // a stale form is closed: the list reloads with the current account
+        if ("stale" in res) setFormOpen(false);
+        refused(res, res.error || `Impossible de mettre à jour le compte ${account.username}.`);
+      }
       return Boolean(res.success);
     });
 

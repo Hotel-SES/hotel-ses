@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockOptions, floorLabel, floorOptions, floorProblem, rangeNumbers, roomLayout, roomLocation, roomNumberProblem, roomParity, type LayoutOptions } from "./rooms";
+import { blockOptions, floorLabel, floorOptions, floorProblem, rangeNumbers, roomLayout, roomLocation, roomNumberProblem, roomParity, skippedRoomsNote, type LayoutOptions } from "./rooms";
 import { blockCatalog, type BlockItem } from "./lists";
 import type { HotelRoom } from "@/utils/roomsData";
 
@@ -96,5 +96,13 @@ describe("room plan", () => {
     expect(annexe.sides).toHaveLength(1);
     expect(annexe.sides[0].side).toBe("all");
     expect(annexe.sides[0].rooms.map((r) => r.room_number)).toEqual(["10", "12"]);
+  });
+});
+
+describe("skippedRoomsNote", () => {
+  it("says nothing when no room was left alone, and agrees in number", () => {
+    expect(skippedRoomsNote(0)).toBe("");
+    expect(skippedRoomsNote(1)).toBe("1 chambre modifiée entre-temps est restée telle quelle.");
+    expect(skippedRoomsNote(3)).toBe("3 chambres modifiées entre-temps sont restées telles quelles.");
   });
 });

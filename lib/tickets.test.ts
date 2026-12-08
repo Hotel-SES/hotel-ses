@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { UNDO_WINDOW_MS, undoRefusal, type RequestStatusFields } from "./tickets";
+import { isRequestSeen, requestSeen, UNDO_WINDOW_MS, undoRefusal, type RequestStatusFields } from "./tickets";
+import type { Reclamation } from "@/utils/roomsData";
 
 const at = Date.parse("2026-12-07T12:00:00Z");
 const minutesAgo = (m: number) => new Date(at - m * 60_000).toISOString();
@@ -24,5 +25,22 @@ describe("undoRefusal", () => {
     expect(undoRefusal({ ...open, status: "RESOLVED" }, resolvedNow, 3, at)).toMatch(/non valide/);
     expect(undoRefusal({ ...open, id: 8 }, resolvedNow, 3, at)).toMatch(/introuvable/);
     expect(undoRefusal({ ...open, acknowledged_at: new Date(at + 60_000).toISOString() }, resolvedNow, 3, at)).toMatch(/non valide/);
+  });
+});
+
+describe("requestSeen / isRequestSeen", () => {
+  const ticket: Reclamation = { id: 4, room_id: 2, department: "TECHNICAL", category: "AC", description: "Bruit", priority: "HIGH", status: "OPEN", assigned_to: { full_name: "Tarek", role: "rh" } };
+
+  it("keeps only what the editor changes, with null for empty", () => {
+    expect(requestSeen(ticket)).toEqual({ department: "TECHNICAL", category: "AC", other_problem: null, priority: "HIGH", description: "Bruit", assigned_staff_id: null });
+  });
+
+  it("accepts what requestSeen makes and refuses anything else", () => {
+    expect(isRequestSeen(requestSeen(ticket))).toBe(true);
+    expect(isRequestSeen({ ...requestSeen(ticket), assigned_staff_id: 3 })).toBe(true);
+    expect(isRequestSeen(null)).toBe(false);
+    expect(isRequestSeen({ ...requestSeen(ticket), status: "OPEN" })).toBe(false); // an extra field
+    expect(isRequestSeen({ ...requestSeen(ticket), assigned_staff_id: "3" })).toBe(false);
+    expect(isRequestSeen({ ...requestSeen(ticket), other_problem: undefined })).toBe(false);
   });
 });

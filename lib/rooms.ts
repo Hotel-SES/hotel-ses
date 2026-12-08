@@ -248,3 +248,12 @@ export function rangeNumbers({ from, to, step, skipEnding }: RoomRange): { numbe
   }
   return numbers.length ? { numbers } : { problem: "Aucun numéro dans cet intervalle." };
 }
+
+/**
+ * A change to several rooms leaves alone those changed since the screen loaded them
+ * (app/bulk-actions.ts): how the message says it, or "" when none were.
+ */
+export function skippedRoomsNote(n: number): string {
+  if (!n) return "";
+  return n > 1 ? `${n} chambres modifiées entre-temps sont restées telles quelles.` : "1 chambre modifiée entre-temps est restée telle quelle.";
+}

@@ -10,7 +10,7 @@ import { SelectionBar } from "@/components/ui/selection-bar";
 import { setRoomsCleaning, undoRoomsCleaning } from "@/app/bulk-actions";
 import { useActions } from "@/hooks/useActions";
 import { can } from "@/lib/permissions";
-import { CLEANING_LABEL } from "@/lib/rooms";
+import { CLEANING_LABEL, skippedRoomsNote } from "@/lib/rooms";
 import { ROOMS_BULK_MAX } from "@/lib/tickets";
 import { plural } from "@/lib/format";
 
@@ -24,7 +24,7 @@ type Cleaning = HotelRoom["cleaning_status"];
 export function RoomsClient({ rooms, tickets }: { rooms: HotelRoom[]; tickets: Reclamation[] }) {
   const router = useRouter();
   const rights = useRights();
-  const { run, flash, isPending } = useActions();
+  const { run, refused, flash, isPending } = useActions();
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
 
@@ -56,22 +56,26 @@ export function RoomsClient({ rooms, tickets }: { rooms: HotelRoom[]; tickets: R
 
   const setCleaning = (status: Cleaning) =>
     run(async () => {
-      const res = await setRoomsCleaning(chosen.map((r) => r.id), status);
-      if (!res.success) return flash("danger", res.error || "Impossible de mettre à jour ces chambres.");
+      // only rooms still in the state shown change (lib/server/clash.ts)
+      const res = await setRoomsCleaning(chosen.map((r) => ({ id: r.id, cleaning_status: r.cleaning_status })), status);
+      if (!res.success) return refused(res, res.error || "Impossible de mettre à jour ces chambres.");
       setPicked(new Set());
       const before = res.data.before;
-      const count = chosen.length;
+      const count = chosen.length - res.data.skipped;
+      if (res.data.skipped) router.refresh(); // show what those rooms are now
       flash(
         "success",
-        `${plural(count, "chambre")} : ${CLEANING_LABEL[status].toLowerCase()}.`,
+        `${plural(count, "chambre")} : ${CLEANING_LABEL[status].toLowerCase()}. ${skippedRoomsNote(res.data.skipped)}`.trim(),
         before.length
           ? {
               label: "Annuler",
               onClick: () =>
                 run(async () => {
-                  const undone = await undoRoomsCleaning(before);
-                  if (!undone.success) return flash("danger", undone.error || "Impossible d’annuler.");
-                  flash("success", `Annulé : ${plural(before.length, "chambre")} ${before.length > 1 ? "sont revenues" : "est revenue"} à leur état d’avant.`);
+                  const undone = await undoRoomsCleaning(before, status);
+                  if (!undone.success) return refused(undone, undone.error || "Impossible d’annuler.");
+                  if (undone.data.skipped) router.refresh();
+                  const back = before.length - undone.data.skipped;
+                  flash("success", `Annulé : ${plural(back, "chambre")} ${back > 1 ? "sont revenues" : "est revenue"} à leur état d’avant. ${skippedRoomsNote(undone.data.skipped)}`.trim());
                 }),
             }
           : undefined

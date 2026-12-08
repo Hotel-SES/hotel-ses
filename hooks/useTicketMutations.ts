@@ -12,7 +12,7 @@ import {
   updateReclamation,
 } from "@/app/actions";
 import { acknowledgeRequests, resolveRequests, undoRequestStatus } from "@/app/bulk-actions";
-import type { RequestStatusFields } from "@/lib/tickets";
+import { requestSeen, type RequestStatusFields } from "@/lib/tickets";
 import { plural } from "@/lib/format";
 import type { HotelState } from "./useHotelState";
 import { useProblems } from "@/components/app/HotelLists";
@@ -32,7 +32,7 @@ import { useProblems } from "@/components/app/HotelLists";
 export type TicketEditInput = ProblemChoice & { priority: Reclamation["priority"]; description: string };
 
 export function useTicketMutations(p: HotelState, actor: string) {
-  const { run, runForResult, setTickets, flash, selectedRoom } = p;
+  const { run, runForResult, refused, setTickets, flash, selectedRoom } = p;
   const problems = useProblems();
 
   /**
@@ -43,16 +43,16 @@ export function useTicketMutations(p: HotelState, actor: string) {
     (before: RequestStatusFields[], rows: Reclamation[]) =>
       run(async () => {
         const res = await undoRequestStatus(before);
-        if (!res.success) return flash("danger", res.error || "Impossible d’annuler.");
+        if (!res.success) return refused(res, res.error || "Impossible d’annuler.");
         const old = new Map(rows.map((t) => [t.id, t]));
         setTickets((prev) => prev.map((t) => old.get(t.id) ?? t));
         flash("success", rows.length > 1 ? `Annulé : les ${rows.length} demandes sont revenues à leur état d’avant.` : "Annulé : la demande est revenue à son état d’avant.");
       }),
-    [run, setTickets, flash]
+    [run, refused, setTickets, flash]
   );
 
   const updateTicket = useCallback(
-    (id: number, patch: Partial<Reclamation>, action: () => Promise<{ success: boolean; data?: unknown }>, ok: string, fail: string) =>
+    (id: number, patch: Partial<Reclamation>, action: () => Promise<{ success: boolean; data?: unknown; error?: string; stale?: true }>, ok: string, fail: string) =>
       // optimistic patch inside `run`, so nothing changes on screen when the action is refused (offline)
       run(async () => {
         let previous: Reclamation | undefined;
@@ -71,9 +71,9 @@ export function useTicketMutations(p: HotelState, actor: string) {
           return flash("success", ok, replaced && before ? { label: "Annuler", onClick: () => undoStatus([replaced], [before]) } : undefined);
         }
         if (before) setTickets((prev) => prev.map((t) => (t.id === id ? before : t)));
-        flash("danger", fail);
+        refused(res, fail);
       }),
-    [run, setTickets, flash, undoStatus]
+    [run, refused, setTickets, flash, undoStatus]
   );
 
   /** Takes or resolves the selected requests at once, with « Annuler ». */
@@ -125,11 +125,11 @@ export function useTicketMutations(p: HotelState, actor: string) {
     [updateTicket]
   );
 
-  /** Edits subject, priority, details and assignee; the row shows the change at once. */
+  /** Edits subject, priority, details and assignee; the row shows the change at once. Saved only if `ticket` (as on screen) is still current. */
   const editTicket = useCallback(
-    (id: number, input: TicketEditInput, assignee: Pick<Staff, "id" | "full_name" | "role"> | null) =>
+    (ticket: Reclamation, input: TicketEditInput, assignee: Pick<Staff, "id" | "full_name" | "role"> | null) =>
       updateTicket(
-        id,
+        ticket.id,
         {
           department: input.department,
           category: input.category,
@@ -139,30 +139,31 @@ export function useTicketMutations(p: HotelState, actor: string) {
           assigned_staff_id: assignee?.id ?? null,
           assigned_to: assignee ? { full_name: assignee.full_name, role: assignee.role } : undefined,
         },
-        () => updateReclamation(id, { ...input, assignedStaffId: assignee?.id ?? null }),
+        () => updateReclamation(ticket.id, { ...input, assignedStaffId: assignee?.id ?? null }, requestSeen(ticket)),
         "Demande mise à jour.",
         "Impossible de mettre à jour la demande."
       ),
     [updateTicket]
   );
 
-  /** Removes the request at once; puts it back in place if the server refuses. */
+  /** Removes the request at once; puts it back in place if the server refuses (also when `ticket`, as on screen, changed since). */
   const deleteTicket = useCallback(
-    (id: number) =>
+    (ticket: Reclamation) =>
       run(async () => {
+        const id = ticket.id;
         let removed: { ticket: Reclamation; index: number } | undefined;
         setTickets((prev) => {
           const index = prev.findIndex((t) => t.id === id);
           if (index >= 0) removed = { ticket: prev[index], index };
           return prev.filter((t) => t.id !== id);
         });
-        const res = await deleteReclamation(id);
+        const res = await deleteReclamation(id, requestSeen(ticket));
         if (res.success) return flash("success", "Demande supprimée.");
         const back = removed;
         if (back) setTickets((prev) => [...prev.slice(0, back.index), back.ticket, ...prev.slice(back.index)]);
-        flash("danger", "Impossible de supprimer la demande.");
+        refused(res, "Impossible de supprimer la demande.");
       }),
-    [run, setTickets, flash]
+    [run, refused, setTickets, flash]
   );
 
   /** Adds the created ticket to the list, with its room number. */

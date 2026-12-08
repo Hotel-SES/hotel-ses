@@ -16,13 +16,30 @@ import { REMINDER_NOTE_MAX, REMINDER_TITLE_MAX, reminderDay, type Reminder } fro
 import { AvatarStack } from "@/components/ui/avatar-stack";
 import { cn } from "@/lib/utils";
 import { addReminder, deleteReminder, setReminderDone, updateReminder } from "@/app/reminder-actions";
-import { addEvent, deleteEvent, updateEvent } from "@/app/event-actions";
+import { addEvent, deleteEvent, updateEvent, type EventSeen } from "@/app/event-actions";
 import { useServices } from "@/components/app/HotelLists";
 import { CALENDAR_LAYER_LABEL, EVENT_STATUS_LABEL, canCreateEvents, eventDays, eventShown, occurrenceKey, rappelAt, visibleLayers, type CalendarEvent, type CalendarLayer, type EventRights } from "@/lib/events";
 import type { ChannelItem } from "@/lib/lists";
 import { EventSheet } from "./EventSheet";
 
 export type AgendaViewId = "week" | "month";
+
+/** The event as this screen shows it: a change or delete is refused if it no longer is (app/event-actions.ts). */
+const eventSeen = (e: CalendarEvent): EventSeen => ({
+  layer: e.layer,
+  department: e.department,
+  title: e.title,
+  note: e.note,
+  starts_at: e.event_starts_at,
+  ends_at: e.event_ends_at,
+  all_day: e.all_day,
+  recurrence: e.recurrence,
+  status: e.status,
+  channel: e.channel,
+  people: e.people.map((p) => p.id),
+  departments: e.departments,
+  rappels: e.rappels,
+});
 
 /** How each shared layer is drawn: hotel, service and marketing events apart at a glance. */
 const LAYER_TONE = {
@@ -87,7 +104,7 @@ export function AgendaView({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { run, flash, isPending } = useActions();
+  const { run, flash, refused, isPending } = useActions();
   const [loading, startLoading] = useTransition();
   const [form, setForm] = useState<ReminderForm | null>(null);
   // the month on a narrow screen: the day whose items are listed under the grid
@@ -135,10 +152,18 @@ export function AgendaView({
     go({ layers: next.length === shownLayers.length ? "" : shownLayers.filter((l) => next.includes(l)).join(",") });
   };
 
-  const save = (action: () => Promise<{ success: boolean; error?: string }>, done?: string) =>
+  const save = (action: () => Promise<{ success: boolean; error?: string; stale?: true }>, done?: string) =>
     run(async () => {
       const res = await action();
-      if (!res.success) return flash("danger", res.error || "Impossible d’enregistrer.");
+      if (!res.success) {
+        // out of date: the sheet holds the old version, and saving it again would be refused
+        // again; it closes so the calendar, reloaded, shows the current one to open anew
+        if (res.stale) {
+          setForm(null);
+          setEventForm(null);
+        }
+        return refused(res, res.error || "Impossible d’enregistrer.");
+      }
       setForm(null);
       setEventForm(null);
       if (done) flash("success", done);
@@ -330,12 +355,12 @@ export function AgendaView({
           onRemindMe={remindMe}
           onDelete={(scope) => {
             const gone = eventForm.event;
-            if (gone) save(() => deleteEvent({ id: gone.id, scope, occurrence: gone.starts_at }), scope === "one" ? "Occurrence supprimée." : "Événement supprimé.");
+            if (gone) save(() => deleteEvent({ id: gone.id, scope, occurrence: gone.starts_at }, eventSeen(gone)), scope === "one" ? "Occurrence supprimée." : "Événement supprimé.");
           }}
           onSave={(input, scope) => {
             const opened = eventForm.event;
             save(
-              () => (opened ? updateEvent({ id: opened.id, scope, occurrence: opened.starts_at }, input) : addEvent(input)),
+              () => (opened ? updateEvent({ id: opened.id, scope, occurrence: opened.starts_at }, input, eventSeen(opened)) : addEvent(input)),
               opened ? (scope === "one" ? "Cette occurrence est modifiée." : "Événement modifié.") : input.people.length || input.departments.length ? "Événement ajouté : les personnes concernées sont prévenues." : "Événement ajouté."
             );
           }}
