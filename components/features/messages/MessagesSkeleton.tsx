@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  */
 export function MessagesSkeleton({ thread }: { thread: boolean }) {
   return (
-    <div className={cn("grid h-full min-h-0 grid-cols-1 overflow-hidden bg-surface pt-[var(--safe-top)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] md:pt-0", thread && "pb-[var(--safe-bottom)]")} aria-busy="true" aria-live="polite">
+    <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-surface pt-[var(--safe-top)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] md:pt-0", thread && "pb-[var(--safe-bottom)]")} aria-busy="true" aria-live="polite">
       <span className="sr-only">Chargement des discussions…</span>
       <div className={cn("min-h-0 flex-col border-border xl:flex xl:border-r", thread ? "hidden" : "flex")} aria-hidden>
         <div className="flex h-16 items-center gap-3 px-4">

@@ -176,7 +176,7 @@ export function MessengerShell({
   return (
     // on a phone the app's tab bar is under the list (AppShell) and steps aside in a conversation, whose composer then sits on the safe area
     // side by side from xl (1280px): below it the app's menu leaves a conversation too little room, so the list and a conversation take turns as on a phone
-    <div className={cn("grid h-full min-h-0 grid-cols-1 overflow-hidden bg-surface pt-[var(--safe-top)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] md:pt-0", activeId !== null && "pb-[var(--safe-bottom)]")}>
+    <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-surface pt-[var(--safe-top)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] md:pt-0", activeId !== null && "pb-[var(--safe-bottom)]")}>
       <aside className={cn("flex min-h-0 flex-col border-border xl:border-r", activeId !== null && "hidden xl:flex")} aria-label="Discussions">
         {newChat ? (
           <NewChatPanel

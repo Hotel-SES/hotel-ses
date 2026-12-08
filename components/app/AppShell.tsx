@@ -98,7 +98,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   // computer (tabs on a phone); « Menu » on a phone.
   const header = (
     // z-40, the tab bar's layer: the header's menus open over the page's floating buttons (« + », selection bars: z-30)
-    <header className="sticky top-0 z-40 border-b print:hidden border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md">
+    <header className={cn("sticky top-0 z-40 border-b print:hidden border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md", messagesItem?.isActive && "max-md:hidden")}>
       <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-2 px-page sm:gap-3">
         <Brand className="md:hidden max-[359px]:hidden" wordmarkClassName="sr-only" />
         <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
@@ -123,43 +123,31 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   // Pinned to the visible screen (fixed, inset 0), not sized in dvh: in the installed app
   // on Android, 100dvh came out taller than the screen, so the page scrolled and hid the
   // header or the tabs under the system bars.
-  if (messagesItem?.isActive) {
-    const inConversation = /^\/messages\/\d+/.test(pathname);
-    return (
-      <div className="fixed inset-0 flex overflow-hidden">
-        <AppBadge messages={badges.messages} />
-        <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} fill />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="hidden md:block">{header}</div>
-          <ConnectionBanner />
-          <main id="main" className="min-h-0 flex-1 overflow-hidden">
-            {children}
-          </main>
-          {!inConversation && <BottomNav home={homeItem} bar={barItems} placement="static" />}
-        </div>
-      </div>
-    );
-  }
+  // One tree for every page, only the classes change: the sidebar, the bars and the bell
+  // stay mounted from a page to Messages and back (a collapsed sidebar stays collapsed).
+  const pinned = messagesItem?.isActive === true;
+  const inConversation = pinned && /^\/messages\/\d+/.test(pathname);
 
   return (
-    <div className="flex min-h-dvh">
+    <div className={cn("flex", pinned ? "fixed inset-0 overflow-hidden" : "min-h-dvh")}>
       <AppBadge messages={badges.messages} />
-      <PullToRefresh />
+      {!pinned && <PullToRefresh />}
       {tour && <ProductTour role={role} name={user.name} />}
-      <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} />
+      <ShellSidebar sections={sections} activeId={activeId} onActiveChange={onActiveChange} role={role} user={user} fill={pinned} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {header}
 
-        <main id="main" className="flex-1 px-page pb-[calc(5rem+var(--safe-bottom))] pt-section md:pb-8 print:p-0!">
-          <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-section">
+        <main id="main" className={pinned ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex-1 px-page pb-[calc(5rem+var(--safe-bottom))] pt-section md:pb-8 print:p-0!"}>
+          <div className={pinned ? "flex min-h-0 flex-1 flex-col" : "mx-auto flex w-full max-w-screen-2xl flex-col gap-section"}>
             <ConnectionBanner />
             {children}
           </div>
         </main>
-      </div>
 
-      <BottomNav home={homeItem} bar={barItems} />
+        {/* over the page's bottom on a scrolling page; the last row of Messages' screen; kept but hidden in a conversation */}
+        <BottomNav home={homeItem} bar={barItems} placement={pinned ? "static" : "fixed"} hidden={inConversation} />
+      </div>
     </div>
   );
 }

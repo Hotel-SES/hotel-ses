@@ -28,6 +28,7 @@ export function BottomNav({
   home,
   bar,
   placement = "fixed",
+  hidden = false,
 }: {
   /** The role's home page. */
   home?: NavTabItem;
@@ -35,12 +36,14 @@ export function BottomNav({
   bar: NavTabItem[];
   /** fixed: over the page's bottom (pages that scroll); static: the last row of a screen that does not (messages). */
   placement?: "fixed" | "static";
+  /** Out of sight but kept (an open conversation): the bell and the counts stay as they are. */
+  hidden?: boolean;
 }) {
   const { bell } = useNotifications();
   const tabs = (home ? 1 : 0) + bar.length + 1;
 
   return (
-    <nav aria-label="Navigation" className={cn(placement === "fixed" ? "fixed inset-x-0 bottom-0" : "relative shrink-0", "z-40 print:hidden border-t border-border bg-surface pb-[var(--safe-bottom)] md:hidden")}>
+    <nav aria-label="Navigation" className={cn(placement === "fixed" ? "fixed inset-x-0 bottom-0" : "relative shrink-0", "z-40 print:hidden border-t border-border bg-surface pb-[var(--safe-bottom)] md:hidden", hidden && "hidden")}>
       <ul className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabs}, minmax(0, 1fr))` }}>
         {home && (
           <li>
