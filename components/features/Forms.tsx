@@ -17,7 +17,7 @@ import { DateTimeField } from "./DateTimeField";
 /* ───────────── field primitives (same look in every form) ───────────── */
 
 const control =
-  "focus-ring w-full rounded-lg border border-border-strong bg-surface px-3 text-base text-fg placeholder:text-fg-muted md:text-sm";
+  "focus-ring w-full rounded-lg border border-border-strong bg-surface px-3 text-base text-fg placeholder:text-fg-muted disabled:cursor-not-allowed disabled:opacity-60 md:text-sm";
 
 export function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: ReactNode }) {
   return (

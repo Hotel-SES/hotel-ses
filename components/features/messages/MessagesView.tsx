@@ -168,9 +168,14 @@ export function MessengerShell({
   }, [conversations, search, filter]);
 
   const unreadCount = conversations.filter((c) => c.unread > 0).length;
-  // the conversations are searched; « Réunions » has none to search
-  const searching = filter !== "meetings";
-  const searchField = <SearchField label="Rechercher une discussion" value={search} onChange={setSearch} placeholder="Rechercher une discussion" inputClassName="h-10" />;
+  // the same box on every filter, so nothing moves; on « Réunions » it will search the
+  // meetings, and waits for them until they exist
+  const meetings = filter === "meetings";
+  const searchField = meetings ? (
+    <SearchField label="Rechercher une réunion" value="" onChange={() => {}} placeholder="Rechercher une réunion" disabled inputClassName="h-10" />
+  ) : (
+    <SearchField label="Rechercher une discussion" value={search} onChange={setSearch} placeholder="Rechercher une discussion" inputClassName="h-10" />
+  );
 
   return (
     // on a phone the app's tab bar is under the list (AppShell) and steps aside in a conversation, whose composer then sits on the safe area
@@ -196,10 +201,10 @@ export function MessengerShell({
             {/* phone: the page's title (the app's top bar steps aside); computer: the top bar has it, so the search comes up beside « + » */}
             <div className="flex h-16 shrink-0 items-center gap-2 pl-4 pr-3">
               <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
-              <div className="hidden min-w-0 flex-1 md:block">{searching && searchField}</div>
+              <div className="hidden min-w-0 flex-1 md:block">{searchField}</div>
               <NewMenu canGroup={canCreateGroups(groupRights)} onNew={setNewChat} />
             </div>
-            {searching && <div className="px-3 pb-2 md:hidden">{searchField}</div>}
+            <div className="px-3 pb-2 md:hidden">{searchField}</div>
             <div className="px-3 pb-2">
               <AnimatedTabs
                 tabs={FILTERS.map((f) => ({ id: f.id, label: f.label, badge: f.id === "unread" && unreadCount ? unreadCount : undefined }))}
