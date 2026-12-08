@@ -5,7 +5,57 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Y** augmente avec un lot de nouveautés, **Z** avec des corrections seules.
 - La version **1.0.0** sera celle validée par l’hôtel pour un usage réel.
 
-## Non publié
+## 0.3.0 — 08/12/2026
+
+### Comptes et accès
+- **Droits d’accès modifiables** : l’administrateur coche ou décoche ce que chaque accès peut faire (« Modifier », puis « Enregistrer » liste les changements et le nombre de comptes touchés), et peut revenir aux valeurs par défaut. La base de données applique les mêmes droits. Le responsable informatique et la direction les consultent.
+- Une personne s’ajoute seulement depuis **Personnel** : son service, puis une fonction de ce service, qui donne l’accès. « Comptes » ne change plus que l’identifiant et l’accès.
+- Les accès s’appellent « Accès réception », « Accès RH », « Accès direction »… pour ne plus les confondre avec les services. Nouvel **Accès marketing**.
+- **Chef de service** : une case dans Personnel, pour n’importe quel service.
+- Mot de passe : 6 caractères au moins.
+
+### Configuration
+- Une seule page **Configuration** : chambres et blocs (administrateur), services, fonctions, problèmes et canaux (informatique et administrateur).
+- Un service est archivé, jamais supprimé ; Réception, Service technique et Gouvernance se renomment mais restent.
+
+### Calendrier
+- Un calendrier pour tous, en calques : **Moi**, **Services**, **Hôtel** et **Marketing**.
+- **Événements** pour tout l’hôtel ou pour un service, avec les personnes ou les services entiers concernés, prévenus dès l’ajout. Ils se répètent (jours, semaines, mois, années) jusqu’à une date ou un nombre de fois ; une seule date ou toute la série se modifie.
+- **Rappels** sur un événement, autant qu’il faut et au moment voulu ; un rappel manqué part quand même tant que l’événement n’a pas commencé. « Me le rappeler » crée un rappel personnel lié à l’événement.
+- « + Événement » est le bouton principal, « Rappel » le second.
+
+### Emploi du temps
+- **Emploi du temps** (ex-Planning) par service : les RH et l’administrateur modifient tous les services, un chef de service le sien ; la direction et l’informatique consultent.
+- **Remplir plusieurs jours** : un horaire, un repos ou une absence posé sur plusieurs jours d’un coup ; chaque personne est prévenue une fois.
+- Les autres employés voient leurs horaires, repos et absences dans leur calendrier.
+- Sur téléphone et tablette : la semaine en bandeau, puis le jour choisi par service ou par horaire.
+
+### Demandes et chambres
+- **Photos** sur une demande : jusqu’à 6, allégées sur l’appareil.
+- **Actions groupées** sur les demandes, les chambres à nettoyer et le plan des chambres (jusqu’à 500), avec « Annuler » pendant 10 minutes sur ses propres changements.
+- **Recherche** (Ctrl K, « / » ou la loupe) : pages, chambres, demandes et personnes, selon les droits de chacun.
+
+### Messages et notifications
+- Les **images** s’affichent dans la conversation et s’ouvrent en plein écran.
+- Les images sont **allégées avant l’envoi** (1600 px au plus, format WebP) : une photo de 1,6 Mo est envoyée en 199 Ko. On peut choisir une image jusqu’à 40 Mo.
+- Les compteurs de messages et de rappels se mettent à jour en direct (ils restaient figés).
+- **La cloche** ouvre la liste des notifications juste en dessous, avec « Tout lire ».
+
+### Téléphone
+- Barre du bas : **Accueil · Messages · Calendrier · Notifications**, avec leurs compteurs ; le **Menu** est en haut à droite.
+- Plus aucun défilement de côté : chaque page tient dans la largeur de l’écran.
+- Texte un cran plus grand, espacements adaptés à l’écran.
+- Tirer vers le bas pour actualiser, dans l’application installée.
+- Messages tient dans l’écran de l’application installée sur Android.
+
+### Analyses
+- Demandes par jour de la semaine et par heure, filtrables par service.
+
+### Divers
+- L’export PDF en mode sombre ne blanchit plus l’écran.
+- Nouvelle page « Page introuvable ».
+- Sur un appareil réglé sur un autre fuseau, les heures sont marquées « Heures de l’hôtel (UTC+1) ».
+- Visite guidée, désactivée par défaut (réglage `PRODUCT_TOUR`).
 
 ### Listes
 - **Services qui reçoivent des demandes** : le responsable informatique choisit, d’un interrupteur, les services proposés dans les formulaires de demande. Un service coupé garde ses demandes mais n’en reçoit plus. Les formulaires affichent désormais le vrai nom du service (« Conciergerie »).
@@ -27,11 +77,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Chaque envoi sur GitHub est vérifié automatiquement : types, tests et compilation.
 
 ### Base de données
-- 5 migrations (20 à 24 du README), appliquées sur la base de production le 04/12/2026 et vérifiées le même jour.
+- 21 migrations (20 à 40 du README), appliquées sur la base de production les 04/12 et 07/12/2026 ; toutes vérifiées le 08/12/2026.
 
 ### Pas encore disponible
 - Appels vidéo et vocaux, réunions et messages vocaux (boutons « Bientôt disponible »).
-- Non vérifié : l’export PDF depuis un téléphone ou l’application installée sur iPhone.
+- Non vérifié : l’export PDF depuis un téléphone ou l’application installée sur iPhone, ni l’envoi d’images depuis un vrai iPhone (format WebP, photos HEIC).
 
 ## 0.2.0 — 04/12/2026
 

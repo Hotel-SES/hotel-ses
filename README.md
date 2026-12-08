@@ -326,6 +326,22 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 22 | `supabase/migrations/20261204130000_other_problem_to_list.sql` | Applied 2026-12-04. `other_problem_names()` (« Autre » names and counts, no request) and `move_other_problems()` (requests onto a list item), it and admin only |
 | 23 | `supabase/migrations/20261204140000_room_layout.sql` | Applied 2026-12-04. Blocks as the list `block` (Bloc A and Bloc B, from the rooms); any floor from -5 to 200 and any block of the list instead of floors 1–3 and blocks A and B; `hotels.room_sides_by_parity` (on for this hotel), changed by the admin of the hotel only |
 | 24 | `supabase/migrations/20261204150000_hotel_identity.sql` | Applied 2026-12-04. `hotels.description`, `city` (Hammamet), `country` (Tunisie), `logo_path`, changed by the admin; signed-out visitors read these and the name only; the public bucket `hotel-public` (PNG, JPEG, WebP, 1 MB) |
+| 25 | `supabase/migrations/20261204160000_live_badges.sql` | Applied 2026-12-04. `reminders.seen_at` (a reminder left by someone else is new until seen in the calendar); the live counts on the top bar (messages, calendar) |
+| 26 | `supabase/migrations/20261204170000_realtime_tables.sql` | Applied 2026-12-04. Every table the app listens to is in the `supabase_realtime` publication (`departments` was missing, so live updates were refused) |
+| 27 | `supabase/migrations/20261204180000_department_planning.sql` | Applied 2026-12-04. Chef de service (`staff.is_supervisor`) for any service; reading hours adds IT, writing hours adds the chef of the employee's service (`app_chef_of`) |
+| 28 | `supabase/migrations/20261204190000_services_and_fonctions.sql` | Applied 2026-12-04. `departments.archived_at` and `system` (Réception, Service technique, Gouvernance: renamed, never archived); each fonction in one service, giving an access; nobody's access changed |
+| 29 | `supabase/migrations/20261204200000_calendar_events.sql` | Applied 2026-12-04. `calendar_events` with their people and alerts (layers Hôtel and Services), row rules, `calendar_event_save()` in one transaction |
+| 30 | `supabase/migrations/20261204200100_calendar_events_schedule.sql` | Applied 2026-12-04. `pg_cron` job sending due event alerts every 5 minutes |
+| 31 | `supabase/migrations/20261207090000_calendar_events_read_rule.sql` | Applied 2026-12-07. The events read rule decides from the row's own columns, so `insert … returning` no longer fails (every new event was refused) |
+| 32 | `supabase/migrations/20261207100000_calendar_v2.sql` | Applied 2026-12-07. Access `marketing`; direction (admin, it, gm, marketing) edits every event; recurring events; rappels (any number, once per occurrence); Marketing layer and its channels |
+| 33 | `supabase/migrations/20261207110000_calendar_v2_cleanup.sql` | Applied 2026-12-07. Alerts saved by the old app become rappels; the old alert objects are dropped |
+| 34 | `supabase/migrations/20261207120000_calendar_event_departments.sql` | Applied 2026-12-07. `calendar_event_departments`: whole services concerned by an event (they see it, are told, get its rappels) |
+| 35 | `supabase/migrations/20261207130000_planning_paint.sql` | Applied 2026-12-07. `planning_paint()`: one value (hours, rest, absence) on many days, in one transaction, under the existing row rules |
+| 36 | `supabase/migrations/20261207140000_rappel_retry.sql` | Applied 2026-12-07. A missed rappel is still sent as long as its occurrence has not started |
+| 37 | `supabase/migrations/20261207150000_request_photos.sql` | Applied 2026-12-07. `reclamation_photos`: photos on a request (private bucket `request-photos`), readable by whoever may see the request |
+| 38 | `supabase/migrations/20261207160000_role_capabilities.sql` | Applied 2026-12-07. `role_capabilities` (each role's rights, seeded from `RULES`; admin has all, never stored) and `app_can()` |
+| 39 | `supabase/migrations/20261207170000_rules_use_app_can.sql` | Applied 2026-12-07. Every row rule that listed roles asks `app_can('<capability>')`; with the seeded rights every role reads exactly what it did (checked per table) |
+| 40 | `supabase/migrations/20261207180000_set_role_rights.sql` | Applied 2026-12-07. `set_role_rights()`: a role's rights saved in one transaction, as the caller, so only the admin can |
 
 ### Accounts
 
