@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { MESSAGES_SHOWN, type Attachment, type ChatPerson, type ConversationSummary, type Message } from "@/lib/messages";
+import { MESSAGES_SHOWN, type Attachment, type ChatPerson, type ConversationSummary, type Message, type Reaction } from "@/lib/messages";
 
 /** The private bucket that holds message attachments; reached only through the server. */
 export const MESSAGES_BUCKET = "messages";
@@ -26,14 +26,14 @@ export async function loadUnreadMessages(): Promise<number> {
 
 /**
  * One conversation I am in: its most recent messages (oldest first) with their
- * attachments, and its members. Null when I am not in it, or it does not exist.
+ * attachments and reactions, and its members. Null when I am not in it, or it does not exist.
  */
 export async function loadThread(conversationId: number) {
   const supabase = createClient(await cookies());
   const [messages, members] = await Promise.all([
     supabase
       .from("messages")
-      .select("id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, attachments:message_attachments(id, name, mime_type, size_bytes)")
+      .select("id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, attachments:message_attachments(id, name, mime_type, size_bytes), reactions:message_reactions(staff_id, emoji)")
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
@@ -45,7 +45,9 @@ export async function loadThread(conversationId: number) {
   if (!members.data?.length) return null; // not a member: the database shows me nothing of it
 
   return {
-    messages: ((messages.data ?? []) as unknown as (Omit<Message, "attachments"> & { attachments: Attachment[] | null })[]).map((m) => ({ ...m, attachments: m.attachments ?? [] })).reverse() as Message[],
+    messages: ((messages.data ?? []) as unknown as (Omit<Message, "attachments" | "reactions"> & { attachments: Attachment[] | null; reactions: Reaction[] | null })[])
+      .map((m) => ({ ...m, attachments: m.attachments ?? [], reactions: m.reactions ?? [] }))
+      .reverse() as Message[],
     members: (members.data as unknown as { staff_id: number; is_owner: boolean; last_read_at: string; joined_at: string; person: ChatPerson | null }[])
       .filter((m) => m.person)
       .map((m) => ({ ...m.person!, is_owner: m.is_owner, last_read_at: m.last_read_at, joined_at: m.joined_at })),

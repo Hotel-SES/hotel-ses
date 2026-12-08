@@ -5,7 +5,7 @@ import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit"
 import { deny, getOwnStaff } from "@/lib/server/session";
 import { MESSAGES_BUCKET } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
-import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, isAllowedAttachment, isViewableImage, safeFileName } from "@/lib/messages";
+import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
 import { isRole } from "@/lib/roles";
 import { createAdminClient } from "@/utils/supabase/admin";
 
@@ -119,6 +119,22 @@ export async function editMessage(messageId: number, body: string) {
   const { data, error } = await supabase.from("messages").update({ body: text, edited_at: new Date().toISOString() }).eq("id", messageId).is("deleted_at", null).select("id");
   if (error) return failed("edit message", error);
   if (!data.length) return refuse("Ce message ne peut pas être modifié.");
+  return ok();
+}
+
+/**
+ * My reaction to a message: an emoji sets it (replacing the one I had), null takes it
+ * back. The database checks I am in the conversation and the message is not deleted.
+ */
+export async function reactToMessage(messageId: number, emoji: string | null) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  if (!Number.isInteger(messageId) || messageId <= 0) return refuse("Message introuvable.");
+  if (emoji !== null && !isReactionEmoji(emoji)) return refuse("Une réaction est un seul émoji.");
+  const supabase = await db();
+  const { error } = await supabase.rpc("set_message_reaction", { p_message: messageId, p_emoji: emoji });
+  if (error?.code === "42501") return refuse("Impossible de réagir à ce message.");
+  if (error) return failed("react to message", error);
   return ok();
 }
 

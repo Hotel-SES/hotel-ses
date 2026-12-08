@@ -5,6 +5,15 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Y** augmente avec un lot de nouveautés, **Z** avec des corrections seules.
 - La version **1.0.0** sera celle validée par l’hôtel pour un usage réel.
 
+## Non publié
+
+### Messages
+- **Réactions** : un émoji par personne sur un message, comme sur WhatsApp. Un autre émoji remplace le sien, le même le retire ; « + » ouvre tous les émojis. Toucher une réaction montre qui a réagi. Elles arrivent en direct ; un message supprimé perd ses réactions.
+- Sur téléphone, choisir « Réagir », « Répondre » ou un émoji ne rouvre plus le menu du message.
+
+### Base de données
+- 1 migration (41 du README), appliquée sur la base de production le 08/12/2026.
+
 ## 0.3.0 — 08/12/2026
 
 ### Comptes et accès

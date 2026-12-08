@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conversationKindLabel, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, unreadTotal } from "./messages";
+import { conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, unreadTotal } from "./messages";
 
 describe("conversations", () => {
   it("names a direct conversation after the other person, the others by their name", () => {
@@ -63,5 +63,37 @@ describe("attachments", () => {
     expect(formatBytes(512)).toBe("512 o");
     expect(formatBytes(340 * 1024)).toBe("340 ko");
     expect(formatBytes(1.25 * 1024 * 1024)).toBe("1,3 Mo");
+  });
+});
+
+describe("reactions", () => {
+  it("takes one emoji, never text", () => {
+    for (const e of ["👍", "❤️", "😂", "🙏", "✅", "⚠️", "👍🏽", "🧑‍🍳"]) expect(isReactionEmoji(e), e).toBe(true);
+    for (const e of ["", "a", "ok", "👍 ", "1", "👍a", "😀".repeat(17)]) expect(isReactionEmoji(e), JSON.stringify(e)).toBe(false);
+  });
+
+  it("groups them as chips, most given first, mine marked", () => {
+    const chips = groupReactions(
+      [
+        { staff_id: 1, emoji: "😂" },
+        { staff_id: 2, emoji: "👍" },
+        { staff_id: 3, emoji: "👍" },
+        { staff_id: 4, emoji: "❤️" },
+      ],
+      3
+    );
+    expect(chips.map((c) => [c.emoji, c.count, c.mine])).toEqual([
+      ["👍", 2, true],
+      ["😂", 1, false],
+      ["❤️", 1, false],
+    ]);
+    expect(chips[0].staffIds).toEqual([2, 3]);
+    expect(groupReactions([], 1)).toEqual([]);
+  });
+
+  it("picking my own emoji again takes it back", () => {
+    expect(nextReaction(null, "👍")).toBe("👍");
+    expect(nextReaction("👍", "❤️")).toBe("❤️");
+    expect(nextReaction("👍", "👍")).toBeNull();
   });
 });

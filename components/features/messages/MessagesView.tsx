@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -66,11 +66,13 @@ import {
   type ChatPerson,
   type ConversationSummary,
   type Message,
+  groupReactions,
+  nextReaction,
 } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
-import { attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, markConversationRead, prepareAttachment, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
+import { attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, markConversationRead, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { ChannelIcon } from "./icons";
 import { ChannelsDirectory, NewChannelPanel, NewChatPanel, type NewChatStep } from "./NewChatPanel";
 
@@ -576,19 +578,28 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
   // changes shown before the server confirms them, undone if it refuses
   const [edits, setEdits] = useState<ReadonlyMap<number, string>>(new Map());
   const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set());
+  // my reaction per message, shown before the server confirms it (null: taken back)
+  const [reacted, setReacted] = useState<ReadonlyMap<number, string | null>>(new Map());
   const [mutedNow, setMutedNow] = useState(conversation.muted);
   const [leaving, setLeaving] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
-  // the server's messages, with my unconfirmed edits and deletions on top
+  // the server's messages, with my unconfirmed edits, deletions and reactions on top
   const shown = useMemo(
     () =>
-      messages.map((m) =>
-        removed.has(m.id) && !m.deleted_at ? { ...m, deleted_at: new Date(0).toISOString() } : edits.has(m.id) && m.body !== edits.get(m.id) ? { ...m, body: edits.get(m.id)!, edited_at: m.edited_at ?? new Date(0).toISOString() } : m
-      ),
-    [messages, edits, removed]
+      messages
+        .map((m) =>
+          removed.has(m.id) && !m.deleted_at ? { ...m, deleted_at: new Date(0).toISOString() } : edits.has(m.id) && m.body !== edits.get(m.id) ? { ...m, body: edits.get(m.id)!, edited_at: m.edited_at ?? new Date(0).toISOString() } : m
+        )
+        .map((m) => {
+          if (!reacted.has(m.id)) return m;
+          const mineNow = reacted.get(m.id) ?? null;
+          const others = m.reactions.filter((r) => r.staff_id !== me.staffId);
+          return { ...m, reactions: mineNow ? [...others, { staff_id: me.staffId, emoji: mineNow }] : others };
+        }),
+    [messages, edits, removed, reacted, me.staffId]
   );
   const byId = useMemo(() => new Map(shown.map((m) => [m.id, m])), [shown]);
   const images = useImageLinks(shown);
@@ -599,6 +610,10 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
     setOutbox((o) => (o.some((e) => e.sentId && ids.has(e.sentId)) ? o.filter((e) => !(e.sentId && ids.has(e.sentId))) : o));
     setEdits((m) => (m.size ? new Map([...m].filter(([id, body]) => messages.find((x) => x.id === id)?.body !== body)) : m));
     setRemoved((r) => (r.size ? new Set([...r].filter((id) => !messages.find((x) => x.id === id)?.deleted_at)) : r));
+    setReacted((m) =>
+      m.size ? new Map([...m].filter(([id, emoji]) => (messages.find((x) => x.id === id)?.reactions.find((r) => r.staff_id === me.staffId)?.emoji ?? null) !== emoji)) : m
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages]);
   useEffect(() => setMutedNow(conversation.muted), [conversation.muted]);
   const lastId = messages.at(-1)?.id ?? 0;
@@ -770,6 +785,25 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
       else flash("danger", res.error || "Impossible d’ouvrir le fichier.");
     });
 
+  // who reacted, by name: the members of the conversation (someone who left: « Ancien membre »)
+  const nameOf = useMemo(() => {
+    const names = new Map(thread.members.map((m) => [m.id, m.full_name]));
+    return (staffId: number) => (staffId === me.staffId ? "Vous" : names.get(staffId) ?? "Ancien membre");
+  }, [thread.members, me.staffId]);
+
+  /** Picks a reaction: the same emoji again takes mine back. Shown at once, undone if refused. */
+  const react = async (message: Message, picked: string) => {
+    const current = message.reactions.find((r) => r.staff_id === me.staffId)?.emoji ?? null;
+    const next = nextReaction(current, picked);
+    setReacted((m) => new Map(m).set(message.id, next));
+    const res = await reactToMessage(message.id, next).catch(() => null);
+    if (res?.success) router.refresh();
+    else {
+      setReacted((m) => new Map([...m].filter(([id]) => id !== message.id)));
+      flash("danger", res?.error || "Impossible de réagir à ce message.");
+    }
+  };
+
   const remove = async (message: Message) => {
     setRemoved((r) => new Set(r).add(message.id));
     const res = await deleteMessage(message.id).catch(() => null);
@@ -884,6 +918,9 @@ function ThreadPane({ me, thread, usernames }: { me: Me; thread: Thread; usernam
                   onReply={reply}
                   onEdit={edit}
                   onDelete={(m) => void remove(m)}
+                  me={me.staffId}
+                  nameOf={nameOf}
+                  onReact={(m, emoji) => void react(m, emoji)}
                 />
               </div>
             );
@@ -1171,6 +1208,9 @@ function Bubble({
   onReply,
   onEdit,
   onDelete,
+  me,
+  nameOf,
+  onReact,
 }: {
   message: Message;
   mine: boolean;
@@ -1187,10 +1227,20 @@ function Bubble({
   onReply: (m: Message) => void;
   onEdit: (m: Message) => void;
   onDelete: (m: Message) => void;
+  /** My staff id: my reaction is marked and can be taken back. */
+  me: number;
+  /** A reaction's author, by name (« Vous » for me). */
+  nameOf: (staffId: number) => string;
+  /** Picks a reaction (the same emoji again takes it back). */
+  onReact: (m: Message, emoji: string) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [reactOpen, setReactOpen] = useState(false);
+  // the « + » of the reaction bar: every emoji instead of the quick six
+  const [moreEmojis, setMoreEmojis] = useState(false);
+  const [whoOpen, setWhoOpen] = useState(false);
   const bubble = useRef<HTMLDivElement>(null);
+  const chipsRow = useRef<HTMLDivElement>(null);
   const deleted = message.deleted_at !== null;
   const { flash } = useActions();
   const closeMenu = () => setMenuOpen(false);
@@ -1203,16 +1253,27 @@ function Bubble({
       flash("danger", "Impossible de copier le message.");
     }
   };
-  const reactSoon = () => {
+  const myReaction = message.reactions.find((r) => r.staff_id === me)?.emoji ?? null;
+  const chips = deleted ? [] : groupReactions(message.reactions, me);
+  const closeReact = () => {
     setReactOpen(false);
-    flash("success", "Les réactions arrivent bientôt.");
+    setMoreEmojis(false);
   };
+  const pick = (emoji: string) => {
+    closeReact();
+    onReact(message, emoji);
+  };
+  // who reacted: mine first, then in the order given
+  const reactors = [...message.reactions].sort((a, b) => Number(b.staff_id === me) - Number(a.staff_id === me));
   const withFace = showSender && !mine;
   const time = `${message.edited_at && !deleted ? "modifié " : ""}${formatTime(message.created_at)}`;
   const color = nameColor(message.sender_staff_id);
 
-  // A phone has no hover: a tap on the bubble opens its menu.
-  const tapToOpen = () => {
+  // A phone has no hover: a tap on the bubble opens its menu. The menu and the reaction
+  // bar are portals, so React still bubbles their clicks up to here: only a tap on the
+  // bubble itself counts, or picking « Réagir » or an emoji would reopen the menu.
+  const tapToOpen = (e: ReactMouseEvent) => {
+    if (!bubble.current?.contains(e.target as Node)) return;
     if (!deleted && window.matchMedia("(hover: none)").matches) setMenuOpen(true);
   };
 
@@ -1231,13 +1292,14 @@ function Bubble({
   );
 
   return (
-    <div className={cn("group/row flex items-center gap-1.5", mine ? "flex-row-reverse" : "flex-row", firstOfRun ? "mt-3" : "mt-0.5")}>
+    <div className={cn("group/row flex items-center gap-1.5", mine ? "flex-row-reverse" : "flex-row", firstOfRun ? "mt-3" : "mt-0.5", chips.length > 0 && "mb-1")}>
       {withFace && <span className="w-8 shrink-0 self-start">{firstOfRun && <Avatar src={avatarSrc({ username })} name={message.sender_name} />}</span>}
+      <div className={cn("flex min-w-0 max-w-[85%] flex-col md:max-w-[65%]", mine ? "items-end" : "items-start")}>
       <div
         ref={bubble}
         onClick={tapToOpen}
         className={cn(
-          "group relative max-w-[85%] rounded-2xl px-3 pb-2 pt-2 text-[14.5px] leading-[1.4] md:max-w-[65%]",
+          "group relative max-w-full rounded-2xl px-3 pb-2 pt-2 text-[14.5px] leading-[1.4]",
           mine ? "chat-mine" : "chat-theirs",
           firstOfRun && (mine ? "rounded-tr-md" : "rounded-tl-md")
         )}
@@ -1343,25 +1405,58 @@ function Bubble({
             <ChevronDown className="size-4" aria-hidden />
           </button>
         )}
-        <AnchoredPopover open={reactOpen} onClose={() => setReactOpen(false)} anchorRef={bubble} align={mine ? "end" : "start"} role="dialog" aria-label="Réagir au message" className="rounded-full p-1">
-          <div className="flex items-center gap-0.5">
-            {REACTIONS.map((r) => (
+        <AnchoredPopover
+          open={reactOpen}
+          onClose={closeReact}
+          anchorRef={bubble}
+          align={mine ? "end" : "start"}
+          role="dialog"
+          aria-label="Réagir au message"
+          className={moreEmojis ? "w-[19rem] p-2" : "rounded-full p-1"}
+        >
+          {moreEmojis ? (
+            <div className="grid grid-cols-8 gap-0.5">
+              {EMOJIS.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() => pick(e)}
+                  aria-label={e === myReaction ? `Retirer ${e}` : `Réagir ${e}`}
+                  aria-pressed={e === myReaction}
+                  className={cn("focus-ring grid size-9 place-items-center rounded-lg text-xl hover:bg-surface-hover", e === myReaction && "bg-brand-subtle")}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-center gap-0.5">
+              {REACTIONS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  aria-label={r === myReaction ? `Retirer ${r}` : `Réagir ${r}`}
+                  aria-pressed={r === myReaction}
+                  onClick={() => pick(r)}
+                  className={cn(
+                    "focus-ring grid size-10 place-items-center rounded-full text-2xl transition-transform hover:scale-110 hover:bg-surface-hover",
+                    r === myReaction && "bg-brand-subtle"
+                  )}
+                >
+                  {r}
+                </button>
+              ))}
+              <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
               <button
-                key={r}
                 type="button"
-                aria-label={`Réagir ${r} (bientôt disponible)`}
-                title="Les réactions arrivent bientôt"
-                onClick={reactSoon}
-                className="focus-ring grid size-10 place-items-center rounded-full text-2xl transition-transform hover:scale-110 hover:bg-surface-hover"
+                aria-label="Plus de réactions"
+                onClick={() => setMoreEmojis(true)}
+                className="focus-ring grid size-10 place-items-center rounded-full bg-surface-hover text-fg-secondary hover:text-fg"
               >
-                {r}
+                <Plus className="size-5" aria-hidden />
               </button>
-            ))}
-            <span className="mx-0.5 h-6 w-px bg-border" aria-hidden />
-            <button type="button" aria-label="Plus de réactions (bientôt disponible)" onClick={reactSoon} className="focus-ring grid size-10 place-items-center rounded-full bg-surface-hover text-fg-secondary hover:text-fg">
-              <Plus className="size-5" aria-hidden />
-            </button>
-          </div>
+            </div>
+          )}
         </AnchoredPopover>
 
         <AnchoredPopover open={menuOpen} onClose={closeMenu} anchorRef={bubble} align={mine ? "end" : "start"} role="menu" aria-label="Actions sur le message" className="w-56 p-1">
@@ -1376,6 +1471,68 @@ function Bubble({
             </>
           )}
         </AnchoredPopover>
+      </div>
+      {/* reactions: one chip per emoji, overlapping the bubble's lower edge; a tap shows who */}
+      {chips.length > 0 && (
+        <div ref={chipsRow} className="relative z-[1] -mt-1.5 flex flex-wrap gap-1 px-1.5">
+          {chips.map((c) => (
+            <button
+              key={c.emoji}
+              type="button"
+              onClick={() => setWhoOpen(true)}
+              aria-haspopup="dialog"
+              aria-label={`${c.emoji} : ${c.staffIds.map(nameOf).join(", ")}`}
+              className={cn(
+                "focus-ring inline-flex h-6 items-center gap-1 rounded-full border px-1.5 text-[13px] leading-none shadow-sm transition-colors",
+                c.mine ? "border-brand bg-brand-subtle" : "border-border bg-surface hover:bg-surface-hover"
+              )}
+            >
+              <span aria-hidden>{c.emoji}</span>
+              {c.count > 1 && (
+                <span className="text-[12px] tabular-nums text-fg-secondary" aria-hidden>
+                  {c.count}
+                </span>
+              )}
+            </button>
+          ))}
+          <AnchoredPopover open={whoOpen} onClose={() => setWhoOpen(false)} anchorRef={chipsRow} align={mine ? "end" : "start"} role="dialog" aria-label="Réactions" className="w-64 p-1">
+            <p className="px-3 pb-1 pt-2 text-xs font-medium text-fg-muted">
+              {message.reactions.length} réaction{message.reactions.length > 1 ? "s" : ""}
+            </p>
+            <ul>
+              {reactors.map((r) => (
+                <li key={r.staff_id}>
+                  {r.staff_id === me ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWhoOpen(false);
+                        onReact(message, r.emoji);
+                      }}
+                      className="focus-ring flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm hover:bg-surface-hover"
+                    >
+                      <span className="text-xl" aria-hidden>
+                        {r.emoji}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-fg">Vous</span>
+                        <span className="block text-xs text-fg-muted">Toucher pour retirer</span>
+                      </span>
+                    </button>
+                  ) : (
+                    <p className="flex h-11 items-center gap-3 px-3 text-sm">
+                      <span className="text-xl" aria-hidden>
+                        {r.emoji}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-fg">{nameOf(r.staff_id)}</span>
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </AnchoredPopover>
+        </div>
+      )}
       </div>
       {/* react: a face beside the bubble, on its free side (computer; a phone taps the bubble) */}
       {!deleted && (

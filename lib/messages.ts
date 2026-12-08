@@ -39,6 +39,12 @@ export interface Attachment {
   size_bytes: number;
 }
 
+/** A person's reaction to a message: one per person per message (as in WhatsApp). */
+export interface Reaction {
+  staff_id: number;
+  emoji: string;
+}
+
 export interface Message {
   id: number;
   conversation_id: number;
@@ -50,6 +56,7 @@ export interface Message {
   edited_at: string | null;
   deleted_at: string | null;
   attachments: Attachment[];
+  reactions: Reaction[];
 }
 
 export interface ChatPerson {
@@ -72,6 +79,31 @@ export const pickLimit = (mimeType: string) => (isShrinkable(mimeType) ? IMAGE_P
 export const ATTACHMENTS_PER_MESSAGE = 5;
 /** How many messages a conversation shows: the most recent ones. */
 export const MESSAGES_SHOWN = 200;
+
+/**
+ * A reaction is one emoji, never text: a few code points (skin tones, joiners), no
+ * letter, digit or space. The same rule as the database's check on message_reactions.
+ */
+export function isReactionEmoji(value: string): boolean {
+  const codePoints = [...value].length; // as the database's char_length counts
+  return codePoints >= 1 && codePoints <= 16 && !/[\p{L}\p{N}\s]/u.test(value) && /\p{Extended_Pictographic}/u.test(value);
+}
+
+/** A message's reactions as chips: one per emoji, most given first (then first given), mine marked. */
+export function groupReactions(reactions: readonly Reaction[], me: number): { emoji: string; count: number; mine: boolean; staffIds: number[] }[] {
+  const groups = new Map<string, { emoji: string; count: number; mine: boolean; staffIds: number[] }>();
+  for (const r of reactions) {
+    const g = groups.get(r.emoji) ?? { emoji: r.emoji, count: 0, mine: false, staffIds: [] };
+    g.count += 1;
+    g.mine ||= r.staff_id === me;
+    g.staffIds.push(r.staff_id);
+    groups.set(r.emoji, g);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
+/** My reaction after picking `emoji`: the same one again takes it back (null). */
+export const nextReaction = (current: string | null, picked: string): string | null => (current === picked ? null : picked);
 
 /** The name a conversation goes by: the other person, or its own name. */
 export function conversationTitle(c: Pick<ConversationSummary, "kind" | "name" | "other_name">): string {
