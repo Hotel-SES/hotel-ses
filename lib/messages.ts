@@ -72,6 +72,24 @@ export interface ChatPerson {
 
 /** Limits, the same in the form, the server action and the database. */
 export const MESSAGE_MAX_LENGTH = 4000;
+
+/** How long after sending one may still edit or delete a message (also enforced by message_guard). */
+export const EDIT_WINDOW_MINUTES = 15;
+export const DELETE_WINDOW_MINUTES = 60;
+const within = (message: Pick<Message, "created_at" | "deleted_at">, minutes: number, now: number) =>
+  message.deleted_at === null && now - Date.parse(message.created_at) <= minutes * 60_000;
+export const canStillEdit = (message: Pick<Message, "created_at" | "deleted_at">, now: number) => within(message, EDIT_WINDOW_MINUTES, now);
+export const canStillDelete = (message: Pick<Message, "created_at" | "deleted_at">, now: number) => within(message, DELETE_WINDOW_MINUTES, now);
+
+/** One earlier state of a message (message_revisions): its text before an edit, or what a deletion removed. */
+export interface MessageRevision {
+  id: number;
+  kind: "edit" | "delete";
+  body: string;
+  /** The files a deletion removed, by position (opened through revisionFileLink). */
+  files: { name: string; mime_type: string; size_bytes: number }[];
+  changed_at: string;
+}
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 /** A picture may be chosen heavier: it is shrunk before it is sent (lib/image-shrink.ts),
  *  and the server checks ATTACHMENT_MAX_BYTES on what arrives. */

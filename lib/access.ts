@@ -42,6 +42,7 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
 
   "messages.use": { label: "Écrire à ses collègues et dans ses groupes" },
   "groups.manage": { label: "Créer les groupes et choisir leurs membres, pour tous les services (un chef de service : ceux du sien)" },
+  "messages.history": { label: "Voir ce que disait un message modifié ou supprimé, dans les discussions qu’on peut lire", read: true },
 
   "staff.manage": { label: "Gérer l’annuaire, les horaires et les absences" },
 
@@ -71,7 +72,7 @@ export const SECTIONS: readonly AccessSection[] = [
   { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work"] },
   { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign", "events.manage", "marketing.view"] },
   { id: "planning", label: "Emploi du temps", capabilities: ["planning.view", "planning.edit"] },
-  { id: "messages", label: "Messages", capabilities: ["messages.use", "groups.manage"] },
+  { id: "messages", label: "Messages", capabilities: ["messages.use", "groups.manage", "messages.history"] },
   { id: "staff", label: "Personnel", capabilities: ["staff.manage"] },
   { id: "analytics", label: "Analyses", capabilities: ["analytics.view", "analytics.rooms", "analytics.staff"] },
   { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "access.manage", "audit.view", "lists.manage", "hotel.manage"] },
@@ -124,6 +125,7 @@ export const REQUIRES: Partial<Record<Capability, readonly Capability[]>> = {
   "marketing.view": ["calendar.view"],
   "planning.edit": ["planning.view"],
   "groups.manage": ["messages.use"],
+  "messages.history": ["messages.use"],
 };
 
 /** Whether the admin may give or take this right from a role (access.manage stays the admin's). */

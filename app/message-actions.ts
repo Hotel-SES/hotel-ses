@@ -3,9 +3,9 @@
 import { randomUUID } from "node:crypto";
 import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { deny, getOwnStaff } from "@/lib/server/session";
-import { MESSAGES_BUCKET, loadConversations, loadMessage, loadMessagePage } from "@/lib/server/messages";
+import { MESSAGES_BUCKET, loadConversations, loadMessage, loadMessageHistory, loadMessagePage } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
-import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
+import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, EDIT_WINDOW_MINUTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
@@ -152,6 +152,7 @@ export async function editMessage(messageId: number, body: string) {
   if (text.length > MESSAGE_MAX_LENGTH) return refuse(`Message trop long : ${MESSAGE_MAX_LENGTH} caractères au plus.`);
   const supabase = await db();
   const { data, error } = await supabase.from("messages").update({ body: text }).eq("id", messageId).is("deleted_at", null).select("id");
+  if (error?.message === "message_edit_window") return refuse(`Un message ne se modifie que dans les ${EDIT_WINDOW_MINUTES} minutes après son envoi.`);
   if (error) return failed("edit message", error);
   if (!data.length) return refuse("Ce message ne peut pas être modifié.");
   return ok();
@@ -173,23 +174,46 @@ export async function reactToMessage(messageId: number, emoji: string | null) {
   return ok();
 }
 
-/** Removes my own message: its text is erased, its place stays (« Message supprimé »), its files are deleted. */
+/**
+ * Removes my own message for the conversation (« Message supprimé »). The database keeps
+ * its text and files in the message's history (message_guard, message_revisions).
+ */
 export async function deleteMessage(messageId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
   const supabase = await db();
-  // the database stamps the time and erases the text (message_guard)
   const { data, error } = await supabase.from("messages").update({ deleted_at: new Date().toISOString() }).eq("id", messageId).is("deleted_at", null).select("id");
+  if (error?.message === "message_delete_window") return refuse(`Un message ne se supprime que dans l’heure qui suit son envoi.`);
   if (error) return failed("delete message", error);
   if (!data.length) return refuse("Ce message ne peut pas être supprimé.");
-
-  const admin = createAdminClient();
-  const { data: files } = await admin.from("message_attachments").select("path").eq("message_id", messageId);
-  if (files?.length) {
-    await admin.storage.from(MESSAGES_BUCKET).remove(files.map((f) => f.path as string));
-    await admin.from("message_attachments").delete().eq("message_id", messageId);
-  }
   return ok();
+}
+
+/** What an edited or deleted message said before (messages.history, in a conversation I may read). */
+export async function messageHistory(messageId: number) {
+  const denied = await deny("messages.history");
+  if (denied) return denied;
+  if (!Number.isInteger(messageId) || messageId <= 0) return refuse("Message introuvable.");
+  try {
+    return ok(await loadMessageHistory(messageId));
+  } catch (error) {
+    return failed("load message history", error as Error);
+  }
+}
+
+/** A short-lived link to a file a deletion removed, read through the history's own rules. */
+export async function revisionFileLink(revisionId: number, index: number) {
+  const denied = await deny("messages.history");
+  if (denied) return denied;
+  if (!Number.isInteger(revisionId) || !Number.isInteger(index) || index < 0) return refuse("Fichier introuvable.");
+  const supabase = await db();
+  const { data, error } = await supabase.from("message_revisions").select("attachments").eq("id", revisionId).maybeSingle();
+  if (error) return failed("read message revision", error);
+  const file = ((data?.attachments ?? []) as { path: string; name: string }[])[index];
+  if (!file) return refuse("Fichier introuvable.");
+  const { data: link, error: linkError } = await createAdminClient().storage.from(MESSAGES_BUCKET).createSignedUrl(file.path, 300, { download: file.name });
+  if (linkError) return failed("sign revision file", linkError);
+  return ok({ url: link.signedUrl });
 }
 
 /** Marks a conversation read up to now. */

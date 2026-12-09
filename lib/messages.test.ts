@@ -1,5 +1,26 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { canCreateGroups, canManageGroup, isBefore, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, personMatches, servicePicked, servicesOf, toggleService, unreadTotal } from "./messages";
+import { canCreateGroups, canManageGroup, isBefore, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, personMatches, servicePicked, servicesOf, toggleService, unreadTotal, canStillEdit, canStillDelete, EDIT_WINDOW_MINUTES, DELETE_WINDOW_MINUTES } from "./messages";
+
+describe("edit and delete windows", () => {
+  const sent = { created_at: "2026-12-09T10:00:00Z", deleted_at: null };
+  const at = (minutes: number) => Date.parse("2026-12-09T10:00:00Z") + minutes * 60_000;
+
+  it("lets one edit for 15 minutes and delete for an hour, never once deleted", () => {
+    expect(canStillEdit(sent, at(15))).toBe(true);
+    expect(canStillEdit(sent, at(16))).toBe(false);
+    expect(canStillDelete(sent, at(60))).toBe(true);
+    expect(canStillDelete(sent, at(61))).toBe(false);
+    expect(canStillEdit({ ...sent, deleted_at: "2026-12-09T10:01:00Z" }, at(1))).toBe(false);
+  });
+
+  it("are the database's windows", () => {
+    // the latest definition of message_guard
+    const sql = readFileSync(new URL("../supabase/migrations/20261209140000_message_history_where.sql", import.meta.url), "utf8");
+    expect(sql).toContain(`old.created_at + interval '${EDIT_WINDOW_MINUTES} minutes'`);
+    expect(sql).toContain(`old.created_at + interval '${DELETE_WINDOW_MINUTES} minutes'`);
+  });
+});
 
 describe("conversations", () => {
   it("names a direct conversation after the other person, the others by their name", () => {

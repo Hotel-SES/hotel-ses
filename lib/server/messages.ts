@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { MESSAGES_PAGE, type Attachment, type ChatPerson, type ConversationSummary, type Message, type Reaction } from "@/lib/messages";
+import { MESSAGES_PAGE, type Attachment, type ChatPerson, type ConversationSummary, type Message, type MessageRevision, type Reaction } from "@/lib/messages";
 
 /** The private bucket that holds message attachments; reached only through the server. */
 export const MESSAGES_BUCKET = "messages";
@@ -44,6 +44,20 @@ export async function loadMessage(conversationId: number, messageId: number): Pr
   const { data, error } = await supabase.from("messages").select(MESSAGE_FIELDS).eq("conversation_id", conversationId).eq("id", messageId).maybeSingle();
   if (error) throw new Error(`Could not load message ${messageId}: ${error.message}`);
   return data ? toMessage(data as unknown as MessageRow) : null;
+}
+
+/** A message's earlier states, oldest first; empty when I may not read its history. */
+export async function loadMessageHistory(messageId: number): Promise<MessageRevision[]> {
+  const supabase = createClient(await cookies());
+  const { data, error } = await supabase.from("message_revisions").select("id, kind, body, attachments, changed_at").eq("message_id", messageId).order("changed_at").order("id");
+  if (error) throw new Error(`Could not load the history of message ${messageId}: ${error.message}`);
+  return (data ?? []).map((r) => ({
+    id: r.id as number,
+    kind: r.kind as MessageRevision["kind"],
+    body: r.body as string,
+    files: ((r.attachments ?? []) as { name: string; mime_type: string; size_bytes: number }[]).map(({ name, mime_type, size_bytes }) => ({ name, mime_type, size_bytes })),
+    changed_at: r.changed_at as string,
+  }));
 }
 
 const MESSAGE_FIELDS =

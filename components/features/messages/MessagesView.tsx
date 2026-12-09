@@ -18,6 +18,7 @@ import {
   CornerUpLeft,
   EllipsisVertical,
   FileText,
+  History,
   ImageIcon,
   LoaderCircle,
   LogOut,
@@ -47,6 +48,8 @@ import { SearchField } from "@/components/features/Forms";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions, useSyncedState } from "@/hooks/useActions";
 import { useLiveCounts } from "@/components/app/LiveBadges";
+import { useRights } from "@/components/app/RightsProvider";
+import { can } from "@/lib/permissions";
 import { subscribeSignedIn } from "@/utils/supabase/realtime";
 import { avatarSrc } from "@/lib/avatar";
 import { formatDate, formatTime } from "@/lib/datetime";
@@ -55,6 +58,11 @@ import {
   ATTACHMENTS_PER_MESSAGE,
   ATTACHMENT_MAX_BYTES,
   MESSAGE_MAX_LENGTH,
+  EDIT_WINDOW_MINUTES,
+  DELETE_WINDOW_MINUTES,
+  canStillEdit,
+  canStillDelete,
+  type MessageRevision,
   conversationKindLabel,
   conversationTitle,
   formatBytes,
@@ -76,7 +84,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
-import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, loadOlderMessages, loadOneMessage, markConversationRead, myConversations, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
+import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, loadOlderMessages, loadOneMessage, markConversationRead, messageHistory, myConversations, revisionFileLink, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem } from "./parts";
@@ -520,6 +528,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const { conversation } = thread;
   const older = useThreadMessages(conversation.id, thread.messages, thread.more);
   const messages = older.all;
+  const canSeeHistory = can(useRights(), "messages.history");
   // the admin reading a group they are not in: no writing, reacting or read marks
   const reading = !conversation.is_member;
   const [text, setText] = useState("");
@@ -905,6 +914,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                   nameOf={nameOf}
                   onReact={(m, emoji) => void react(m, emoji)}
                   readOnly={reading}
+                  canSeeHistory={canSeeHistory}
                 />
               </div>
             );
@@ -1125,6 +1135,78 @@ function SoonButton({ label, soon, className, children }: { label: string; soon:
 }
 
 /**
+ * What an edited or deleted message said before, oldest first, then how it reads now.
+ * Read when opened (messages.history); a file a deletion removed opens through a short link.
+ */
+function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: boolean; onClose: () => void; anchorRef: React.RefObject<HTMLDivElement | null>; align: "start" | "end"; message: Message }) {
+  const [revisions, setRevisions] = useState<MessageRevision[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { flash } = useActions();
+  useEffect(() => {
+    if (!open) return;
+    let stale = false;
+    setError(null);
+    void messageHistory(message.id)
+      .then((res) => {
+        if (stale) return;
+        if (res.success) setRevisions(res.data);
+        else setError(res.error);
+      })
+      .catch(() => !stale && setError("Impossible de lire l’historique."));
+    return () => {
+      stale = true;
+    };
+  }, [open, message.id, message.edited_at, message.deleted_at]);
+  const openFile = async (revisionId: number, index: number) => {
+    const res = await revisionFileLink(revisionId, index).catch(() => null);
+    if (res?.success) window.open(res.data.url, "_blank", "noopener");
+    else flash("danger", res?.error || "Impossible d’ouvrir le fichier.");
+  };
+  const when = (iso: string) => `${formatDate(iso)} à ${formatTime(iso)}`;
+  return (
+    <AnchoredPopover open={open} onClose={onClose} anchorRef={anchorRef} align={align} role="dialog" aria-label="Historique du message" className="w-80 max-w-[calc(100vw-1rem)] p-1">
+      <p className="px-3 pb-1 pt-2 text-xs font-medium text-fg-muted">Historique · envoyé le {when(message.created_at)}</p>
+      {error ? (
+        <p className="px-3 py-2 text-sm text-danger">{error}</p>
+      ) : revisions === null ? (
+        <p className="flex items-center gap-2 px-3 py-2 text-sm text-fg-muted">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden /> Chargement…
+        </p>
+      ) : (
+        <ol className="max-h-80 overflow-y-auto">
+          {revisions.map((r) => (
+            <li key={r.id} className="border-b border-border px-3 py-2 last:border-b-0">
+              <p className="text-xs text-fg-muted">{r.kind === "delete" ? `Supprimé le ${when(r.changed_at)}` : `Modifié le ${when(r.changed_at)}, avant :`}</p>
+              {r.body ? <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg">{r.body}</p> : r.files.length === 0 && <p className="mt-0.5 text-sm italic text-fg-muted">Sans texte</p>}
+              {r.files.length > 0 && (
+                <ul className="mt-1 space-y-0.5">
+                  {r.files.map((f, i) => (
+                    <li key={i}>
+                      <button type="button" onClick={() => void openFile(r.id, i)} className="focus-ring flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-sm text-fg hover:bg-surface-hover">
+                        <FileText className="size-4 shrink-0 text-fg-muted" aria-hidden />
+                        <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                        <span className="shrink-0 text-xs text-fg-muted">{formatBytes(f.size_bytes)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+          {!message.deleted_at && (
+            <li className="px-3 py-2">
+              <p className="text-xs text-fg-muted">Version actuelle :</p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg">{message.body}</p>
+            </li>
+          )}
+          {revisions.length === 0 && <li className="px-3 py-2 text-sm text-fg-muted">Aucune version antérieure enregistrée (modifié avant la mise en place de l’historique).</li>}
+        </ol>
+      )}
+    </AnchoredPopover>
+  );
+}
+
+/**
  * The conversation's messages: the server's newest page, older pages loaded when the top
  * comes into view (the scroll position stays put), the messages newer ones have since
  * pushed out of that page, and what the conversation's private channel brings live
@@ -1324,6 +1406,7 @@ function Bubble({
   nameOf,
   onReact,
   readOnly = false,
+  canSeeHistory = false,
 }: {
   message: Message;
   mine: boolean;
@@ -1348,8 +1431,13 @@ function Bubble({
   onReact: (m: Message, emoji: string) => void;
   /** Read without being a member (the admin in a group): copy only. */
   readOnly?: boolean;
+  /** messages.history: what an edited or deleted message said before. */
+  canSeeHistory?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // when the menu opened: whether editing and deleting are still allowed, and for how long
+  const [menuAt, setMenuAt] = useState(0);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [reactOpen, setReactOpen] = useState(false);
   // the « + » of the reaction bar: every emoji instead of the quick six
   const [moreEmojis, setMoreEmojis] = useState(false);
@@ -1357,8 +1445,16 @@ function Bubble({
   const bubble = useRef<HTMLDivElement>(null);
   const chipsRow = useRef<HTMLDivElement>(null);
   const deleted = message.deleted_at !== null;
+  const hasHistory = canSeeHistory && (deleted || message.edited_at !== null);
   const { flash } = useActions();
+  const openMenu = () => {
+    setMenuAt(Date.now());
+    setMenuOpen(true);
+  };
   const closeMenu = () => setMenuOpen(false);
+  const minutesLeft = (minutes: number) => Math.max(1, Math.ceil((Date.parse(message.created_at) + minutes * 60_000 - menuAt) / 60_000));
+  const editable = mine && !readOnly && canStillEdit(message, menuAt);
+  const deletable = mine && !readOnly && canStillDelete(message, menuAt);
   const copy = async () => {
     closeMenu();
     try {
@@ -1389,7 +1485,7 @@ function Bubble({
   // bubble itself counts, or picking « Réagir » or an emoji would reopen the menu.
   const tapToOpen = (e: ReactMouseEvent) => {
     if (!bubble.current?.contains(e.target as Node)) return;
-    if (!deleted && window.matchMedia("(hover: none)").matches) setMenuOpen(true);
+    if ((!deleted || hasHistory) && window.matchMedia("(hover: none)").matches) openMenu();
   };
 
   // time, and for my messages: ✓ sent, ✓✓ read (by someone)
@@ -1501,12 +1597,12 @@ function Bubble({
         </p>
         <span className="absolute bottom-1 right-2 text-[11px] tabular-nums text-[var(--chat-meta)]">{meta}</span>
 
-        {!deleted && (
+        {(!deleted || hasHistory) && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              setMenuOpen(true);
+              openMenu();
             }}
             aria-label="Actions sur le message"
             aria-haspopup="menu"
@@ -1575,17 +1671,20 @@ function Bubble({
         </AnchoredPopover>
 
         <AnchoredPopover open={menuOpen} onClose={closeMenu} anchorRef={bubble} align={mine ? "end" : "start"} role="menu" aria-label="Actions sur le message" className="w-56 p-1">
-          {!readOnly && <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />}
+          {!readOnly && !deleted && <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />}
           {message.body && <MenuItem icon={<Copy />} label="Copier" onClick={() => void copy()} />}
-          {!readOnly && <MenuItem icon={<SmilePlus />} label="Réagir" onClick={() => (closeMenu(), setReactOpen(true))} />}
-          {mine && !readOnly && (
+          {!readOnly && !deleted && <MenuItem icon={<SmilePlus />} label="Réagir" onClick={() => (closeMenu(), setReactOpen(true))} />}
+          {hasHistory && <MenuItem icon={<History />} label="Historique" onClick={() => (closeMenu(), setHistoryOpen(true))} />}
+          {(editable || deletable) && (
             <>
-              <MenuItem icon={<Pencil />} label="Modifier" onClick={() => (closeMenu(), onEdit(message))} />
+              {editable && <MenuItem icon={<Pencil />} label="Modifier" badge={`${minutesLeft(EDIT_WINDOW_MINUTES)} min`} onClick={() => (closeMenu(), onEdit(message))} />}
               <span className="my-1 block h-px bg-border" aria-hidden />
-              <MenuItem icon={<Trash2 />} label="Supprimer" tone="danger" onClick={() => (closeMenu(), onDelete(message))} />
+              {deletable && <MenuItem icon={<Trash2 />} label="Supprimer" tone="danger" badge={`${minutesLeft(DELETE_WINDOW_MINUTES)} min`} onClick={() => (closeMenu(), onDelete(message))} />}
+              <p className="px-3 pb-1.5 pt-1 text-xs leading-snug text-fg-muted">L’historique est conservé : la direction et les RH peuvent voir le texte d’origine.</p>
             </>
           )}
         </AnchoredPopover>
+        {hasHistory && <HistoryPopover open={historyOpen} onClose={() => setHistoryOpen(false)} anchorRef={bubble} align={mine ? "end" : "start"} message={message} />}
       </div>
       {/* reactions: one chip per emoji, overlapping the bubble's lower edge; a tap shows who */}
       {chips.length > 0 && (
