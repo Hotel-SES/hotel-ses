@@ -53,6 +53,16 @@ const LAYER_TONE = {
   marketing: { dot: "bg-layer-marketing", chip: "border-l-2 border-layer-marketing bg-layer-marketing/10 text-fg" },
 } as const;
 
+/** An upcoming event the « Nouveau rappel » form can tie the rappel to. */
+interface EventChoice {
+  value: string;
+  label: string;
+  description: string;
+  event: { id: number; occurrence: string };
+  /** an hour before (8:00 that day when all-day), or null once that has passed */
+  at: string | null;
+}
+
 /** What « Me le rappeler » opens: a reminder about one occurrence of an event. */
 interface ReminderForm {
   reminder: Reminder | null;
@@ -131,6 +141,22 @@ export function AgendaView({
       for (const day of eventDays(e)) map.set(day, [...(map.get(day) ?? []), e]);
     }
     return map;
+  }, [agenda.events, layers, rights]);
+  const eventChoices = useMemo<EventChoice[]>(() => {
+    const now = Date.now();
+    return agenda.events
+      .filter((e) => eventShown(e, layers, rights) && Date.parse(e.starts_at) > now)
+      .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
+      .map((e) => {
+        const at = rappelAt(e.starts_at, e.all_day, e.all_day ? 0 : 60);
+        return {
+          value: occurrenceKey(e),
+          label: e.title,
+          description: `${formatDay(toHotelDateTimeValue(e.starts_at).slice(0, 10))}${e.all_day ? "" : ` à ${formatTime(e.starts_at)}`}`,
+          event: { id: e.id, occurrence: e.starts_at },
+          at: at > now ? toHotelDateTimeValue(at) : null,
+        };
+      });
   }, [agenda.events, layers, rights]);
   const byDay = useMemo(() => {
     const map = new Map<string, Reminder[]>();
@@ -392,14 +418,17 @@ export function AgendaView({
           aboutEvent={Boolean(form.event)}
           me={me}
           people={form.event ? [] : people}
+          events={form.reminder || form.event ? [] : eventChoices}
           pending={isPending}
           onClose={() => setForm(null)}
-          onSave={(input) =>
+          onSave={({ event: picked, ...input }) =>
             save(
-              () =>
-                form.reminder
+              () => {
+                const event = form.event ?? picked;
+                return form.reminder
                   ? updateReminder(form.reminder.id, input)
-                  : addReminder({ ...input, ...(form.event ? { eventId: form.event.id, occurrenceStart: form.event.occurrence } : {}) }),
+                  : addReminder({ ...input, ...(event ? { eventId: event.id, occurrenceStart: event.occurrence } : {}) });
+              },
               form.reminder
                 ? "Rappel modifié."
                 : input.forStaffId && input.forStaffId !== me
@@ -633,6 +662,7 @@ function ReminderSheet({
   aboutEvent,
   me,
   people,
+  events,
   pending,
   onClose,
   onSave,
@@ -644,20 +674,35 @@ function ReminderSheet({
   aboutEvent?: boolean;
   me: number | null;
   people: { id: number; full_name: string }[];
+  /** upcoming events a new rappel can be tied to */
+  events: EventChoice[];
   pending: boolean;
   onClose: () => void;
-  onSave: (input: { title: string; note: string; at: string; forStaffId: number | null }) => void;
+  onSave: (input: { title: string; note: string; at: string; forStaffId: number | null; event: EventChoice["event"] | null }) => void;
 }) {
   const id = useId();
   const [title, setTitle] = useState(reminder?.title ?? initialTitle ?? "");
   const [note, setNote] = useState(reminder?.note ?? "");
   const [at, setAt] = useState(initialAt);
   const [forWhom, setForWhom] = useState("me");
+  const [eventKey, setEventKey] = useState("none");
+  const picked = events.find((e) => e.value === eventKey) ?? null;
+  const eventOptions = useMemo(() => [{ value: "none", label: "Aucun", description: "Un rappel libre" }, ...events], [events]);
+  const pickEvent = (key: string) => {
+    const next = events.find((e) => e.value === key) ?? null;
+    // the title follows the event unless the person typed their own
+    if (!title.trim() || title === picked?.label) setTitle(next?.label ?? "");
+    if (next?.at) setAt(next.at);
+    // a rappel tied to an event is for oneself, as « Me le rappeler »
+    if (next) setForWhom("me");
+    setEventKey(key);
+  };
   const forOptions = useMemo(
     () => [{ value: "me", label: "Moi" }, ...people.filter((p) => p.id !== me).map((p) => ({ value: String(p.id), label: p.full_name }))],
     [people, me]
   );
   const forStaffId = forWhom === "me" ? null : Number(forWhom);
+  const tiedToEvent = aboutEvent || Boolean(picked);
   return (
     <ResponsiveSheet
       open
@@ -666,7 +711,7 @@ function ReminderSheet({
       description={
         forStaffId
           ? "Le rappel apparaît aussi dans son agenda ; la personne est prévenue maintenant, puis à l’heure choisie."
-          : aboutEvent
+          : tiedToEvent
             ? "Un rappel pour vous seul, lié à cet événement : une notification à l’heure choisie."
             : "Vous recevez une notification à l’heure choisie."
       }
@@ -683,10 +728,15 @@ function ReminderSheet({
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (title.trim() && at) onSave({ title, note, at, forStaffId });
+          if (title.trim() && at) onSave({ title, note, at, forStaffId, event: picked?.event ?? null });
         }}
       >
-        {!reminder && people.length > 0 && (
+        {!reminder && events.length > 0 && (
+          <Field label="Événement" htmlFor={`${id}-event`} hint="Facultatif">
+            <Select id={`${id}-event`} value={eventKey} options={eventOptions} onChange={pickEvent} />
+          </Field>
+        )}
+        {!reminder && !picked && people.length > 0 && (
           <Field label="Pour" htmlFor={`${id}-for`}>
             <Select id={`${id}-for`} value={forWhom} options={forOptions} onChange={setForWhom} />
           </Field>
