@@ -361,6 +361,7 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 57 | `supabase/migrations/20261209160000_rename_group.sql` | Applied 2026-12-09. `rename_group()`: whoever manages the group (`can_manage_group`) renames it, 1 to 80 characters; writes `group.rename` with the previous name to the activity log |
 | 58 | `supabase/migrations/20261209170000_typing.sql` | Applied 2026-12-09. Policy `chat_typing`: a member may send the `typing` broadcast on their conversation's channel, nothing else |
 | 59 | `supabase/migrations/20261209180000_online.sql` | Applied 2026-12-09. Policies `chat_online_see` / `chat_online_join`: every employee joins and sees the presence channel `online` |
+| 60 | `supabase/migrations/20261209190000_admins_in_direction.sql` | Applied 2026-12-09. The two « Administrateur » (master) accounts filed under Réception and Service technique before `staff_job_offered` existed move to Direction, where that fonction belongs |
 | 46 | `supabase/migrations/20261208120000_seen_required.sql` | Applied 2026-12-08. Drops `planning_paint()` without `p_seen` and `set_role_rights(role, caps)`; `calendar_event_save()` refuses an edit without `p_seen` instead of saving it unchecked |
 
 ### Accounts

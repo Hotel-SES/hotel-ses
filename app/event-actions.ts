@@ -114,14 +114,19 @@ async function stored(supabase: Db, id: number): Promise<Stored | null> {
  * service was added. Read with the secret key, like notify(): a chef may not read
  * another service's staff, and only ids leave this function.
  */
-async function membersOf(eventId: number, departments: readonly string[]): Promise<number[]> {
+/** The people of each added service (with an account), by the service's name. */
+async function membersOf(eventId: number, departments: readonly string[]): Promise<{ service: string; ids: number[] }[]> {
   if (!departments.length) return [];
   const admin = createAdminClient();
   const { data: event } = await admin.from("calendar_events").select("hotel_id").eq("id", eventId).maybeSingle();
   if (!event) return [];
-  const { data, error } = await admin.from("staff").select("id").eq("hotel_id", event.hotel_id).in("department", [...departments]).not("user_id", "is", null);
-  if (error) console.error("Failed to read the services' members:", error);
-  return (data ?? []).map((s) => s.id);
+  const [staff, services] = await Promise.all([
+    admin.from("staff").select("id, department").eq("hotel_id", event.hotel_id).in("department", [...departments]).not("user_id", "is", null),
+    admin.from("departments").select("code, name").eq("hotel_id", event.hotel_id).in("code", [...departments]),
+  ]);
+  if (staff.error || services.error) console.error("Failed to read the services' members:", staff.error ?? services.error);
+  const name = new Map((services.data ?? []).map((d) => [d.code, d.name]));
+  return departments.map((code) => ({ service: name.get(code) ?? code, ids: (staff.data ?? []).filter((s) => s.department === code).map((s) => s.id) }));
 }
 
 async function save(target: Target | null, input: EventInput, seen: EventSeen | null) {
@@ -184,15 +189,17 @@ async function save(target: Target | null, input: EventInput, seen: EventSeen | 
 
   const day = input.start.slice(0, 10);
   const title = input.title.trim();
-  // named people first; members of an added service are told it was their service
+  // named people first; the people of an added service are told which service brought them in
   const named = (data.added ?? []).filter((staffId) => staffId !== me.id);
-  const members = (await membersOf(data.event_id, data.added_departments ?? [])).filter((staffId) => staffId !== me.id && !named.includes(staffId));
   const when = {
-    body: `Le ${formatDay(day)}${input.allDay ? "" : ` à ${input.start.slice(11, 16)}`}`,
+    body: `Calendrier · le ${formatDay(day)}${input.allDay ? "" : ` à ${input.start.slice(11, 16)}`}`,
     link: `/calendar?date=${day}&event=${data.event_id}`,
   };
-  if (named.length) await notify(named, { kind: "event.invited", title: `${me.fullName} vous a ajouté à « ${title} »`, ...when });
-  if (members.length) await notify(members, { kind: "event.invited", title: `${me.fullName} a ajouté votre service à « ${title} »`, ...when });
+  if (named.length) await notify(named, { kind: "event.invited", title: `${me.fullName} vous invite à l’événement « ${title} »`, ...when });
+  for (const { service, ids } of await membersOf(data.event_id, data.added_departments ?? [])) {
+    const members = ids.filter((staffId) => staffId !== me.id && !named.includes(staffId));
+    if (members.length) await notify(members, { kind: "event.invited", title: `${me.fullName} invite le service ${service} à l’événement « ${title} »`, ...when });
+  }
   await record(target ? "event.edit" : "event.create", data.event_id, {
     title,
     layer: input.layer,
