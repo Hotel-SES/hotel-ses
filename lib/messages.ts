@@ -25,6 +25,8 @@ export interface ConversationSummary {
   last_body: string | null;
   last_sender: string | null;
   last_deleted: boolean | null;
+  /** The last message is a voice message. */
+  last_voice: boolean | null;
   unread: number;
   /** Direct conversations: the other person. */
   other_staff_id: number | null;
@@ -240,9 +242,9 @@ export function personMatches(
 }
 
 /** The line under a conversation's name in the list: who said what last. */
-export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted">, myName: string): string {
+export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted" | "last_voice">, myName: string): string {
   if (c.last_sender === null) return "Aucun message pour l’instant";
-  const text = c.last_deleted ? "Message supprimé" : c.last_body || "Pièce jointe ou message vocal";
+  const text = c.last_deleted ? "Message supprimé" : c.last_body || (c.last_voice ? "Message vocal" : "Pièce jointe");
   if (c.last_sender === myName) return `Vous : ${text}`;
   return c.kind === "direct" ? text : `${c.last_sender.split(" ")[0]} : ${text}`;
 }

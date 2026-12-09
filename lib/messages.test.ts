@@ -66,13 +66,14 @@ describe("conversations", () => {
   });
 
   it("previews the last message with who said it", () => {
-    const last = { last_body: "Bonjour", last_sender: "Nour Sassi", last_deleted: false };
+    const last = { last_body: "Bonjour", last_sender: "Nour Sassi", last_deleted: false, last_voice: false };
     expect(lastMessagePreview({ kind: "direct", ...last }, "Ahmed Dridi")).toBe("Bonjour");
     expect(lastMessagePreview({ kind: "group", ...last }, "Ahmed Dridi")).toBe("Nour : Bonjour");
     expect(lastMessagePreview({ kind: "group", ...last }, "Nour Sassi")).toBe("Vous : Bonjour");
-    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: false }, "x")).toBe("Pièce jointe");
-    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: true }, "x")).toBe("Message supprimé");
-    expect(lastMessagePreview({ kind: "direct", last_body: null, last_sender: null, last_deleted: null }, "x")).toBe("Aucun message pour l’instant");
+    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: false, last_voice: false }, "x")).toBe("Pièce jointe");
+    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: false, last_voice: true }, "x")).toBe("Message vocal");
+    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: true, last_voice: false }, "x")).toBe("Message supprimé");
+    expect(lastMessagePreview({ kind: "direct", last_body: null, last_sender: null, last_deleted: null, last_voice: null }, "x")).toBe("Aucun message pour l’instant");
   });
 
   it("counts unread messages without the muted conversations", () => {

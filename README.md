@@ -363,6 +363,7 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 59 | `supabase/migrations/20261209180000_online.sql` | Applied 2026-12-09. Policies `chat_online_see` / `chat_online_join`: every employee joins and sees the presence channel `online` |
 | 60 | `supabase/migrations/20261209190000_admins_in_direction.sql` | Applied 2026-12-09. The two « Administrateur » (master) accounts filed under Réception and Service technique before `staff_job_offered` existed move to Direction, where that fonction belongs |
 | 61 | `supabase/migrations/20261209200000_voice_messages.sql` | Applied 2026-12-09. `message_attachments.duration_ms`: a voice message's length as recorded (audio only, 10 min at most) |
+| 62 | `supabase/migrations/20261209210000_voice_preview.sql` | Applied 2026-12-09. `my_conversations()` also returns `last_voice`: the list says « Message vocal » for one |
 | 46 | `supabase/migrations/20261208120000_seen_required.sql` | Applied 2026-12-08. Drops `planning_paint()` without `p_seen` and `set_role_rights(role, caps)`; `calendar_event_save()` refuses an edit without `p_seen` instead of saving it unchecked |
 
 ### Accounts
