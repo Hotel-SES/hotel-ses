@@ -268,7 +268,7 @@ function Panel({
           className={cn(
             "relative flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-400/50 dark:focus-visible:ring-neutral-600/60",
             isActive || childActive
-              ? "text-neutral-900 dark:text-white"
+              ? "font-medium text-neutral-900 dark:text-white"
               : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
           )}
         >
@@ -277,7 +277,9 @@ function Panel({
               layoutId={`${uid}-active`}
               transition={spring}
               className="absolute inset-0 rounded-lg bg-neutral-200/70 dark:bg-neutral-800"
-            />
+            >
+              <span className="absolute left-0 top-2 bottom-2 w-1 rounded-full bg-brand" />
+            </motion.span>
           )}
           <span className="relative grid size-5 shrink-0 place-items-center [&>svg]:size-[18px]">{item.icon}</span>
           <motion.span

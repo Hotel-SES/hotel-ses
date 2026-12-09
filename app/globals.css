@@ -33,7 +33,8 @@
   --bg: #111113;
   --surface: #1c1c1f;
   --surface-hover: #202023;
-  --surface-raised: #18181a;
+  /* higher layers are lighter on dark: page < surface < raised */
+  --surface-raised: #232326;
 
   /* Borders */
   --border: #29292c;
@@ -46,7 +47,7 @@
   --text-primary: #e4e4e7;
   --text-secondary: #a1a1a6;
   --text-muted: #8b8b91;
-  --text-subtle: #6f6f75;
+  --text-subtle: #86868c;
 
   /* easyui accent */
   --accent: #f2f2f3;
@@ -88,8 +89,8 @@
   --pill-shadow-scrolled: 0 12px 28px -8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(242, 242, 243, 0.04);
 
   /* Elevation */
-  --shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(242, 242, 243, 0.02);
-  --shadow-elevated: 0 10px 25px -8px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(242, 242, 243, 0.04);
+  --shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(242, 242, 243, 0.03);
+  --shadow-elevated: 0 12px 28px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(242, 242, 243, 0.06);
   --shadow-glow: 0 0 15px -3px rgba(242, 242, 243, 0.08);
 }
 }
@@ -130,7 +131,7 @@
   --text-primary: #18181b;
   --text-secondary: #52525b;
   --text-muted: #63636b;
-  --text-subtle: #85858e;
+  --text-subtle: #6b6b73;
 
   --accent: #0a0a0a;
   --accent-subtle: rgba(10, 10, 10, 0.05);
