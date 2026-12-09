@@ -40,6 +40,8 @@ export interface Attachment {
   name: string;
   mime_type: string;
   size_bytes: number;
+  /** A voice message's length, as recorded. */
+  duration_ms: number | null;
 }
 
 /** A person's reaction to a message: one per person per message (as in WhatsApp). */
@@ -240,7 +242,7 @@ export function personMatches(
 /** The line under a conversation's name in the list: who said what last. */
 export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted">, myName: string): string {
   if (c.last_sender === null) return "Aucun message pour l’instant";
-  const text = c.last_deleted ? "Message supprimé" : c.last_body || "Pièce jointe";
+  const text = c.last_deleted ? "Message supprimé" : c.last_body || "Pièce jointe ou message vocal";
   if (c.last_sender === myName) return `Vous : ${text}`;
   return c.kind === "direct" ? text : `${c.last_sender.split(" ")[0]} : ${text}`;
 }
@@ -264,9 +266,15 @@ export function safeFileName(name: string): string {
   return (clean || "fichier").slice(-120);
 }
 
-/** True when a file may be attached: an image, a PDF, an office or a text document. */
+/** A voice message: what the browsers record in (VoiceRecorder). */
+export const isVoice = (mimeType: string) => /^audio\/(webm|mp4|ogg)$/.test(mimeType);
+export const VOICE_MAX_SECONDS = 300;
+export const VOICE_MIN_MS = 700;
+
+/** True when a file may be attached: an image, a PDF, an office or a text document, a voice message. */
 export function isAllowedAttachment(mimeType: string): boolean {
   return (
+    isVoice(mimeType) ||
     /^image\/(png|jpeg|webp|gif|heic|heif)$/.test(mimeType) ||
     mimeType === "application/pdf" ||
     mimeType === "text/plain" ||

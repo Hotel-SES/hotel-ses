@@ -5,7 +5,7 @@ import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit"
 import { deny, getOwnStaff } from "@/lib/server/session";
 import { MESSAGES_BUCKET, loadConversations, loadMessage, loadMessageHistory, loadMessagePage, loadMessagesAround, searchMessages } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
-import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, EDIT_WINDOW_MINUTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, SEARCH_MIN_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
+import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, EDIT_WINDOW_MINUTES, IMAGE_LINKS_MAX, isVoice, MESSAGE_MAX_LENGTH, SEARCH_MIN_LENGTH, VOICE_MAX_SECONDS, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
@@ -24,6 +24,8 @@ export interface AttachmentInput {
   name: string;
   mimeType: string;
   size: number;
+  /** A voice message's length, as recorded. */
+  durationMs?: number;
 }
 
 async function isMember(conversationId: number): Promise<boolean> {
@@ -37,7 +39,7 @@ export async function prepareAttachment(conversationId: number, file: { name: st
   const denied = await deny("messages.use");
   if (denied) return denied;
   if (!Number.isInteger(conversationId) || !(await isMember(conversationId))) return refuse("Conversation introuvable.");
-  if (!isAllowedAttachment(file.mimeType)) return refuse("Ce type de fichier n’est pas accepté : images, PDF et documents de bureau seulement.");
+  if (!isAllowedAttachment(file.mimeType)) return refuse("Ce type de fichier n’est pas accepté : images, PDF, documents de bureau et messages vocaux seulement.");
   if (!(file.size > 0) || file.size > ATTACHMENT_MAX_BYTES) return refuse("Fichier trop volumineux : 10 Mo au plus.");
 
   const admin = createAdminClient();
@@ -51,6 +53,10 @@ export async function prepareAttachment(conversationId: number, file: { name: st
   return ok({ path, token: data.token, name });
 }
 
+// a length only on a voice message, and within what the recorder allows
+const durationOk = (a: AttachmentInput) =>
+  a.durationMs === undefined || (isVoice(a.mimeType) && Number.isInteger(a.durationMs) && a.durationMs >= 0 && a.durationMs <= VOICE_MAX_SECONDS * 1000 + 5000);
+
 /** Sends a message, with the files uploaded for it. */
 export async function sendMessage(conversationId: number, input: { body: string; replyToId?: number | null; attachments?: AttachmentInput[] }) {
   const denied = await deny("messages.use");
@@ -61,7 +67,7 @@ export async function sendMessage(conversationId: number, input: { body: string;
   if (body.length > MESSAGE_MAX_LENGTH) return refuse(`Message trop long : ${MESSAGE_MAX_LENGTH} caractères au plus.`);
   if (attachments.length > ATTACHMENTS_PER_MESSAGE) return refuse(`${ATTACHMENTS_PER_MESSAGE} fichiers au plus par message.`);
   // a file belongs to this conversation's folder, and to nothing else
-  if (attachments.some((a) => !a.path.startsWith(`${conversationId}/`) || a.path.includes("..") || !isAllowedAttachment(a.mimeType) || !(a.size > 0) || a.size > ATTACHMENT_MAX_BYTES))
+  if (attachments.some((a) => !a.path.startsWith(`${conversationId}/`) || a.path.includes("..") || !isAllowedAttachment(a.mimeType) || !(a.size > 0) || a.size > ATTACHMENT_MAX_BYTES || !durationOk(a)))
     return refuse("Pièce jointe non valide.");
 
   const me = await getOwnStaff();
@@ -79,7 +85,7 @@ export async function sendMessage(conversationId: number, input: { body: string;
   if (attachments.length) {
     const { error: attachError } = await admin
       .from("message_attachments")
-      .insert(attachments.map((a) => ({ message_id: message.id, conversation_id: conversationId, path: a.path, name: safeFileName(a.name), mime_type: a.mimeType, size_bytes: a.size })));
+      .insert(attachments.map((a) => ({ message_id: message.id, conversation_id: conversationId, path: a.path, name: safeFileName(a.name), mime_type: a.mimeType, size_bytes: a.size, duration_ms: a.durationMs ?? null })));
     if (attachError) return failed("attach files", attachError);
   }
   await supabase.from("conversation_members").update({ last_read_at: message.created_at }).eq("conversation_id", conversationId).eq("staff_id", me.id);
@@ -99,7 +105,7 @@ export async function sendMessage(conversationId: number, input: { body: string;
     {
       kind: "message.new",
       title: conversation?.kind === "direct" ? me.fullName : `${me.fullName} · ${conversation?.name ?? "Conversation"}`,
-      body: body ? body.slice(0, 140) : "Pièce jointe",
+      body: body ? body.slice(0, 140) : attachments.every((a) => isVoice(a.mimeType)) ? "Message vocal" : "Pièce jointe",
       link: `/messages/${conversationId}`,
     },
     { bell: false }
@@ -269,6 +275,20 @@ export async function setConversationMuted(conversationId: number, muted: boolea
   if (error) return failed("mute conversation", error);
   revalidateApp();
   return ok();
+}
+
+/** A link to play a voice message in the page, valid an hour. Only for those who may read its conversation. */
+export async function voiceLink(attachmentId: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  if (!Number.isInteger(attachmentId)) return refuse("Message vocal introuvable.");
+  const supabase = await db();
+  // the database returns the row only to someone who may read the conversation
+  const { data: attachment } = await supabase.from("message_attachments").select("path, mime_type").eq("id", attachmentId).maybeSingle();
+  if (!attachment || !isVoice(attachment.mime_type as string)) return refuse("Message vocal introuvable.");
+  const { data, error } = await createAdminClient().storage.from(MESSAGES_BUCKET).createSignedUrl(attachment.path as string, 3600);
+  if (error || !data) return failed("open voice message", error ?? { message: "No link" });
+  return ok({ url: data.signedUrl });
 }
 
 /** A link to open an attachment, valid five minutes. Only for a member of its conversation. */

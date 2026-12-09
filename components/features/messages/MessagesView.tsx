@@ -24,7 +24,6 @@ import {
   LogOut,
   MessageSquarePlus,
   MessageSquareText,
-  Mic,
   Paperclip,
   Pencil,
   Plus,
@@ -65,6 +64,7 @@ import {
   canStillDelete,
   type MessageRevision,
   SEARCH_MIN_LENGTH,
+  isVoice,
   snippetParts,
   type MessageHit,
   conversationKindLabel,
@@ -91,6 +91,7 @@ import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
 import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, findMessages, leaveConversation, loadAroundMessage, loadOlderMessages, loadOneMessage, markConversationRead, messageHistory, myConversations, revisionFileLink, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
+import { VoicePlayer, VoiceRecorder } from "./VoiceMessage";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem, OnlineDot } from "./parts";
 import { matchesWords } from "@/lib/search";
@@ -870,7 +871,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           setFileState(key, i, { state: "failed" });
           throw new Error(`Impossible d’envoyer ${f.file.name}.`);
         }
-        const uploaded = { path: ticket.data.path, name: ticket.data.name, mimeType: file.type, size: file.size };
+        const uploaded = { path: ticket.data.path, name: ticket.data.name, mimeType: file.type, size: file.size, ...(f.durationMs !== undefined && { durationMs: f.durationMs }) };
         setFileState(key, i, { state: "sent", uploaded });
         attachments.push(uploaded);
       }
@@ -910,6 +911,16 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     setFiles([]);
     setReplyTo(null);
     input.current?.focus();
+    await deliver(key);
+  };
+
+  /** A recorded voice message leaves at once, as its own message (the text being typed stays). */
+  const sendVoice = async (file: File, durationMs: number) => {
+    const key = `out-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const entry: Outgoing = { key, body: "", replyToId: replyTo?.id ?? null, files: [{ file, state: "waiting", durationMs }], state: "sending" };
+    outboxRef.current = [...outboxRef.current, entry];
+    setOutbox(outboxRef.current);
+    setReplyTo(null);
     await deliver(key);
   };
 
@@ -1147,7 +1158,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         </div>
       ) : (
       <form
-        className="shrink-0 border-t border-border bg-surface px-2 py-2 md:px-4"
+        className="relative shrink-0 border-t border-border bg-surface px-2 py-2 md:px-4"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -1243,9 +1254,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
               {editing ? <Check aria-hidden /> : <SendHorizontal aria-hidden />}
             </button>
           ) : (
-            <SoonButton label="Message vocal" soon="Les messages vocaux arrivent bientôt." className="my-0.5 size-11 [&>svg]:size-[22px]">
-              <Mic aria-hidden />
-            </SoonButton>
+            <VoiceRecorder onSend={(file, ms) => void sendVoice(file, ms)} onError={(message) => flash("danger", message)} className="my-0.5 size-11 [&>svg]:size-[22px]" />
           )}
         </div>
       </form>
@@ -1583,7 +1592,7 @@ const TYPING_SHOWN = 5000;
 
 /* ───────────── a message on its way ───────────── */
 
-type OutgoingFile = { file: File; state: "waiting" | "uploading" | "sent" | "failed"; uploaded?: AttachmentInput };
+type OutgoingFile = { file: File; state: "waiting" | "uploading" | "sent" | "failed"; uploaded?: AttachmentInput; durationMs?: number };
 interface Outgoing {
   key: string;
   body: string;
@@ -1825,6 +1834,10 @@ function Bubble({
                     <span className={cn(IMAGE_BOX, "block animate-pulse bg-black/10 motion-reduce:animate-none")} aria-hidden />
                   )}
                 </li>
+              ) : isVoice(a.mime_type) ? (
+              <li key={a.id}>
+                <VoicePlayer attachmentId={a.id} durationMs={a.duration_ms} />
+              </li>
               ) : (
               <li key={a.id}>
                 <button
