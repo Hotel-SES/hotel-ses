@@ -11,6 +11,7 @@ import { useActions } from "@/hooks/useActions";
 import { canManageGroup, canPickForGroup, conversationKindLabel, personMatches, type ChatPerson, type ConversationSummary, type GroupRights } from "@/lib/messages";
 import { addGroupMembers, removeGroupMember, renameGroup } from "@/app/message-actions";
 import { PersonCheckRow, PersonLine } from "./parts";
+import { useOnline } from "@/components/app/LiveBadges";
 import { ServiceChips } from "./ServiceChips";
 
 /**
@@ -57,6 +58,7 @@ export function GroupMembers({
     }
   }
   const manage = canManageGroup(rights, conversation.department);
+  const online = useOnline();
 
   const sorted = useMemo(() => [...members].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : a.full_name.localeCompare(b.full_name, "fr"))), [members, meId]);
   // who may still be added; the chips pick from all of them, whatever the search
@@ -169,7 +171,7 @@ export function GroupMembers({
           <ul className="-mx-2">
             {sorted.map((p) => (
               <li key={p.id} className="flex h-16 items-center gap-3 rounded-xl px-2">
-                <PersonLine person={p} compact suffix={p.id === meId ? "Vous" : undefined} />
+                <PersonLine person={p} compact suffix={p.id === meId ? "Vous" : undefined} online={p.id !== meId && online.has(p.id)} />
                 {manage && p.id !== meId && canPickForGroup(rights, conversation.department, p) && (
                   <Button variant="ghost" size="icon-sm" onClick={() => remove(p)} disabled={isPending} aria-label={`Retirer ${p.full_name} du groupe`} title="Retirer du groupe" className="hover:bg-danger-subtle hover:text-danger">
                     <UserMinus className="size-4" aria-hidden />

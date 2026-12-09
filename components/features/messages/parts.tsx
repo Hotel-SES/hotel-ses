@@ -24,12 +24,20 @@ export const MEETINGS_SOON = {
 };
 
 /** A person: face, name, then job and service. `compact`: in a sheet; `suffix`: e.g. « Vous ». */
-export function PersonLine({ person, compact = false, suffix }: { person: ChatPerson; compact?: boolean; suffix?: string }) {
+/** The green dot on an avatar: this person has the app open on screen (useOnline). */
+export function OnlineDot() {
+  return <span className="absolute bottom-0 right-0 size-3 rounded-full bg-success ring-2 ring-surface" role="img" aria-label="En ligne" />;
+}
+
+export function PersonLine({ person, compact = false, suffix, online = false }: { person: ChatPerson; compact?: boolean; suffix?: string; online?: boolean }) {
   const jobs = useJobs();
   const services = useServices();
   return (
     <>
-      <Avatar src={avatarSrc({ username: person.username })} name={person.full_name} size="md" className={compact ? "size-10" : "size-12"} />
+      <span className="relative shrink-0">
+        <Avatar src={avatarSrc({ username: person.username })} name={person.full_name} size="md" className={compact ? "size-10" : "size-12"} />
+        {online && <OnlineDot />}
+      </span>
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-fg", compact ? "text-sm font-medium" : "text-[15px]")}>
           {person.full_name}

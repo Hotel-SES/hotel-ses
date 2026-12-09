@@ -92,7 +92,7 @@ import { shrinkImage } from "@/lib/image-shrink";
 import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, findMessages, leaveConversation, loadAroundMessage, loadOlderMessages, loadOneMessage, markConversationRead, messageHistory, myConversations, revisionFileLink, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
-import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem } from "./parts";
+import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem, OnlineDot } from "./parts";
 import { matchesWords } from "@/lib/search";
 
 export interface Thread {
@@ -517,7 +517,7 @@ function ConversationAvatar({ conversation, size }: { conversation: Conversation
     return (
       <span className="relative shrink-0">
         <Avatar src={avatarSrc({ username: conversation.other_username })} name={conversationTitle(conversation)} size="md" className={box} />
-        {here && <span className="absolute bottom-0 right-0 size-3 rounded-full bg-success ring-2 ring-surface" role="img" aria-label="En ligne" />}
+        {here && <OnlineDot />}
       </span>
     );
   }
