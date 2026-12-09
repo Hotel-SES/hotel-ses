@@ -116,7 +116,7 @@ export const HoursView = memo(function HoursView({
         minWidth: 11,
         grow: 1.5,
         cell: (m) => (
-          <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex min-w-0 items-center gap-3">
             <Avatar src={avatarSrc({ username: m.username, staffId: m.id })} name={m.full_name} />
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg">{m.full_name}</span>
@@ -142,7 +142,7 @@ export const HoursView = memo(function HoursView({
               onClick={() => setEditing({ person: m, weekday, seen: weekSeen(index, m.id) })}
               aria-label={`${m.full_name}, ${WEEKDAY_NAMES[weekday - 1]} : ${hours ? formatHours(hours) : "repos"}. Modifier`}
               className={cn(
-                "focus-ring min-h-9 w-full rounded-md border px-1.5 text-center text-xs tabular-nums transition-colors hover:border-border-strong hover:bg-surface-hover",
+                "focus-ring min-h-9 w-full rounded-md border px-2 text-center text-xs tabular-nums transition-colors hover:border-border-strong hover:bg-surface-hover",
                 hours ? "border-border text-fg" : "border-transparent text-fg-subtle"
               )}
             >

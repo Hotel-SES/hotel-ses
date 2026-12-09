@@ -322,7 +322,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
           </div>
         )}
 
-        <label htmlFor={`${id}-allday`} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+        <label htmlFor={`${id}-allday`} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
           <span className="text-sm font-medium text-fg">Toute la journée</span>
           <Switch id={`${id}-allday`} checked={allDay} onCheckedChange={switchAllDay} />
         </label>
@@ -353,7 +353,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
         <RappelsField id={id} value={rappels} allDay={allDay} start={start} repeats={Boolean(recurrence)} onChange={setRappels} />
 
         <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="mb-1.5 text-sm font-medium text-fg-secondary">
+          <legend className="mb-2 text-sm font-medium text-fg-secondary">
             Services concernés {chosenServices.length > 0 && <span className="tabular-nums text-fg-muted">({chosenServices.length})</span>}
           </legend>
           <p className="-mt-1 text-xs text-fg-muted">Tout le service voit l’événement, sans pouvoir le modifier, et reçoit son calendrier éditorial.</p>
@@ -365,7 +365,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
         </fieldset>
 
         <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="mb-1.5 text-sm font-medium text-fg-secondary">
+          <legend className="mb-2 text-sm font-medium text-fg-secondary">
             Personnes concernées {chosen.length > 0 && <span className="tabular-nums text-fg-muted">({chosen.length})</span>}
           </legend>
           <SearchField label="Chercher une personne" placeholder="Chercher une personne" value={search} onChange={setSearch} inputClassName="h-10" />
@@ -480,7 +480,7 @@ function RepeatFields({ id, value: s, firstDay, onChange }: { id: string; value:
             </div>
           )}
           {recurrence && (
-            <p className="flex items-center gap-1.5 text-xs text-fg-muted">
+            <p className="flex items-center gap-2 text-xs text-fg-muted">
               <Repeat className="size-3.5" aria-hidden />
               {recurrenceLabel(recurrence, firstDay)}
             </p>
@@ -506,11 +506,11 @@ function RappelsField({ id, value, allDay, start, repeats, onChange }: { id: str
   const sorted = [...value].sort((a, b) => b - a);
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-1.5 text-sm font-medium text-fg-secondary">Calendrier éditorial</legend>
+      <legend className="mb-2 text-sm font-medium text-fg-secondary">Calendrier éditorial</legend>
       {sorted.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
+        <ul className="flex flex-wrap gap-2">
           {sorted.map((m) => (
-            <li key={m} className={cn("flex h-9 items-center gap-1.5 rounded-full border border-border pl-3 pr-1 text-sm", passed(m) ? "text-fg-muted line-through" : "text-fg")}>
+            <li key={m} className={cn("flex h-9 items-center gap-2 rounded-full border border-border pl-3 pr-1 text-sm", passed(m) ? "text-fg-muted line-through" : "text-fg")}>
               <Bell className="size-3.5" aria-hidden />
               {rappelLabel(m, allDay)}
               <button type="button" onClick={() => onChange(value.filter((x) => x !== m))} aria-label={`Retirer le calendrier éditorial ${rappelLabel(m, allDay)}`} className="focus-ring grid size-7 place-items-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg">

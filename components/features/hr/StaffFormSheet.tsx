@@ -136,11 +136,11 @@ export function StaffFormSheet({
           </span>
         </label>
         {!editing && (
-          <div className="flex gap-3 rounded-lg border border-border bg-surface-raised p-3.5" aria-live="polite">
+          <div className="flex gap-3 rounded-lg border border-border bg-surface-raised p-4" aria-live="polite">
             <KeyRound className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden />
             <div className="min-w-0 text-sm">
               <p className="font-medium text-fg">Compte de connexion</p>
-              <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                 <dt className="text-fg-muted">Identifiant</dt>
                 <dd className="truncate font-mono text-fg">{username || "d’après le nom"}</dd>
                 <dt className="text-fg-muted">Accès</dt>
@@ -151,7 +151,7 @@ export function StaffFormSheet({
           </div>
         )}
         {member && onAnonymize && (
-          <div className="mt-2 flex flex-col gap-3 rounded-lg border border-border p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-2 flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="text-sm font-medium text-fg">Anonymiser la fiche</p>
               <p className="text-xs text-fg-muted">Pour un ancien collaborateur : efface son nom et son téléphone, garde l’historique.</p>

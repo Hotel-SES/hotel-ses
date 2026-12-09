@@ -56,9 +56,9 @@ export const RoomGrid = memo(function RoomGrid({
 
   return (
     <div className="flex flex-col gap-6">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-fg-muted" aria-label="Légende">
+      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-fg-muted" aria-label="Légende">
         {LEGEND.map((l) => (
-          <li key={l.tone} className="inline-flex items-center gap-1.5">
+          <li key={l.tone} className="inline-flex items-center gap-2">
             <span className={cn("size-2 rounded-full", DOT[l.tone])} aria-hidden />
             {l.label}
           </li>
@@ -122,7 +122,7 @@ const BlockCard = memo(function BlockCard({
             </span>
             <span>· {plural(side.rooms.length, "chambre")}</span>
           </p>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-1.5" aria-label={`${block.label}, ${side.label}`}>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-2" aria-label={`${block.label}, ${side.label}`}>
             {side.rooms.map((room) => (
               <li key={room.id}>
                 <RoomTile room={room} stats={stats.get(room.id)} onSelect={onSelect} picked={picked ? picked.has(room.id) : undefined} />
@@ -156,7 +156,7 @@ const RoomTile = memo(function RoomTile({
       onClick={() => onSelect(room)}
       aria-pressed={selecting ? picked : undefined}
       className={cn(
-        "focus-ring group flex h-full w-full flex-col gap-1 rounded-lg border bg-surface px-2.5 py-2 text-left transition-colors hover:bg-surface-hover",
+        "focus-ring group flex h-full w-full flex-col gap-1 rounded-lg border bg-surface px-3 py-2 text-left transition-colors hover:bg-surface-hover",
         picked
           ? "border-brand bg-brand-subtle ring-1 ring-brand"
           : head.tone === "danger"

@@ -66,7 +66,7 @@ export const DirectoryView = memo(function DirectoryView({
         minWidth: 11,
         grow: 1.6,
         cell: (s) => (
-          <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex min-w-0 items-center gap-3">
             <Avatar src={avatarSrc({ username: s.username, staffId: s.id })} name={s.full_name} />
             <span className="min-w-0 truncate font-medium text-fg">{s.full_name}</span>
           </span>
@@ -90,7 +90,7 @@ export const DirectoryView = memo(function DirectoryView({
         cell: (s) => {
           const Icon = departmentIcon(staffDepartment(s));
           return (
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-fg-secondary">
+            <span className="inline-flex min-w-0 max-w-full items-center gap-2 text-fg-secondary">
               <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
               <span className="min-w-0 truncate">{departmentName(staffDepartment(s))}</span>
             </span>

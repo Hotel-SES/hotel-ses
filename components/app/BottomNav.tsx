@@ -209,7 +209,7 @@ function MenuRow({ icon, label, active = false, badge, onClick, className }: { i
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {!!badge && (
-        <span className="min-w-[1.25rem] rounded-full bg-danger-solid px-1.5 text-center text-xs font-semibold leading-5 text-white tabular-nums">
+        <span className="min-w-[1.25rem] rounded-full bg-danger-solid px-2 text-center text-xs font-semibold leading-5 text-white tabular-nums">
           {badge > 99 ? "99+" : badge}
           <span className="sr-only"> à traiter</span>
         </span>

@@ -299,7 +299,7 @@ function MeetingsPane() {
           Planifier une réunion
         </Button>
       </div>
-      <p className="mt-3 rounded-full bg-surface-hover px-2.5 py-0.5 text-xs font-medium text-fg-secondary">Bientôt disponible</p>
+      <p className="mt-3 rounded-full bg-surface-hover px-3 py-0.5 text-xs font-medium text-fg-secondary">Bientôt disponible</p>
     </div>
   );
 }
@@ -350,7 +350,7 @@ function ConversationRow({
           <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "text-fg-secondary" : "text-fg-muted")}>{lastMessagePreview(c, myName)}</span>
           {c.muted && <BellOff className="size-3.5 shrink-0 text-fg-subtle" aria-label="En sourdine" />}
           {unread && (
-            <span className={cn("grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-xs font-semibold tabular-nums", c.muted ? "bg-surface-hover text-fg-muted" : "bg-brand text-brand-foreground")}>
+            <span className={cn("grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-2 text-xs font-semibold tabular-nums", c.muted ? "bg-surface-hover text-fg-muted" : "bg-brand text-brand-foreground")}>
               {c.unread > 99 ? "99+" : c.unread}
               <span className="sr-only"> non lus</span>
             </span>
@@ -900,7 +900,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         {(replyTo || editing || files.length > 0) && (
           <div className="mb-2 rounded-xl border border-border bg-surface-raised px-2 pb-1 pt-2">
             {(replyTo || editing) && (
-              <div className="flex items-center gap-2 rounded-lg bg-[var(--chat-quote)] py-1.5 pl-3 pr-1 text-sm" style={{ boxShadow: `inset 3px 0 0 ${editing ? "var(--brand)" : nameColor(replyTo!.sender_staff_id)}` }}>
+              <div className="flex items-center gap-2 rounded-lg bg-[var(--chat-quote)] py-2 pl-3 pr-1 text-sm" style={{ boxShadow: `inset 3px 0 0 ${editing ? "var(--brand)" : nameColor(replyTo!.sender_staff_id)}` }}>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-medium" style={{ color: editing ? "var(--text-primary)" : nameColor(replyTo!.sender_staff_id) }}>
                     {editing ? "Modifier le message" : replyTo!.sender_staff_id === me.staffId ? "Vous" : replyTo!.sender_name}
@@ -922,9 +922,9 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
               </div>
             )}
             {files.length > 0 && (
-              <ul className="flex flex-wrap gap-1.5 pb-1 pt-1.5">
+              <ul className="flex flex-wrap gap-2 pb-1 pt-2">
                 {files.map((file, i) => (
-                  <li key={`${file.name}-${i}`} className="flex max-w-full items-center gap-1.5 rounded-full bg-surface py-1 pl-3 pr-1 text-xs text-fg-secondary">
+                  <li key={`${file.name}-${i}`} className="flex max-w-full items-center gap-2 rounded-full bg-surface py-1 pl-3 pr-1 text-xs text-fg-secondary">
                     <Paperclip className="size-3 shrink-0" aria-hidden />
                     <span className="min-w-0 truncate">{file.name}</span>
                     <span className="shrink-0 text-fg-muted">{formatBytes(file.size)}</span>
@@ -939,7 +939,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         )}
 
         {/* one pill: attach, emoji, the text, then the microphone or send */}
-        <div className="flex min-h-12 items-end gap-0.5 rounded-xl border border-border-strong bg-surface px-1.5 focus-within:border-[var(--accent-ring)]">
+        <div className="flex min-h-12 items-end gap-0.5 rounded-xl border border-border-strong bg-surface px-2 focus-within:border-[var(--accent-ring)]">
           <input ref={fileInput} type="file" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" onChange={(e) => pick(e.target.files)} />
           {!editing && (
             <button
@@ -970,7 +970,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                 }
               }}
               placeholder="Écrire un message"
-              className="block max-h-36 w-full resize-none bg-transparent px-1.5 py-3 text-base leading-6 text-fg outline-none placeholder:text-fg-muted [field-sizing:content] md:text-base"
+              className="block max-h-36 w-full resize-none bg-transparent px-2 py-3 text-base leading-6 text-fg outline-none placeholder:text-fg-muted [field-sizing:content] md:text-base"
             />
           </label>
           {somethingToSend || editing ? (
@@ -1126,7 +1126,7 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
         {entry.files.length > 0 && (
           <ul className="mb-1 flex flex-col gap-1">
             {entry.files.map((f, i) => (
-              <li key={`${f.file.name}-${i}`} className="flex min-w-48 items-center gap-2.5 rounded-md bg-[var(--chat-quote)] px-2.5 py-2">
+              <li key={`${f.file.name}-${i}`} className="flex min-w-48 items-center gap-3 rounded-md bg-[var(--chat-quote)] px-3 py-2">
                 <span className="grid size-8 shrink-0 place-items-center rounded bg-black/15 [&>svg]:size-4">
                   {f.state === "uploading" ? <LoaderCircle className="animate-spin" aria-hidden /> : f.state === "failed" ? <CircleAlert className="text-danger" aria-hidden /> : isImage(f.file.type) ? <ImageIcon aria-hidden /> : <FileText aria-hidden />}
                 </span>
@@ -1149,11 +1149,11 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
       {failed && (
         <div className="mt-1 flex items-center gap-2 text-xs">
           <span className="text-danger">{entry.error}</span>
-          <button type="button" onClick={onRetry} className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-fg hover:bg-surface-hover">
+          <button type="button" onClick={onRetry} className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium text-fg hover:bg-surface-hover">
             <RotateCw className="size-3.5" aria-hidden />
             Réessayer
           </button>
-          <button type="button" onClick={onDiscard} className="focus-ring rounded-md px-1.5 py-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg">
+          <button type="button" onClick={onDiscard} className="focus-ring rounded-md px-2 py-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg">
             Supprimer
           </button>
         </div>
@@ -1264,7 +1264,7 @@ function Bubble({
   );
 
   return (
-    <div className={cn("group/row flex items-center gap-1.5", mine ? "flex-row-reverse" : "flex-row", firstOfRun ? "mt-3" : "mt-0.5", chips.length > 0 && "mb-1")}>
+    <div className={cn("group/row flex items-center gap-2", mine ? "flex-row-reverse" : "flex-row", firstOfRun ? "mt-3" : "mt-0.5", chips.length > 0 && "mb-1")}>
       {withFace && <span className="w-8 shrink-0 self-start">{firstOfRun && <Avatar src={avatarSrc({ username })} name={message.sender_name} />}</span>}
       <div className={cn("flex min-w-0 max-w-[85%] flex-col md:max-w-[65%]", mine ? "items-end" : "items-start")}>
       <div
@@ -1328,7 +1328,7 @@ function Bubble({
                     e.stopPropagation();
                     onOpenAttachment(a);
                   }}
-                  className="focus-ring flex w-full min-w-48 items-center gap-2.5 rounded-md bg-[var(--chat-quote)] px-2.5 py-2 text-left transition-opacity hover:opacity-85"
+                  className="focus-ring flex w-full min-w-48 items-center gap-3 rounded-md bg-[var(--chat-quote)] px-3 py-2 text-left transition-opacity hover:opacity-85"
                 >
                   <span className="grid size-8 shrink-0 place-items-center rounded bg-black/15 [&>svg]:size-4">{isImage(a.mime_type) ? <ImageIcon aria-hidden /> : <FileText aria-hidden />}</span>
                   <span className="min-w-0 flex-1">
@@ -1446,7 +1446,7 @@ function Bubble({
       </div>
       {/* reactions: one chip per emoji, overlapping the bubble's lower edge; a tap shows who */}
       {chips.length > 0 && (
-        <div ref={chipsRow} className="relative z-[1] -mt-1.5 flex flex-wrap gap-1 px-1.5">
+        <div ref={chipsRow} className="relative z-[1] -mt-2 flex flex-wrap gap-1 px-2">
           {chips.map((c) => (
             <button
               key={c.emoji}
@@ -1455,7 +1455,7 @@ function Bubble({
               aria-haspopup="dialog"
               aria-label={`${c.emoji} : ${c.staffIds.map(nameOf).join(", ")}`}
               className={cn(
-                "focus-ring inline-flex h-6 items-center gap-1 rounded-full border px-1.5 text-sm leading-none shadow-sm transition-colors",
+                "focus-ring inline-flex h-6 items-center gap-1 rounded-full border px-2 text-sm leading-none shadow-sm transition-colors",
                 c.mine ? "border-brand bg-brand-subtle" : "border-border bg-surface hover:bg-surface-hover"
               )}
             >

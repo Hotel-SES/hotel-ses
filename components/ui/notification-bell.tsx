@@ -148,11 +148,11 @@ export function NotificationBell({ notifications, onSelect, onMarkAsRead, onMark
             <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-raised px-4 py-3">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold">Notifications</span>
-                {unread > 0 && <span className="rounded-full border border-danger/20 bg-danger-subtle px-1.5 py-0.5 text-xs font-medium text-danger tabular-nums">{unreadText(unread)}</span>}
+                {unread > 0 && <span className="rounded-full border border-danger/20 bg-danger-subtle px-2 py-0.5 text-xs font-medium text-danger tabular-nums">{unreadText(unread)}</span>}
               </div>
               <div className="flex items-center gap-1">
                 {unread > 0 && onMarkAllAsRead && (
-                  <button type="button" onClick={onMarkAllAsRead} className="focus-ring flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">
+                  <button type="button" onClick={onMarkAllAsRead} className="focus-ring flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">
                     <CheckCheck className="size-4" aria-hidden />
                     Tout lire
                   </button>
@@ -182,7 +182,7 @@ export function NotificationBell({ notifications, onSelect, onMarkAsRead, onMark
                         }}
                         className="focus-ring flex min-w-0 flex-1 cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-hover"
                       >
-                        <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", item.read ? "bg-transparent" : "animate-pulse bg-danger-solid motion-reduce:animate-none")} aria-hidden />
+                        <span className={cn("mt-2 size-2 shrink-0 rounded-full", item.read ? "bg-transparent" : "animate-pulse bg-danger-solid motion-reduce:animate-none")} aria-hidden />
                         <span className="min-w-0 flex-1">
                           <span className={cn("block text-sm leading-snug", item.read ? "text-fg-secondary" : "font-semibold text-fg")}>
                             {item.title}
@@ -198,7 +198,7 @@ export function NotificationBell({ notifications, onSelect, onMarkAsRead, onMark
                           onClick={() => onMarkAsRead(item.id)}
                           title="Marquer comme lue"
                           aria-label={`Marquer comme lue : ${item.title}`}
-                          className="focus-ring m-1.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+                          className="focus-ring m-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
                         >
                           <CheckCheck className="size-4" aria-hidden />
                         </button>

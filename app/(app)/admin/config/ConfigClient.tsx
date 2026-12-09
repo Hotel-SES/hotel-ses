@@ -243,7 +243,7 @@ function ServicesPanel({ services, jobs, pending, change }: { services: Service[
           </Button>
         </form>
         {archived.length > 0 && (
-          <details className="border-t border-border px-4 py-2.5">
+          <details className="border-t border-border px-4 py-2">
             <summary className="cursor-pointer text-sm text-fg-secondary">Archivés ({archived.length})</summary>
             <ul className="mt-1 flex flex-col">
               {archived.map((service) => (
@@ -277,13 +277,13 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
   return (
     // phone: name and actions on line 1, the switch on line 2 under the name; from sm: one row.
     // Every column is the same width on every row, so the rows line up.
-    <li className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-border-subtle px-4 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+    <li className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border-subtle px-4 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
       <span className="col-start-1 row-start-1 grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">
         <Icon className="size-4" aria-hidden />
       </span>
       {editing !== null ? (
         <form
-          className="col-span-2 col-start-2 row-start-1 flex min-w-0 items-center gap-1.5 sm:col-span-1"
+          className="col-span-2 col-start-2 row-start-1 flex min-w-0 items-center gap-2 sm:col-span-1"
           onSubmit={(e) => {
             e.preventDefault();
             change(() => renameService(service.code, editing.text, editing.seen), "Nom modifié.", () => setEditing(null));
@@ -366,7 +366,7 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
 function JobAccess({ job, pending, change }: { job: JobItem; pending: boolean; change: Change }) {
   if (job.locked) {
     return (
-      <p className="flex h-9 items-center gap-1.5 px-3 text-xs text-fg-muted">
+      <p className="flex h-9 items-center gap-2 px-3 text-xs text-fg-muted">
         <Lock className="size-3.5" aria-hidden />
         {ROLE_LABEL.admin} · protégé
       </p>
@@ -511,7 +511,7 @@ function ItemList({
 
   return (
     <section className="@container flex flex-col rounded-xl border border-border bg-surface-raised" aria-labelledby={`${id}-title`}>
-      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
+      <header className="flex items-center gap-3 border-b border-border px-4 py-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">{icon}</span>
         <h3 id={`${id}-title`} className="min-w-0 flex-1 truncate font-semibold">
           {title}
@@ -521,7 +521,7 @@ function ItemList({
 
       <ol className="flex flex-col">
         {active.map((item, n) => (
-          <li key={item.id} className="border-b border-border-subtle px-4 py-1.5">
+          <li key={item.id} className="border-b border-border-subtle px-4 py-2">
             {editing?.id === item.id ? (
               <form
                 className="flex flex-col gap-2"
@@ -567,7 +567,7 @@ function ItemList({
             ) : (
               // one line in a wide card: name, its setting (a fonction's access), the actions;
               // in a narrow one the setting goes under the name. Same columns on every row.
-              <div className={cn("grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5", aside && "@md:grid-cols-[minmax(0,1fr)_12.5rem_auto]")}>
+              <div className={cn("grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2", aside && "@md:grid-cols-[minmax(0,1fr)_12.5rem_auto]")}>
                   <span className="col-start-1 row-start-1 min-w-0 text-sm font-medium">{item.label}</span>
                   {aside && <div className="col-span-2 row-start-2 max-w-56 @md:col-span-1 @md:col-start-2 @md:row-start-1 @md:max-w-none">{aside(item)}</div>}
                   <span className={cn("col-start-2 row-start-1 flex shrink-0 items-center", aside && "@md:col-start-3")}>
@@ -618,7 +618,7 @@ function ItemList({
           </li>
         ))}
         {withOther && (
-          <li className="flex min-h-12 items-center gap-2 border-b border-border-subtle px-4 py-1.5 text-fg-muted">
+          <li className="flex min-h-12 items-center gap-2 border-b border-border-subtle px-4 py-2 text-fg-muted">
             <CircleHelp className="size-4 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1 text-sm">{OTHER_PROBLEM_LABEL}</span>
             <span className="text-right text-xs">toujours proposé, nom à préciser</span>
@@ -661,7 +661,7 @@ function ItemList({
       </form>
 
       {archived.length > 0 && (
-        <details className="border-t border-border px-4 py-2.5">
+        <details className="border-t border-border px-4 py-2">
           <summary className="cursor-pointer text-sm text-fg-secondary">Archivés ({archived.length})</summary>
           <ul className="mt-1 flex flex-col">
             {archived.map((item) => (

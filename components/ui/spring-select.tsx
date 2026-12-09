@@ -152,7 +152,7 @@ export function SpringSelect<V extends string | number = string>({
   return (
     <div className={cn("relative w-full min-w-0", className)}>
       {label && (
-        <label htmlFor={triggerId} className="mb-1.5 block text-sm font-medium text-fg-secondary">
+        <label htmlFor={triggerId} className="mb-2 block text-sm font-medium text-fg-secondary">
           {label}
         </label>
       )}
@@ -175,9 +175,9 @@ export function SpringSelect<V extends string | number = string>({
         className={cn(
           "focus-ring relative flex w-full min-w-0 items-center gap-2 rounded-lg border bg-surface text-left transition-colors",
           // a button, not a text field: no iOS zoom on focus, so the body size on a phone too
-          sm ? "h-9 pr-2.5 text-sm" : "h-11 pr-9 text-sm",
+          sm ? "h-9 pr-3 text-sm" : "h-11 pr-9 text-sm",
           sm && !icon && "justify-center",
-          icon ? (sm ? "pl-8" : "pl-9") : sm ? "pl-2.5" : "pl-3",
+          icon ? (sm ? "pl-8" : "pl-9") : sm ? "pl-3" : "pl-3",
           open ? "border-border-hover" : error ? "border-danger" : "border-border-strong hover:border-border-hover",
           disabled && "cursor-not-allowed opacity-50",
           selected ? "text-fg" : "text-fg-muted",
@@ -247,7 +247,7 @@ export function SpringSelect<V extends string | number = string>({
       </AnchoredPopover>
 
       {error && (
-        <p className="mt-1.5 text-xs font-medium text-danger" role="alert">
+        <p className="mt-2 text-xs font-medium text-danger" role="alert">
           {error}
         </p>
       )}

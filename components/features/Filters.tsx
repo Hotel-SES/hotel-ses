@@ -63,7 +63,7 @@ export function PillGroup<V extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="no-scrollbar scroll-fade-x flex max-w-full gap-1.5 overflow-x-auto p-1 scroll-px-1">
+    <div role="radiogroup" aria-label={label} className="no-scrollbar scroll-fade-x flex max-w-full gap-2 overflow-x-auto p-1 scroll-px-1">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -74,7 +74,7 @@ export function PillGroup<V extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "focus-ring inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors md:h-8",
+              "focus-ring inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors md:h-8",
               active ? "border-brand bg-brand text-brand-foreground" : "border-border bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg"
             )}
           >

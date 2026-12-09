@@ -21,9 +21,9 @@ export function TicketTrail({ ticket }: { ticket: Reclamation }) {
   return (
     <section aria-label="Suivi de la demande" className="rounded-lg border border-border bg-surface-hover/50 p-3">
       <h3 className="text-xs font-medium text-fg-muted">Suivi</h3>
-      <ol className="mt-2 flex flex-col gap-2.5">
+      <ol className="mt-2 flex flex-col gap-3">
         {steps.map((step) => (
-          <li key={step.label} className="flex items-center gap-2.5 text-sm">
+          <li key={step.label} className="flex items-center gap-3 text-sm">
             <Avatar src={step.name ? avatarSrc({ username: step.username, staffId: step.staffId }) : null} name={step.name ?? ""} />
             <span className="min-w-0">
               <span className="block truncate text-fg">

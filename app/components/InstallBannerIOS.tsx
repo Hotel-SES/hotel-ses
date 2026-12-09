@@ -29,7 +29,7 @@ export default function InstallBannerIOS() {
         setVisible(false);
       }}
     >
-      <ol className="mt-1 flex flex-col gap-1.5">
+      <ol className="mt-1 flex flex-col gap-2">
         <li className="flex items-center gap-2">
           <Share className="size-4 shrink-0 text-fg" aria-hidden /> Touchez Partager dans Safari
         </li>

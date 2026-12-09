@@ -103,7 +103,7 @@ export function DateTimeField({
   const text = parts.date ? `${dayLabel(parts.date)} · ${pad(parts.hour)}:${pad(parts.minute)}` : null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       <label htmlFor={id} className="text-sm font-medium text-fg-secondary">
         {label}
       </label>
@@ -230,7 +230,7 @@ function PanelBody({
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-2 border-t border-border px-3 py-2.5">
+      <div className="flex items-center gap-2 border-t border-border px-3 py-2">
         <p className="min-w-0 flex-1 truncate text-sm tabular-nums text-fg-secondary" aria-live="polite">
           {summary ?? "Aucune date choisie"}
         </p>
@@ -285,7 +285,7 @@ function TimeList({
   };
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 sm:gap-0">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 sm:gap-0">
       <span id={labelId} className="text-xs font-medium text-fg-muted sm:border-b sm:border-border sm:px-2 sm:py-2 sm:text-center">
         {label}
       </span>

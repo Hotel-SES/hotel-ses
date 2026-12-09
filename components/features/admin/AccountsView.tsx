@@ -72,7 +72,7 @@ export const AccountsView = memo(function AccountsView({
         minWidth: 12,
         grow: 1.6,
         cell: (a) => (
-          <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex min-w-0 items-center gap-3">
             <Avatar src={avatarSrc({ username: a.username, staffId: a.staff_id })} name={a.display_name} />
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg">{a.display_name}</span>

@@ -17,7 +17,7 @@ export function ServiceChips({ people, chosen, onChange, className }: { people: 
   if (groups.length === 0) return null;
   return (
     <fieldset className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <legend className="mb-1.5 text-sm font-medium text-fg-secondary">Ajouter un service entier</legend>
+      <legend className="mb-2 text-sm font-medium text-fg-secondary">Ajouter un service entier</legend>
       <div className="flex flex-wrap gap-2">
         {groups.map((g) => {
           const state = servicePicked(chosen, g.ids);

@@ -266,7 +266,7 @@ function Panel({
           aria-expanded={hasChildren ? isOpen : undefined}
           aria-current={isActive ? "page" : undefined}
           className={cn(
-            "relative flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-400/50 dark:focus-visible:ring-neutral-600/60",
+            "relative flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-400/50 dark:focus-visible:ring-neutral-600/60",
             isActive || childActive
               ? "text-neutral-900 dark:text-white"
               : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
@@ -293,7 +293,7 @@ function Panel({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               className={cn(
-                "relative rounded-md px-1.5 text-xs tabular-nums",
+                "relative rounded-md px-2 text-xs tabular-nums",
                 item.badgeTone === "alert"
                   ? "bg-danger-solid font-semibold text-white"
                   : "bg-neutral-200/70 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300"
@@ -415,9 +415,9 @@ function Panel({
             <div key={i} className="space-y-0.5">
               {section.title &&
                 (collapsed ? (
-                  <div className="mx-2.5 my-2 h-px bg-neutral-200 dark:bg-neutral-800" />
+                  <div className="mx-3 my-2 h-px bg-neutral-200 dark:bg-neutral-800" />
                 ) : (
-                  <p className="truncate px-2.5 pb-1 pt-4 text-xs text-neutral-400 dark:text-neutral-500">
+                  <p className="truncate px-3 pb-1 pt-4 text-xs text-neutral-400 dark:text-neutral-500">
                     {section.title}
                   </p>
                 ))}

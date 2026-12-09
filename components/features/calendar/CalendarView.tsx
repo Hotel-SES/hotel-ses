@@ -307,13 +307,13 @@ export function CalendarView({
         icon={<CalendarDays />}
         actions={
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="touch" onClick={() => step(-1)} aria-label="Période précédente" className="px-2.5">
+            <Button variant="outline" size="touch" onClick={() => step(-1)} aria-label="Période précédente" className="px-3">
               <ChevronLeft className="size-4" aria-hidden />
             </Button>
             <Button variant="outline" size="touch" onClick={() => go({ date: today })} disabled={dates.includes(today) && (view !== "day" || date === today)}>
               Aujourd’hui
             </Button>
-            <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-2.5">
+            <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-3">
               <ChevronRight className="size-4" aria-hidden />
             </Button>
           </div>
@@ -391,7 +391,7 @@ export function CalendarView({
 function Person({ person, detail }: { person: CalendarPerson; detail?: ReactNode }) {
   const jobs = useJobs();
   return (
-    <span className="flex min-w-0 items-center gap-2.5">
+    <span className="flex min-w-0 items-center gap-3">
       <Avatar src={avatarSrc({ username: person.username, staffId: person.id })} name={person.full_name} />
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium text-fg">{person.full_name}</span>
@@ -550,14 +550,14 @@ function DayView({
                   </span>
                   {chosen && !compact && <span className="text-xs font-medium text-brand">→ {painting!.preview}</span>}
                   {/* in the week's strip: the hours on the name's line, no day bar; a chosen day shows its new value there */}
-                  <span className={cn("flex flex-col gap-1.5", compact ? "w-auto shrink-0 items-end" : "w-full sm:w-64")}>
+                  <span className={cn("flex flex-col gap-2", compact ? "w-auto shrink-0 items-end" : "w-full sm:w-64")}>
                     <span className="flex items-center justify-between gap-2 text-sm">
                       {chosen && compact ? (
                         <span className="font-medium tabular-nums text-brand">→ {painting!.short}</span>
                       ) : (
                         <span className={cn("tabular-nums", TONE_CLASS[summary.tone])}>
                           {summary.text}
-                          {day.changed && !day.absence && <span className="ml-1.5 text-xs text-fg-muted">(modifié)</span>}
+                          {day.changed && !day.absence && <span className="ml-2 text-xs text-fg-muted">(modifié)</span>}
                         </span>
                       )}
                       {here && (
@@ -571,11 +571,11 @@ function DayView({
               return (
                 <li key={person.id}>
                   {onOpen ? (
-                    <button type="button" {...cellProps(painting, key, () => onOpen(person, date))} className={cn("focus-ring flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle")}>
+                    <button type="button" {...cellProps(painting, key, () => onOpen(person, date))} className={cn("focus-ring flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 text-left transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle")}>
                       {body}
                     </button>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5">{body}</div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">{body}</div>
                   )}
                 </li>
               );
@@ -603,7 +603,7 @@ function DaySection({ title, folded, children }: { title: string | null; folded:
   if (folded)
     return (
       <details className="group">
-        <summary className="focus-ring mb-2 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded text-xs font-semibold text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+        <summary className="focus-ring mb-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded text-xs font-semibold text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
           <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
           {title}
         </summary>
@@ -827,7 +827,7 @@ function WeekView({
                 const key = cellKey(person.id, date);
                 const chosen = painting?.selected.has(key) ?? false;
                 return (
-                  <td key={date} className={cn("px-1 py-1.5 text-center", date === today && "bg-brand-subtle/40")}>
+                  <td key={date} className={cn("px-1 py-2 text-center", date === today && "bg-brand-subtle/40")}>
                     {onOpen ? (
                       <button
                         type="button"
@@ -897,7 +897,7 @@ function MonthView({
               onClick={() => onPick(day)}
               aria-label={`${formatLongDay(day)} : ${label}. Ouvrir la journée`}
               className={cn(
-                "focus-ring flex min-h-16 flex-col items-start gap-1 rounded-lg border p-1.5 text-left transition-colors hover:bg-surface-hover sm:min-h-20 sm:p-2",
+                "focus-ring flex min-h-16 flex-col items-start gap-1 rounded-lg border p-2 text-left transition-colors hover:bg-surface-hover sm:min-h-20 sm:p-2",
                 day === today ? "border-brand" : "border-border",
                 !day.startsWith(month) && "opacity-45"
               )}

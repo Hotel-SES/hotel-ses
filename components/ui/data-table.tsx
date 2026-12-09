@@ -390,7 +390,7 @@ export function DataTable<T extends { id: Id }>({
       <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100" aria-live="polite">
         {selectedIds.length} {selectedIds.length <= 1 ? "sélectionnée" : "sélectionnées"}
       </p>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         {bulkActions?.(selectedIds)}
         <button
           type="button"
@@ -503,7 +503,7 @@ export function DataTable<T extends { id: Id }>({
                 type="button"
                 onClick={() => clickHeader(c)}
                 className={cx(
-                  "-mx-2 inline-flex h-8 min-w-0 max-w-[calc(100%+1rem)] items-center gap-1.5 rounded-lg px-2 transition-colors duration-150 [-webkit-tap-highlight-color:transparent]",
+                  "-mx-2 inline-flex h-8 min-w-0 max-w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 transition-colors duration-150 [-webkit-tap-highlight-color:transparent]",
                   c.align === "right" && "flex-row-reverse",
                   state ? "text-fg" : "text-fg-muted [@media(hover:hover)]:hover:text-fg",
                   focus,
@@ -602,7 +602,7 @@ export function DataTable<T extends { id: Id }>({
             <button
               type="button"
               onClick={() => setQuery("")}
-              className={`h-9 rounded-xl bg-black/[0.05] px-3.5 text-sm font-medium text-neutral-700 transition-transform active:scale-[0.97] dark:bg-white/[0.07] dark:text-neutral-200 ${focus}`}
+              className={`h-9 rounded-xl bg-black/[0.05] px-4 text-sm font-medium text-neutral-700 transition-transform active:scale-[0.97] dark:bg-white/[0.07] dark:text-neutral-200 ${focus}`}
             >
               Effacer la recherche
             </button>
@@ -660,7 +660,7 @@ export function DataTable<T extends { id: Id }>({
             <button
               type="button"
               onClick={() => setLimit((l) => l + pageSize)}
-              className={`h-9 rounded-xl bg-black/[0.05] px-3.5 text-sm font-medium text-neutral-700 transition-transform active:scale-[0.97] dark:bg-white/[0.07] dark:text-neutral-200 [@media(hover:hover)]:hover:bg-black/[0.08] dark:[@media(hover:hover)]:hover:bg-white/[0.11] ${focus}`}
+              className={`h-9 rounded-xl bg-black/[0.05] px-4 text-sm font-medium text-neutral-700 transition-transform active:scale-[0.97] dark:bg-white/[0.07] dark:text-neutral-200 [@media(hover:hover)]:hover:bg-black/[0.08] dark:[@media(hover:hover)]:hover:bg-white/[0.11] ${focus}`}
             >
               Afficher {Math.min(pageSize, processed.length - limit)} de plus
             </button>

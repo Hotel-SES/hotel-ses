@@ -57,7 +57,7 @@ export const TicketTable = memo(function TicketTable({
         cell: (t) => {
           const Icon = categoryIcon(t.category);
           return (
-            <span className="flex min-w-0 items-start gap-2.5">
+            <span className="flex min-w-0 items-start gap-3">
               <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">
                 <Icon className="size-4" aria-hidden />
               </span>
@@ -87,7 +87,7 @@ export const TicketTable = memo(function TicketTable({
         cell: (t) => {
           const Icon = departmentIcon(t.department);
           return (
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-fg-secondary">
+            <span className="inline-flex min-w-0 max-w-full items-center gap-2 text-fg-secondary">
               <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
               <span className="min-w-0 truncate">{serviceName(t.department)}</span>
             </span>

@@ -21,7 +21,7 @@ const control =
 
 export function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       <label htmlFor={htmlFor} className="text-sm font-medium text-fg-secondary">
         {label}
       </label>
@@ -58,7 +58,7 @@ export function SearchField({
 }
 
 export function TextArea(props: React.ComponentProps<"textarea">) {
-  return <textarea rows={3} {...props} className={cn(control, "min-h-24 py-2.5", props.className)} />;
+  return <textarea rows={3} {...props} className={cn(control, "min-h-24 py-2", props.className)} />;
 }
 
 /** Form select: easyui SpringSelect (themed list, portal, full keyboard support). */
@@ -83,7 +83,7 @@ export function Segmented<V extends string>({
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className={hideLabel ? "sr-only" : "mb-1.5 text-sm font-medium text-fg-secondary"}>{label}</legend>
+      <legend className={hideLabel ? "sr-only" : "mb-2 text-sm font-medium text-fg-secondary"}>{label}</legend>
       <div className="grid gap-1 rounded-lg border border-border bg-surface-raised p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((o) => {
           const active = o.value === value;
@@ -94,7 +94,7 @@ export function Segmented<V extends string>({
               aria-pressed={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                "focus-ring inline-flex min-h-10 items-center justify-center gap-1.5 truncate rounded-md px-2 text-sm font-medium transition-colors [&>svg]:size-4 [&>svg]:shrink-0",
+                "focus-ring inline-flex min-h-10 items-center justify-center gap-2 truncate rounded-md px-2 text-sm font-medium transition-colors [&>svg]:size-4 [&>svg]:shrink-0",
                 active
                   ? o.tone === "danger"
                     ? "bg-danger-subtle text-danger shadow-card"

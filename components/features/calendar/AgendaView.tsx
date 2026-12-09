@@ -249,7 +249,7 @@ export function AgendaView({
           <button
             type="button"
             onClick={() => setForm({ reminder: null, at: newAt(day) })}
-            className="focus-ring flex h-8 w-fit items-center gap-1.5 rounded-md px-2 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            className="focus-ring flex h-8 w-fit items-center gap-2 rounded-md px-2 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
           >
             <Plus className="size-3.5" aria-hidden />
             {reminders.length || events.length ? "Ajouter au calendrier éditorial" : "Rien de prévu · ajouter au calendrier éditorial"}
@@ -277,16 +277,16 @@ export function AgendaView({
           // (375px screen): « Aujourd’hui » shows as today's date and « Rappel » as its bell.
           <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
             <div className="flex items-center gap-1">
-              <Button variant="outline" size="touch" onClick={() => step(-1)} aria-label="Période précédente" className="px-2.5">
+              <Button variant="outline" size="touch" onClick={() => step(-1)} aria-label="Période précédente" className="px-3">
                 <ChevronLeft className="size-4" aria-hidden />
               </Button>
-              <Button variant="outline" size="touch" onClick={() => go({ date: today })} disabled={dates.includes(today)} aria-label="Aujourd’hui" title="Aujourd’hui" className="px-2.5 sm:px-3">
+              <Button variant="outline" size="touch" onClick={() => go({ date: today })} disabled={dates.includes(today)} aria-label="Aujourd’hui" title="Aujourd’hui" className="px-3 sm:px-3">
                 <span aria-hidden className="grid size-5 place-items-center rounded-[5px] border-[1.5px] border-current text-xs font-semibold leading-none tabular-nums sm:hidden">
                   {Number(today.slice(8))}
                 </span>
                 <span aria-hidden className="hidden sm:inline">Aujourd’hui</span>
               </Button>
-              <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-2.5">
+              <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-3">
                 <ChevronRight className="size-4" aria-hidden />
               </Button>
             </div>
@@ -300,7 +300,7 @@ export function AgendaView({
                 aria-label="Nouveau calendrier éditorial"
                 title="Nouveau calendrier éditorial"
                 leftIcon={canCreateEvents(rights) ? <Bell className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
-                className={cn("justify-center", canCreateEvents(rights) && "gap-0 px-2.5 sm:gap-1.5 sm:px-3")}
+                className={cn("justify-center", canCreateEvents(rights) && "gap-0 px-3 sm:gap-2 sm:px-3")}
               >
                 {/* beside « Événement » a phone shows only the bell (no gap for the hidden word) */}
                 <span aria-hidden className={cn(canCreateEvents(rights) && "hidden sm:inline")}>Calendrier éditorial</span>
@@ -325,7 +325,7 @@ export function AgendaView({
             <Segmented label="Vue" hideLabel value={view} onChange={(v) => go({ view: v })} options={VIEW_OPTIONS} />
           </div>
           {/* on a phone the four layers fit one row (375px screen) */}
-          <div role="group" aria-label="Afficher" className="flex flex-wrap gap-1 sm:gap-1.5">
+          <div role="group" aria-label="Afficher" className="flex flex-wrap gap-1 sm:gap-2">
             {shownLayers.map((layer) => {
               const on = layers.includes(layer);
               return (
@@ -336,7 +336,7 @@ export function AgendaView({
                   aria-checked={on}
                   onClick={() => toggleLayer(layer)}
                   className={cn(
-                    "focus-ring flex h-8 items-center gap-1.5 rounded-full border px-2 text-xs transition-colors sm:h-9 sm:gap-2 sm:px-3 sm:text-sm",
+                    "focus-ring flex h-8 items-center gap-2 rounded-full border px-2 text-xs transition-colors sm:h-9 sm:gap-2 sm:px-3 sm:text-sm",
                     on ? "border-border-strong bg-surface-raised font-medium text-fg" : "border-border text-fg-muted hover:text-fg"
                   )}
                 >
@@ -450,7 +450,7 @@ function WorkLine({ plan }: { plan: DayPlan }) {
       ? [<Briefcase key="i" className="size-4" aria-hidden />, `Travail ${formatHours(plan.planned)}`]
       : [<Coffee key="i" className="size-4" aria-hidden />, "Repos"];
   return (
-    <p className={cn("flex w-fit items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium", plan.absence ? "bg-warning-subtle text-warning" : plan.planned ? "bg-brand-subtle text-brand" : "bg-surface-hover text-fg-muted")}>
+    <p className={cn("flex w-fit items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium", plan.absence ? "bg-warning-subtle text-warning" : plan.planned ? "bg-brand-subtle text-brand" : "bg-surface-hover text-fg-muted")}>
       {icon}
       {text}
       {plan.changed && !plan.absence && <span className="text-xs font-normal opacity-80">· modifié</span>}
@@ -464,13 +464,13 @@ function EventLine({ event: e, day, serviceName, onOpen }: { event: CalendarEven
   const first = eventDays(e)[0] === day;
   const when = e.all_day ? "Toute la journée" : first ? `${formatTime(e.starts_at)} – ${formatTime(e.ends_at)}` : `jusqu’à ${formatTime(e.ends_at)}`;
   return (
-    <button type="button" onClick={onOpen} className="focus-ring flex w-full items-start gap-2.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-left transition-colors hover:bg-surface-hover">
-      <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", LAYER_TONE[e.layer].dot)} aria-hidden />
+    <button type="button" onClick={onOpen} className="focus-ring flex w-full items-start gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-left transition-colors hover:bg-surface-hover">
+      <span className={cn("mt-2 size-2.5 shrink-0 rounded-full", LAYER_TONE[e.layer].dot)} aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block text-sm text-fg">
           <span className="mr-2 font-medium tabular-nums">{when}</span>
           {e.title}
-          {(e.recurrence || e.series_id) && <Repeat className="ml-1.5 inline size-3.5 align-[-2px] text-fg-muted" aria-label="Se répète" />}
+          {(e.recurrence || e.series_id) && <Repeat className="ml-2 inline size-3.5 align-[-2px] text-fg-muted" aria-label="Se répète" />}
         </span>
         <span className="mt-0.5 block text-xs text-fg-muted">
           {e.layer === "service" && e.department ? serviceName(e.department) : e.layer === "marketing" ? `Marketing${e.status ? ` · ${EVENT_STATUS_LABEL[e.status]}` : ""}` : "Tout l’hôtel"}
@@ -509,7 +509,7 @@ function ReminderLine({
   const mine = r.created_by_staff_id === me;
   const who = forMe && !mine ? `De la part de ${r.by_name ?? "un ancien collaborateur"}` : !forMe ? `Pour ${r.for_name ?? "un ancien collaborateur"}` : null;
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-border bg-surface px-2.5 py-2">
+    <div className="flex items-start gap-2 rounded-lg border border-border bg-surface px-3 py-2">
       {forMe ? (
         <button
           type="button"
@@ -618,7 +618,7 @@ function MonthGrid({
               aria-label={`${formatDay(day)}${work ? ` : ${workShort(work)}` : ""}${events.length ? ` : ${events.length} événement${events.length > 1 ? "s" : ""}` : ""}${open.length ? ` : ${open.length} ${open.length > 1 ? "calendriers éditoriaux" : "calendrier éditorial"}` : ""}`}
               aria-current={day === picked ? "date" : undefined}
               className={cn(
-                "focus-ring flex min-h-14 flex-col items-center gap-1 border-b border-r border-border p-1 text-left transition-colors hover:bg-surface-hover @xl:min-h-20 @xl:items-stretch @xl:p-1.5 [&:nth-child(7n)]:border-r-0",
+                "focus-ring flex min-h-14 flex-col items-center gap-1 border-b border-r border-border p-1 text-left transition-colors hover:bg-surface-hover @xl:min-h-20 @xl:items-stretch @xl:p-2 [&:nth-child(7n)]:border-r-0",
                 outside && "opacity-45",
                 day === picked && "@max-xl:bg-brand-subtle"
               )}

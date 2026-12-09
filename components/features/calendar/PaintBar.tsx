@@ -83,7 +83,7 @@ export function PaintBar({
         <p className="hidden text-xs text-fg-muted sm:block">Choisissez, touchez ou glissez sur les jours, puis appliquez.</p>
       </div>
       {/* phone: one row that scrolls sideways, so the planning starts right below */}
-      <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Valeur à mettre">
+      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Valeur à mettre">
         {chips.map((c) => {
           const on = choice === c.id;
           return (
@@ -125,7 +125,7 @@ export function PaintBar({
             // phone, with days chosen: pinned above the bottom bar (left of the round
             // button), so « Appliquer » stays in reach while scrolling the days
             count > 0 &&
-              "max-md:fixed max-md:bottom-[calc(5rem+var(--safe-bottom)+0.25rem)] max-md:left-4 max-md:right-[5.5rem] max-md:z-30 max-md:m-0 max-md:rounded-xl max-md:border max-md:border-brand max-md:bg-surface-raised max-md:p-2.5 max-md:shadow-float"
+              "max-md:fixed max-md:bottom-[calc(5rem+var(--safe-bottom)+0.25rem)] max-md:left-4 max-md:right-[5.5rem] max-md:z-30 max-md:m-0 max-md:rounded-xl max-md:border max-md:border-brand max-md:bg-surface-raised max-md:p-3 max-md:shadow-float"
           )}
         >
           <p className="min-w-0 flex-1 text-sm text-fg-secondary" aria-live="polite">

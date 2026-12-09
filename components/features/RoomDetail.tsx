@@ -260,7 +260,7 @@ export function RoomDetail({
 function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: ReactNode }) {
   return (
     <div className="rounded-lg border border-border bg-surface-raised p-3">
-      <dt className="flex items-center gap-1.5 text-xs text-fg-muted [&>svg]:size-3.5">
+      <dt className="flex items-center gap-2 text-xs text-fg-muted [&>svg]:size-3.5">
         {icon}
         {label}
       </dt>
@@ -276,7 +276,7 @@ export function TicketCard({ ticket, actions, onEdit }: { ticket: Reclamation; a
   const DeptIcon = departmentIcon(ticket.department);
   const d = formatIncidentDate(ticket.created_at);
   return (
-    <li className="rounded-lg border border-border bg-surface-raised p-3.5">
+    <li className="rounded-lg border border-border bg-surface-raised p-4">
       <div className="flex items-start gap-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">
           <Icon className="size-4" aria-hidden />
@@ -293,7 +293,7 @@ export function TicketCard({ ticket, actions, onEdit }: { ticket: Reclamation; a
             )}
           </div>
           {ticket.description && <p className="mt-1 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-fg-secondary">{ticket.description}</p>}
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
             <span className="inline-flex items-center gap-1">
               <DeptIcon className="size-3.5" aria-hidden /> {serviceName(ticket.department)}
             </span>
@@ -326,7 +326,7 @@ export function ProblemBars({ problems, href }: { problems: readonly ProblemBar[
         const label = catalog.label(p);
         const body = (
           <>
-            <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+            <div className="mb-2 flex items-center justify-between gap-3 text-sm">
               <span className="inline-flex min-w-0 items-center gap-2">
                 <span className="w-5 shrink-0 text-xs tabular-nums text-fg-muted">{i + 1}.</span>
                 <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
@@ -348,7 +348,7 @@ export function ProblemBars({ problems, href }: { problems: readonly ProblemBar[
             {href ? (
               <Link
                 href={href(p)}
-                className="block rounded-lg px-2 py-1.5 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
+                className="block rounded-lg px-2 py-2 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={`${label} : ${plural(p.count, "demande")}, voir les demandes`}
               >
                 {body}

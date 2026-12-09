@@ -161,9 +161,9 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
       <div className="border-b border-border px-4 py-3 @2xl:hidden md:px-5">
         <SelectField label="Accès affiché" value={picked} onChange={setPicked} options={ROLES.map((role) => ({ value: role, label: ROLE_LABEL[role] }))} />
       </div>
-      <ul className="hidden flex-wrap gap-x-4 gap-y-1 border-b border-border px-4 py-2.5 text-xs text-fg-muted @2xl:flex @min-[61rem]:hidden md:px-5" aria-label="Légende">
+      <ul className="hidden flex-wrap gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-xs text-fg-muted @2xl:flex @min-[61rem]:hidden md:px-5" aria-label="Légende">
         {LEVELS.map((level) => (
-          <li key={level} className="flex items-center gap-1.5">
+          <li key={level} className="flex items-center gap-2">
             <span className={cn("size-2.5 rounded-full", LEVEL_DOT[level])} aria-hidden />
             {ACCESS_LEVEL_LABEL[level]}
           </li>
@@ -173,11 +173,11 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
       <table className="w-full border-collapse text-sm @2xl:table-fixed">
         <thead>
           <tr className="border-b border-border text-left text-xs text-fg-muted">
-            <th scope="col" className="px-4 py-2.5 font-medium @2xl:w-52 @6xl:w-[17rem] md:px-5">
+            <th scope="col" className="px-4 py-2 font-medium @2xl:w-52 @6xl:w-[17rem] md:px-5">
               Rubrique et action
             </th>
             {ROLES.map((role) => (
-              <th key={role} scope="col" className={cn("px-1 py-2.5 text-center font-medium", roleCell(role), changed.includes(role as EditableRole) && "text-brand")} title={ROLE_LABEL[role]}>
+              <th key={role} scope="col" className={cn("px-1 py-2 text-center font-medium", roleCell(role), changed.includes(role as EditableRole) && "text-brand")} title={ROLE_LABEL[role]}>
                 <span aria-hidden className="@2xl:hidden @min-[61rem]:inline">{ROLE_BADGE[role].code}</span>
                 <span aria-hidden className="hidden @2xl:inline @min-[61rem]:hidden">{ROLE_SHORT[role]}</span>
                 <span className="sr-only">{ROLE_LABEL[role]}</span>
@@ -188,13 +188,13 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
         {SECTIONS.map((section) => (
           <tbody key={section.id} className="border-b border-border">
             <tr className="bg-surface-hover">
-              <th scope="rowgroup" className="px-4 py-2.5 text-left font-semibold text-fg md:px-5">
+              <th scope="rowgroup" className="px-4 py-2 text-left font-semibold text-fg md:px-5">
                 {section.label}
               </th>
               {ROLES.map((role) => {
                 const level = accessLevel(rightsOf(role), section);
                 return (
-                  <td key={role} className={cn("px-1 py-2.5 text-center", roleCell(role))} title={`${ROLE_LABEL[role]} : ${ACCESS_LEVEL_LABEL[level]}`}>
+                  <td key={role} className={cn("px-1 py-2 text-center", roleCell(role))} title={`${ROLE_LABEL[role]} : ${ACCESS_LEVEL_LABEL[level]}`}>
                     <span className="@2xl:hidden @min-[61rem]:inline">
                       <ToneBadge tone={LEVEL_TONE[level]} dot={false}>
                         {ACCESS_LEVEL_LABEL[level]}
@@ -243,20 +243,20 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
         {draft && (
           <tfoot>
             <tr>
-              <th scope="row" className="px-4 py-2.5 text-left font-normal text-fg-secondary md:px-5">
+              <th scope="row" className="px-4 py-2 text-left font-normal text-fg-secondary md:px-5">
                 Valeurs par défaut
               </th>
               {ROLES.map((role) => {
                 if (role === "admin")
                   return (
-                    <td key={role} className={cn("px-1 py-2.5 text-center text-fg-muted", roleCell(role))} title="L’administrateur a tous les droits">
+                    <td key={role} className={cn("px-1 py-2 text-center text-fg-muted", roleCell(role))} title="L’administrateur a tous les droits">
                       <Lock className="mx-auto size-4" aria-label="L’administrateur a tous les droits" />
                     </td>
                   );
                 const defaults = defaultCapabilities(role);
                 const isDefault = sameRights(shown[role], defaults);
                 return (
-                  <td key={role} className={cn("px-1 py-1.5 text-center", roleCell(role))}>
+                  <td key={role} className={cn("px-1 py-2 text-center", roleCell(role))}>
                     <Button
                       size="icon-sm"
                       variant="ghost"

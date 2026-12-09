@@ -103,7 +103,7 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
           <button
             type="button"
             onClick={() => input.current?.click()}
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-fg-secondary hover:bg-surface-hover hover:text-fg"
+            className="focus-ring inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-fg-secondary hover:bg-surface-hover hover:text-fg"
           >
             <Camera className="size-4 md:hidden" aria-hidden />
             <ImagePlus className="hidden size-4 md:block" aria-hidden />
@@ -172,7 +172,7 @@ export function RequestPhotosDisclosure({ requestId }: { requestId: number }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="group mt-2" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="focus-ring inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-fg-secondary hover:text-fg [&::-webkit-details-marker]:hidden">
+      <summary className="focus-ring inline-flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg px-1 text-sm font-medium text-fg-secondary hover:text-fg [&::-webkit-details-marker]:hidden">
         <Camera className="size-4" aria-hidden />
         Photos
       </summary>

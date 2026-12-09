@@ -138,7 +138,7 @@ export const VelocityToast: React.FC<VelocityToastProps> = ({
             onFocus={() => setIsPaused(true)}
             onBlur={() => setIsPaused(false)}
             className={cn(
-              "pointer-events-auto relative w-full max-w-md overflow-hidden rounded-xl border border-border-strong bg-surface p-3.5 text-fg shadow-float sm:w-auto sm:min-w-[340px] sm:p-4",
+              "pointer-events-auto relative w-full max-w-md overflow-hidden rounded-xl border border-border-strong bg-surface p-4 text-fg shadow-float sm:w-auto sm:min-w-[340px] sm:p-4",
               className
             )}
           >
@@ -157,7 +157,7 @@ export const VelocityToast: React.FC<VelocityToastProps> = ({
                     action.onClick();
                     handleDismiss();
                   }}
-                  className="focus-ring -my-1 h-8 shrink-0 cursor-pointer self-center rounded-md px-2.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover"
+                  className="focus-ring -my-1 h-8 shrink-0 cursor-pointer self-center rounded-md px-3 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover"
                 >
                   {action.label}
                 </button>

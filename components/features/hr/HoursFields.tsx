@@ -32,7 +32,7 @@ export function HoursFields({
   return (
     <div className={cn("flex flex-col gap-2", disabled && "opacity-50")}>
       {shortcuts && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {SHORTCUTS.map((s) => (
             <button
               key={s.label}
@@ -50,11 +50,11 @@ export function HoursFields({
         </div>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <label htmlFor={`${id}-start`} className="flex flex-col gap-1.5 text-sm font-medium text-fg-secondary">
+        <label htmlFor={`${id}-start`} className="flex flex-col gap-2 text-sm font-medium text-fg-secondary">
           Début
           <TextInput id={`${id}-start`} type="time" step={300} disabled={disabled} value={start} onChange={(e) => onChange(e.target.value, end)} />
         </label>
-        <label htmlFor={`${id}-end`} className="flex flex-col gap-1.5 text-sm font-medium text-fg-secondary">
+        <label htmlFor={`${id}-end`} className="flex flex-col gap-2 text-sm font-medium text-fg-secondary">
           Fin
           <TextInput id={`${id}-end`} type="time" step={300} disabled={disabled} value={end} onChange={(e) => onChange(start, e.target.value)} />
         </label>

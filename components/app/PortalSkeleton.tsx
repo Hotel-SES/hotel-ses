@@ -15,9 +15,9 @@ export function PortalSkeleton() {
     <div className="flex min-h-dvh" aria-busy="true" aria-live="polite">
       <span className="sr-only">Chargement…</span>
       <aside className="hidden w-[248px] shrink-0 flex-col gap-2 border-r border-border p-3 md:flex" aria-hidden>
-        <div className="flex h-14 items-center gap-2.5 px-1">
+        <div className="flex h-14 items-center gap-3 px-1">
           <Bone className="size-8" />
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Bone className="h-3 w-20" />
             <Bone className="h-2.5 w-32" />
           </div>

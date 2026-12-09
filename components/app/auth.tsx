@@ -60,7 +60,7 @@ export function AuthField({
   ...input
 }: React.ComponentProps<"input"> & { id: string; label: string; icon: ReactNode; invalid?: boolean; describedBy?: string }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-sm font-medium text-fg-secondary">
         {label}
       </label>
@@ -85,7 +85,7 @@ export function PasswordField({
 }: React.ComponentProps<"input"> & { id: string; label: string; invalid?: boolean; describedBy?: string; hint?: string }) {
   const [visible, setVisible] = useState(false);
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-sm font-medium text-fg-secondary">
         {label}
       </label>

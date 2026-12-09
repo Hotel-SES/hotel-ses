@@ -235,13 +235,13 @@ export function AnalyticsClient({
                 <tbody>
                   {departmentsRows.map((r) => (
                     <tr key={r.department} className="border-b border-border last:border-b-0">
-                      <td className="px-2 py-2.5 text-fg">{deptName(r.department)}</td>
-                      <td className="px-2 py-2.5 text-right font-medium tabular-nums text-fg">{r.received}</td>
-                      <td className="px-2 py-2.5 text-right tabular-nums">
+                      <td className="px-2 py-2 text-fg">{deptName(r.department)}</td>
+                      <td className="px-2 py-2 text-right font-medium tabular-nums text-fg">{r.received}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">
                         <Trend now={r.received} before={r.previous} short />
                       </td>
-                      <td className="px-2 py-2.5 text-right tabular-nums text-fg-secondary">{r.resolved}</td>
-                      <td className="px-2 py-2.5 text-right tabular-nums text-fg-secondary">{formatDuration(r.avgResolutionMinutes)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums text-fg-secondary">{r.resolved}</td>
+                      <td className="px-2 py-2 text-right tabular-nums text-fg-secondary">{formatDuration(r.avgResolutionMinutes)}</td>
                     </tr>
                   ))}
                 </tbody>

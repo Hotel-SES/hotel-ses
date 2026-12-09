@@ -56,7 +56,7 @@ export function ThreadSkeleton() {
       <span className="sr-only">Chargement de la discussion…</span>
       <div className="flex h-16 shrink-0 items-center gap-3 bg-surface-raised px-4" aria-hidden>
         <Bone className="size-10 shrink-0 rounded-full" />
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Bone className="h-3.5 w-32" />
           <Bone className="h-3 w-24" />
         </div>

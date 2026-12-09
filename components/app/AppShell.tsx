@@ -190,7 +190,7 @@ const ShellSidebar = memo(function ShellSidebar({
 export const Brand = memo(function Brand({ className, wordmarkClassName }: { className?: string; wordmarkClassName?: string }) {
   const hotel = useHotel();
   return (
-    <div className={cn("flex min-w-0 shrink-0 items-center gap-2.5", className)} title={hotel.name}>
+    <div className={cn("flex min-w-0 shrink-0 items-center gap-3", className)} title={hotel.name}>
       <HotelLogo hotel={hotel} className="size-8 rounded-lg text-sm" />
       <p className={cn("truncate text-sm font-semibold tracking-tight", wordmarkClassName)}>Hotel SES</p>
     </div>
@@ -224,7 +224,7 @@ function SidebarFooter({ role, user }: { role: Role; user: ShellUser }) {
       <Link
         href="/settings"
         aria-label={`Paramètres : ${user.name}, ${ROLE_LABEL[role]}`}
-        className={cn("focus-ring flex min-w-0 items-center gap-2.5 rounded-lg py-1.5 transition-colors hover:bg-surface-hover", collapsed ? "w-full justify-center px-0" : "flex-1 px-1.5")}
+        className={cn("focus-ring flex min-w-0 items-center gap-3 rounded-lg py-2 transition-colors hover:bg-surface-hover", collapsed ? "w-full justify-center px-0" : "flex-1 px-2")}
         {...tipFor(tip, collapsed)}
       >
         <Avatar src={user.avatar} name={user.name} />

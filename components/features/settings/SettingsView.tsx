@@ -81,12 +81,12 @@ export function SettingsView({
         <Panel title="Compte" description="Votre compte personnel." icon={<UserRound />}>
           <div className="flex flex-col divide-y divide-border">
             <SettingRow label="Nom">
-              <span className="inline-flex items-center gap-2.5 text-sm text-fg">
+              <span className="inline-flex items-center gap-3 text-sm text-fg">
                 <Avatar src={avatar} name={displayName} size="md" /> {displayName}
               </span>
             </SettingRow>
             <SettingRow label="Identifiant">
-              <span className="inline-flex items-center gap-1.5 font-mono text-sm text-fg">
+              <span className="inline-flex items-center gap-2 font-mono text-sm text-fg">
                 <AtSign className="size-4 text-fg-muted" aria-hidden /> {username}
               </span>
             </SettingRow>

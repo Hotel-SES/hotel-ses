@@ -77,7 +77,7 @@ export function HourHeatmap({ grid, label, unit }: { grid: number[][]; label: st
       </p>
       {rows(byTwo, 2, largestByTwo, "@xl:hidden")}
       {rows(grid, 1, largest, "hidden @xl:grid")}
-      <div className="flex items-center justify-end gap-1.5 text-xs text-fg-muted" aria-hidden>
+      <div className="flex items-center justify-end gap-2 text-xs text-fg-muted" aria-hidden>
         <span>Moins</span>
         {[0, 1, 2, 3, 4].map((l) => (
           <span key={l} className={cn("size-3 rounded-[3px]", !l && "bg-surface-hover")} style={shade(l)} />

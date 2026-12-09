@@ -68,7 +68,7 @@ export function CommandSearch({ pages, tour }: { pages: NavTabItem[]; tour: bool
       >
         <Search className="size-5 shrink-0 lg:size-4" aria-hidden />
         <span className="sr-only lg:not-sr-only lg:flex-1 lg:text-left lg:text-sm">Rechercher</span>
-        <kbd className="hidden rounded border border-border px-1.5 font-mono text-xs text-fg-muted lg:inline">Ctrl K</kbd>
+        <kbd className="hidden rounded border border-border px-2 font-mono text-xs text-fg-muted lg:inline">Ctrl K</kbd>
       </button>
       <Sheet open={open} onOpenChange={setOpen}>{open && <SearchPanel pages={pages} tour={tour} close={() => setOpen(false)} />}</Sheet>
     </>
@@ -192,7 +192,7 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
       className={cn("flex flex-col overflow-hidden border-border bg-surface text-fg", desktop ? "mb-auto mt-[12dvh] max-w-xl" : "max-w-none pt-[var(--safe-top)]")}
     >
       <SheetTitle className="sr-only">Rechercher</SheetTitle>
-      <div className="flex items-center gap-2.5 border-b border-border px-4">
+      <div className="flex items-center gap-3 border-b border-border px-4">
         {waiting ? <Loader2 className="size-4 shrink-0 animate-spin text-fg-muted" aria-hidden /> : <Search className="size-4 shrink-0 text-fg-muted" aria-hidden />}
         <input
           ref={input}
@@ -228,7 +228,7 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
           return (
             <div key={hit.id} role="presentation">
               {header && (
-                <div role="presentation" className="px-2.5 pb-1 pt-2.5 text-xs font-medium text-fg-muted">
+                <div role="presentation" className="px-3 pb-1 pt-2 text-xs font-medium text-fg-muted">
                   {header}
                 </div>
               )}
@@ -238,7 +238,7 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
                 aria-selected={i === current}
                 onPointerMove={() => i !== current && setActive(i)}
                 onClick={() => go(hit)}
-                className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm [&_svg]:size-4 [&_svg]:shrink-0", i === current ? "bg-surface-hover text-fg" : "text-fg-muted")}
+                className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm [&_svg]:size-4 [&_svg]:shrink-0", i === current ? "bg-surface-hover text-fg" : "text-fg-muted")}
               >
                 <span className="text-fg-muted">{hit.icon}</span>
                 <span className="min-w-0 flex-1">

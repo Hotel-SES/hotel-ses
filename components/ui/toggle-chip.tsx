@@ -31,7 +31,7 @@ export function ToggleChip({
       aria-label={ariaLabel}
       onClick={onClick}
       className={cn(
-        "focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
+        "focus-ring inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm transition-colors",
         on ? "border-brand bg-brand text-brand-foreground" : pressed === "mixed" ? "border-brand text-fg hover:bg-surface-hover" : "border-border text-fg-secondary hover:bg-surface-hover"
       )}
     >

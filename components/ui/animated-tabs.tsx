@@ -140,18 +140,18 @@ export const AnimatedTabs: React.FC<AnimatedTabsProps> = ({
                 // sits on the pill's edge (offset 0), not as a second outline around it.
                 'relative shrink-0 whitespace-nowrap text-xs sm:text-sm font-medium transition-colors focus-ring focus-visible:outline-offset-0 select-none flex items-center gap-2 cursor-pointer',
                 isGlass
-                  ? 'px-4 py-1.5 rounded-full'
-                  : 'px-3.5 py-1.5 rounded-md',
+                  ? 'px-4 py-2 rounded-full'
+                  : 'px-4 py-2 rounded-md',
                 isActive
                   ? 'text-text-primary font-medium'
                   : 'text-text-muted hover:text-text-secondary'
               )}
             >
-              <span className="relative z-10 flex items-center gap-1.5">
+              <span className="relative z-10 flex items-center gap-2">
                 {tab.icon && <span>{tab.icon}</span>}
                 {tab.label}
                 {tab.badge !== undefined && tab.badge !== 0 && (
-                  <span className="px-1.5 py-0.5 text-xs font-mono rounded bg-surface-hover border border-border text-text-secondary">
+                  <span className="px-2 py-0.5 text-xs font-mono rounded bg-surface-hover border border-border text-text-secondary">
                     {tab.badge}
                   </span>
                 )}

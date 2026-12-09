@@ -33,7 +33,7 @@ export function PersonLine({ person, compact = false, suffix }: { person: ChatPe
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-fg", compact ? "text-sm font-medium" : "text-base")}>
           {person.full_name}
-          {suffix && <span className="ml-1.5 font-normal text-fg-muted">· {suffix}</span>}
+          {suffix && <span className="ml-2 font-normal text-fg-muted">· {suffix}</span>}
         </span>
         <span className="block truncate text-sm text-fg-muted">
           {jobs.label(person.role)} · {services.name(person.department)}
@@ -103,7 +103,7 @@ export function Menu({
   };
   return (
     <AnchoredPopover open={open} onClose={close} anchorRef={anchorRef} align="end" role="menu" aria-label={label} className={cn("w-72 max-w-[calc(100vw-1.5rem)] p-1", className)}>
-      {note ? <p className="px-3 py-2.5 text-sm text-fg-secondary">{note}</p> : children(setNote)}
+      {note ? <p className="px-3 py-2 text-sm text-fg-secondary">{note}</p> : children(setNote)}
     </AnchoredPopover>
   );
 }

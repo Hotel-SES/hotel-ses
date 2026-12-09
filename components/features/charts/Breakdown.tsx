@@ -62,7 +62,7 @@ export function Legend({ series }: { series: readonly Series[] }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-secondary" aria-label="Légende">
       {series.map((s) => (
-        <li key={s.key} className="flex items-center gap-1.5">
+        <li key={s.key} className="flex items-center gap-2">
           <Swatch color={s.color} />
           {s.label}
         </li>
@@ -172,9 +172,9 @@ export const RankedBreakdown = memo(function RankedBreakdown({
         <Legend series={series} />
         <Total value={grand} unit={unit} />
       </div>
-      <ol className="flex flex-col gap-3.5" aria-label={label}>
+      <ol className="flex flex-col gap-4" aria-label={label}>
         {rows.map((r, i) => (
-          <li key={r.label} className="flex flex-col gap-1.5">
+          <li key={r.label} className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="min-w-0 truncate text-fg">{r.label}</span>
               <span className="flex shrink-0 items-baseline gap-2 tabular-nums">

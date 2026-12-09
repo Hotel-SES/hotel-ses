@@ -15,7 +15,7 @@ const STAY_ACTIONS: Record<StayState, { label: string; icon: ReactNode }> = {
 /** − value + stepper for a guest count. */
 function GuestStepper({ label, value, min, disabled, onChange }: { label: string; value: number; min: number; disabled: boolean; onChange: (value: number) => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-1.5">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
       <span className="text-sm text-fg-secondary">{label}</span>
       <div className="flex items-center gap-1">
         <Button type="button" variant="ghost" size="sm" className="flex-none" aria-label={`${label} : un de moins`} disabled={disabled || value <= min} onClick={() => onChange(value - 1)}>

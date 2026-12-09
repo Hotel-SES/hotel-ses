@@ -67,9 +67,9 @@ export function Badge({
     <motion.span
       style={{ fontFamily: "var(--font-sans, 'Geist', sans-serif)", ...props.style }}
       className={cn(
-        "font-sans relative inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border border-transparent px-2.5 text-xs font-medium",
+        "font-sans relative inline-flex h-6 items-center gap-2 whitespace-nowrap rounded-full border border-transparent px-3 text-xs font-medium",
         styles[variant][tone],
-        onRemove && "pr-1.5",
+        onRemove && "pr-2",
         className
       )}
       {...props}

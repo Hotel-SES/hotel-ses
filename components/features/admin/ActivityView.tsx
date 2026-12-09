@@ -55,7 +55,7 @@ export const ActivityView = memo(function ActivityView({ rows, limit }: { rows: 
         minWidth: 12,
         grow: 1.4,
         cell: (r) => (
-          <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex min-w-0 items-center gap-3">
             <Avatar src={avatarSrc({ username: r.actor_username, staffId: r.actor_staff_id })} name={r.actor_name} />
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg">{r.actor_name}</span>

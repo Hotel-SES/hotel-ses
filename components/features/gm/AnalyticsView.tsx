@@ -171,7 +171,7 @@ const RoomPatternCard = memo(function RoomPatternCard({
       </div>
 
       <div className="rounded-lg border border-border bg-surface p-3">
-        <p className="flex items-center gap-1.5 text-xs text-fg-muted">
+        <p className="flex items-center gap-2 text-xs text-fg-muted">
           <Clock className="size-3.5" aria-hidden /> Heure de pointe
         </p>
         {s.rushHour ? (

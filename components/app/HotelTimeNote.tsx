@@ -35,7 +35,7 @@ export function HotelTimeNote({ inline = false, className }: { inline?: boolean;
       </span>
     );
   return (
-    <p className={cn("flex items-start gap-1.5 text-xs text-fg-muted", className)}>
+    <p className={cn("flex items-start gap-2 text-xs text-fg-muted", className)}>
       <Globe className="mt-px size-3.5 shrink-0" aria-hidden />
       {detail}
     </p>
