@@ -34,6 +34,8 @@ function subject(line: ActivityLine, roomNumbers: Map<string, string>, staffName
       return { text: named(d.username) ? `@${named(d.username)}` : staffNames.get(id) ?? "Compte" };
     case "list":
       return { text: named(d.label) || `Élément n° ${id}`, href: `/admin/config?tab=${d.list === "job" ? "jobs" : d.list === "block" ? "blocks" : "problems"}` };
+    case "group":
+      return { text: named(d.name) || `Groupe n° ${id}` };
     case "message":
       // the text stays out of the log: it is in the message's history (messages.history)
       return { text: `${named(d.conversation) || "Discussion"} · message n° ${id}` };

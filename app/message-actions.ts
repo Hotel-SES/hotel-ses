@@ -359,6 +359,20 @@ export async function addGroupMembers(conversationId: number, memberIds: number[
 }
 
 /** Someone taken out of a group by whoever manages it. */
+/** Renames a group (whoever manages it; the database checks and writes the journal line). */
+export async function renameGroup(conversationId: number, name: string) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const title = typeof name === "string" ? name.trim() : "";
+  if (!Number.isInteger(conversationId)) return refuse("Groupe introuvable.");
+  if (!title || title.length > 80) return refuse("Donnez un nom au groupe (80 caractères au plus).");
+  const supabase = await db();
+  const { error } = await supabase.rpc("rename_group", { p_conversation: conversationId, p_name: title });
+  if (error) return failed("rename group", error);
+  revalidateApp();
+  return ok();
+}
+
 export async function removeGroupMember(conversationId: number, staffId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
