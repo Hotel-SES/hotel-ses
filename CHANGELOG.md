@@ -11,6 +11,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Tout l’historique** : une discussion s’ouvre sur ses 50 derniers messages ; remonter charge les précédents, sans que l’écran saute, jusqu’à « Début de la discussion ». Avant, seuls les 200 derniers étaient visibles.
 - **En direct, sans rechargement** : un nouveau message, une modification, une suppression, une réaction ou un « Lu » apparaît aussitôt dans la discussion ouverte, même dans les anciens messages ; la liste et les compteurs se mettent à jour seuls. Chaque personne ne reçoit que ses propres discussions.
 - La page Messages ne redemande plus les autres pages en boucle en arrière-plan (correctif de Next.js 16.5).
+- Le navigateur peut maintenant demander l’accès au micro (messages vocaux) et à la caméra (réunions) : l’application le lui interdisait.
 - **Messages vocaux** : le micro du champ de saisie enregistre (jusqu’à 5 minutes), « Supprimer » ou « Envoyer » ; le message s’écoute dans la discussion, avec sa durée et sa progression. L’alerte du téléphone dit « Message vocal ».
 - **Invitations du calendrier plus claires** : la notification dit qu’il s’agit d’un événement et nomme le service invité (« Syrine Ellouze invite le service Réception à l’événement « apero » », puis « Calendrier · le … à … »).
 - Les comptes administrateurs rangés par erreur dans la Réception et le Service technique sont dans la Direction, comme le veut leur fonction : ils ne reçoivent plus ce qui est destiné à ces services.

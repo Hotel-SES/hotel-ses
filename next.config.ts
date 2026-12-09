@@ -53,7 +53,8 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            // the app's own pages may ask for the microphone (voice messages) and the camera (meetings); no embedded page may
+            value: "camera=(self), microphone=(self), geolocation=()",
           },
           {
             // Turns off the legacy XSS auditor of old browsers, which could itself be abused (OWASP: send 0).
