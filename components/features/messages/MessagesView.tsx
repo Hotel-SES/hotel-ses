@@ -74,6 +74,7 @@ import {
   isImage,
   isViewableImage,
   canCreateGroups,
+  canManageGroup,
   lastMessagePreview,
   pickLimit,
   type Attachment,
@@ -692,7 +693,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   useEffect(() => setMutedNow(conversation.muted), [conversation.muted]);
   const lastId = messages.at(-1)?.id ?? 0;
   const isGroup = conversation.kind === "group";
-  const [membersOpen, setMembersOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState<false | "members" | "rename">(false);
   const somethingToSend = Boolean(text.trim()) || files.length > 0;
   const outboxSize = outbox.length;
 
@@ -1002,11 +1003,11 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           <Search aria-hidden />
         </button>
         {reading ? (
-          <button type="button" aria-label="Membres du groupe" title="Membres du groupe" className={ICON_BUTTON} onClick={() => setMembersOpen(true)}>
+          <button type="button" aria-label="Membres du groupe" title="Membres du groupe" className={ICON_BUTTON} onClick={() => setMembersOpen("members")}>
             <UsersRound aria-hidden />
           </button>
         ) : (
-          <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen(true)} />
+          <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen("members")} onRename={canManageGroup(groupRights, conversation.department) ? () => setMembersOpen("rename") : undefined} />
         )}
       </header>
       {searchOpen && (
@@ -1043,7 +1044,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           )}
         </div>
       )}
-      {isGroup && <GroupMembers open={membersOpen} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />}
+      {isGroup && <GroupMembers open={membersOpen !== false} renaming={membersOpen === "rename"} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />}
       {leaving && (
         <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border bg-surface-raised py-2 text-sm text-fg-secondary" role="status">
           <LoaderCircle className="size-4 animate-spin" aria-hidden />
@@ -1265,6 +1266,7 @@ function ThreadMenu({
   onToggleMute,
   onLeave,
   onMembers,
+  onRename,
 }: {
   muted: boolean;
   /** A group: its members, and leaving it (a direct conversation is never left). */
@@ -1273,6 +1275,8 @@ function ThreadMenu({
   onToggleMute: () => void;
   onLeave: () => void;
   onMembers: () => void;
+  /** Whoever manages the group renames it. */
+  onRename?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -1286,6 +1290,7 @@ function ThreadMenu({
         {(soon) => (
           <>
             {isGroup && <MenuItem icon={<UsersRound />} label="Membres du groupe" onClick={() => (close(), onMembers())} />}
+            {isGroup && onRename && <MenuItem icon={<Pencil />} label="Renommer le groupe" onClick={() => (close(), onRename())} />}
             <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.planWith)} />
             <MenuItem icon={muted ? <BellRing /> : <BellOff />} label={muted ? "Réactiver les alertes" : "Mettre en sourdine"} onClick={() => (close(), onToggleMute())} />
             {isGroup && <MenuItem icon={<LogOut />} label="Quitter le groupe" tone="danger" onClick={() => (close(), onLeave())} />}

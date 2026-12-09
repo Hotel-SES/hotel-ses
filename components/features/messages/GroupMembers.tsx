@@ -2,21 +2,22 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { UserMinus, UserPlus } from "lucide-react";
+import { Pencil, UserMinus, UserPlus } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
-import { SearchField } from "@/components/features/Forms";
+import { Field, SearchField, TextInput } from "@/components/features/Forms";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
 import { canManageGroup, canPickForGroup, conversationKindLabel, personMatches, type ChatPerson, type ConversationSummary, type GroupRights } from "@/lib/messages";
-import { addGroupMembers, removeGroupMember } from "@/app/message-actions";
+import { addGroupMembers, removeGroupMember, renameGroup } from "@/app/message-actions";
 import { PersonCheckRow, PersonLine } from "./parts";
 import { ServiceChips } from "./ServiceChips";
 
 /**
  * A group's members, for everyone in it; whoever manages the group (lib/messages.ts
  * canManageGroup) adds people and takes them out here. A chef de service sees only
- * the people of their service to add, and removes only them.
+ * the people of their service to add, and removes only them. They also rename it
+ * (`renaming`: the sheet opens on that, from the ⋮ menu).
  */
 export function GroupMembers({
   open,
@@ -26,8 +27,10 @@ export function GroupMembers({
   meId,
   people,
   rights,
+  renaming: startRenaming = false,
 }: {
   open: boolean;
+  renaming?: boolean;
   onClose: () => void;
   conversation: ConversationSummary;
   members: ChatPerson[];
@@ -42,6 +45,17 @@ export function GroupMembers({
   const [adding, setAdding] = useState(false);
   const [chosen, setChosen] = useState<number[]>([]);
   const [search, setSearch] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(conversation.name ?? "");
+  const [openedAt, setOpenedAt] = useState(open);
+  // each opening starts from the group's current name, on the view it was opened for
+  if (open !== openedAt) {
+    setOpenedAt(open);
+    if (open) {
+      setRenaming(startRenaming);
+      setName(conversation.name ?? "");
+    }
+  }
   const manage = canManageGroup(rights, conversation.department);
 
   const sorted = useMemo(() => [...members].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : a.full_name.localeCompare(b.full_name, "fr"))), [members, meId]);
@@ -59,6 +73,7 @@ export function GroupMembers({
     setAdding(false);
     setChosen([]);
     setSearch("");
+    setRenaming(false);
     onClose();
   };
   const done = (res: { success: boolean; error?: string }, message: string, after?: () => void) => {
@@ -81,16 +96,29 @@ export function GroupMembers({
       const res = await removeGroupMember(conversation.id, person.id);
       done(res, `${person.full_name} ne fait plus partie du groupe.`);
     });
+  const newName = name.trim();
+  const canRename = !isPending && newName.length > 0 && newName !== conversation.name;
+  const rename = () =>
+    run(async () => {
+      const res = await renameGroup(conversation.id, newName);
+      done(res, "Groupe renommé.", () => (startRenaming ? close() : setRenaming(false)));
+    });
   const toggle = (id: number) => setChosen((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   return (
     <ResponsiveSheet
       open={open}
       onOpenChange={(next) => !next && close()}
-      title={adding ? "Ajouter des personnes" : "Membres du groupe"}
-      description={adding ? (conversation.department && !rights.all ? `Les personnes du service ${services.name(conversation.department)}.` : "Choisissez les personnes à ajouter.") : conversationKindLabel({ ...conversation, member_count: members.length }, services.name)}
+      title={renaming ? "Renommer le groupe" : adding ? "Ajouter des personnes" : "Membres du groupe"}
+      description={renaming ? "Tous les membres voient le nouveau nom. Le changement est inscrit au Journal d’activité." : adding ? (conversation.department && !rights.all ? `Les personnes du service ${services.name(conversation.department)}.` : "Choisissez les personnes à ajouter.") : conversationKindLabel({ ...conversation, member_count: members.length }, services.name)}
       footer={
-        adding ? (
+        renaming ? (
+          <SheetActions onCancel={() => (startRenaming ? close() : setRenaming(false))} cancelDisabled={isPending}>
+            <Button variant="primary" onClick={rename} disabled={!canRename} isLoading={isPending} loadingText="Enregistrement…" className="justify-center">
+              Renommer
+            </Button>
+          </SheetActions>
+        ) : adding ? (
           <SheetActions onCancel={() => (setAdding(false), setChosen([]))} cancelDisabled={isPending}>
             <Button variant="primary" onClick={add} disabled={isPending || chosen.length === 0} isLoading={isPending} loadingText="Ajout…" className="justify-center">
               {chosen.length ? `Ajouter (${chosen.length})` : "Ajouter"}
@@ -99,7 +127,18 @@ export function GroupMembers({
         ) : undefined
       }
     >
-      {adding ? (
+      {renaming ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canRename) rename();
+          }}
+        >
+          <Field label="Nom du groupe" htmlFor="group-name">
+            <TextInput id="group-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus autoComplete="off" />
+          </Field>
+        </form>
+      ) : adding ? (
         <div className="flex flex-col gap-2">
           <SearchField label="Rechercher une personne" value={search} onChange={setSearch} placeholder="Rechercher un nom, une fonction ou un service" inputClassName="h-10" />
           <ServiceChips people={addable} chosen={chosen} onChange={setChosen} className="pt-1" />
@@ -118,9 +157,14 @@ export function GroupMembers({
       ) : (
         <div className="flex flex-col gap-1">
           {manage && (
-            <Button variant="secondary" leftIcon={<UserPlus className="size-4" aria-hidden />} onClick={() => setAdding(true)} className="mb-2 justify-center">
-              Ajouter des personnes
-            </Button>
+            <div className="mb-2 grid grid-cols-2 gap-2">
+              <Button variant="secondary" leftIcon={<UserPlus className="size-4" aria-hidden />} onClick={() => setAdding(true)} className="justify-center">
+                Ajouter
+              </Button>
+              <Button variant="secondary" leftIcon={<Pencil className="size-4" aria-hidden />} onClick={() => (setName(conversation.name ?? ""), setRenaming(true))} className="justify-center">
+                Renommer
+              </Button>
+            </div>
           )}
           <ul className="-mx-2">
             {sorted.map((p) => (

@@ -121,6 +121,9 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       parts.push(listOf(d, serviceName));
       parts.push(d.previous_access_role ? `${roleText(d.previous_access_role)} → ${roleText(d.access_role)}` : roleText(d.access_role));
       break;
+    case "group.rename":
+      if (d.previous_name) parts.push(`avant : ${text(d.previous_name)}`);
+      break;
     case "message.delete":
       if (typeof d.files === "number" && d.files > 0) parts.push(d.files > 1 ? `${d.files} fichiers` : "1 fichier");
       break;
