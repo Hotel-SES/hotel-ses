@@ -51,6 +51,7 @@ import { useLiveCounts } from "@/components/app/LiveBadges";
 import { useRights } from "@/components/app/RightsProvider";
 import { can } from "@/lib/permissions";
 import { subscribeSignedIn } from "@/utils/supabase/realtime";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { avatarSrc } from "@/lib/avatar";
 import { formatDate, formatTime } from "@/lib/datetime";
 
@@ -520,6 +521,15 @@ function ConversationAvatar({ conversation, size }: { conversation: Conversation
   );
 }
 
+/** « écrit… » (a direct conversation), « Amira écrit… », « Amira et Sami écrivent… », « 3 personnes écrivent… ». */
+function typingLine(thread: Thread, typing: readonly number[]): string | null {
+  const names = thread.members.filter((m) => typing.includes(m.id)).map((m) => m.full_name.split(" ")[0]);
+  if (!names.length) return null;
+  if (thread.conversation.kind === "direct") return "écrit…";
+  if (names.length === 1) return `${names[0]} écrit…`;
+  return names.length === 2 ? `${names[0]} et ${names[1]} écrivent…` : `${names.length} personnes écrivent…`;
+}
+
 /** The line under a conversation's name: for a person, their job and service; for a group, who is in it ("Amira, Sami, Vous"). */
 function headerLine(thread: Thread, me: Me, jobLabel: (code: string) => string, serviceName: (code: string) => string): string {
   const { conversation, members } = thread;
@@ -637,7 +647,8 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     setUrlSeen(fromUrl);
     if (fromUrl) setFocus({ id: fromUrl, n: (focus?.n ?? 0) + 1 });
   }
-  const older = useThreadMessages(conversation.id, thread.messages, thread.more, focus?.id ?? null);
+  const older = useThreadMessages(conversation.id, thread.messages, thread.more, focus?.id ?? null, me.staffId);
+  const typingNow = typingLine(thread, older.typing);
   const messages = older.all;
   const canSeeHistory = can(useRights(), "messages.history");
   // the admin reading a group they are not in: no writing, reacting or read marks
@@ -986,7 +997,13 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         <ConversationAvatar conversation={conversation} size="md" />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-medium leading-tight text-fg">{conversationTitle(conversation)}</h2>
-          <p className="truncate text-[13px] leading-tight text-fg-muted">{headerLine(thread, me, jobs.label, services.name)}</p>
+          {typingNow ? (
+            <p className="truncate text-[13px] leading-tight text-brand" aria-live="polite">
+              {typingNow}
+            </p>
+          ) : (
+            <p className="truncate text-[13px] leading-tight text-fg-muted">{headerLine(thread, me, jobs.label, services.name)}</p>
+          )}
         </div>
         <SoonButton label="Démarrer une réunion" soon={MEETINGS_SOON.startWith(isGroup)}>
           <Video aria-hidden />
@@ -1188,7 +1205,10 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
               rows={1}
               value={text}
               maxLength={MESSAGE_MAX_LENGTH}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (e.target.value.trim() && !reading) older.sendTyping();
+              }}
               onKeyDown={(e) => {
                 // Enter sends on a keyboard; Shift+Enter makes a new line. On a phone, Enter makes a new line.
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
@@ -1399,7 +1419,7 @@ function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: bo
  * pushed out of that page, and what the conversation's private channel brings live
  * (migration 20261209120000): each event names a message, read again as it is now.
  */
-function useThreadMessages(conversationId: number, page: Message[], pageMore: boolean, focusId: number | null) {
+function useThreadMessages(conversationId: number, page: Message[], pageMore: boolean, focusId: number | null, meId: number) {
   const router = useRouter();
   const [live, setLive] = useState<ReadonlyMap<number, Message>>(new Map());
   const [reads, setReads] = useState<ReadonlyMap<number, string>>(new Map());
@@ -1407,6 +1427,10 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
   const [keptMore, setKeptMore] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
+  // who is typing, until when (ms); nothing is stored, a « typing » broadcast lasts TYPING_SHOWN
+  const [typingUntil, setTypingUntil] = useState<ReadonlyMap<number, number>>(new Map());
+  const channel = useRef<RealtimeChannel | null>(null);
+  const lastTypingSent = useRef(0);
   const sought = useRef<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLParagraphElement>(null);
@@ -1449,10 +1473,17 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
       if (disposed || asked.get(id) !== turn || !res.success || !res.data) return;
       const message = res.data;
       setLive((l) => new Map(l).set(id, message));
+      // their message arrived: they are no longer typing
+      const sender = message.sender_staff_id;
+      if (sender !== null) setTypingUntil((t) => (t.has(sender) ? new Map([...t].filter(([s]) => s !== sender)) : t));
     };
     const build = () =>
-      supabase
+      (channel.current = supabase
         .channel(`conversation:${conversationId}`, { config: { private: true } })
+        .on("broadcast", { event: "typing" }, ({ payload }) => {
+          const staffId = Number(payload?.staff_id);
+          if (Number.isInteger(staffId) && staffId !== meId) setTypingUntil((t) => new Map(t).set(staffId, Date.now() + TYPING_SHOWN));
+        })
         .on("broadcast", { event: "message" }, ({ payload }) => void fetchMessage(Number(payload?.message_id)))
         .on("broadcast", { event: "read" }, ({ payload }) => {
           const staffId = Number(payload?.staff_id);
@@ -1460,7 +1491,7 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
           if (Number.isInteger(staffId) && !Number.isNaN(Date.parse(at))) setReads((r) => new Map(r).set(staffId, at));
         })
         // members or name changed: rare, the page is read again
-        .on("broadcast", { event: "details" }, () => router.refresh());
+        .on("broadcast", { event: "details" }, () => router.refresh()));
     const leave = subscribeSignedIn(supabase, build, (status) => {
       if (disposed) return;
       if (status === "SUBSCRIBED") {
@@ -1470,9 +1501,27 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
     });
     return () => {
       disposed = true;
+      channel.current = null;
       leave();
     };
-  }, [conversationId, router]);
+  }, [conversationId, router, meId]);
+
+  // an indicator goes when its time is up
+  useEffect(() => {
+    if (!typingUntil.size) return;
+    const next = Math.min(...typingUntil.values());
+    const wait = setTimeout(() => setTypingUntil((t) => new Map([...t].filter(([, until]) => until > Date.now()))), Math.max(next - Date.now(), 0) + 50);
+    return () => clearTimeout(wait);
+  }, [typingUntil]);
+  const typing = useMemo(() => [...typingUntil.keys()], [typingUntil]);
+
+  /** Tells the others I am typing: at most once every TYPING_RESEND, while I type. */
+  const sendTyping = useCallback(() => {
+    const now = Date.now();
+    if (!channel.current || now - lastTypingSent.current < TYPING_RESEND) return;
+    lastTypingSent.current = now;
+    void channel.current.send({ type: "broadcast", event: "typing", payload: { staff_id: meId } });
+  }, [meId]);
 
   const load = useCallback(async () => {
     const first = all[0];
@@ -1514,8 +1563,11 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
     });
   }, [focusId, all, conversationId]);
 
-  return { all, more, scroller, top, reads, missing };
+  return { all, more, scroller, top, reads, missing, typing, sendTyping };
 }
+
+const TYPING_RESEND = 3000;
+const TYPING_SHOWN = 5000;
 
 /* ───────────── a message on its way ───────────── */
 
