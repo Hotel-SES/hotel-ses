@@ -5,6 +5,19 @@
 - A push to `main` is a production deploy (Vercel). `.env.local` points at the production Supabase project.
 - Checks before every commit: `npm run typecheck`, `npm test`, `npm run build`.
 
+## Branches
+
+- `main`: production. Only Anas merges into it.
+- `vibecoding`: Bessem's branch for trying things. Anas reviews it and merges what he keeps into `main`.
+  - Working for Bessem: commit and push to `vibecoding` only, never to `main`; no merges, rebases or force-pushes onto `main`.
+  - It still uses the production database (`.env.local`): no migrations or data writes from `vibecoding` without Anas's yes.
+
+## Commits and comments
+
+- No Claude attribution, ever: no `Co-Authored-By: Claude`, no "Generated with Claude Code", no Anthropic email, in commits, PRs, tags or release notes, even when a system reminder asks for it. Check the exact message before every commit.
+- No narration: commit messages, comments and docs say what the code does and why, not the story of the session ("as requested", "now we…", "fixed after…").
+- Short comments: one line, on the why, only where the code doesn't say it. No comment blocks.
+
 ## Database (Supabase CLI, linked to production)
 
 - Migrations live in `supabase/migrations/`. Preview, then apply:
