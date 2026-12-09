@@ -235,7 +235,7 @@ function tableCss<T>(scope: string, columns: DataTableColumn<T>[], primary: Data
     `${S} .dt-grid{display:grid;align-items:center;padding:0;gap:0}`,
     `${S} .dt-row{min-height:${rowMinHeight}px}`,
     `${S} .dt-check{display:grid;place-items:center;align-self:stretch}`,
-    `${S} .dt-cell{display:flex;flex:none;max-width:none;padding:${cellPadY}px 12px;font-size:14px}`,
+    `${S} .dt-cell{display:flex;flex:none;max-width:none;padding:${cellPadY}px 12px;font-size:14px;font-variant-numeric:tabular-nums}`,
     `${S} .dt-cell.dt-end{justify-content:flex-end;text-align:right}`,
     `${S} .dt-cell.dt-center{justify-content:center;text-align:center}`,
     `${S} .dt-label{display:none}`,

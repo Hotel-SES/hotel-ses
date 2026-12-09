@@ -603,7 +603,7 @@ function DaySection({ title, folded, children }: { title: string | null; folded:
   if (folded)
     return (
       <details className="group">
-        <summary className="focus-ring mb-2 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded text-xs font-semibold uppercase tracking-wide text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+        <summary className="focus-ring mb-2 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded text-xs font-semibold text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
           <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
           {title}
         </summary>
@@ -612,7 +612,7 @@ function DaySection({ title, folded, children }: { title: string | null; folded:
     );
   return (
     <section aria-label={title}>
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">{title}</h3>
+      <h3 className="mb-2 text-xs font-semibold text-fg-muted">{title}</h3>
       {children}
     </section>
   );
@@ -691,7 +691,7 @@ function WeekStrip({
                 on ? "border-brand bg-brand-subtle" : "border-border hover:bg-surface-hover"
               )}
             >
-              <span className={cn("text-xs font-medium uppercase", date === today ? "text-brand" : "text-fg-muted")}>{WEEKDAY_SHORT[weekdayOf(date) - 1].slice(0, 1)}</span>
+              <span className={cn("text-xs font-medium", date === today ? "text-brand" : "text-fg-muted")}>{WEEKDAY_SHORT[weekdayOf(date) - 1].slice(0, 1)}</span>
               <span className={cn("text-base font-semibold tabular-nums", date === today ? "text-brand" : "text-fg")}>{Number(date.slice(8))}</span>
               <span className="text-xs tabular-nums text-fg-muted">{working}</span>
               {picked > 0 && <span className="absolute right-1 top-1 size-2 rounded-full bg-brand" aria-hidden />}

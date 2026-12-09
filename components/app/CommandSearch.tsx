@@ -228,7 +228,7 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
           return (
             <div key={hit.id} role="presentation">
               {header && (
-                <div role="presentation" className="px-2.5 pb-1 pt-2.5 text-xs font-medium uppercase tracking-wide text-fg-muted">
+                <div role="presentation" className="px-2.5 pb-1 pt-2.5 text-xs font-medium text-fg-muted">
                   {header}
                 </div>
               )}

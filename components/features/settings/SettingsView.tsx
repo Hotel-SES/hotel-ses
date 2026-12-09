@@ -14,6 +14,7 @@ import type { HotelIdentity } from "@/lib/hotel";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
 import { signOutToLogin } from "@/lib/session";
 import { setThemePreference, THEME_OPTIONS, useThemePreference, type ThemePreference } from "@/lib/theme";
+import { setTextSize, TEXT_SIZE_OPTIONS, useTextSize, type TextSize } from "@/lib/text-size";
 import { APP_COMMIT, APP_VERSION } from "@/lib/version";
 
 const THEME_ICONS: Record<ThemePreference, ReactNode> = {
@@ -46,6 +47,7 @@ export function SettingsView({
   hotel: HotelIdentity | null;
 }) {
   const theme = useThemePreference();
+  const textSize = useTextSize();
 
   return (
     <div className="min-h-dvh">
@@ -60,9 +62,14 @@ export function SettingsView({
 
       <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-section px-page pb-[calc(2rem+var(--safe-bottom))] pt-section">
         <Panel title="Apparence" description="Apparence de Hotel SES sur cet appareil." icon={<Palette />}>
-          <SettingRow label="Thème" description="Le mode Système suit le réglage clair ou sombre de votre appareil.">
-            <Segmented<ThemePreference> label="Thème" hideLabel value={theme} onChange={setThemePreference} options={THEME_CHOICES} />
-          </SettingRow>
+          <div className="flex flex-col divide-y divide-border">
+            <SettingRow label="Thème" description="Le mode Système suit le réglage clair ou sombre de votre appareil.">
+              <Segmented<ThemePreference> label="Thème" hideLabel value={theme} onChange={setThemePreference} options={THEME_CHOICES} />
+            </SettingRow>
+            <SettingRow label="Taille du texte" description="Agrandit le texte et les éléments de toutes les pages.">
+              <Segmented<TextSize> label="Taille du texte" hideLabel value={textSize} onChange={setTextSize} options={TEXT_SIZE_OPTIONS} />
+            </SettingRow>
+          </div>
         </Panel>
 
         <Panel title="Notifications" description="Ce qui vous concerne : une demande qu’on vous confie, un changement de vos horaires, un message." icon={<BellRing />}>

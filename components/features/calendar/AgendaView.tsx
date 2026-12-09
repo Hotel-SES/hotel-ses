@@ -225,7 +225,7 @@ export function AgendaView({
       // on a phone a narrower date column leaves the day's lines room for their words
       <li key={day} className={cn("flex gap-3 p-3 sm:gap-4 sm:p-4", day === today && "bg-surface-hover/50")}>
         <div className="w-10 shrink-0 text-center sm:w-12">
-          <p className="text-xs font-medium uppercase text-fg-muted">{WEEKDAY_SHORT[weekdayOf(day) - 1]}</p>
+          <p className="text-xs font-medium text-fg-muted">{WEEKDAY_SHORT[weekdayOf(day) - 1]}</p>
           <p className={cn("mx-auto mt-0.5 grid size-9 place-items-center rounded-full text-lg font-semibold tabular-nums", day === today ? "bg-brand text-brand-foreground" : "text-fg")}>{Number(day.slice(8))}</p>
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
