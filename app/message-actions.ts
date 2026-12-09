@@ -3,9 +3,9 @@
 import { randomUUID } from "node:crypto";
 import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { deny, getOwnStaff } from "@/lib/server/session";
-import { MESSAGES_BUCKET, loadConversations, loadMessage, loadMessageHistory, loadMessagePage } from "@/lib/server/messages";
+import { MESSAGES_BUCKET, loadConversations, loadMessage, loadMessageHistory, loadMessagePage, loadMessagesAround, searchMessages } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
-import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, EDIT_WINDOW_MINUTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
+import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, EDIT_WINDOW_MINUTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, SEARCH_MIN_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
@@ -108,15 +108,45 @@ export async function sendMessage(conversationId: number, input: { body: string;
 }
 
 /** The page of messages just before one (scrolling up); the database shows only conversations I may read. */
+// a time goes into a database filter as is (microseconds kept): a timestamp, nothing else
+const TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)$/;
+
 export async function loadOlderMessages(conversationId: number, before: { created_at: string; id: number }) {
   const denied = await deny("messages.use");
   if (denied) return denied;
-  // the time goes into the database filter as is (microseconds kept): a timestamp, nothing else
-  if (!Number.isInteger(conversationId) || !Number.isInteger(before?.id) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)$/.test(before?.created_at ?? "")) return refuse("Conversation introuvable.");
+  if (!Number.isInteger(conversationId) || !Number.isInteger(before?.id) || !TIMESTAMP.test(before?.created_at ?? "")) return refuse("Conversation introuvable.");
   try {
     return ok(await loadMessagePage(conversationId, before));
   } catch (error) {
     return failed("load older messages", error as Error);
+  }
+}
+
+/** The messages I may read with these words, everywhere or in one conversation. */
+export async function findMessages(query: string, conversationId?: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const words = typeof query === "string" ? query.trim().slice(0, 200) : "";
+  if (words.length < SEARCH_MIN_LENGTH) return ok([]);
+  if (conversationId !== undefined && !Number.isInteger(conversationId)) return refuse("Discussion introuvable.");
+  try {
+    return ok(await searchMessages(words, conversationId));
+  } catch (error) {
+    return failed("search messages", error as Error);
+  }
+}
+
+/** A found message and what surrounds it, to show it in its conversation. */
+export async function loadAroundMessage(conversationId: number, messageId: number, before?: { created_at: string; id: number }) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  if (!Number.isInteger(conversationId) || !Number.isInteger(messageId)) return refuse("Message introuvable.");
+  if (before && (!Number.isInteger(before.id) || !TIMESTAMP.test(before.created_at))) return refuse("Message introuvable.");
+  try {
+    const around = await loadMessagesAround(conversationId, messageId, before);
+    return around ? ok(around) : refuse("Ce message n’existe plus.");
+  } catch (error) {
+    return failed("load messages around", error as Error);
   }
 }
 

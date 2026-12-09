@@ -81,6 +81,35 @@ const within = (message: Pick<Message, "created_at" | "deleted_at">, minutes: nu
 export const canStillEdit = (message: Pick<Message, "created_at" | "deleted_at">, now: number) => within(message, EDIT_WINDOW_MINUTES, now);
 export const canStillDelete = (message: Pick<Message, "created_at" | "deleted_at">, now: number) => within(message, DELETE_WINDOW_MINUTES, now);
 
+/** Shortest search that asks the database (one letter would match nearly everything). */
+export const SEARCH_MIN_LENGTH = 2;
+
+/** A message found by search_messages: where, who, when, and the passage around the words. */
+export interface MessageHit {
+  id: number;
+  conversation_id: number;
+  sender_staff_id: number | null;
+  sender_name: string;
+  created_at: string;
+  /** The passage, the words found between ⟦ and ⟧ (ts_headline). */
+  snippet: string;
+}
+
+/** A found passage cut into plain text and the words found, in order. */
+export function snippetParts(snippet: string): { text: string; hit: boolean }[] {
+  const parts: { text: string; hit: boolean }[] = [];
+  for (const piece of snippet.split("⟦")) {
+    const end = piece.indexOf("⟧");
+    if (end < 0) {
+      if (piece) parts.push({ text: piece, hit: false });
+      continue;
+    }
+    if (end > 0) parts.push({ text: piece.slice(0, end), hit: true });
+    if (piece.length > end + 1) parts.push({ text: piece.slice(end + 1), hit: false });
+  }
+  return parts;
+}
+
 /** One earlier state of a message (message_revisions): its text before an edit, or what a deletion removed. */
 export interface MessageRevision {
   id: number;

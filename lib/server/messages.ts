@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { MESSAGES_PAGE, type Attachment, type ChatPerson, type ConversationSummary, type Message, type MessageRevision, type Reaction } from "@/lib/messages";
+import { MESSAGES_PAGE, type Attachment, type ChatPerson, type ConversationSummary, type Message, type MessageHit, type MessageRevision, type Reaction } from "@/lib/messages";
 
 /** The private bucket that holds message attachments; reached only through the server. */
 export const MESSAGES_BUCKET = "messages";
@@ -44,6 +44,44 @@ export async function loadMessage(conversationId: number, messageId: number): Pr
   const { data, error } = await supabase.from("messages").select(MESSAGE_FIELDS).eq("conversation_id", conversationId).eq("id", messageId).maybeSingle();
   if (error) throw new Error(`Could not load message ${messageId}: ${error.message}`);
   return data ? toMessage(data as unknown as MessageRow) : null;
+}
+
+/**
+ * A found message with what surrounds it: the 10 messages before it and every message
+ * from it up to `before` (the oldest one already on screen), so the thread stays one
+ * unbroken run. Null when I may not see it. `more`: older ones remain.
+ */
+export async function loadMessagesAround(conversationId: number, messageId: number, before?: Pick<Message, "created_at" | "id">) {
+  const supabase = createClient(await cookies());
+  const { data: target, error } = await supabase.from("messages").select("id, created_at").eq("conversation_id", conversationId).eq("id", messageId).maybeSingle();
+  if (error) throw new Error(`Could not find message ${messageId}: ${error.message}`);
+  if (!target) return null;
+  const at = `created_at.lt."${target.created_at}",and(created_at.eq."${target.created_at}",id.lt.${target.id})`;
+  // from the found message on (one with the same time but a lower number is older: dropped below)
+  let newer = supabase.from("messages").select(MESSAGE_FIELDS).eq("conversation_id", conversationId).gte("created_at", target.created_at);
+  if (before) newer = newer.or(`created_at.lt."${before.created_at}",and(created_at.eq."${before.created_at}",id.lt.${before.id})`);
+  const [older, from] = await Promise.all([
+    supabase.from("messages").select(MESSAGE_FIELDS).eq("conversation_id", conversationId).or(at).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(AROUND + 1),
+    newer.order("created_at").order("id").limit(1000),
+  ]);
+  if (older.error || from.error) throw new Error(`Could not load the messages around ${messageId}: ${(older.error ?? from.error)!.message}`);
+  const before10 = (older.data ?? []) as unknown as MessageRow[];
+  return {
+    messages: [
+      ...before10.slice(0, AROUND).reverse(),
+      ...((from.data ?? []) as unknown as MessageRow[]).filter((m) => !(m.created_at === target.created_at && m.id < target.id)),
+    ].map(toMessage),
+    more: before10.length > AROUND,
+  };
+}
+const AROUND = 10;
+
+/** The messages I may read that contain these words (search_messages), newest first. */
+export async function searchMessages(query: string, conversationId?: number): Promise<MessageHit[]> {
+  const supabase = createClient(await cookies());
+  const { data, error } = await supabase.rpc("search_messages", { p_query: query, p_conversation: conversationId ?? null, p_limit: 40 });
+  if (error) throw new Error(`Could not search messages: ${error.message}`);
+  return (data ?? []) as MessageHit[];
 }
 
 /** A message's earlier states, oldest first; empty when I may not read its history. */

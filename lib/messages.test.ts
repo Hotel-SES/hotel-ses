@@ -1,6 +1,19 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { canCreateGroups, canManageGroup, isBefore, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, personMatches, servicePicked, servicesOf, toggleService, unreadTotal, canStillEdit, canStillDelete, EDIT_WINDOW_MINUTES, DELETE_WINDOW_MINUTES } from "./messages";
+import { canCreateGroups, canManageGroup, isBefore, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, personMatches, servicePicked, servicesOf, toggleService, unreadTotal, canStillEdit, canStillDelete, EDIT_WINDOW_MINUTES, DELETE_WINDOW_MINUTES, snippetParts } from "./messages";
+
+describe("snippetParts", () => {
+  it("cuts a found passage into text and the words found", () => {
+    expect(snippetParts("la ⟦chambre⟧ 204 et la ⟦chambre⟧")).toEqual([
+      { text: "la ", hit: false },
+      { text: "chambre", hit: true },
+      { text: " 204 et la ", hit: false },
+      { text: "chambre", hit: true },
+    ]);
+    expect(snippetParts("rien")).toEqual([{ text: "rien", hit: false }]);
+    expect(snippetParts("")).toEqual([]);
+  });
+});
 
 describe("edit and delete windows", () => {
   const sent = { created_at: "2026-12-09T10:00:00Z", deleted_at: null };
