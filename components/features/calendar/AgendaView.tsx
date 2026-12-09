@@ -243,7 +243,7 @@ export function AgendaView({
               onEdit={() => setForm({ reminder: r, at: toHotelDateTimeValue(r.remind_at) })}
               event={r.event_id ? agenda.events.find((e) => e.id === r.event_id && (!r.occurrence_start || e.starts_at === new Date(r.occurrence_start).toISOString())) : undefined}
               onOpenEvent={(e) => setEventForm({ event: e, day })}
-              onDelete={() => save(() => deleteReminder(r.id), "Rappel supprimé.")}
+              onDelete={() => save(() => deleteReminder(r.id), "Calendrier éditorial supprimé.")}
             />
           ))}
           <button
@@ -252,7 +252,7 @@ export function AgendaView({
             className="focus-ring flex h-8 w-fit items-center gap-1.5 rounded-md px-2 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
           >
             <Plus className="size-3.5" aria-hidden />
-            {reminders.length || events.length ? "Ajouter un rappel" : "Rien de prévu · ajouter un rappel"}
+            {reminders.length || events.length ? "Ajouter au calendrier éditorial" : "Rien de prévu · ajouter au calendrier éditorial"}
           </button>
         </div>
       </li>
@@ -266,7 +266,7 @@ export function AgendaView({
         description={
           <>
             {/* on a phone the title says enough: the sentence would take two lines */}
-            <span className="hidden sm:inline">Vos horaires et vos rappels, les événements de votre service et ceux de l’hôtel.</span>
+            <span className="hidden sm:inline">Vos horaires et votre calendrier éditorial, les événements de votre service et ceux de l’hôtel.</span>
             <HotelTimeNote inline />
           </>
         }
@@ -297,13 +297,13 @@ export function AgendaView({
                 variant={canCreateEvents(rights) ? "secondary" : "primary"}
                 size="touch"
                 onClick={() => setForm({ reminder: null, at: newAt(dates.includes(today) ? today : dates[0]) })}
-                aria-label="Nouveau rappel"
-                title="Nouveau rappel"
+                aria-label="Nouveau calendrier éditorial"
+                title="Nouveau calendrier éditorial"
                 leftIcon={canCreateEvents(rights) ? <Bell className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
                 className={cn("justify-center", canCreateEvents(rights) && "gap-0 px-2.5 sm:gap-1.5 sm:px-3")}
               >
                 {/* beside « Événement » a phone shows only the bell (no gap for the hidden word) */}
-                <span aria-hidden className={cn(canCreateEvents(rights) && "hidden sm:inline")}>Rappel</span>
+                <span aria-hidden className={cn(canCreateEvents(rights) && "hidden sm:inline")}>Calendrier éditorial</span>
               </Button>
               {canCreateEvents(rights) && (
                 <Button
@@ -430,10 +430,10 @@ export function AgendaView({
                   : addReminder({ ...input, ...(event ? { eventId: event.id, occurrenceStart: event.occurrence } : {}) });
               },
               form.reminder
-                ? "Rappel modifié."
+                ? "Calendrier éditorial modifié."
                 : input.forStaffId && input.forStaffId !== me
-                  ? `Rappel laissé à ${people.find((p) => p.id === input.forStaffId)?.full_name ?? "votre collègue"} : il ou elle est prévenu(e).`
-                  : `Rappel ajouté pour le ${formatDay(input.at.slice(0, 10))} à ${input.at.slice(11)}.`
+                  ? `Calendrier éditorial laissé à ${people.find((p) => p.id === input.forStaffId)?.full_name ?? "votre collègue"} : il ou elle est prévenu(e).`
+                  : `Calendrier éditorial ajouté pour le ${formatDay(input.at.slice(0, 10))} à ${input.at.slice(11)}.`
             )
           }
         />
@@ -544,18 +544,18 @@ function ReminderLine({
         {r.notified_at && !done && (
           <p className="mt-0.5 flex items-center gap-1 text-xs text-fg-muted">
             <Bell className="size-3" aria-hidden />
-            Rappel envoyé
+            Calendrier éditorial envoyé
           </p>
         )}
       </div>
       {/* stacked on a phone: side by side they took a third of the line from the title */}
       <div className="-my-1 -mr-1 flex shrink-0 flex-col gap-0.5 sm:my-0 sm:mr-0 sm:flex-row">
         {mine && (
-          <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label={`Modifier le rappel ${r.title}`} disabled={pending}>
+          <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label={`Modifier le calendrier éditorial ${r.title}`} disabled={pending}>
             <Pencil className="size-4" aria-hidden />
           </Button>
         )}
-        <Button variant="ghost" size="icon-sm" onClick={onDelete} aria-label={`Supprimer le rappel ${r.title}`} disabled={pending} className="hover:bg-danger-subtle hover:text-danger">
+        <Button variant="ghost" size="icon-sm" onClick={onDelete} aria-label={`Supprimer le calendrier éditorial ${r.title}`} disabled={pending} className="hover:bg-danger-subtle hover:text-danger">
           <Trash2 className="size-4" aria-hidden />
         </Button>
       </div>
@@ -615,7 +615,7 @@ function MonthGrid({
               key={day}
               type="button"
               onClick={() => (narrow() ? onSelect(day) : onPick(day))}
-              aria-label={`${formatDay(day)}${work ? ` : ${workShort(work)}` : ""}${events.length ? ` : ${events.length} événement${events.length > 1 ? "s" : ""}` : ""}${open.length ? ` : ${open.length} rappel${open.length > 1 ? "s" : ""}` : ""}`}
+              aria-label={`${formatDay(day)}${work ? ` : ${workShort(work)}` : ""}${events.length ? ` : ${events.length} événement${events.length > 1 ? "s" : ""}` : ""}${open.length ? ` : ${open.length} ${open.length > 1 ? "calendriers éditoriaux" : "calendrier éditorial"}` : ""}`}
               aria-current={day === picked ? "date" : undefined}
               className={cn(
                 "focus-ring flex min-h-14 flex-col items-center gap-1 border-b border-r border-border p-1 text-left transition-colors hover:bg-surface-hover @xl:min-h-20 @xl:items-stretch @xl:p-1.5 [&:nth-child(7n)]:border-r-0",
@@ -687,7 +687,7 @@ function ReminderSheet({
   const [forWhom, setForWhom] = useState("me");
   const [eventKey, setEventKey] = useState("none");
   const picked = events.find((e) => e.value === eventKey) ?? null;
-  const eventOptions = useMemo(() => [{ value: "none", label: "Aucun", description: "Un rappel libre" }, ...events], [events]);
+  const eventOptions = useMemo(() => [{ value: "none", label: "Aucun", description: "Sans événement" }, ...events], [events]);
   const pickEvent = (key: string) => {
     const next = events.find((e) => e.value === key) ?? null;
     // the title follows the event unless the person typed their own
@@ -707,18 +707,18 @@ function ReminderSheet({
     <ResponsiveSheet
       open
       onOpenChange={(o) => !o && onClose()}
-      title={reminder ? "Modifier le rappel" : aboutEvent ? "Me le rappeler" : "Nouveau rappel"}
+      title={reminder ? "Modifier le calendrier éditorial" : aboutEvent ? "Me le rappeler" : "Nouveau calendrier éditorial"}
       description={
         forStaffId
-          ? "Le rappel apparaît aussi dans son agenda ; la personne est prévenue maintenant, puis à l’heure choisie."
+          ? "Le calendrier éditorial apparaît aussi dans son agenda ; la personne est prévenue maintenant, puis à l’heure choisie."
           : tiedToEvent
-            ? "Un rappel pour vous seul, lié à cet événement : une notification à l’heure choisie."
+            ? "Un calendrier éditorial pour vous seul, lié à cet événement : une notification à l’heure choisie."
             : "Vous recevez une notification à l’heure choisie."
       }
       footer={
         <SheetActions onCancel={onClose}>
           <Button type="submit" form={`${id}-form`} variant="primary" isLoading={pending} loadingText="Enregistrement" disabled={!title.trim() || !at} className="justify-center">
-            {reminder ? "Enregistrer" : forStaffId ? "Laisser le rappel" : "Ajouter le rappel"}
+            {reminder ? "Enregistrer" : forStaffId ? "Laisser le calendrier éditorial" : "Ajouter le calendrier éditorial"}
           </Button>
         </SheetActions>
       }

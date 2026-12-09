@@ -46,7 +46,7 @@ export function reminderProblem(input: ReminderInput): string | null {
   if (!title) return "Écrivez de quoi vous souhaitez qu’on vous rappelle.";
   if (title.length > REMINDER_TITLE_MAX) return `Le titre fait au plus ${REMINDER_TITLE_MAX} caractères.`;
   if ((input.note ?? "").length > REMINDER_NOTE_MAX) return `La note fait au plus ${REMINDER_NOTE_MAX} caractères.`;
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.at)) return "Choisissez le jour et l’heure du rappel.";
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.at)) return "Choisissez le jour et l’heure du calendrier éditorial.";
   if (input.eventId != null && !(Number.isInteger(input.eventId) && input.eventId > 0)) return "Événement inconnu.";
   if (input.occurrenceStart != null && Number.isNaN(Date.parse(input.occurrenceStart))) return "Occurrence inconnue.";
   return null;

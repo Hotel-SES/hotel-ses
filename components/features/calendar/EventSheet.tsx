@@ -229,7 +229,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
       onOpenChange={(o) => !o && onClose()}
       title={event ? "Modifier l’événement" : "Nouvel événement"}
       description={
-        series ? (seriesLabel(event!) ?? undefined) : detached ? "Une occurrence modifiée d’un événement qui se répète." : "Les personnes et services concernés sont prévenus maintenant, puis à chaque rappel."
+        series ? (seriesLabel(event!) ?? undefined) : detached ? "Une occurrence modifiée d’un événement qui se répète." : "Les personnes et services concernés sont prévenus maintenant, puis à chaque calendrier éditorial."
       }
       footer={
         asking ? (
@@ -356,7 +356,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
           <legend className="mb-1.5 text-sm font-medium text-fg-secondary">
             Services concernés {chosenServices.length > 0 && <span className="tabular-nums text-fg-muted">({chosenServices.length})</span>}
           </legend>
-          <p className="-mt-1 text-xs text-fg-muted">Tout le service voit l’événement, sans pouvoir le modifier, et reçoit ses rappels.</p>
+          <p className="-mt-1 text-xs text-fg-muted">Tout le service voit l’événement, sans pouvoir le modifier, et reçoit son calendrier éditorial.</p>
           <div className="flex flex-wrap gap-2">
             {concernedOptions.map((s) => {
               return <ToggleChip key={s.value} pressed={chosenServices.includes(s.value)} onClick={() => toggleService(s.value)} label={s.label} />;
@@ -506,14 +506,14 @@ function RappelsField({ id, value, allDay, start, repeats, onChange }: { id: str
   const sorted = [...value].sort((a, b) => b - a);
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-1.5 text-sm font-medium text-fg-secondary">Rappels</legend>
+      <legend className="mb-1.5 text-sm font-medium text-fg-secondary">Calendrier éditorial</legend>
       {sorted.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {sorted.map((m) => (
             <li key={m} className={cn("flex h-9 items-center gap-1.5 rounded-full border border-border pl-3 pr-1 text-sm", passed(m) ? "text-fg-muted line-through" : "text-fg")}>
               <Bell className="size-3.5" aria-hidden />
               {rappelLabel(m, allDay)}
-              <button type="button" onClick={() => onChange(value.filter((x) => x !== m))} aria-label={`Retirer le rappel ${rappelLabel(m, allDay)}`} className="focus-ring grid size-7 place-items-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg">
+              <button type="button" onClick={() => onChange(value.filter((x) => x !== m))} aria-label={`Retirer le calendrier éditorial ${rappelLabel(m, allDay)}`} className="focus-ring grid size-7 place-items-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg">
                 <X className="size-3.5" aria-hidden />
               </button>
             </li>
@@ -598,7 +598,7 @@ function EventDetails({
           </Detail>
         )}
         {event.rappels.length > 0 && (
-          <Detail icon={<Bell className="size-4" aria-hidden />} label="Rappels">
+          <Detail icon={<Bell className="size-4" aria-hidden />} label="Calendrier éditorial">
             {event.rappels.map((m) => rappelLabel(m, event.all_day).toLowerCase()).join(", ")}
           </Detail>
         )}

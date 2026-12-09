@@ -289,8 +289,8 @@ export function eventProblem(input: EventInput): string | null {
   }
   const repeat = recurrenceProblem(input.recurrence, input.start.slice(0, 10));
   if (repeat) return repeat;
-  if (input.rappels.length > EVENT_RAPPELS_MAX) return `Au plus ${EVENT_RAPPELS_MAX} rappels.`;
-  if (!input.rappels.every((m) => Number.isInteger(m) && m >= 0 && m <= RAPPEL_MAX_MINUTES)) return "Un rappel va de 0 à 1 an avant.";
+  if (input.rappels.length > EVENT_RAPPELS_MAX) return `Au plus ${EVENT_RAPPELS_MAX} calendriers éditoriaux.`;
+  if (!input.rappels.every((m) => Number.isInteger(m) && m >= 0 && m <= RAPPEL_MAX_MINUTES)) return "Un calendrier éditorial va de 0 à 1 an avant.";
   if (!input.people.every((id) => Number.isInteger(id) && id > 0)) return "Personne inconnue.";
   if (new Set(input.people).size > EVENT_PEOPLE_MAX) return `Au plus ${EVENT_PEOPLE_MAX} personnes concernées.`;
   if (!input.departments.every((code) => typeof code === "string" && /^[A-Z0-9_]{1,64}$/.test(code))) return "Service inconnu.";

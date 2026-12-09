@@ -32,8 +32,8 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "maintenance.work": { label: "Prendre en charge et résoudre les demandes du service technique" },
   "housekeeping.work": { label: "Prendre en charge et résoudre les demandes de la gouvernance" },
 
-  "calendar.view": { label: "Son agenda : réunions et rappels, les siens ou laissés par un collègue" },
-  "reminders.assign": { label: "Laisser un rappel dans l’agenda d’un collègue" },
+  "calendar.view": { label: "Son agenda : réunions et calendrier éditorial, le sien ou laissés par un collègue" },
+  "reminders.assign": { label: "Laisser un calendrier éditorial dans l’agenda d’un collègue" },
   "events.manage": { label: "Créer et modifier tous les événements (un chef de service : créer pour le sien, modifier les siens)" },
   "marketing.view": { label: "Voir la couche Marketing du calendrier", read: true },
 
