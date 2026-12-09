@@ -99,7 +99,7 @@ export async function loadMessageHistory(messageId: number): Promise<MessageRevi
 }
 
 const MESSAGE_FIELDS =
-  "id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, attachments:message_attachments(id, name, mime_type, size_bytes, duration_ms), reactions:message_reactions(staff_id, emoji)";
+  "id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, attachments:message_attachments(id, name, mime_type, size_bytes, duration_ms, waveform), reactions:message_reactions(staff_id, emoji)";
 type MessageRow = Omit<Message, "attachments" | "reactions"> & { attachments: Attachment[] | null; reactions: Reaction[] | null };
 const toMessage = (m: MessageRow): Message => ({ ...m, attachments: m.attachments ?? [], reactions: m.reactions ?? [] });
 

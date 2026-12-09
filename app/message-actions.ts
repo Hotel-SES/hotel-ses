@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { deny, getOwnStaff } from "@/lib/server/session";
+import { isVoiceWaveform } from "@/lib/voice";
 import { MESSAGES_BUCKET, loadConversations, loadMessage, loadMessageHistory, loadMessagePage, loadMessagesAround, searchMessages } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
 import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, EDIT_WINDOW_MINUTES, IMAGE_LINKS_MAX, isVoice, MESSAGE_MAX_LENGTH, SEARCH_MIN_LENGTH, VOICE_MAX_SECONDS, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
@@ -26,6 +27,8 @@ export interface AttachmentInput {
   size: number;
   /** A voice message's length, as recorded. */
   durationMs?: number;
+  /** A voice message's waveform (lib/voice.ts). */
+  waveform?: number[];
 }
 
 async function isMember(conversationId: number): Promise<boolean> {
@@ -55,7 +58,8 @@ export async function prepareAttachment(conversationId: number, file: { name: st
 
 // a length only on a voice message, and within what the recorder allows
 const durationOk = (a: AttachmentInput) =>
-  a.durationMs === undefined || (isVoice(a.mimeType) && Number.isInteger(a.durationMs) && a.durationMs >= 0 && a.durationMs <= VOICE_MAX_SECONDS * 1000 + 5000);
+  (a.durationMs === undefined || (isVoice(a.mimeType) && Number.isInteger(a.durationMs) && a.durationMs >= 0 && a.durationMs <= VOICE_MAX_SECONDS * 1000 + 5000)) &&
+  (a.waveform === undefined || (isVoice(a.mimeType) && isVoiceWaveform(a.waveform)));
 
 /** Sends a message, with the files uploaded for it. */
 export async function sendMessage(conversationId: number, input: { body: string; replyToId?: number | null; attachments?: AttachmentInput[] }) {
@@ -85,7 +89,7 @@ export async function sendMessage(conversationId: number, input: { body: string;
   if (attachments.length) {
     const { error: attachError } = await admin
       .from("message_attachments")
-      .insert(attachments.map((a) => ({ message_id: message.id, conversation_id: conversationId, path: a.path, name: safeFileName(a.name), mime_type: a.mimeType, size_bytes: a.size, duration_ms: a.durationMs ?? null })));
+      .insert(attachments.map((a) => ({ message_id: message.id, conversation_id: conversationId, path: a.path, name: safeFileName(a.name), mime_type: a.mimeType, size_bytes: a.size, duration_ms: a.durationMs ?? null, waveform: a.waveform ?? null })));
     if (attachError) return failed("attach files", attachError);
   }
   await supabase.from("conversation_members").update({ last_read_at: message.created_at }).eq("conversation_id", conversationId).eq("staff_id", me.id);

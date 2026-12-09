@@ -44,6 +44,8 @@ export interface Attachment {
   size_bytes: number;
   /** A voice message's length, as recorded. */
   duration_ms: number | null;
+  /** A voice message's waveform (lib/voice.ts). */
+  waveform: number[] | null;
 }
 
 /** A person's reaction to a message: one per person per message (as in WhatsApp). */

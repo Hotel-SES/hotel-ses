@@ -65,6 +65,8 @@ import {
   type MessageRevision,
   SEARCH_MIN_LENGTH,
   isVoice,
+  VOICE_MAX_SECONDS,
+  VOICE_MIN_MS,
   snippetParts,
   type MessageHit,
   conversationKindLabel,
@@ -89,9 +91,9 @@ import {
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
-import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, findMessages, leaveConversation, loadAroundMessage, loadOlderMessages, loadOneMessage, markConversationRead, messageHistory, myConversations, revisionFileLink, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
+import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, findMessages, voiceLink, leaveConversation, loadAroundMessage, loadOlderMessages, loadOneMessage, markConversationRead, messageHistory, myConversations, revisionFileLink, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
-import { VoicePlayer, VoiceRecorder } from "./VoiceMessage";
+import { VoicePlayer, VoiceRecorder, type VoiceRecording } from "@/components/ui/voice-note";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem, OnlineDot } from "./parts";
 import { matchesWords } from "@/lib/search";
@@ -871,7 +873,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           setFileState(key, i, { state: "failed" });
           throw new Error(`Impossible d’envoyer ${f.file.name}.`);
         }
-        const uploaded = { path: ticket.data.path, name: ticket.data.name, mimeType: file.type, size: file.size, ...(f.durationMs !== undefined && { durationMs: f.durationMs }) };
+        const uploaded = { path: ticket.data.path, name: ticket.data.name, mimeType: file.type, size: file.size, ...(f.voice && { durationMs: f.voice.durationMs, waveform: f.voice.waveform }) };
         setFileState(key, i, { state: "sent", uploaded });
         attachments.push(uploaded);
       }
@@ -915,9 +917,9 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   };
 
   /** A recorded voice message leaves at once, as its own message (the text being typed stays). */
-  const sendVoice = async (file: File, durationMs: number) => {
+  const sendVoice = async ({ file, durationMs, waveform }: VoiceRecording) => {
     const key = `out-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const entry: Outgoing = { key, body: "", replyToId: replyTo?.id ?? null, files: [{ file, state: "waiting", durationMs }], state: "sending" };
+    const entry: Outgoing = { key, body: "", replyToId: replyTo?.id ?? null, files: [{ file, state: "waiting", voice: { durationMs, waveform } }], state: "sending" };
     outboxRef.current = [...outboxRef.current, entry];
     setOutbox(outboxRef.current);
     setReplyTo(null);
@@ -1254,7 +1256,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
               {editing ? <Check aria-hidden /> : <SendHorizontal aria-hidden />}
             </button>
           ) : (
-            <VoiceRecorder onSend={(file, ms) => void sendVoice(file, ms)} onError={(message) => flash("danger", message)} className="my-0.5 size-11 [&>svg]:size-[22px]" />
+            <VoiceRecorder onRecorded={(recording) => void sendVoice(recording)} onError={(message) => flash("danger", message)} maxSeconds={VOICE_MAX_SECONDS} minMs={VOICE_MIN_MS} className="my-0.5 size-11 [&>svg]:size-[22px]" />
           )}
         </div>
       </form>
@@ -1592,7 +1594,7 @@ const TYPING_SHOWN = 5000;
 
 /* ───────────── a message on its way ───────────── */
 
-type OutgoingFile = { file: File; state: "waiting" | "uploading" | "sent" | "failed"; uploaded?: AttachmentInput; durationMs?: number };
+type OutgoingFile = { file: File; state: "waiting" | "uploading" | "sent" | "failed"; uploaded?: AttachmentInput; voice?: { durationMs: number; waveform: number[] } };
 interface Outgoing {
   key: string;
   body: string;
@@ -1625,7 +1627,12 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
         )}
         {entry.files.length > 0 && (
           <ul className="mb-1 flex flex-col gap-1">
-            {entry.files.map((f, i) => (
+            {entry.files.map((f, i) =>
+              f.voice ? (
+                <li key={`${f.file.name}-${i}`}>
+                  <VoicePlayer durationMs={f.voice.durationMs} waveform={f.voice.waveform} status={f.state === "failed" ? "Échec" : "Envoi…"} />
+                </li>
+              ) : (
               <li key={`${f.file.name}-${i}`} className="flex min-w-48 items-center gap-2.5 rounded-md bg-[var(--chat-quote)] px-2.5 py-2">
                 <span className="grid size-8 shrink-0 place-items-center rounded bg-black/15 [&>svg]:size-4">
                   {f.state === "uploading" ? <LoaderCircle className="animate-spin" aria-hidden /> : f.state === "failed" ? <CircleAlert className="text-danger" aria-hidden /> : isImage(f.file.type) ? <ImageIcon aria-hidden /> : <FileText aria-hidden />}
@@ -1836,7 +1843,7 @@ function Bubble({
                 </li>
               ) : isVoice(a.mime_type) ? (
               <li key={a.id}>
-                <VoicePlayer attachmentId={a.id} durationMs={a.duration_ms} />
+                <VoicePlayer source={() => voiceLink(a.id).then((res) => (res.success ? res.data.url : null))} durationMs={a.duration_ms} waveform={a.waveform} />
               </li>
               ) : (
               <li key={a.id}>
