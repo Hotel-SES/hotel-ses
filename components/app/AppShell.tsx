@@ -3,13 +3,13 @@
 import { memo, useCallback, useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Settings } from "lucide-react";
+import { ChevronRight, LogOut, Settings } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Sidebar, useSidebar, type SidebarItem, type SidebarSection } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { signOutToLogin } from "@/lib/session";
 import { ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
-import { homeFor } from "@/lib/routes";
+import { homeFor, NAV_GROUPS } from "@/lib/routes";
 import { useRights } from "./RightsProvider";
 import { NotificationButton } from "./NotificationBell";
 import { CommandSearch } from "./CommandSearch";
@@ -61,7 +61,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const live = useLiveCounts();
   const badges = useMemo<NavBadges>(() => ({ ...pageBadges, ...live }), [pageBadges, live]);
   const rights = useRights();
-  const { items, barItems, title } = useAppNav(rights, chef, badges);
+  const { items, barItems, title, crumb } = useAppNav(rights, chef, badges);
   const pathname = usePathname();
 
   // Phone: tabs for home, messages, the calendar and the bell; « Menu » (top right) has
@@ -81,14 +81,13 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   }, []);
 
   // Rebuild sidebar data only when what it displays changes.
-  // Daily work first, then « Administration » (accounts, room configuration) when the role has it.
+  // One section per group (Opérations, Équipe, Pilotage, Administration); titles only when there are several.
   const navKey = items.map((i) => `${i.id}:${i.label}:${i.badge ?? ""}`).join("|");
   const sections = useMemo<SidebarSection[]>(
     () => {
       const toItem = (i: NavTabItem): SidebarItem => ({ id: i.id, label: i.label, icon: i.icon, badge: i.badge ? i.badge : undefined, badgeTone: i.badgeTone });
-      const daily = itemsRef.current.filter((i) => !i.group).map(toItem);
-      const admin = itemsRef.current.filter((i) => i.group === "admin").map(toItem);
-      return [{ items: daily }, ...(admin.length ? [{ title: "Administration", items: admin }] : [])];
+      const groups = NAV_GROUPS.map((g) => ({ title: g.title, items: itemsRef.current.filter((i) => i.group === g.id).map(toItem) })).filter((g) => g.items.length);
+      return groups.length > 1 ? groups : groups.map((g) => ({ items: g.items }));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [navKey]
@@ -101,7 +100,19 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
     <header className={cn("sticky top-0 z-40 border-b print:hidden border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md", messagesItem?.isActive && "max-md:hidden")}>
       <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-2 px-page sm:gap-3">
         <Brand className="md:hidden max-[359px]:hidden" wordmarkClassName="sr-only" />
-        <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
+        {crumb ? (
+          <nav aria-label="Fil d’Ariane" className="flex min-w-0 flex-1 items-center gap-1 text-base">
+            <Link href={crumb.parent} className="focus-ring shrink-0 rounded text-fg-muted transition-colors hover:text-fg">
+              {title}
+            </Link>
+            <ChevronRight className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+            <h1 className="min-w-0 truncate font-semibold tracking-tight" aria-current="page">
+              {crumb.label}
+            </h1>
+          </nav>
+        ) : (
+          <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
+        )}
         <div className="flex shrink-0 items-center gap-0.5 md:gap-1">
           <CommandSearch pages={searchPages} tour={tour} />
           <div className="hidden items-center gap-1 md:flex">

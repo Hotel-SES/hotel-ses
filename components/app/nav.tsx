@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, ListChecks, MessageSquareText, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
-import { barFor, navFor, routeFor, type AppRoute, type NavIcon } from "@/lib/routes";
+import { barFor, navFor, routeFor, type AppRoute, type NavGroup, type NavIcon } from "@/lib/routes";
 import type { Rights } from "@/lib/permissions";
 
 export interface NavTabItem {
@@ -17,8 +17,8 @@ export interface NavTabItem {
   badge?: number;
   /** "alert" = something needs action (danger colour); "neutral" = informational count. */
   badgeTone?: "neutral" | "alert";
-  /** Menu section: "admin" items are listed under « Administration ». */
-  group?: "admin";
+  /** Menu section (lib/routes.ts NAV_GROUPS). */
+  group: NavGroup;
   onClick: () => void;
   isActive: boolean;
 }
@@ -67,7 +67,7 @@ export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
       icon: ICONS[r.nav!.icon],
       badge: r.nav!.badge ? badges[r.nav!.badge] : undefined,
       badgeTone: "alert" as const,
-      group: r.nav!.group,
+      group: r.nav!.group ?? "operations",
       isActive: r.path === active,
       onClick: () => router.push(r.path),
     }),
@@ -76,5 +76,20 @@ export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
   const items = useMemo(() => menu.map(toItem), [menu, toItem]);
   const barItems = useMemo(() => bar.map(toItem), [bar, toItem]);
 
-  return { items, barItems, title: [...menu, ...bar].find((r) => r.path === active)?.nav?.label ?? "" };
+  const title = [...menu, ...bar].find((r) => r.path === active)?.nav?.label ?? "";
+  return { items, barItems, title, crumb: active ? crumbFor(pathname, active) : null };
+}
+
+/** A page below a menu entry (a request, a room, a conversation): its own name, for the breadcrumb. */
+function crumbFor(pathname: string, base: string): { parent: string; label: string } | null {
+  const rest = pathname.slice(base.length + 1);
+  if (!rest) return null;
+  const id = decodeURIComponent(rest.split("/")[0]);
+  const label =
+    base === "/requests" ? `Demande n° ${id}`
+    : base === "/rooms" ? `Chambre ${id}`
+    : base === "/messages" ? "Discussion"
+    : base === "/staff" && id === "shifts" ? "Horaires"
+    : null;
+  return label ? { parent: base, label } : null;
 }

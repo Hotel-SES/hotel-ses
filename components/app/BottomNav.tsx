@@ -9,6 +9,7 @@ import { HamburgerMenu } from "@/components/ui/hamburger-menu";
 import { BellBadge, bellLabel, bellShake, NotificationBell } from "@/components/ui/notification-bell";
 import { OriginDropdown } from "@/components/ui/origin-dropdown";
 import { cn } from "@/lib/utils";
+import { NAV_GROUPS } from "@/lib/routes";
 import { useNotifications } from "./NotificationBell";
 import type { NavTabItem } from "./nav";
 
@@ -163,13 +164,12 @@ export function MenuButton({
               {who}
             </button>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-              <MenuList items={items.filter((i) => !i.group)} onPick={go} />
-              {items.some((i) => i.group === "admin") && (
-                <>
-                  <p className="px-3 pb-1 pt-3 text-xs font-medium text-fg-muted">Administration</p>
-                  <MenuList items={items.filter((i) => i.group === "admin")} onPick={go} />
-                </>
-              )}
+              {NAV_GROUPS.filter((g) => items.some((i) => i.group === g.id)).map((g, n, shown) => (
+                <div key={g.id}>
+                  {shown.length > 1 && <p className={cn("px-3 pb-1 text-xs font-medium text-fg-muted", n > 0 && "pt-3")}>{g.title}</p>}
+                  <MenuList items={items.filter((i) => i.group === g.id)} onPick={go} />
+                </div>
+              ))}
             </div>
             <div className="flex shrink-0 flex-col gap-1 border-t border-border p-2">
               <MenuRow icon={<Settings aria-hidden />} label="Paramètres" active={!!settingsActive} onClick={() => go(() => router.push("/settings"))} />

@@ -9,18 +9,26 @@ import { can, type Capability, type Rights } from "./permissions";
 
 export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "calendar" | "messages" | "planning" | "lists";
 
+/** Menu sections, in order. A route without a group is daily work (« Opérations »). */
+export type NavGroup = "operations" | "team" | "insight" | "admin";
+export const NAV_GROUPS: readonly { id: NavGroup; title: string }[] = [
+  { id: "operations", title: "Opérations" },
+  { id: "team", title: "Équipe" },
+  { id: "insight", title: "Pilotage" },
+  { id: "admin", title: "Administration" },
+];
+
 export interface AppRoute {
   path: string;
   capability: Capability;
   /** False for a page everyone has but nobody works from (messages, the calendar): a role lands there only if it has nothing else (the calendar, then). */
   home?: false;
   /**
-   * In the menu when set. `group: "admin"` puts it under « Administration », apart from
-   * daily work. `bar: true` puts it in the top bar instead, as an icon beside the bell,
+   * In the menu when set. `group` picks its section (NAV_GROUPS); none is « Opérations ». `bar: true` puts it in the top bar instead, as an icon beside the bell,
    * on every screen size: pages everyone has, reached from anywhere. `listedFor` lists
    * it only for the roles that have that capability too (others reach it by a link).
    */
-  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages" | "calendar"; group?: "admin"; bar?: true; listedFor?: Capability };
+  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability };
   /** Also open to a chef de service (staff.is_supervisor), whatever their role: the page shows their own service. */
   orChef?: true;
 }
@@ -31,11 +39,11 @@ export const ROUTES: AppRoute[] = [
   { path: "/requests", capability: "requests.view", nav: { label: "Demandes", icon: "requests", badge: "open" } },
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
-  { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff" } },
-  { path: "/planning", capability: "planning.view", home: false, orChef: true, nav: { label: "Emploi du temps", icon: "planning" } },
+  { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff", group: "team" } },
+  { path: "/planning", capability: "planning.view", home: false, orChef: true, nav: { label: "Emploi du temps", icon: "planning", group: "team" } },
   { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages", bar: true } },
   { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", badge: "calendar", bar: true } },
-  { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
+  { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics", group: "insight" } },
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
   // rooms and blocks (rooms.inventory: the admin) are tabs of it; the admin has lists.manage too
   { path: "/admin/config", capability: "lists.manage", nav: { label: "Configuration", shortLabel: "Config.", icon: "lists", group: "admin" } },
