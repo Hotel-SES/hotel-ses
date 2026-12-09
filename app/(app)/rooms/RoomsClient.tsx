@@ -8,7 +8,7 @@ import { useRights } from "@/components/app/RightsProvider";
 import { Button } from "@/components/ui/button";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { setRoomsCleaning, undoRoomsCleaning } from "@/app/bulk-actions";
-import { useActions } from "@/hooks/useActions";
+import { useActions, useSyncedState } from "@/hooks/useActions";
 import { can } from "@/lib/permissions";
 import { CLEANING_LABEL, skippedRoomsNote } from "@/lib/rooms";
 import { ROOMS_BULK_MAX } from "@/lib/tickets";
@@ -25,6 +25,8 @@ export function RoomsClient({ rooms, tickets }: { rooms: HotelRoom[]; tickets: R
   const router = useRouter();
   const rights = useRights();
   const { run, refused, flash, isPending } = useActions();
+  // the plan as shown: a cleaning change shows at once, the next server data replaces it
+  const [shownRooms, setShownRooms] = useSyncedState(rooms);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
 
@@ -56,9 +58,14 @@ export function RoomsClient({ rooms, tickets }: { rooms: HotelRoom[]; tickets: R
 
   const setCleaning = (status: Cleaning) =>
     run(async () => {
+      const previous = shownRooms;
+      setShownRooms((prev) => prev.map((r) => (picked.has(r.id) ? { ...r, cleaning_status: status } : r)));
       // only rooms still in the state shown change (lib/server/clash.ts)
       const res = await setRoomsCleaning(chosen.map((r) => ({ id: r.id, cleaning_status: r.cleaning_status })), status);
-      if (!res.success) return refused(res, res.error || "Impossible de mettre à jour ces chambres.");
+      if (!res.success) {
+        setShownRooms(previous);
+        return refused(res, res.error || "Impossible de mettre à jour ces chambres.");
+      }
       setPicked(new Set());
       const before = res.data.before;
       const count = chosen.length - res.data.skipped;
@@ -71,6 +78,8 @@ export function RoomsClient({ rooms, tickets }: { rooms: HotelRoom[]; tickets: R
               label: "Annuler",
               onClick: () =>
                 run(async () => {
+                  const was = new Map(before.map((b) => [b.id, b.cleaning_status]));
+                  setShownRooms((prev) => prev.map((r) => (was.has(r.id) ? { ...r, cleaning_status: was.get(r.id)! } : r)));
                   const undone = await undoRoomsCleaning(before, status);
                   if (!undone.success) return refused(undone, undone.error || "Impossible d’annuler.");
                   if (undone.data.skipped) router.refresh();
@@ -104,5 +113,5 @@ export function RoomsClient({ rooms, tickets }: { rooms: HotelRoom[]; tickets: R
       }
     : undefined;
 
-  return <RoomsView rooms={rooms} tickets={tickets} onSelectRoom={selecting ? toggle : open} selection={selection} />;
+  return <RoomsView rooms={shownRooms} tickets={tickets} onSelectRoom={selecting ? toggle : open} selection={selection} />;
 }

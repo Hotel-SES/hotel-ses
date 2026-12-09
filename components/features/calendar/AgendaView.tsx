@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/features/DateTimeField";
 import { Field, Segmented, Select, TextArea, TextInput } from "@/components/features/Forms";
 import { PageStack, Panel } from "@/components/features/Panel";
-import { useActions } from "@/hooks/useActions";
+import { useActions, useSyncedState } from "@/hooks/useActions";
 import { ABSENCE_LABEL, AGENDA_VIEW_COOKIE, MONTH_NAMES, WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, addMonths, formatDay, formatHours, weekdayOf, type DayPlan } from "@/lib/calendar";
 import { formatTime, toHotelDateTimeValue } from "@/lib/datetime";
 import { REMINDER_NOTE_MAX, REMINDER_TITLE_MAX, reminderDay, type Reminder } from "@/lib/reminders";
@@ -158,11 +158,13 @@ export function AgendaView({
         };
       });
   }, [agenda.events, layers, rights]);
+  // ticking or removing an item shows at once; the next server data replaces this copy
+  const [reminders, setReminders] = useSyncedState(agenda.reminders);
   const byDay = useMemo(() => {
     const map = new Map<string, Reminder[]>();
-    for (const r of agenda.reminders) map.set(reminderDay(r), [...(map.get(reminderDay(r)) ?? []), r]);
+    for (const r of reminders) map.set(reminderDay(r), [...(map.get(reminderDay(r)) ?? []), r]);
     return map;
-  }, [agenda.reminders]);
+  }, [reminders]);
 
   const go = (change: { view?: AgendaViewId; date?: string; layers?: string }) => {
     if (change.view) document.cookie = `${AGENDA_VIEW_COOKIE}=${change.view}; path=/; max-age=31536000; samesite=lax`;
@@ -184,10 +186,11 @@ export function AgendaView({
     go({ layers: next.length === shownLayers.length ? "" : shownLayers.filter((l) => next.includes(l)).join(",") });
   };
 
-  const save = (action: () => Promise<{ success: boolean; error?: string; stale?: true }>, done?: string) =>
+  const save = (action: () => Promise<{ success: boolean; error?: string; stale?: true }>, done?: string, undoOptimistic?: () => void) =>
     run(async () => {
       const res = await action();
       if (!res.success) {
+        undoOptimistic?.();
         // out of date: the sheet holds the old version, and saving it again would be refused
         // again; it closes so the calendar, reloaded, shows the current one to open anew
         if (res.stale) {
@@ -239,11 +242,31 @@ export function AgendaView({
               reminder={r}
               me={me}
               pending={isPending}
-              onToggle={() => save(() => setReminderDone(r.id, !r.done_at))}
+              onToggle={() => {
+                const before = reminders;
+                save(
+                  () => {
+                    setReminders((prev) => prev.map((x) => (x.id === r.id ? { ...x, done_at: r.done_at ? null : new Date().toISOString() } : x)));
+                    return setReminderDone(r.id, !r.done_at);
+                  },
+                  undefined,
+                  () => setReminders(before)
+                );
+              }}
               onEdit={() => setForm({ reminder: r, at: toHotelDateTimeValue(r.remind_at) })}
               event={r.event_id ? agenda.events.find((e) => e.id === r.event_id && (!r.occurrence_start || e.starts_at === new Date(r.occurrence_start).toISOString())) : undefined}
               onOpenEvent={(e) => setEventForm({ event: e, day })}
-              onDelete={() => save(() => deleteReminder(r.id), "Calendrier éditorial supprimé.")}
+              onDelete={() => {
+                const before = reminders;
+                save(
+                  () => {
+                    setReminders((prev) => prev.filter((x) => x.id !== r.id));
+                    return deleteReminder(r.id);
+                  },
+                  "Calendrier éditorial supprimé.",
+                  () => setReminders(before)
+                );
+              }}
             />
           ))}
           <button
