@@ -34,6 +34,8 @@ export const ROUTES: AppRoute[] = [
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff" } },
   { path: "/planning", capability: "planning.view", home: false, orChef: true, nav: { label: "Emploi du temps", icon: "planning" } },
   { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages", bar: true } },
+  // meetings: reached from a conversation or the calendar, never from the menu
+  { path: "/meetings", capability: "messages.use", home: false },
   { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", badge: "calendar", bar: true } },
   { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
