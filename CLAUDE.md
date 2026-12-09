@@ -8,6 +8,7 @@
 ## Branches
 
 - `main`: production. Only Anas merges into it.
+  - Enforced by the ruleset « main: only the release team »: pushes, merges, force-pushes and deletion of `main` are refused for everyone outside the `release` team (only `anas1412`).
 - `vibecoding`: Bessem's branch for trying things. Anas reviews it and merges what he keeps into `main`.
   - Working for Bessem: commit and push to `vibecoding` only, never to `main`; no merges, rebases or force-pushes onto `main`.
   - It still uses the production database (`.env.local`): no migrations or data writes from `vibecoding` without Anas's yes.
