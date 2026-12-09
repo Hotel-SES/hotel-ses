@@ -9,6 +9,8 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ### Messages
 - **Tout l’historique** : une discussion s’ouvre sur ses 50 derniers messages ; remonter charge les précédents, sans que l’écran saute, jusqu’à « Début de la discussion ». Avant, seuls les 200 derniers étaient visibles.
+- **En direct, sans rechargement** : un nouveau message, une modification, une suppression, une réaction ou un « Lu » apparaît aussitôt dans la discussion ouverte, même dans les anciens messages ; la liste et les compteurs se mettent à jour seuls. Chaque personne ne reçoit que ses propres discussions.
+- La page Messages ne redemande plus les autres pages en boucle en arrière-plan (correctif de Next.js 16.5).
 - **Messages infalsifiables** : la base de données inscrit elle-même le nom de l’expéditeur, l’heure d’une modification et d’une suppression. Un message supprimé ne peut plus être modifié ni rétabli, et son texte est effacé.
 - **Réactions** : un émoji par personne sur un message, comme sur WhatsApp. Un autre émoji remplace le sien, le même le retire ; « + » ouvre tous les émojis. Toucher une réaction montre qui a réagi. Elles arrivent en direct ; un message supprimé perd ses réactions.
 - Sur téléphone, choisir « Réagir », « Répondre » ou un émoji ne rouvre plus le menu du message.

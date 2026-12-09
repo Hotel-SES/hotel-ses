@@ -103,6 +103,7 @@ flowchart LR
 | 3 | `app/(app)/*/page.tsx` | Each page checks its route (`requireRoute`) and loads its own data (`utils/loadHotelData.ts`) |
 | 4 | `app/actions.ts`, `app/admin-actions.ts` | Every change is a server action guarded by a capability; the screen updates at once and reverts if the server refuses |
 | 5 | `components/app/RealtimeRefresh.tsx` | Changes to `rooms`, `reclamations`, `staff` and `departments` refresh open pages |
+| 6 | `components/app/LiveBadges.tsx`, `MessagesView.tsx` | Messaging uses private broadcast channels (migration 53): `inbox:<staff_id>` updates the list and badges, `conversation:<id>` the open conversation, with no page reload |
 
 ## Requests
 
@@ -353,6 +354,7 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 50 | `supabase/migrations/20261208160000_admin_reads_groups.sql` | Applied 2026-12-08. The admin also reads those groups: `messages`, `message_attachments` and `message_reactions` are readable through `can_see_conversation()`; writing, reacting and read marks stay members-only. `my_conversations()` gives those groups their last message |
 | 51 | `supabase/migrations/20261209100000_message_guard.sql` | Applied 2026-12-09. `message_guard()` (before insert or update on `messages`): `sender_name` comes from the sender's staff record, `edited_at` is stamped when the text changes, deleting stamps `deleted_at` and erases the text, a deleted message never changes again |
 | 52 | `supabase/migrations/20261209110000_message_guard_grants.sql` | Applied 2026-12-09. The browser's role may no longer write `messages.sender_name` or `edited_at`; `deleted_at` stays writable (that is how a message is deleted) |
+| 53 | `supabase/migrations/20261209120000_message_broadcast.sql` | Applied 2026-12-09. Triggers on `messages`, `message_attachments`, `message_reactions`, `conversation_members` and `conversations` send `realtime.send()` events naming what changed (no message text) to `conversation:<id>` and to each member's `inbox:<staff_id>`. The `chat_receive` policy on `realtime.messages` lets a person join only their own inbox and the conversations `can_see_conversation()` allows |
 | 46 | `supabase/migrations/20261208120000_seen_required.sql` | Applied 2026-12-08. Drops `planning_paint()` without `p_seen` and `set_role_rights(role, caps)`; `calendar_event_save()` refuses an edit without `p_seen` instead of saving it unchecked |
 
 ### Accounts

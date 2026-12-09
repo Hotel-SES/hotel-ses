@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { deny, getOwnStaff } from "@/lib/server/session";
-import { MESSAGES_BUCKET, loadMessagePage } from "@/lib/server/messages";
+import { MESSAGES_BUCKET, loadConversations, loadMessage, loadMessagePage } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
 import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -117,6 +117,29 @@ export async function loadOlderMessages(conversationId: number, before: { create
     return ok(await loadMessagePage(conversationId, before));
   } catch (error) {
     return failed("load older messages", error as Error);
+  }
+}
+
+/** One message as it is now, when a live event names it. */
+export async function loadOneMessage(conversationId: number, messageId: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  if (!Number.isInteger(conversationId) || !Number.isInteger(messageId)) return refuse("Message introuvable.");
+  try {
+    return ok(await loadMessage(conversationId, messageId));
+  } catch (error) {
+    return failed("load a message", error as Error);
+  }
+}
+
+/** My conversation list as it is now, when my inbox says it changed. */
+export async function myConversations() {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  try {
+    return ok(await loadConversations());
+  } catch (error) {
+    return failed("load conversations", error as Error);
   }
 }
 

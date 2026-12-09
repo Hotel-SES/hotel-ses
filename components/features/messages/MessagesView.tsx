@@ -45,7 +45,9 @@ import { Button } from "@/components/ui/button";
 import { ImageViewer } from "@/components/ui/image-viewer";
 import { SearchField } from "@/components/features/Forms";
 import { useJobs, useServices } from "@/components/app/HotelLists";
-import { useActions } from "@/hooks/useActions";
+import { useActions, useSyncedState } from "@/hooks/useActions";
+import { useLiveCounts } from "@/components/app/LiveBadges";
+import { subscribeSignedIn } from "@/utils/supabase/realtime";
 import { avatarSrc } from "@/lib/avatar";
 import { formatDate, formatTime } from "@/lib/datetime";
 
@@ -74,7 +76,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
-import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, loadOlderMessages, markConversationRead, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
+import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, loadOlderMessages, loadOneMessage, markConversationRead, myConversations, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem } from "./parts";
@@ -129,7 +131,7 @@ const conversationInPath = (pathname: string) => {
  */
 export function MessengerShell({
   me,
-  conversations,
+  conversations: initialConversations,
   people,
   departments,
   groupRights,
@@ -163,7 +165,17 @@ export function MessengerShell({
   const usernames = useMemo(() => new Map(people.map((p) => [p.id, p.username])), [people]);
   const context = useMemo(() => ({ me, usernames, people, groupRights }), [me, usernames, people, groupRights]);
 
-  // Live: the app-wide updates (RealtimeRefresh) cover messages and read marks.
+  // Live: my inbox channel says the list changed (LiveBadges); only the list is read again
+  const [conversations, setConversations] = useSyncedState(initialConversations);
+  const { inbox } = useLiveCounts();
+  useEffect(() => {
+    if (!inbox) return;
+    let stale = false;
+    void myConversations().then((res) => !stale && res.success && setConversations(res.data));
+    return () => {
+      stale = true;
+    };
+  }, [inbox, setConversations]);
 
   const shown = useMemo(() => {
     const q = search.trim();
@@ -505,8 +517,9 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const services = useServices();
   const router = useRouter();
   const { run, flash, isPending } = useActions();
-  const { conversation, messages } = thread;
-  const older = useOlderMessages(conversation.id, messages, thread.more);
+  const { conversation } = thread;
+  const older = useThreadMessages(conversation.id, thread.messages, thread.more);
+  const messages = older.all;
   // the admin reading a group they are not in: no writing, reacting or read marks
   const reading = !conversation.is_member;
   const [text, setText] = useState("");
@@ -531,7 +544,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   // the server's messages, with my unconfirmed edits, deletions and reactions on top
   const shown = useMemo(
     () =>
-      older.all
+      messages
         .map((m) =>
           removed.has(m.id) && !m.deleted_at ? { ...m, deleted_at: new Date(0).toISOString() } : edits.has(m.id) && m.body !== edits.get(m.id) ? { ...m, body: edits.get(m.id)!, edited_at: m.edited_at ?? new Date(0).toISOString() } : m
         )
@@ -541,7 +554,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           const others = m.reactions.filter((r) => r.staff_id !== me.staffId);
           return { ...m, reactions: mineNow ? [...others, { staff_id: me.staffId, emoji: mineNow }] : others };
         }),
-    [older.all, edits, removed, reacted, me.staffId]
+    [messages, edits, removed, reacted, me.staffId]
   );
   const byId = useMemo(() => new Map(shown.map((m) => [m.id, m])), [shown]);
   const images = useImageLinks(shown);
@@ -566,7 +579,17 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
 
   // Read receipts: who else has read up to a message. A read mark starts at the moment
   // one joins, so only someone who has opened the conversation since joining counts.
-  const others = useMemo(() => thread.members.filter((m) => m.id !== me.staffId), [thread.members, me.staffId]);
+  // read marks as they come in live, over the ones the page was loaded with
+  const others = useMemo(
+    () =>
+      thread.members
+        .filter((m) => m.id !== me.staffId)
+        .map((m) => {
+          const live = older.reads.get(m.id);
+          return live && Date.parse(live) > Date.parse(m.last_read_at) ? { ...m, last_read_at: live } : m;
+        }),
+    [thread.members, me.staffId, older.reads]
+  );
   const readersOf = (message: Message) =>
     others.filter((m) => Date.parse(m.last_read_at) > Date.parse(m.joined_at) + 1000 && m.last_read_at >= message.created_at);
 
@@ -1102,11 +1125,15 @@ function SoonButton({ label, soon, className, children }: { label: string; soon:
 }
 
 /**
- * The conversation's messages beyond the server's newest page: older pages, loaded when
- * the top comes into view, and the messages newer ones have since pushed out of that page.
- * The scroll position stays put while a page is added above.
+ * The conversation's messages: the server's newest page, older pages loaded when the top
+ * comes into view (the scroll position stays put), the messages newer ones have since
+ * pushed out of that page, and what the conversation's private channel brings live
+ * (migration 20261209120000): each event names a message, read again as it is now.
  */
-function useOlderMessages(conversationId: number, page: Message[], pageMore: boolean) {
+function useThreadMessages(conversationId: number, page: Message[], pageMore: boolean) {
+  const router = useRouter();
+  const [live, setLive] = useState<ReadonlyMap<number, Message>>(new Map());
+  const [reads, setReads] = useState<ReadonlyMap<number, string>>(new Map());
   const [kept, setKept] = useState<Message[]>([]);
   const [keptMore, setKeptMore] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
@@ -1123,8 +1150,58 @@ function useOlderMessages(conversationId: number, page: Message[], pageMore: boo
     if (dropped.length) setKept((k) => [...k.filter((m) => !dropped.some((d) => d.id === m.id)), ...dropped].sort((a, b) => (isBefore(a, b) ? -1 : 1)));
   }, [page]);
 
-  const all = useMemo(() => (page[0] ? [...kept.filter((m) => isBefore(m, page[0])), ...page] : page), [kept, page]);
+  // a fresh page from the server replaces what came live before it
+  useEffect(() => setLive((l) => (l.size ? new Map([...l].filter(([id]) => !page.some((m) => m.id === id))) : l)), [page]);
+
   const more = keptMore ?? pageMore;
+  const all = useMemo(() => {
+    const base = page[0] ? [...kept.filter((m) => isBefore(m, page[0])), ...page] : [...kept, ...page];
+    if (!live.size) return base;
+    const ids = new Set(base.map((m) => m.id));
+    const merged = base.map((m) => live.get(m.id) ?? m);
+    // a change to a message not loaded yet waits for its page
+    const added = [...live.values()].filter((m) => !ids.has(m.id) && !(more && base[0] && isBefore(m, base[0])));
+    return added.length ? [...merged, ...added].sort((a, b) => (isBefore(a, b) ? -1 : 1)) : merged;
+  }, [kept, page, live, more]);
+
+  useEffect(() => {
+    const supabase = createClient();
+    let disposed = false;
+    let wasDown = false;
+    // several events for one message (sent, then its files): only the latest answer counts
+    const asked = new Map<number, number>();
+    const fetchMessage = async (id: number) => {
+      if (!Number.isInteger(id)) return;
+      const turn = (asked.get(id) ?? 0) + 1;
+      asked.set(id, turn);
+      const res = await loadOneMessage(conversationId, id);
+      if (disposed || asked.get(id) !== turn || !res.success || !res.data) return;
+      const message = res.data;
+      setLive((l) => new Map(l).set(id, message));
+    };
+    const build = () =>
+      supabase
+        .channel(`conversation:${conversationId}`, { config: { private: true } })
+        .on("broadcast", { event: "message" }, ({ payload }) => void fetchMessage(Number(payload?.message_id)))
+        .on("broadcast", { event: "read" }, ({ payload }) => {
+          const staffId = Number(payload?.staff_id);
+          const at = String(payload?.last_read_at ?? "");
+          if (Number.isInteger(staffId) && !Number.isNaN(Date.parse(at))) setReads((r) => new Map(r).set(staffId, at));
+        })
+        // members or name changed: rare, the page is read again
+        .on("broadcast", { event: "details" }, () => router.refresh());
+    const leave = subscribeSignedIn(supabase, build, (status) => {
+      if (disposed) return;
+      if (status === "SUBSCRIBED") {
+        if (wasDown) router.refresh(); // catch up on what came while disconnected
+        wasDown = false;
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") wasDown = true;
+    });
+    return () => {
+      disposed = true;
+      leave();
+    };
+  }, [conversationId, router]);
 
   const load = useCallback(async () => {
     const first = all[0];
@@ -1153,7 +1230,7 @@ function useOlderMessages(conversationId: number, page: Message[], pageMore: boo
     return () => watch.disconnect();
   }, [load, more, loading]);
 
-  return { all, more, scroller, top };
+  return { all, more, scroller, top, reads };
 }
 
 /* ───────────── a message on its way ───────────── */

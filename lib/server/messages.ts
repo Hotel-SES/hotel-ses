@@ -30,22 +30,26 @@ export async function loadUnreadMessages(): Promise<number> {
  */
 export async function loadMessagePage(conversationId: number, before?: Pick<Message, "created_at" | "id">) {
   const supabase = createClient(await cookies());
-  let query = supabase
-    .from("messages")
-    .select("id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, attachments:message_attachments(id, name, mime_type, size_bytes), reactions:message_reactions(staff_id, emoji)")
-    .eq("conversation_id", conversationId);
+  let query = supabase.from("messages").select(MESSAGE_FIELDS).eq("conversation_id", conversationId);
   if (before) query = query.or(`created_at.lt."${before.created_at}",and(created_at.eq."${before.created_at}",id.lt.${before.id})`);
   const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(MESSAGES_PAGE + 1);
   if (error) throw new Error(`Could not load messages of conversation ${conversationId}: ${error.message}`);
-  const rows = (data ?? []) as unknown as (Omit<Message, "attachments" | "reactions"> & { attachments: Attachment[] | null; reactions: Reaction[] | null })[];
-  return {
-    messages: rows
-      .slice(0, MESSAGES_PAGE)
-      .map((m) => ({ ...m, attachments: m.attachments ?? [], reactions: m.reactions ?? [] }))
-      .reverse() as Message[],
-    more: rows.length > MESSAGES_PAGE,
-  };
+  const rows = (data ?? []) as unknown as MessageRow[];
+  return { messages: rows.slice(0, MESSAGES_PAGE).map(toMessage).reverse(), more: rows.length > MESSAGES_PAGE };
 }
+
+/** One message of a conversation, as it is now (a live event names it); null when I may not see it. */
+export async function loadMessage(conversationId: number, messageId: number): Promise<Message | null> {
+  const supabase = createClient(await cookies());
+  const { data, error } = await supabase.from("messages").select(MESSAGE_FIELDS).eq("conversation_id", conversationId).eq("id", messageId).maybeSingle();
+  if (error) throw new Error(`Could not load message ${messageId}: ${error.message}`);
+  return data ? toMessage(data as unknown as MessageRow) : null;
+}
+
+const MESSAGE_FIELDS =
+  "id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, attachments:message_attachments(id, name, mime_type, size_bytes), reactions:message_reactions(staff_id, emoji)";
+type MessageRow = Omit<Message, "attachments" | "reactions"> & { attachments: Attachment[] | null; reactions: Reaction[] | null };
+const toMessage = (m: MessageRow): Message => ({ ...m, attachments: m.attachments ?? [], reactions: m.reactions ?? [] });
 
 /**
  * One conversation: its newest messages (loadMessagePage) and its members. Null when I
