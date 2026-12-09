@@ -8,6 +8,12 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ## Non publié
 
 ### Messages
+- **Tout l’historique** : une discussion s’ouvre sur ses 50 derniers messages ; remonter charge les précédents, sans que l’écran saute, jusqu’à « Début de la discussion ». Avant, seuls les 200 derniers étaient visibles.
+- **En direct, sans rechargement** : un nouveau message, une modification, une suppression, une réaction ou un « Lu » apparaît aussitôt dans la discussion ouverte, même dans les anciens messages ; la liste et les compteurs se mettent à jour seuls. Chaque personne ne reçoit que ses propres discussions.
+- La page Messages ne redemande plus les autres pages en boucle en arrière-plan (correctif de Next.js 16.5).
+- **Rechercher dans tous les messages** : la recherche de Messages trouve aussi les messages, sous les noms de discussions, parmi ceux qu’on a le droit de lire. Les accents ne comptent pas et un début de mot suffit (« cafe chamb » trouve « café … chambres ») ; les mots trouvés sont surlignés. Un résultat ouvre la discussion sur ce message, même très ancien, mis en évidence un instant. La loupe d’une discussion cherche dans celle-ci seulement, sur ordinateur comme sur téléphone.
+- **Chacun reste responsable de ses messages** : un message se modifie dans les 15 minutes et se supprime dans l’heure qui suit son envoi (le menu indique le temps restant). Rien n’est perdu : le texte d’origine et les fichiers supprimés restent dans l’historique, que la direction, les RH et l’administrateur ouvrent par « Historique » dans le menu du message. Chaque modification ou suppression est aussi inscrite au Journal d’activité, sans le texte.
+- **Messages infalsifiables** : la base de données inscrit elle-même le nom de l’expéditeur, l’heure d’une modification et d’une suppression. Un message supprimé ne peut plus être modifié ni rétabli, et son texte est effacé.
 - **Réactions** : un émoji par personne sur un message, comme sur WhatsApp. Un autre émoji remplace le sien, le même le retire ; « + » ouvre tous les émojis. Toucher une réaction montre qui a réagi. Elles arrivent en direct ; un message supprimé perd ses réactions.
 - Sur téléphone, choisir « Réagir », « Répondre » ou un émoji ne rouvre plus le menu du message.
 - **Groupes à la place des canaux** : « Canaux » disparaît. Annonces, Service technique et Gouvernance deviennent des groupes, avec leurs membres et leurs messages. On ne rejoint plus un groupe de soi-même : on y est ajouté.

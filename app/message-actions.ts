@@ -3,9 +3,9 @@
 import { randomUUID } from "node:crypto";
 import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { deny, getOwnStaff } from "@/lib/server/session";
-import { MESSAGES_BUCKET } from "@/lib/server/messages";
+import { MESSAGES_BUCKET, loadConversations, loadMessage, loadMessageHistory, loadMessagePage, loadMessagesAround, searchMessages } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
-import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
+import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, EDIT_WINDOW_MINUTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, SEARCH_MIN_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
@@ -70,7 +70,7 @@ export async function sendMessage(conversationId: number, input: { body: string;
   // the database refuses this insert unless I am a member of the conversation
   const { data: message, error } = await supabase
     .from("messages")
-    .insert({ conversation_id: conversationId, sender_name: me.fullName, body, reply_to_id: input.replyToId ?? null })
+    .insert({ conversation_id: conversationId, body, reply_to_id: input.replyToId ?? null })
     .select("id, created_at")
     .single();
   if (error || !message) return failed("send message", error ?? { message: "Message not sent" });
@@ -107,6 +107,72 @@ export async function sendMessage(conversationId: number, input: { body: string;
   return ok({ id: message.id });
 }
 
+/** The page of messages just before one (scrolling up); the database shows only conversations I may read. */
+// a time goes into a database filter as is (microseconds kept): a timestamp, nothing else
+const TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)$/;
+
+export async function loadOlderMessages(conversationId: number, before: { created_at: string; id: number }) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  if (!Number.isInteger(conversationId) || !Number.isInteger(before?.id) || !TIMESTAMP.test(before?.created_at ?? "")) return refuse("Conversation introuvable.");
+  try {
+    return ok(await loadMessagePage(conversationId, before));
+  } catch (error) {
+    return failed("load older messages", error as Error);
+  }
+}
+
+/** The messages I may read with these words, everywhere or in one conversation. */
+export async function findMessages(query: string, conversationId?: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  const words = typeof query === "string" ? query.trim().slice(0, 200) : "";
+  if (words.length < SEARCH_MIN_LENGTH) return ok([]);
+  if (conversationId !== undefined && !Number.isInteger(conversationId)) return refuse("Discussion introuvable.");
+  try {
+    return ok(await searchMessages(words, conversationId));
+  } catch (error) {
+    return failed("search messages", error as Error);
+  }
+}
+
+/** A found message and what surrounds it, to show it in its conversation. */
+export async function loadAroundMessage(conversationId: number, messageId: number, before?: { created_at: string; id: number }) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  if (!Number.isInteger(conversationId) || !Number.isInteger(messageId)) return refuse("Message introuvable.");
+  if (before && (!Number.isInteger(before.id) || !TIMESTAMP.test(before.created_at))) return refuse("Message introuvable.");
+  try {
+    const around = await loadMessagesAround(conversationId, messageId, before);
+    return around ? ok(around) : refuse("Ce message n’existe plus.");
+  } catch (error) {
+    return failed("load messages around", error as Error);
+  }
+}
+
+/** One message as it is now, when a live event names it. */
+export async function loadOneMessage(conversationId: number, messageId: number) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  if (!Number.isInteger(conversationId) || !Number.isInteger(messageId)) return refuse("Message introuvable.");
+  try {
+    return ok(await loadMessage(conversationId, messageId));
+  } catch (error) {
+    return failed("load a message", error as Error);
+  }
+}
+
+/** My conversation list as it is now, when my inbox says it changed. */
+export async function myConversations() {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  try {
+    return ok(await loadConversations());
+  } catch (error) {
+    return failed("load conversations", error as Error);
+  }
+}
+
 /** Changes the text of my own message. */
 export async function editMessage(messageId: number, body: string) {
   const denied = await deny("messages.use");
@@ -115,7 +181,8 @@ export async function editMessage(messageId: number, body: string) {
   if (!text) return refuse("Le message est vide.");
   if (text.length > MESSAGE_MAX_LENGTH) return refuse(`Message trop long : ${MESSAGE_MAX_LENGTH} caractères au plus.`);
   const supabase = await db();
-  const { data, error } = await supabase.from("messages").update({ body: text, edited_at: new Date().toISOString() }).eq("id", messageId).is("deleted_at", null).select("id");
+  const { data, error } = await supabase.from("messages").update({ body: text }).eq("id", messageId).is("deleted_at", null).select("id");
+  if (error?.message === "message_edit_window") return refuse(`Un message ne se modifie que dans les ${EDIT_WINDOW_MINUTES} minutes après son envoi.`);
   if (error) return failed("edit message", error);
   if (!data.length) return refuse("Ce message ne peut pas être modifié.");
   return ok();
@@ -137,22 +204,46 @@ export async function reactToMessage(messageId: number, emoji: string | null) {
   return ok();
 }
 
-/** Removes my own message: its text is erased, its place stays (« Message supprimé »), its files are deleted. */
+/**
+ * Removes my own message for the conversation (« Message supprimé »). The database keeps
+ * its text and files in the message's history (message_guard, message_revisions).
+ */
 export async function deleteMessage(messageId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
   const supabase = await db();
-  const { data, error } = await supabase.from("messages").update({ body: "", deleted_at: new Date().toISOString() }).eq("id", messageId).is("deleted_at", null).select("id");
+  const { data, error } = await supabase.from("messages").update({ deleted_at: new Date().toISOString() }).eq("id", messageId).is("deleted_at", null).select("id");
+  if (error?.message === "message_delete_window") return refuse(`Un message ne se supprime que dans l’heure qui suit son envoi.`);
   if (error) return failed("delete message", error);
   if (!data.length) return refuse("Ce message ne peut pas être supprimé.");
-
-  const admin = createAdminClient();
-  const { data: files } = await admin.from("message_attachments").select("path").eq("message_id", messageId);
-  if (files?.length) {
-    await admin.storage.from(MESSAGES_BUCKET).remove(files.map((f) => f.path as string));
-    await admin.from("message_attachments").delete().eq("message_id", messageId);
-  }
   return ok();
+}
+
+/** What an edited or deleted message said before (messages.history, in a conversation I may read). */
+export async function messageHistory(messageId: number) {
+  const denied = await deny("messages.history");
+  if (denied) return denied;
+  if (!Number.isInteger(messageId) || messageId <= 0) return refuse("Message introuvable.");
+  try {
+    return ok(await loadMessageHistory(messageId));
+  } catch (error) {
+    return failed("load message history", error as Error);
+  }
+}
+
+/** A short-lived link to a file a deletion removed, read through the history's own rules. */
+export async function revisionFileLink(revisionId: number, index: number) {
+  const denied = await deny("messages.history");
+  if (denied) return denied;
+  if (!Number.isInteger(revisionId) || !Number.isInteger(index) || index < 0) return refuse("Fichier introuvable.");
+  const supabase = await db();
+  const { data, error } = await supabase.from("message_revisions").select("attachments").eq("id", revisionId).maybeSingle();
+  if (error) return failed("read message revision", error);
+  const file = ((data?.attachments ?? []) as { path: string; name: string }[])[index];
+  if (!file) return refuse("Fichier introuvable.");
+  const { data: link, error: linkError } = await createAdminClient().storage.from(MESSAGES_BUCKET).createSignedUrl(file.path, 300, { download: file.name });
+  if (linkError) return failed("sign revision file", linkError);
+  return ok({ url: link.signedUrl });
 }
 
 /** Marks a conversation read up to now. */

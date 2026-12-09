@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Ban,
@@ -18,6 +18,7 @@ import {
   CornerUpLeft,
   EllipsisVertical,
   FileText,
+  History,
   ImageIcon,
   LoaderCircle,
   LogOut,
@@ -45,7 +46,11 @@ import { Button } from "@/components/ui/button";
 import { ImageViewer } from "@/components/ui/image-viewer";
 import { SearchField } from "@/components/features/Forms";
 import { useJobs, useServices } from "@/components/app/HotelLists";
-import { useActions } from "@/hooks/useActions";
+import { useActions, useSyncedState } from "@/hooks/useActions";
+import { useLiveCounts } from "@/components/app/LiveBadges";
+import { useRights } from "@/components/app/RightsProvider";
+import { can } from "@/lib/permissions";
+import { subscribeSignedIn } from "@/utils/supabase/realtime";
 import { avatarSrc } from "@/lib/avatar";
 import { formatDate, formatTime } from "@/lib/datetime";
 
@@ -53,10 +58,19 @@ import {
   ATTACHMENTS_PER_MESSAGE,
   ATTACHMENT_MAX_BYTES,
   MESSAGE_MAX_LENGTH,
+  EDIT_WINDOW_MINUTES,
+  DELETE_WINDOW_MINUTES,
+  canStillEdit,
+  canStillDelete,
+  type MessageRevision,
+  SEARCH_MIN_LENGTH,
+  snippetParts,
+  type MessageHit,
   conversationKindLabel,
   conversationTitle,
   formatBytes,
   isAllowedAttachment,
+  isBefore,
   isImage,
   isViewableImage,
   canCreateGroups,
@@ -73,7 +87,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
-import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, markConversationRead, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
+import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, findMessages, leaveConversation, loadAroundMessage, loadOlderMessages, loadOneMessage, markConversationRead, messageHistory, myConversations, revisionFileLink, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem } from "./parts";
@@ -81,7 +95,9 @@ import { matchesWords } from "@/lib/search";
 
 export interface Thread {
   conversation: ConversationSummary;
+  /** The newest page; `more`: older ones remain, loaded while scrolling up. */
   messages: Message[];
+  more: boolean;
   /** With when each one last read the conversation (read receipts, the « nouveaux messages » mark). */
   members: (ChatPerson & { is_owner: boolean; last_read_at: string; joined_at: string })[];
 }
@@ -126,7 +142,7 @@ const conversationInPath = (pathname: string) => {
  */
 export function MessengerShell({
   me,
-  conversations,
+  conversations: initialConversations,
   people,
   departments,
   groupRights,
@@ -156,29 +172,47 @@ export function MessengerShell({
     startOpening(() => router.push(`/messages/${id}`));
   };
   const pendingId = opening ? openingId : null;
+  /** Opens a conversation at a found message. */
+  const openMessage = (conversationId: number, messageId: number) => {
+    setOpeningId(conversationId);
+    startOpening(() => router.push(`/messages/${conversationId}?m=${messageId}`));
+  };
   // every sender's username, members or not (someone who left still wrote what they wrote)
   const usernames = useMemo(() => new Map(people.map((p) => [p.id, p.username])), [people]);
   const context = useMemo(() => ({ me, usernames, people, groupRights }), [me, usernames, people, groupRights]);
 
-  // Live: the app-wide updates (RealtimeRefresh) cover messages and read marks.
+  // Live: my inbox channel says the list changed (LiveBadges); only the list is read again
+  const [conversations, setConversations] = useSyncedState(initialConversations);
+  const { inbox } = useLiveCounts();
+  useEffect(() => {
+    if (!inbox) return;
+    let stale = false;
+    void myConversations().then((res) => !stale && res.success && setConversations(res.data));
+    return () => {
+      stale = true;
+    };
+  }, [inbox, setConversations]);
 
   const shown = useMemo(() => {
     const q = search.trim();
     return conversations.filter((c) => matchesFilter(c, filter) && (!q || matchesWords(conversationTitle(c), q)));
   }, [conversations, search, filter]);
 
+  const found = useMessageSearch(filter === "meetings" ? "" : search);
+  const byConversation = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations]);
+
   const unreadCount = conversations.filter((c) => c.unread > 0).length;
   // the same box on every filter, so nothing moves. « Réunions » has no list to search yet:
   // typing there brings back all the discussions, where the results are
   const searchField = (
     <SearchField
-      label="Rechercher une discussion"
+      label="Rechercher une discussion ou un message"
       value={search}
       onChange={(value) => {
         setSearch(value);
         if (filter === "meetings" && value.trim()) setFilter("all");
       }}
-      placeholder="Rechercher une discussion"
+      placeholder="Rechercher"
       inputClassName="h-10"
     />
   );
@@ -224,7 +258,9 @@ export function MessengerShell({
               <MeetingsPane />
             ) : (
               <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-                {shown.length === 0 && (
+                {found.hits !== null && <li className={SECTION_LABEL}>Discussions</li>}
+                {found.hits !== null && shown.length === 0 && <li className="px-3 pb-2 text-sm text-fg-muted">Aucune discussion à ce nom.</li>}
+                {found.hits === null && shown.length === 0 && (
                   <li className="px-6 py-12 text-center">
                     <MessageSquareText className="mx-auto size-8 text-fg-subtle" aria-hidden />
                     <p className="mt-3 text-sm font-medium text-fg">{search || filter !== "all" ? "Aucune discussion ici" : "Aucune discussion"}</p>
@@ -236,6 +272,20 @@ export function MessengerShell({
                     <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
                   </li>
                 ))}
+                {found.hits !== null && (
+                  <>
+                    <li className={cn(SECTION_LABEL, "mt-2")}>Messages</li>
+                    <FoundMessages
+                      found={found}
+                      meId={me.staffId}
+                      titleOf={(hit) => {
+                        const c = byConversation.get(hit.conversation_id);
+                        return c ? conversationTitle(c) : "Discussion";
+                      }}
+                      onOpen={(hit) => openMessage(hit.conversation_id, hit.id)}
+                    />
+                  </>
+                )}
               </ul>
             )}
           </>
@@ -358,6 +408,81 @@ function ConversationRow({
         </span>
       </span>
     </Link>
+  );
+}
+
+const SECTION_LABEL = "px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-fg-muted";
+
+/**
+ * Messages found by their words (search_messages: only what I may read), asked once
+ * typing pauses. `hits` is null while there is nothing to search.
+ */
+function useMessageSearch(query: string, conversationId?: number) {
+  const q = query.trim();
+  const active = q.length >= SEARCH_MIN_LENGTH;
+  const [result, setResult] = useState<{ q: string; hits: MessageHit[]; failed: boolean } | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let stale = false;
+    const wait = setTimeout(() => {
+      void findMessages(q, conversationId)
+        .then((res) => !stale && setResult({ q, hits: res.success ? res.data : [], failed: !res.success }))
+        .catch(() => !stale && setResult({ q, hits: [], failed: true }));
+    }, 250);
+    return () => {
+      stale = true;
+      clearTimeout(wait);
+    };
+  }, [q, active, conversationId]);
+  if (!active) return { hits: null, loading: false, failed: false };
+  // the previous answer stays on screen while the next one comes
+  return { hits: result?.hits ?? [], loading: result?.q !== q, failed: result?.q === q && result.failed };
+}
+
+/** The found messages, newest first: where (or who), when, and the passage with the words marked. */
+function FoundMessages({ found, meId, titleOf, onOpen }: { found: ReturnType<typeof useMessageSearch>; meId: number; titleOf?: (hit: MessageHit) => string; onOpen: (hit: MessageHit) => void }) {
+  const hits = found.hits ?? [];
+  if (found.failed) return <li className="px-3 py-2 text-sm text-danger">La recherche n’a pas abouti. Réessayez.</li>;
+  if (hits.length === 0)
+    return (
+      <li className="flex items-center gap-2 px-3 py-2 text-sm text-fg-muted">
+        {found.loading ? (
+          <>
+            <LoaderCircle className="size-4 animate-spin" aria-hidden /> Recherche…
+          </>
+        ) : (
+          "Aucun message avec ces mots."
+        )}
+      </li>
+    );
+  return (
+    <>
+      {hits.map((hit) => {
+        const sender = hit.sender_staff_id === meId ? "Vous" : hit.sender_name;
+        return (
+          <li key={hit.id}>
+            <button type="button" onClick={() => onOpen(hit)} className={cn("focus-ring flex w-full flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-hover", found.loading && "opacity-60")}>
+              <span className="flex items-baseline gap-2">
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{titleOf ? titleOf(hit) : sender}</span>
+                <span className="shrink-0 text-xs tabular-nums text-fg-muted">{shortWhen(hit.created_at)}</span>
+              </span>
+              <span className="line-clamp-2 text-[13px] leading-snug text-fg-secondary">
+                {titleOf && <span className="text-fg-muted">{sender} : </span>}
+                {snippetParts(hit.snippet).map((p, i) =>
+                  p.hit ? (
+                    <mark key={i} className="rounded-sm bg-brand-subtle px-0.5 font-medium text-fg">
+                      {p.text}
+                    </mark>
+                  ) : (
+                    <span key={i}>{p.text}</span>
+                  )
+                )}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </>
   );
 }
 
@@ -502,7 +627,18 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const services = useServices();
   const router = useRouter();
   const { run, flash, isPending } = useActions();
-  const { conversation, messages } = thread;
+  const { conversation } = thread;
+  // a found message to show (?m=, from the list's search, or the search in this conversation)
+  const fromUrl = Number(useSearchParams().get("m")) || null;
+  const [focus, setFocus] = useState<{ id: number; n: number } | null>(fromUrl ? { id: fromUrl, n: 0 } : null);
+  const [urlSeen, setUrlSeen] = useState(fromUrl);
+  if (fromUrl !== urlSeen) {
+    setUrlSeen(fromUrl);
+    if (fromUrl) setFocus({ id: fromUrl, n: (focus?.n ?? 0) + 1 });
+  }
+  const older = useThreadMessages(conversation.id, thread.messages, thread.more, focus?.id ?? null);
+  const messages = older.all;
+  const canSeeHistory = can(useRights(), "messages.history");
   // the admin reading a group they are not in: no writing, reacting or read marks
   const reading = !conversation.is_member;
   const [text, setText] = useState("");
@@ -562,7 +698,17 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
 
   // Read receipts: who else has read up to a message. A read mark starts at the moment
   // one joins, so only someone who has opened the conversation since joining counts.
-  const others = useMemo(() => thread.members.filter((m) => m.id !== me.staffId), [thread.members, me.staffId]);
+  // read marks as they come in live, over the ones the page was loaded with
+  const others = useMemo(
+    () =>
+      thread.members
+        .filter((m) => m.id !== me.staffId)
+        .map((m) => {
+          const live = older.reads.get(m.id);
+          return live && Date.parse(live) > Date.parse(m.last_read_at) ? { ...m, last_read_at: live } : m;
+        }),
+    [thread.members, me.staffId, older.reads]
+  );
   const readersOf = (message: Message) =>
     others.filter((m) => Date.parse(m.last_read_at) > Date.parse(m.joined_at) + 1000 && m.last_read_at >= message.created_at);
 
@@ -573,14 +719,45 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const newMark = useRef<HTMLParagraphElement>(null);
   const opened = useRef(false);
 
+  // the found message, in the middle of the screen and lit for a moment
+  const [lit, setLit] = useState<number | null>(null);
+  const shownFocus = useRef<typeof focus>(null);
+  useEffect(() => {
+    if (!focus || shownFocus.current === focus) return;
+    const el = older.scroller.current?.querySelector(`[data-message-id="${focus.id}"]`);
+    if (!el) return;
+    shownFocus.current = focus;
+    el.scrollIntoView({ block: "center" });
+    setLit(focus.id);
+  }, [focus, shown, older.scroller]);
+  useEffect(() => {
+    if (lit === null) return;
+    const off = setTimeout(() => setLit(null), 2500);
+    return () => clearTimeout(off);
+  }, [lit]);
+  useEffect(() => {
+    if (older.missing) flash("danger", older.missing);
+  }, [older.missing, flash]);
+
+  // in-conversation search (the magnifier)
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [threadQuery, setThreadQuery] = useState("");
+  const [picked, setPicked] = useState(false);
+  const inThread = useMessageSearch(searchOpen ? threadQuery : "", conversation.id);
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setThreadQuery("");
+  };
+
   // Newest message in view (mine too, the moment I send it), and the conversation
   // marked read, each time one arrives.
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
   }, [outboxSize]);
   useEffect(() => {
-    // on opening, the first new message rather than the bottom
-    if (!opened.current && newMark.current) newMark.current.scrollIntoView({ block: "start" });
+    // on opening: the found message (its own effect shows it), else the first new one, else the bottom
+    if (!opened.current && focus) opened.current = true;
+    else if (!opened.current && newMark.current) newMark.current.scrollIntoView({ block: "start" });
     else bottom.current?.scrollIntoView({ block: "end" });
     opened.current = true;
     if (!reading && (conversation.unread > 0 || lastId)) void markConversationRead(conversation.id).then(() => conversation.unread > 0 && router.refresh());
@@ -814,9 +991,16 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           <Video aria-hidden />
         </SoonButton>
         <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
-        <SoonButton label="Rechercher dans la discussion" soon="La recherche dans les messages arrive bientôt." className="hidden sm:grid">
+        <button
+          type="button"
+          onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+          aria-label="Rechercher dans la discussion"
+          title="Rechercher dans la discussion"
+          aria-expanded={searchOpen}
+          className={cn(ICON_BUTTON, searchOpen && "bg-surface-hover text-fg")}
+        >
           <Search aria-hidden />
-        </SoonButton>
+        </button>
         {reading ? (
           <button type="button" aria-label="Membres du groupe" title="Membres du groupe" className={ICON_BUTTON} onClick={() => setMembersOpen(true)}>
             <UsersRound aria-hidden />
@@ -825,6 +1009,40 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen(true)} />
         )}
       </header>
+      {searchOpen && (
+        <div className="relative z-10 shrink-0 border-b border-border bg-surface-raised px-3 pb-2">
+          <div className="flex items-center gap-2">
+            <SearchField
+              label="Rechercher dans la discussion"
+              value={threadQuery}
+              onChange={(value) => {
+                setThreadQuery(value);
+                setPicked(false);
+              }}
+              onKeyDown={(e) => e.key === "Escape" && closeSearch()}
+              placeholder="Rechercher dans la discussion"
+              autoFocus
+              className="min-w-0 flex-1"
+              inputClassName="h-10"
+            />
+            <button type="button" onClick={closeSearch} aria-label="Fermer la recherche" className={ICON_BUTTON}>
+              <X aria-hidden />
+            </button>
+          </div>
+          {inThread.hits !== null && !picked && (
+            <ul className="chat-scroll absolute inset-x-0 top-full max-h-[min(24rem,55vh)] overflow-y-auto border-b border-border bg-surface-raised px-2 py-1 shadow-lg">
+              <FoundMessages
+                found={inThread}
+                meId={me.staffId}
+                onOpen={(hit) => {
+                  setPicked(true);
+                  setFocus({ id: hit.id, n: (focus?.n ?? 0) + 1 });
+                }}
+              />
+            </ul>
+          )}
+        </div>
+      )}
       {isGroup && <GroupMembers open={membersOpen} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />}
       {leaving && (
         <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border bg-surface-raised py-2 text-sm text-fg-secondary" role="status">
@@ -833,8 +1051,15 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         </p>
       )}
 
-      <div className="chat-scroll min-h-0 flex-1 overflow-y-auto bg-bg" role="log" aria-live="polite">
+      <div ref={older.scroller} className="chat-scroll min-h-0 flex-1 overflow-y-auto bg-bg [overflow-anchor:none]" role="log" aria-live="polite">
         <div className="flex flex-col px-3 py-3 md:px-[5%]">
+          {older.more ? (
+            <p ref={older.top} className="flex justify-center py-2 text-fg-muted" role="status">
+              <LoaderCircle className="size-4 animate-spin" aria-label="Chargement des messages précédents" />
+            </p>
+          ) : (
+            shown.length > 0 && <p className="mb-1 self-center px-3 py-1 text-xs text-fg-muted">Début de la discussion</p>
+          )}
           {shown.length === 0 && outbox.length === 0 && (
             <p className="mx-auto mt-8 rounded-lg bg-surface px-4 py-2 text-center text-sm text-fg-muted shadow-sm">{reading ? "Aucun message pour l’instant." : "Aucun message pour l’instant. Écrivez le premier."}</p>
           )}
@@ -845,7 +1070,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             const prev = shown[i - 1];
             const firstOfRun = newDay || !prev || prev.sender_staff_id !== message.sender_staff_id;
             return (
-              <div key={message.id} className="flex flex-col">
+              <div key={message.id} data-message-id={message.id} className={cn("-mx-2 flex flex-col rounded-xl px-2 transition-colors duration-700", lit === message.id && "bg-brand-subtle")}>
                 {newDay && <p className="my-3 self-center rounded-lg bg-surface px-3 py-1 text-xs font-medium text-fg-secondary shadow-sm">{dayLabel(day)}</p>}
                 {i === firstNewIndex && (
                   <p ref={newMark} className="my-3 flex scroll-mt-4 items-center gap-3 text-xs font-medium text-fg-secondary" role="separator">
@@ -871,6 +1096,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                   nameOf={nameOf}
                   onReact={(m, emoji) => void react(m, emoji)}
                   readOnly={reading}
+                  canSeeHistory={canSeeHistory}
                 />
               </div>
             );
@@ -1090,6 +1316,202 @@ function SoonButton({ label, soon, className, children }: { label: string; soon:
   );
 }
 
+/**
+ * What an edited or deleted message said before, oldest first, then how it reads now.
+ * Read when opened (messages.history); a file a deletion removed opens through a short link.
+ */
+function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: boolean; onClose: () => void; anchorRef: React.RefObject<HTMLDivElement | null>; align: "start" | "end"; message: Message }) {
+  const [revisions, setRevisions] = useState<MessageRevision[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { flash } = useActions();
+  useEffect(() => {
+    if (!open) return;
+    let stale = false;
+    setError(null);
+    void messageHistory(message.id)
+      .then((res) => {
+        if (stale) return;
+        if (res.success) setRevisions(res.data);
+        else setError(res.error);
+      })
+      .catch(() => !stale && setError("Impossible de lire l’historique."));
+    return () => {
+      stale = true;
+    };
+  }, [open, message.id, message.edited_at, message.deleted_at]);
+  const openFile = async (revisionId: number, index: number) => {
+    const res = await revisionFileLink(revisionId, index).catch(() => null);
+    if (res?.success) window.open(res.data.url, "_blank", "noopener");
+    else flash("danger", res?.error || "Impossible d’ouvrir le fichier.");
+  };
+  const when = (iso: string) => `${formatDate(iso)} à ${formatTime(iso)}`;
+  return (
+    <AnchoredPopover open={open} onClose={onClose} anchorRef={anchorRef} align={align} role="dialog" aria-label="Historique du message" className="w-80 max-w-[calc(100vw-1rem)] p-1">
+      <p className="px-3 pb-1 pt-2 text-xs font-medium text-fg-muted">Historique · envoyé le {when(message.created_at)}</p>
+      {error ? (
+        <p className="px-3 py-2 text-sm text-danger">{error}</p>
+      ) : revisions === null ? (
+        <p className="flex items-center gap-2 px-3 py-2 text-sm text-fg-muted">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden /> Chargement…
+        </p>
+      ) : (
+        <ol className="max-h-80 overflow-y-auto">
+          {revisions.map((r) => (
+            <li key={r.id} className="border-b border-border px-3 py-2 last:border-b-0">
+              <p className="text-xs text-fg-muted">{r.kind === "delete" ? `Supprimé le ${when(r.changed_at)}` : `Modifié le ${when(r.changed_at)}, avant :`}</p>
+              {r.body ? <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg">{r.body}</p> : r.files.length === 0 && <p className="mt-0.5 text-sm italic text-fg-muted">Sans texte</p>}
+              {r.files.length > 0 && (
+                <ul className="mt-1 space-y-0.5">
+                  {r.files.map((f, i) => (
+                    <li key={i}>
+                      <button type="button" onClick={() => void openFile(r.id, i)} className="focus-ring flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-sm text-fg hover:bg-surface-hover">
+                        <FileText className="size-4 shrink-0 text-fg-muted" aria-hidden />
+                        <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                        <span className="shrink-0 text-xs text-fg-muted">{formatBytes(f.size_bytes)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+          {!message.deleted_at && (
+            <li className="px-3 py-2">
+              <p className="text-xs text-fg-muted">Version actuelle :</p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg">{message.body}</p>
+            </li>
+          )}
+          {revisions.length === 0 && <li className="px-3 py-2 text-sm text-fg-muted">Aucune version antérieure enregistrée (modifié avant la mise en place de l’historique).</li>}
+        </ol>
+      )}
+    </AnchoredPopover>
+  );
+}
+
+/**
+ * The conversation's messages: the server's newest page, older pages loaded when the top
+ * comes into view (the scroll position stays put), the messages newer ones have since
+ * pushed out of that page, and what the conversation's private channel brings live
+ * (migration 20261209120000): each event names a message, read again as it is now.
+ */
+function useThreadMessages(conversationId: number, page: Message[], pageMore: boolean, focusId: number | null) {
+  const router = useRouter();
+  const [live, setLive] = useState<ReadonlyMap<number, Message>>(new Map());
+  const [reads, setReads] = useState<ReadonlyMap<number, string>>(new Map());
+  const [kept, setKept] = useState<Message[]>([]);
+  const [keptMore, setKeptMore] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [missing, setMissing] = useState<string | null>(null);
+  const sought = useRef<number | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLParagraphElement>(null);
+  const fromBottom = useRef<number | null>(null);
+  const previousPage = useRef(page);
+
+  useEffect(() => {
+    const before = previousPage.current;
+    previousPage.current = page;
+    const floor = page[0];
+    const dropped = floor ? before.filter((m) => isBefore(m, floor)) : [];
+    if (dropped.length) setKept((k) => [...k.filter((m) => !dropped.some((d) => d.id === m.id)), ...dropped].sort((a, b) => (isBefore(a, b) ? -1 : 1)));
+  }, [page]);
+
+  // a fresh page from the server replaces what came live before it
+  useEffect(() => setLive((l) => (l.size ? new Map([...l].filter(([id]) => !page.some((m) => m.id === id))) : l)), [page]);
+
+  const more = keptMore ?? pageMore;
+  const all = useMemo(() => {
+    const base = page[0] ? [...kept.filter((m) => isBefore(m, page[0])), ...page] : [...kept, ...page];
+    if (!live.size) return base;
+    const ids = new Set(base.map((m) => m.id));
+    const merged = base.map((m) => live.get(m.id) ?? m);
+    // a change to a message not loaded yet waits for its page
+    const added = [...live.values()].filter((m) => !ids.has(m.id) && !(more && base[0] && isBefore(m, base[0])));
+    return added.length ? [...merged, ...added].sort((a, b) => (isBefore(a, b) ? -1 : 1)) : merged;
+  }, [kept, page, live, more]);
+
+  useEffect(() => {
+    const supabase = createClient();
+    let disposed = false;
+    let wasDown = false;
+    // several events for one message (sent, then its files): only the latest answer counts
+    const asked = new Map<number, number>();
+    const fetchMessage = async (id: number) => {
+      if (!Number.isInteger(id)) return;
+      const turn = (asked.get(id) ?? 0) + 1;
+      asked.set(id, turn);
+      const res = await loadOneMessage(conversationId, id);
+      if (disposed || asked.get(id) !== turn || !res.success || !res.data) return;
+      const message = res.data;
+      setLive((l) => new Map(l).set(id, message));
+    };
+    const build = () =>
+      supabase
+        .channel(`conversation:${conversationId}`, { config: { private: true } })
+        .on("broadcast", { event: "message" }, ({ payload }) => void fetchMessage(Number(payload?.message_id)))
+        .on("broadcast", { event: "read" }, ({ payload }) => {
+          const staffId = Number(payload?.staff_id);
+          const at = String(payload?.last_read_at ?? "");
+          if (Number.isInteger(staffId) && !Number.isNaN(Date.parse(at))) setReads((r) => new Map(r).set(staffId, at));
+        })
+        // members or name changed: rare, the page is read again
+        .on("broadcast", { event: "details" }, () => router.refresh());
+    const leave = subscribeSignedIn(supabase, build, (status) => {
+      if (disposed) return;
+      if (status === "SUBSCRIBED") {
+        if (wasDown) router.refresh(); // catch up on what came while disconnected
+        wasDown = false;
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") wasDown = true;
+    });
+    return () => {
+      disposed = true;
+      leave();
+    };
+  }, [conversationId, router]);
+
+  const load = useCallback(async () => {
+    const first = all[0];
+    if (loading || !more || !first) return;
+    setLoading(true);
+    const res = await loadOlderMessages(conversationId, { created_at: first.created_at, id: first.id });
+    setLoading(false);
+    if (!res.success) return;
+    const el = scroller.current;
+    if (el) fromBottom.current = el.scrollHeight - el.scrollTop;
+    setKept((k) => [...res.data.messages, ...k]);
+    setKeptMore(res.data.more);
+  }, [all, conversationId, loading, more]);
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && fromBottom.current !== null) el.scrollTop = el.scrollHeight - fromBottom.current;
+    fromBottom.current = null;
+  }, [kept]);
+
+  useEffect(() => {
+    const el = top.current;
+    if (!el || !more || loading) return;
+    const watch = new IntersectionObserver((entries) => entries[0]?.isIntersecting && void load(), { root: scroller.current, rootMargin: "400px 0px 0px 0px" });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [load, more, loading]);
+
+  // a found message not loaded yet: it and everything up to what is on screen, in one go
+  useEffect(() => {
+    if (!focusId || sought.current === focusId || all.some((m) => m.id === focusId)) return;
+    sought.current = focusId;
+    const first = all[0];
+    void loadAroundMessage(conversationId, focusId, first ? { created_at: first.created_at, id: first.id } : undefined).then((res) => {
+      if (!res.success) return setMissing(res.error);
+      const ids = new Set(res.data.messages.map((m) => m.id));
+      setKept((k) => [...res.data.messages, ...k.filter((m) => !ids.has(m.id))].sort((a, b) => (isBefore(a, b) ? -1 : 1)));
+      setKeptMore(res.data.more);
+    });
+  }, [focusId, all, conversationId]);
+
+  return { all, more, scroller, top, reads, missing };
+}
+
 /* ───────────── a message on its way ───────────── */
 
 type OutgoingFile = { file: File; state: "waiting" | "uploading" | "sent" | "failed"; uploaded?: AttachmentInput };
@@ -1181,6 +1603,7 @@ function Bubble({
   nameOf,
   onReact,
   readOnly = false,
+  canSeeHistory = false,
 }: {
   message: Message;
   mine: boolean;
@@ -1205,8 +1628,13 @@ function Bubble({
   onReact: (m: Message, emoji: string) => void;
   /** Read without being a member (the admin in a group): copy only. */
   readOnly?: boolean;
+  /** messages.history: what an edited or deleted message said before. */
+  canSeeHistory?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // when the menu opened: whether editing and deleting are still allowed, and for how long
+  const [menuAt, setMenuAt] = useState(0);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [reactOpen, setReactOpen] = useState(false);
   // the « + » of the reaction bar: every emoji instead of the quick six
   const [moreEmojis, setMoreEmojis] = useState(false);
@@ -1214,8 +1642,16 @@ function Bubble({
   const bubble = useRef<HTMLDivElement>(null);
   const chipsRow = useRef<HTMLDivElement>(null);
   const deleted = message.deleted_at !== null;
+  const hasHistory = canSeeHistory && (deleted || message.edited_at !== null);
   const { flash } = useActions();
+  const openMenu = () => {
+    setMenuAt(Date.now());
+    setMenuOpen(true);
+  };
   const closeMenu = () => setMenuOpen(false);
+  const minutesLeft = (minutes: number) => Math.max(1, Math.ceil((Date.parse(message.created_at) + minutes * 60_000 - menuAt) / 60_000));
+  const editable = mine && !readOnly && canStillEdit(message, menuAt);
+  const deletable = mine && !readOnly && canStillDelete(message, menuAt);
   const copy = async () => {
     closeMenu();
     try {
@@ -1246,7 +1682,7 @@ function Bubble({
   // bubble itself counts, or picking « Réagir » or an emoji would reopen the menu.
   const tapToOpen = (e: ReactMouseEvent) => {
     if (!bubble.current?.contains(e.target as Node)) return;
-    if (!deleted && window.matchMedia("(hover: none)").matches) setMenuOpen(true);
+    if ((!deleted || hasHistory) && window.matchMedia("(hover: none)").matches) openMenu();
   };
 
   // time, and for my messages: ✓ sent, ✓✓ read (by someone)
@@ -1358,12 +1794,12 @@ function Bubble({
         </p>
         <span className="absolute bottom-1 right-2 text-xs tabular-nums text-[var(--chat-meta)]">{meta}</span>
 
-        {!deleted && (
+        {(!deleted || hasHistory) && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              setMenuOpen(true);
+              openMenu();
             }}
             aria-label="Actions sur le message"
             aria-haspopup="menu"
@@ -1432,17 +1868,20 @@ function Bubble({
         </AnchoredPopover>
 
         <AnchoredPopover open={menuOpen} onClose={closeMenu} anchorRef={bubble} align={mine ? "end" : "start"} role="menu" aria-label="Actions sur le message" className="w-56 p-1">
-          {!readOnly && <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />}
+          {!readOnly && !deleted && <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />}
           {message.body && <MenuItem icon={<Copy />} label="Copier" onClick={() => void copy()} />}
-          {!readOnly && <MenuItem icon={<SmilePlus />} label="Réagir" onClick={() => (closeMenu(), setReactOpen(true))} />}
-          {mine && !readOnly && (
+          {!readOnly && !deleted && <MenuItem icon={<SmilePlus />} label="Réagir" onClick={() => (closeMenu(), setReactOpen(true))} />}
+          {hasHistory && <MenuItem icon={<History />} label="Historique" onClick={() => (closeMenu(), setHistoryOpen(true))} />}
+          {(editable || deletable) && (
             <>
-              <MenuItem icon={<Pencil />} label="Modifier" onClick={() => (closeMenu(), onEdit(message))} />
+              {editable && <MenuItem icon={<Pencil />} label="Modifier" badge={`${minutesLeft(EDIT_WINDOW_MINUTES)} min`} onClick={() => (closeMenu(), onEdit(message))} />}
               <span className="my-1 block h-px bg-border" aria-hidden />
-              <MenuItem icon={<Trash2 />} label="Supprimer" tone="danger" onClick={() => (closeMenu(), onDelete(message))} />
+              {deletable && <MenuItem icon={<Trash2 />} label="Supprimer" tone="danger" badge={`${minutesLeft(DELETE_WINDOW_MINUTES)} min`} onClick={() => (closeMenu(), onDelete(message))} />}
+              <p className="px-3 pb-1.5 pt-1 text-xs leading-snug text-fg-muted">L’historique est conservé : la direction et les RH peuvent voir le texte d’origine.</p>
             </>
           )}
         </AnchoredPopover>
+        {hasHistory && <HistoryPopover open={historyOpen} onClose={() => setHistoryOpen(false)} anchorRef={bubble} align={mine ? "end" : "start"} message={message} />}
       </div>
       {/* reactions: one chip per emoji, overlapping the bubble's lower edge; a tap shows who */}
       {chips.length > 0 && (

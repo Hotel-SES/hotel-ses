@@ -63,6 +63,8 @@ const RULES = {
   // (lib/messages.ts groupRights; also enforced by the database: group_people_check)
   "messages.use": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it", "marketing"],
   "groups.manage": ["gm", "rh"],
+  // what an edited or deleted message said, in the conversations one may read (message_revisions)
+  "messages.history": ["gm", "rh"],
 
   // people
   "staff.manage": ["rh"], // directory, shifts, absences

@@ -72,6 +72,53 @@ export interface ChatPerson {
 
 /** Limits, the same in the form, the server action and the database. */
 export const MESSAGE_MAX_LENGTH = 4000;
+
+/** How long after sending one may still edit or delete a message (also enforced by message_guard). */
+export const EDIT_WINDOW_MINUTES = 15;
+export const DELETE_WINDOW_MINUTES = 60;
+const within = (message: Pick<Message, "created_at" | "deleted_at">, minutes: number, now: number) =>
+  message.deleted_at === null && now - Date.parse(message.created_at) <= minutes * 60_000;
+export const canStillEdit = (message: Pick<Message, "created_at" | "deleted_at">, now: number) => within(message, EDIT_WINDOW_MINUTES, now);
+export const canStillDelete = (message: Pick<Message, "created_at" | "deleted_at">, now: number) => within(message, DELETE_WINDOW_MINUTES, now);
+
+/** Shortest search that asks the database (one letter would match nearly everything). */
+export const SEARCH_MIN_LENGTH = 2;
+
+/** A message found by search_messages: where, who, when, and the passage around the words. */
+export interface MessageHit {
+  id: number;
+  conversation_id: number;
+  sender_staff_id: number | null;
+  sender_name: string;
+  created_at: string;
+  /** The passage, the words found between ⟦ and ⟧ (ts_headline). */
+  snippet: string;
+}
+
+/** A found passage cut into plain text and the words found, in order. */
+export function snippetParts(snippet: string): { text: string; hit: boolean }[] {
+  const parts: { text: string; hit: boolean }[] = [];
+  for (const piece of snippet.split("⟦")) {
+    const end = piece.indexOf("⟧");
+    if (end < 0) {
+      if (piece) parts.push({ text: piece, hit: false });
+      continue;
+    }
+    if (end > 0) parts.push({ text: piece.slice(0, end), hit: true });
+    if (piece.length > end + 1) parts.push({ text: piece.slice(end + 1), hit: false });
+  }
+  return parts;
+}
+
+/** One earlier state of a message (message_revisions): its text before an edit, or what a deletion removed. */
+export interface MessageRevision {
+  id: number;
+  kind: "edit" | "delete";
+  body: string;
+  /** The files a deletion removed, by position (opened through revisionFileLink). */
+  files: { name: string; mime_type: string; size_bytes: number }[];
+  changed_at: string;
+}
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 /** A picture may be chosen heavier: it is shrunk before it is sent (lib/image-shrink.ts),
  *  and the server checks ATTACHMENT_MAX_BYTES on what arrives. */
@@ -80,8 +127,15 @@ export const IMAGE_PICK_MAX_BYTES = 40 * 1024 * 1024;
 /** The most a chosen file may weigh, before any shrinking. */
 export const pickLimit = (mimeType: string) => (isShrinkable(mimeType) ? IMAGE_PICK_MAX_BYTES : ATTACHMENT_MAX_BYTES);
 export const ATTACHMENTS_PER_MESSAGE = 5;
-/** How many messages a conversation shows: the most recent ones. */
-export const MESSAGES_SHOWN = 200;
+/** Messages per page: the newest on opening, then as many older each time one scrolls up to the top. */
+export const MESSAGES_PAGE = 50;
+
+/** Whether message a comes before message b (time, then id for the same instant). */
+export function isBefore(a: Pick<Message, "created_at" | "id">, b: Pick<Message, "created_at" | "id">): boolean {
+  const ta = Date.parse(a.created_at);
+  const tb = Date.parse(b.created_at);
+  return ta < tb || (ta === tb && a.id < b.id);
+}
 
 /**
  * A reaction is one emoji, never text: a few code points (skin tones, joiners), no

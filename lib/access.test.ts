@@ -233,12 +233,15 @@ describe("editable rights", () => {
     // then groups replaced channels: channels.manage taken from every role, groups.manage given
     const groups = readFileSync(new URL("../supabase/migrations/20261208130000_groups_replace_channels.sql", import.meta.url), "utf8");
     const dropped = [...groups.matchAll(/^delete from public\.role_capabilities where capability = '([a-z.]+)';$/gm)].map(([, capability]) => capability);
-    const given = groups.match(/^select h\.id, v\.role, '([a-z.]+)'\nfrom public\.hotels h, \(values (.+)\) as v \(role\)$/m);
+    // and the message history was given (20261209130000_message_history.sql)
+    const history = readFileSync(new URL("../supabase/migrations/20261209130000_message_history.sql", import.meta.url), "utf8");
+    const grant = /^select h\.id, v\.role, '([a-z.]+)'\nfrom public\.hotels h, \(values (.+)\) as v \(role\)$/m;
+    const given = [groups.match(grant), history.match(grant)];
     expect(dropped).toEqual(["channels.manage"]);
-    expect(given).not.toBeNull();
+    expect(given.map((g) => g?.[1])).toEqual(["groups.manage", "messages.history"]);
     const rows = [
       ...seeded.filter((row) => !dropped.includes(row.split(" ")[1])),
-      ...[...given![2].matchAll(/'([a-z]+)'/g)].map(([, role]) => `${role} ${given![1]}`),
+      ...given.flatMap((g) => [...g![2].matchAll(/'([a-z]+)'/g)].map(([, role]) => `${role} ${g![1]}`)),
     ];
     const expected = editable.flatMap((role) => defaultCapabilities(role).map((capability) => `${role} ${capability}`));
     expect(rows.sort()).toEqual(expected.sort());
