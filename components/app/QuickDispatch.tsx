@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { HotelRoom } from "@/utils/roomsData";
 import { Fab } from "@/components/app/Fab";
@@ -10,6 +10,9 @@ import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 
 type QuickDispatch = { openDispatch: () => void; openBackfill: () => void };
+
+/** Opens « Créer la demande » from outside the provider (the search's quick action). */
+export const OPEN_DISPATCH_EVENT = "ses-open-dispatch";
 
 /** Stable empty list: the quick forms only add requests, they never list them. */
 const NO_TICKETS: never[] = [];
@@ -31,6 +34,11 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
   const tickets = useTicketMutations(p, "Réception");
   const [sheet, setSheet] = useState<"dispatch" | "backfill" | null>(null);
   const close = useCallback(() => setSheet(null), []);
+  useEffect(() => {
+    const open = () => setSheet("dispatch");
+    window.addEventListener(OPEN_DISPATCH_EVENT, open);
+    return () => window.removeEventListener(OPEN_DISPATCH_EVENT, open);
+  }, []);
 
   const findRoom = (number?: string) => {
     const room = number ? rooms.find((r) => r.room_number === number) : undefined;

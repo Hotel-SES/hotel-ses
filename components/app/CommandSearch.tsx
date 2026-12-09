@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BedDouble, ClipboardList, CornerDownLeft, Loader2, Map as MapIcon, Search, Settings, UserRound } from "lucide-react";
+import { BedDouble, ClipboardList, ClipboardPlus, CornerDownLeft, History, Loader2, Map as MapIcon, Search, Settings, UserRound } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { MD_UP, useMediaQuery } from "@/hooks/useMediaQuery";
 import { searchApp } from "@/app/search-actions";
@@ -13,6 +13,41 @@ import { TICKET_STATUS } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
 import { useProblems, useServices } from "./HotelLists";
 import type { NavTabItem } from "./nav";
+import { useRights } from "./RightsProvider";
+import { OPEN_DISPATCH_EVENT } from "./QuickDispatch";
+import { can } from "@/lib/permissions";
+
+/** Not pages: what « Actions » runs (go() below). */
+const NEW_REQUEST_HREF = "#new-request";
+const RECENT_KEY = "ses-search-recent";
+const RECENT_MAX = 5;
+type Recent = { id: string; kind: "room" | "request" | "person"; title: string; detail?: string; href: string };
+const RECENT_ICON: Record<Recent["kind"], ReactNode> = {
+  room: <BedDouble aria-hidden />,
+  request: <ClipboardList aria-hidden />,
+  person: <UserRound aria-hidden />,
+};
+
+function readRecent(): Recent[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(list) ? (list as Recent[]).slice(0, RECENT_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Keeps a room, request or person just opened from the search, newest first (this device). */
+function rememberRecent(hit: { id: string; title: string; detail?: string; href: string }) {
+  const kind = hit.id.split(":")[0];
+  if (kind !== "room" && kind !== "request" && kind !== "person") return;
+  try {
+    const next = [{ id: hit.id, kind, title: hit.title, detail: hit.detail, href: hit.href }, ...readRecent().filter((r) => r.id !== hit.id)].slice(0, RECENT_MAX);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    // storage blocked: nothing kept
+  }
+}
 
 /** One line of the results: what it is, where it goes. */
 interface Hit {
@@ -104,6 +139,10 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
     return () => clearTimeout(t);
   }, [query]);
 
+  const canDispatch = can(useRights(), "requests.dispatch");
+  // the panel mounts when the search opens, so a choice made a moment ago is there
+  const [recent] = useState<Recent[]>(readRecent);
+
   const hits = useMemo<Hit[]>(() => {
     const q = query.trim();
     const allPages = [
@@ -113,7 +152,12 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
       ...(tour ? [{ id: TOUR_HREF, label: "Visite guidée", icon: <MapIcon aria-hidden /> } as NavTabItem] : []),
     ];
     const pageHits: Hit[] = (q ? allPages.filter((p) => matchesWords(p.label, q)) : allPages).map((p) => ({ id: `page:${p.id}`, group: "Pages", icon: p.icon, title: p.label, href: p.id }));
-    if (!q) return pageHits;
+    if (!q)
+      return [
+        ...recent.map((r) => ({ id: r.id, group: "Récents", icon: RECENT_ICON[r.kind] ?? <History aria-hidden />, title: r.title, detail: r.detail, href: r.href })),
+        ...(canDispatch ? [{ id: "action:new-request", group: "Actions", icon: <ClipboardPlus aria-hidden />, title: "Créer une demande", href: NEW_REQUEST_HREF }] : []),
+        ...pageHits,
+      ];
     // results of the query on screen only: while the next answer comes, the earlier one stays if it still applies
     const server = found.query && q.startsWith(found.query) ? found.hits : EMPTY;
     return [
@@ -143,7 +187,7 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
         href: p.directory === "staff" ? `/staff?q=${encodeURIComponent(p.full_name)}` : `/admin/accounts?q=${encodeURIComponent(p.username ?? p.full_name)}`,
       })),
     ];
-  }, [query, found, pages, tour, problems, services]);
+  }, [query, found, pages, tour, problems, services, recent, canDispatch]);
 
   const current = Math.min(active, Math.max(hits.length - 1, 0));
   const optionId = (i: number) => `${uid}-option-${i}`;
@@ -158,7 +202,9 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
     (hit: Hit | undefined) => {
       if (!hit) return;
       close();
+      rememberRecent(hit);
       if (hit.href === TOUR_HREF) window.dispatchEvent(new Event(TOUR_EVENT));
+      else if (hit.href === NEW_REQUEST_HREF) window.dispatchEvent(new Event(OPEN_DISPATCH_EVENT));
       else router.push(hit.href);
     },
     [close, router]
