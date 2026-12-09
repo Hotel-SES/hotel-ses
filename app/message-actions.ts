@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { deny, getOwnStaff } from "@/lib/server/session";
-import { MESSAGES_BUCKET } from "@/lib/server/messages";
+import { MESSAGES_BUCKET, loadMessagePage } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
 import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, IMAGE_LINKS_MAX, MESSAGE_MAX_LENGTH, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -70,7 +70,7 @@ export async function sendMessage(conversationId: number, input: { body: string;
   // the database refuses this insert unless I am a member of the conversation
   const { data: message, error } = await supabase
     .from("messages")
-    .insert({ conversation_id: conversationId, sender_name: me.fullName, body, reply_to_id: input.replyToId ?? null })
+    .insert({ conversation_id: conversationId, body, reply_to_id: input.replyToId ?? null })
     .select("id, created_at")
     .single();
   if (error || !message) return failed("send message", error ?? { message: "Message not sent" });
@@ -107,6 +107,19 @@ export async function sendMessage(conversationId: number, input: { body: string;
   return ok({ id: message.id });
 }
 
+/** The page of messages just before one (scrolling up); the database shows only conversations I may read. */
+export async function loadOlderMessages(conversationId: number, before: { created_at: string; id: number }) {
+  const denied = await deny("messages.use");
+  if (denied) return denied;
+  // the time goes into the database filter as is (microseconds kept): a timestamp, nothing else
+  if (!Number.isInteger(conversationId) || !Number.isInteger(before?.id) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)$/.test(before?.created_at ?? "")) return refuse("Conversation introuvable.");
+  try {
+    return ok(await loadMessagePage(conversationId, before));
+  } catch (error) {
+    return failed("load older messages", error as Error);
+  }
+}
+
 /** Changes the text of my own message. */
 export async function editMessage(messageId: number, body: string) {
   const denied = await deny("messages.use");
@@ -115,7 +128,7 @@ export async function editMessage(messageId: number, body: string) {
   if (!text) return refuse("Le message est vide.");
   if (text.length > MESSAGE_MAX_LENGTH) return refuse(`Message trop long : ${MESSAGE_MAX_LENGTH} caractères au plus.`);
   const supabase = await db();
-  const { data, error } = await supabase.from("messages").update({ body: text, edited_at: new Date().toISOString() }).eq("id", messageId).is("deleted_at", null).select("id");
+  const { data, error } = await supabase.from("messages").update({ body: text }).eq("id", messageId).is("deleted_at", null).select("id");
   if (error) return failed("edit message", error);
   if (!data.length) return refuse("Ce message ne peut pas être modifié.");
   return ok();
@@ -142,7 +155,8 @@ export async function deleteMessage(messageId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
   const supabase = await db();
-  const { data, error } = await supabase.from("messages").update({ body: "", deleted_at: new Date().toISOString() }).eq("id", messageId).is("deleted_at", null).select("id");
+  // the database stamps the time and erases the text (message_guard)
+  const { data, error } = await supabase.from("messages").update({ deleted_at: new Date().toISOString() }).eq("id", messageId).is("deleted_at", null).select("id");
   if (error) return failed("delete message", error);
   if (!data.length) return refuse("Ce message ne peut pas être supprimé.");
 

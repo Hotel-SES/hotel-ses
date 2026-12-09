@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCreateGroups, canManageGroup, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, personMatches, servicePicked, servicesOf, toggleService, unreadTotal } from "./messages";
+import { canCreateGroups, canManageGroup, isBefore, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, personMatches, servicePicked, servicesOf, toggleService, unreadTotal } from "./messages";
 
 describe("conversations", () => {
   it("names a direct conversation after the other person, the others by their name", () => {
@@ -149,5 +149,15 @@ describe("finding a person in a picker", () => {
     expect(personMatches(ahmed, "dridi", name, job)).toBe(true);
     expect(personMatches(ahmed, "reception ahmed", name, job)).toBe(true);
     expect(personMatches(ahmed, "gouvernance", name, job)).toBe(false);
+  });
+});
+
+describe("isBefore", () => {
+  const at = (created_at: string, id: number) => ({ created_at, id });
+  it("orders by time, then by id at the same instant", () => {
+    expect(isBefore(at("2026-12-09T10:00:00.000001+00:00", 9), at("2026-12-09T10:00:01+00:00", 1))).toBe(true);
+    expect(isBefore(at("2026-12-09T10:00:00Z", 1), at("2026-12-09T10:00:00Z", 2))).toBe(true);
+    expect(isBefore(at("2026-12-09T10:00:00Z", 2), at("2026-12-09T10:00:00Z", 2))).toBe(false);
+    expect(isBefore(at("2026-12-09T11:00:00+01:00", 1), at("2026-12-09T10:00:00.5Z", 1))).toBe(true);
   });
 });

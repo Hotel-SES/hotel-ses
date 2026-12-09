@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -57,6 +57,7 @@ import {
   conversationTitle,
   formatBytes,
   isAllowedAttachment,
+  isBefore,
   isImage,
   isViewableImage,
   canCreateGroups,
@@ -73,7 +74,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
-import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, markConversationRead, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
+import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, leaveConversation, loadOlderMessages, markConversationRead, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem } from "./parts";
@@ -81,7 +82,9 @@ import { matchesWords } from "@/lib/search";
 
 export interface Thread {
   conversation: ConversationSummary;
+  /** The newest page; `more`: older ones remain, loaded while scrolling up. */
   messages: Message[];
+  more: boolean;
   /** With when each one last read the conversation (read receipts, the « nouveaux messages » mark). */
   members: (ChatPerson & { is_owner: boolean; last_read_at: string; joined_at: string })[];
 }
@@ -503,6 +506,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const router = useRouter();
   const { run, flash, isPending } = useActions();
   const { conversation, messages } = thread;
+  const older = useOlderMessages(conversation.id, messages, thread.more);
   // the admin reading a group they are not in: no writing, reacting or read marks
   const reading = !conversation.is_member;
   const [text, setText] = useState("");
@@ -527,7 +531,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   // the server's messages, with my unconfirmed edits, deletions and reactions on top
   const shown = useMemo(
     () =>
-      messages
+      older.all
         .map((m) =>
           removed.has(m.id) && !m.deleted_at ? { ...m, deleted_at: new Date(0).toISOString() } : edits.has(m.id) && m.body !== edits.get(m.id) ? { ...m, body: edits.get(m.id)!, edited_at: m.edited_at ?? new Date(0).toISOString() } : m
         )
@@ -537,7 +541,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           const others = m.reactions.filter((r) => r.staff_id !== me.staffId);
           return { ...m, reactions: mineNow ? [...others, { staff_id: me.staffId, emoji: mineNow }] : others };
         }),
-    [messages, edits, removed, reacted, me.staffId]
+    [older.all, edits, removed, reacted, me.staffId]
   );
   const byId = useMemo(() => new Map(shown.map((m) => [m.id, m])), [shown]);
   const images = useImageLinks(shown);
@@ -833,8 +837,15 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         </p>
       )}
 
-      <div className="chat-scroll min-h-0 flex-1 overflow-y-auto bg-bg" role="log" aria-live="polite">
+      <div ref={older.scroller} className="chat-scroll min-h-0 flex-1 overflow-y-auto bg-bg [overflow-anchor:none]" role="log" aria-live="polite">
         <div className="flex flex-col px-3 py-3 md:px-[5%]">
+          {older.more ? (
+            <p ref={older.top} className="flex justify-center py-2 text-fg-muted" role="status">
+              <LoaderCircle className="size-4 animate-spin" aria-label="Chargement des messages précédents" />
+            </p>
+          ) : (
+            shown.length > 0 && <p className="mb-1 self-center px-3 py-1 text-xs text-fg-muted">Début de la discussion</p>
+          )}
           {shown.length === 0 && outbox.length === 0 && (
             <p className="mx-auto mt-8 rounded-lg bg-surface px-4 py-2 text-center text-sm text-fg-muted shadow-sm">{reading ? "Aucun message pour l’instant." : "Aucun message pour l’instant. Écrivez le premier."}</p>
           )}
@@ -1088,6 +1099,61 @@ function SoonButton({ label, soon, className, children }: { label: string; soon:
       </AnchoredPopover>
     </>
   );
+}
+
+/**
+ * The conversation's messages beyond the server's newest page: older pages, loaded when
+ * the top comes into view, and the messages newer ones have since pushed out of that page.
+ * The scroll position stays put while a page is added above.
+ */
+function useOlderMessages(conversationId: number, page: Message[], pageMore: boolean) {
+  const [kept, setKept] = useState<Message[]>([]);
+  const [keptMore, setKeptMore] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLParagraphElement>(null);
+  const fromBottom = useRef<number | null>(null);
+  const previousPage = useRef(page);
+
+  useEffect(() => {
+    const before = previousPage.current;
+    previousPage.current = page;
+    const floor = page[0];
+    const dropped = floor ? before.filter((m) => isBefore(m, floor)) : [];
+    if (dropped.length) setKept((k) => [...k.filter((m) => !dropped.some((d) => d.id === m.id)), ...dropped].sort((a, b) => (isBefore(a, b) ? -1 : 1)));
+  }, [page]);
+
+  const all = useMemo(() => (page[0] ? [...kept.filter((m) => isBefore(m, page[0])), ...page] : page), [kept, page]);
+  const more = keptMore ?? pageMore;
+
+  const load = useCallback(async () => {
+    const first = all[0];
+    if (loading || !more || !first) return;
+    setLoading(true);
+    const res = await loadOlderMessages(conversationId, { created_at: first.created_at, id: first.id });
+    setLoading(false);
+    if (!res.success) return;
+    const el = scroller.current;
+    if (el) fromBottom.current = el.scrollHeight - el.scrollTop;
+    setKept((k) => [...res.data.messages, ...k]);
+    setKeptMore(res.data.more);
+  }, [all, conversationId, loading, more]);
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && fromBottom.current !== null) el.scrollTop = el.scrollHeight - fromBottom.current;
+    fromBottom.current = null;
+  }, [kept]);
+
+  useEffect(() => {
+    const el = top.current;
+    if (!el || !more || loading) return;
+    const watch = new IntersectionObserver((entries) => entries[0]?.isIntersecting && void load(), { root: scroller.current, rootMargin: "400px 0px 0px 0px" });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [load, more, loading]);
+
+  return { all, more, scroller, top };
 }
 
 /* ───────────── a message on its way ───────────── */

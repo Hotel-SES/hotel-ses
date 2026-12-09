@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { MESSAGES_SHOWN, type Attachment, type ChatPerson, type ConversationSummary, type Message, type Reaction } from "@/lib/messages";
+import { MESSAGES_PAGE, type Attachment, type ChatPerson, type ConversationSummary, type Message, type Reaction } from "@/lib/messages";
 
 /** The private bucket that holds message attachments; reached only through the server. */
 export const MESSAGES_BUCKET = "messages";
@@ -25,30 +25,43 @@ export async function loadUnreadMessages(): Promise<number> {
 }
 
 /**
- * One conversation: its most recent messages (oldest first) with their attachments
- * and reactions, and its members. Null when I may not see it, or it does not exist. The
- * admin reads every group, including one they are not in.
+ * A page of a conversation's messages, oldest first, with their attachments and reactions:
+ * the newest, or those just before `before`. `more`: older ones remain.
+ */
+export async function loadMessagePage(conversationId: number, before?: Pick<Message, "created_at" | "id">) {
+  const supabase = createClient(await cookies());
+  let query = supabase
+    .from("messages")
+    .select("id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, attachments:message_attachments(id, name, mime_type, size_bytes), reactions:message_reactions(staff_id, emoji)")
+    .eq("conversation_id", conversationId);
+  if (before) query = query.or(`created_at.lt."${before.created_at}",and(created_at.eq."${before.created_at}",id.lt.${before.id})`);
+  const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(MESSAGES_PAGE + 1);
+  if (error) throw new Error(`Could not load messages of conversation ${conversationId}: ${error.message}`);
+  const rows = (data ?? []) as unknown as (Omit<Message, "attachments" | "reactions"> & { attachments: Attachment[] | null; reactions: Reaction[] | null })[];
+  return {
+    messages: rows
+      .slice(0, MESSAGES_PAGE)
+      .map((m) => ({ ...m, attachments: m.attachments ?? [], reactions: m.reactions ?? [] }))
+      .reverse() as Message[],
+    more: rows.length > MESSAGES_PAGE,
+  };
+}
+
+/**
+ * One conversation: its newest messages (loadMessagePage) and its members. Null when I
+ * may not see it, or it does not exist. The admin reads every group, including one they are not in.
  */
 export async function loadThread(conversationId: number) {
   const supabase = createClient(await cookies());
-  const [messages, members] = await Promise.all([
-    supabase
-      .from("messages")
-      .select("id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, attachments:message_attachments(id, name, mime_type, size_bytes), reactions:message_reactions(staff_id, emoji)")
-      .eq("conversation_id", conversationId)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(MESSAGES_SHOWN),
+  const [page, members] = await Promise.all([
+    loadMessagePage(conversationId),
     supabase.from("conversation_members").select("staff_id, is_owner, last_read_at, joined_at, person:staff(id, full_name, username, department, role)").eq("conversation_id", conversationId),
   ]);
-  const failed = messages.error ?? members.error;
-  if (failed) throw new Error(`Could not load conversation ${conversationId}: ${failed.message}`);
+  if (members.error) throw new Error(`Could not load conversation ${conversationId}: ${members.error.message}`);
   if (!members.data?.length) return null; // the database shows me nothing of it
 
   return {
-    messages: ((messages.data ?? []) as unknown as (Omit<Message, "attachments" | "reactions"> & { attachments: Attachment[] | null; reactions: Reaction[] | null })[])
-      .map((m) => ({ ...m, attachments: m.attachments ?? [], reactions: m.reactions ?? [] }))
-      .reverse() as Message[],
+    ...page,
     members: (members.data as unknown as { staff_id: number; is_owner: boolean; last_read_at: string; joined_at: string; person: ChatPerson | null }[])
       .filter((m) => m.person)
       .map((m) => ({ ...m.person!, is_owner: m.is_owner, last_read_at: m.last_read_at, joined_at: m.joined_at })),

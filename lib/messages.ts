@@ -80,8 +80,15 @@ export const IMAGE_PICK_MAX_BYTES = 40 * 1024 * 1024;
 /** The most a chosen file may weigh, before any shrinking. */
 export const pickLimit = (mimeType: string) => (isShrinkable(mimeType) ? IMAGE_PICK_MAX_BYTES : ATTACHMENT_MAX_BYTES);
 export const ATTACHMENTS_PER_MESSAGE = 5;
-/** How many messages a conversation shows: the most recent ones. */
-export const MESSAGES_SHOWN = 200;
+/** Messages per page: the newest on opening, then as many older each time one scrolls up to the top. */
+export const MESSAGES_PAGE = 50;
+
+/** Whether message a comes before message b (time, then id for the same instant). */
+export function isBefore(a: Pick<Message, "created_at" | "id">, b: Pick<Message, "created_at" | "id">): boolean {
+  const ta = Date.parse(a.created_at);
+  const tb = Date.parse(b.created_at);
+  return ta < tb || (ta === tb && a.id < b.id);
+}
 
 /**
  * A reaction is one emoji, never text: a few code points (skin tones, joiners), no
