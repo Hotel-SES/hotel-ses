@@ -47,7 +47,7 @@ import { ImageViewer } from "@/components/ui/image-viewer";
 import { SearchField } from "@/components/features/Forms";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions, useSyncedState } from "@/hooks/useActions";
-import { useLiveCounts } from "@/components/app/LiveBadges";
+import { useLiveCounts, useOnline } from "@/components/app/LiveBadges";
 import { useRights } from "@/components/app/RightsProvider";
 import { can } from "@/lib/permissions";
 import { subscribeSignedIn } from "@/utils/supabase/realtime";
@@ -511,8 +511,15 @@ function nameColor(staffId: number | null): string {
 
 function ConversationAvatar({ conversation, size }: { conversation: ConversationSummary; size: "md" | "lg" }) {
   const box = size === "lg" ? "size-12" : "size-10";
+  const online = useOnline();
   if (conversation.kind === "direct") {
-    return <Avatar src={avatarSrc({ username: conversation.other_username })} name={conversationTitle(conversation)} size="md" className={box} />;
+    const here = conversation.other_staff_id !== null && online.has(conversation.other_staff_id);
+    return (
+      <span className="relative shrink-0">
+        <Avatar src={avatarSrc({ username: conversation.other_username })} name={conversationTitle(conversation)} size="md" className={box} />
+        {here && <span className="absolute bottom-0 right-0 size-3 rounded-full bg-success ring-2 ring-surface" role="img" aria-label="En ligne" />}
+      </span>
+    );
   }
   return (
     <span className={cn("grid shrink-0 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-5", box)} aria-hidden>
@@ -649,6 +656,8 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   }
   const older = useThreadMessages(conversation.id, thread.messages, thread.more, focus?.id ?? null, me.staffId);
   const typingNow = typingLine(thread, older.typing);
+  const online = useOnline();
+  const otherOnline = conversation.kind === "direct" && conversation.other_staff_id !== null && online.has(conversation.other_staff_id);
   const messages = older.all;
   const canSeeHistory = can(useRights(), "messages.history");
   // the admin reading a group they are not in: no writing, reacting or read marks
@@ -1002,7 +1011,10 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
               {typingNow}
             </p>
           ) : (
-            <p className="truncate text-[13px] leading-tight text-fg-muted">{headerLine(thread, me, jobs.label, services.name)}</p>
+            <p className="truncate text-[13px] leading-tight text-fg-muted">
+              {otherOnline && <span className="text-success">En ligne · </span>}
+              {headerLine(thread, me, jobs.label, services.name)}
+            </p>
           )}
         </div>
         <SoonButton label="Démarrer une réunion" soon={MEETINGS_SOON.startWith(isGroup)}>

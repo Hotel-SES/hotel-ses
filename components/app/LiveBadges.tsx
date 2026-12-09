@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
 import { subscribeSignedIn } from "@/utils/supabase/realtime";
 import { useSyncedState } from "@/hooks/useActions";
@@ -19,12 +20,18 @@ const LiveCountsContext = createContext<LiveCounts>({ messages: 0, calendar: 0, 
 /** The top bar's live counts: unread messages, new reminders in the calendar. */
 export const useLiveCounts = () => useContext(LiveCountsContext);
 
+const OnlineContext = createContext<ReadonlySet<number>>(new Set());
+
+/** The employees whose app is open and on screen now (the presence channel `online`). */
+export const useOnline = () => useContext(OnlineContext);
+
 /**
  * Keeps the messages and calendar counts current without reloading the page. My inbox
  * (a private broadcast channel, migration 20261209120000) says when my conversation list
  * changed; a second channel brings reminders for me. Each event (a burst counts once)
  * reads the counts again from the server, which knows what is muted and what is seen.
  * On the calendar, new reminders are marked seen: the count clears where they show.
+ * Also who is online (useOnline), for the messenger.
  */
 export function LiveBadgesProvider({ staffId, messages, calendar, children }: { staffId: number | null; messages: number; calendar: number; children: ReactNode }) {
   const [liveMessages, setMessages] = useSyncedState(messages);
@@ -33,6 +40,37 @@ export function LiveBadgesProvider({ staffId, messages, calendar, children }: { 
   const onCalendar = pathname === "/calendar" || pathname.startsWith("/calendar/");
   const marking = useRef(false);
   const [inbox, setInbox] = useState(0);
+  const [online, setOnline] = useState<ReadonlySet<number>>(new Set());
+
+  // « En ligne »: present on the channel while the app is on screen; hidden, it leaves
+  useEffect(() => {
+    if (!staffId) return;
+    const supabase = createClient();
+    let channel: RealtimeChannel | null = null;
+    let joined = false;
+    const show = () => {
+      if (!channel || !joined) return;
+      if (document.visibilityState === "visible") void channel.track({ staff_id: staffId });
+      else void channel.untrack();
+    };
+    const build = () => {
+      channel = supabase.channel("online", { config: { private: true, presence: { key: String(staffId) } } });
+      const ch = channel;
+      return ch.on("presence", { event: "sync" }, () => {
+        const ids = Object.keys(ch.presenceState()).map(Number).filter(Number.isInteger);
+        setOnline(new Set(ids));
+      });
+    };
+    const leave = subscribeSignedIn(supabase, build, (status) => {
+      joined = status === "SUBSCRIBED";
+      show();
+    });
+    document.addEventListener("visibilitychange", show);
+    return () => {
+      document.removeEventListener("visibilitychange", show);
+      leave();
+    };
+  }, [staffId]);
 
   useEffect(() => {
     if (!staffId) return;
@@ -88,5 +126,9 @@ export function LiveBadgesProvider({ staffId, messages, calendar, children }: { 
   }, [onCalendar, liveCalendar, setCalendar]);
 
   const value = useMemo(() => ({ messages: liveMessages, calendar: liveCalendar, inbox }), [liveMessages, liveCalendar, inbox]);
-  return <LiveCountsContext value={value}>{children}</LiveCountsContext>;
+  return (
+    <LiveCountsContext value={value}>
+      <OnlineContext value={online}>{children}</OnlineContext>
+    </LiveCountsContext>
+  );
 }
