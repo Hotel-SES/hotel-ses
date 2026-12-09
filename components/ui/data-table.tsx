@@ -6,6 +6,37 @@ import { SelectionBar } from "./selection-bar";
 import { SpringSelect } from "./spring-select";
 import { formatDate } from "@/lib/datetime";
 
+/** What a person changed on a table (sort, density, hidden columns), kept per device and per table. */
+type TablePrefs = { sort?: SortState; density?: "comfortable" | "compact"; hidden?: string[] };
+
+function useTablePrefs(key: string): [TablePrefs, (patch: Partial<TablePrefs>) => void] {
+  const storageKey = `ses-table:${key}`;
+  const [prefs, setPrefs] = useState<TablePrefs>({});
+  // read after mount: the server render has no storage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) setPrefs(JSON.parse(raw) as TablePrefs);
+    } catch {
+      // unreadable or blocked: defaults
+    }
+  }, [storageKey]);
+  const update = useCallback(
+    (patch: Partial<TablePrefs>) =>
+      setPrefs((p) => {
+        const next = { ...p, ...patch };
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {
+          // blocked: kept for this page only
+        }
+        return next;
+      }),
+    [storageKey],
+  );
+  return [prefs, update];
+}
+
 /* -------------------------------------------------------------------------- */
 /*  DataTable — the other half of every dashboard.                             */
 /*                                                                             */
@@ -264,7 +295,7 @@ const alignClass = { left: "", right: "dt-end", center: "dt-center" } as const;
 
 export function DataTable<T extends { id: Id }>({
   rows,
-  columns,
+  columns: allColumns,
   getRowLabel = (r) => String(r.id),
   selectable = true,
   searchable = true,
@@ -279,7 +310,7 @@ export function DataTable<T extends { id: Id }>({
   toolbar,
   pageSize = 20,
   maxHeight = 520,
-  density = "comfortable",
+  density: defaultDensity = "comfortable",
   cardBreakpoint = 640,
   onRowClick,
   emptyState,
@@ -287,6 +318,10 @@ export function DataTable<T extends { id: Id }>({
   className = "",
 }: DataTableProps<T>) {
   const reduce = useReducedMotion();
+  const [prefs, setPrefs] = useTablePrefs(ariaLabel);
+  const density = prefs.density ?? defaultDensity;
+  const hidden = useMemo(() => new Set(prefs.hidden ?? []), [prefs.hidden]);
+  const columns = useMemo(() => allColumns.filter((c) => c.primary || !hidden.has(c.key)), [allColumns, hidden]);
   // Scope for this table's container queries (useId is stable between server and client).
   const scope = `dt-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const primary = columns.find((c) => c.primary) ?? columns[0];
@@ -297,6 +332,10 @@ export function DataTable<T extends { id: Id }>({
 
   const [query, setQuery] = useState("");
   const [innerSort, setInnerSort] = useState<SortState>(defaultSort);
+  // a sort chosen earlier on this device wins over the page's default
+  useEffect(() => {
+    if (prefs.sort !== undefined) setInnerSort(prefs.sort);
+  }, [prefs.sort]);
   const [innerSel, setInnerSel] = useState<Id[]>([]);
   const [limit, setLimit] = useState(pageSize);
   const [scrolled, setScrolled] = useState(false);
@@ -308,7 +347,10 @@ export function DataTable<T extends { id: Id }>({
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
 
   const setSort = (s: SortState) => {
-    if (controlledSort === undefined) setInnerSort(s);
+    if (controlledSort === undefined) {
+      setInnerSort(s);
+      setPrefs({ sort: s });
+    }
     onSortChange?.(s);
     const col = columns.find((c) => c.key === s?.key);
     setAnnounce(s && col ? `Trié par ${col.header}, ordre ${s.dir === "asc" ? "croissant" : "décroissant"}` : "Tri réinitialisé");
@@ -432,6 +474,13 @@ export function DataTable<T extends { id: Id }>({
       )}
       <div className="flex shrink-0 items-center gap-2">
         {searchable && <span className={`hidden text-sm tabular-nums sm:block ${muted}`}>{processed.length} {processed.length <= 1 ? "ligne" : "lignes"}</span>}
+        <TableOptions
+          columns={allColumns.filter((c) => !c.primary)}
+          hidden={hidden}
+          onHiddenChange={(keys) => setPrefs({ hidden: keys })}
+          density={density}
+          onDensityChange={(d) => setPrefs({ density: d })}
+        />
         {toolbar}
       </div>
     </motion.div>
@@ -657,6 +706,16 @@ export function DataTable<T extends { id: Id }>({
             <span className={`tabular-nums ${muted}`}>
               {visible.length} sur {processed.length} affichées
             </span>
+            <div className="flex items-center gap-2">
+            {processed.length - limit > pageSize && (
+              <button
+                type="button"
+                onClick={() => setLimit(processed.length)}
+                className={`h-9 rounded-xl px-3 text-sm font-medium text-fg-muted transition-colors [@media(hover:hover)]:hover:text-fg ${focus}`}
+              >
+                Tout afficher
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setLimit((l) => l + pageSize)}
@@ -664,6 +723,7 @@ export function DataTable<T extends { id: Id }>({
             >
               Afficher {Math.min(pageSize, processed.length - limit)} de plus
             </button>
+            </div>
           </div>
         )}
       </div>
@@ -672,6 +732,74 @@ export function DataTable<T extends { id: Id }>({
         {announce}
       </p>
     </div>
+  );
+}
+
+/** « Affichage »: row density and which columns show, remembered for this table. */
+function TableOptions<T>({
+  columns,
+  hidden,
+  onHiddenChange,
+  density,
+  onDensityChange,
+}: {
+  columns: DataTableColumn<T>[];
+  hidden: Set<string>;
+  onHiddenChange: (keys: string[]) => void;
+  density: "comfortable" | "compact";
+  onDensityChange: (d: "comfortable" | "compact") => void;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: PointerEvent) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
+  const toggle = (key: string) => onHiddenChange(hidden.has(key) ? [...hidden].filter((k) => k !== key) : [...hidden, key]);
+  return (
+    <details ref={ref} className="relative">
+      <summary
+        className={`flex h-9 cursor-pointer list-none items-center gap-2 rounded-xl px-3 text-sm font-medium text-fg-muted transition-colors [@media(hover:hover)]:hover:bg-black/[0.05] [@media(hover:hover)]:hover:text-fg dark:[@media(hover:hover)]:hover:bg-white/[0.07] [&::-webkit-details-marker]:hidden ${focus}`}
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+          <circle cx="16" cy="7" r="2" />
+          <circle cx="10" cy="17" r="2" />
+        </svg>
+        <span className="hidden sm:inline">Affichage</span>
+      </summary>
+      <div className="absolute right-0 z-30 mt-2 flex w-64 flex-col gap-3 rounded-xl border border-border bg-surface-raised p-3 text-sm shadow-float">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-xs font-medium text-fg-muted">Lignes</legend>
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-black/[0.04] p-1 dark:bg-white/[0.05]">
+            {(["comfortable", "compact"] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={density === d}
+                onClick={() => onDensityChange(d)}
+                className={`h-8 rounded-md text-sm ${density === d ? "bg-surface font-medium text-fg shadow-card" : "text-fg-muted"} ${focus}`}
+              >
+                {d === "comfortable" ? "Aérées" : "Compactes"}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        {columns.length > 0 && (
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 text-xs font-medium text-fg-muted">Colonnes</legend>
+            {columns.map((c) => (
+              <label key={c.key} className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-1 hover:bg-surface-hover">
+                <input type="checkbox" checked={!hidden.has(c.key)} onChange={() => toggle(c.key)} className="size-4 accent-current" />
+                {c.header || c.mobileLabel || c.key}
+              </label>
+            ))}
+          </fieldset>
+        )}
+      </div>
+    </details>
   );
 }
 
