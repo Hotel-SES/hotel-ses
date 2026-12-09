@@ -4,7 +4,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 
-const SIZE = { xs: "size-6 text-[10px]", sm: "size-8 text-xs" } as const;
+const SIZE = { xs: "size-6 text-xs", sm: "size-8 text-xs" } as const;
 
 /**
  * A few people as overlapping avatars, then « +N » (after the easyui avatar stack). A

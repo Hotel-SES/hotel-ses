@@ -255,7 +255,7 @@ export function AgendaView({
                 <ChevronLeft className="size-4" aria-hidden />
               </Button>
               <Button variant="outline" size="touch" onClick={() => go({ date: today })} disabled={dates.includes(today)} aria-label="Aujourd’hui" title="Aujourd’hui" className="px-2.5 sm:px-3">
-                <span aria-hidden className="grid size-5 place-items-center rounded-[5px] border-[1.5px] border-current text-[10px] font-semibold leading-none tabular-nums sm:hidden">
+                <span aria-hidden className="grid size-5 place-items-center rounded-[5px] border-[1.5px] border-current text-xs font-semibold leading-none tabular-nums sm:hidden">
                   {Number(today.slice(8))}
                 </span>
                 <span aria-hidden className="hidden sm:inline">Aujourd’hui</span>
@@ -511,7 +511,7 @@ function ReminderLine({
             Voir l’événement
           </button>
         )}
-        {r.note && <p className="mt-0.5 whitespace-pre-wrap text-xs text-fg-muted">{r.note}</p>}
+        {r.note && <p className="mt-0.5 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-fg-muted">{r.note}</p>}
         {r.notified_at && !done && (
           <p className="mt-0.5 flex items-center gap-1 text-xs text-fg-muted">
             <Bell className="size-3" aria-hidden />
@@ -604,17 +604,17 @@ function MonthGrid({
                 {open.length > 0 && <span className="size-1.5 rounded-full bg-fg-muted" />}
               </span>
               {work && (
-                <span className={cn("hidden truncate rounded px-1 text-[11px] font-medium tabular-nums @xl:block", work.absence ? "bg-warning-subtle text-warning" : work.planned ? "bg-brand-subtle text-brand" : "text-fg-muted")} aria-hidden>
+                <span className={cn("hidden truncate rounded px-1 text-xs font-medium tabular-nums @xl:block", work.absence ? "bg-warning-subtle text-warning" : work.planned ? "bg-brand-subtle text-brand" : "text-fg-muted")} aria-hidden>
                   {workShort(work)}
                 </span>
               )}
               {lines.slice(0, 2).map((line) => (
-                <span key={line.key} className={cn("hidden truncate rounded px-1 text-[11px] @xl:block", line.tone)} aria-hidden>
+                <span key={line.key} className={cn("hidden truncate rounded px-1 text-xs @xl:block", line.tone)} aria-hidden>
                   {line.text}
                 </span>
               ))}
               {lines.length > 2 && (
-                <span className="hidden text-[11px] text-fg-muted @xl:block" aria-hidden>
+                <span className="hidden text-xs text-fg-muted @xl:block" aria-hidden>
                   +{lines.length - 2}
                 </span>
               )}

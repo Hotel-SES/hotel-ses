@@ -179,7 +179,7 @@ export function RoomDetail({
                         <span className="font-medium">{catalog.label(t)}</span>
                         <TicketStatusBadge status={t.status} />
                       </div>
-                      {t.description && <p className="mt-1 text-sm text-fg-secondary">{t.description}</p>}
+                      {t.description && <p className="mt-1 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-fg-secondary">{t.description}</p>}
                       <p className="mt-1 text-xs text-fg-muted">
                         {d.full} · {serviceName(t.department)}
                       </p>
@@ -292,7 +292,7 @@ export function TicketCard({ ticket, actions, onEdit }: { ticket: Reclamation; a
               </Button>
             )}
           </div>
-          {ticket.description && <p className="mt-1 text-sm text-fg-secondary">{ticket.description}</p>}
+          {ticket.description && <p className="mt-1 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-fg-secondary">{ticket.description}</p>}
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
             <span className="inline-flex items-center gap-1">
               <DeptIcon className="size-3.5" aria-hidden /> {serviceName(ticket.department)}

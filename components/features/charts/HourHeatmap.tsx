@@ -46,7 +46,7 @@ export function HourHeatmap({ grid, label, unit }: { grid: number[][]; label: st
     >
       {cells.map((row, day) => (
         <div key={day} className="contents">
-          <span className="self-center pr-1 text-[11px] text-fg-muted">{WEEKDAY_NAMES[day].slice(0, 3)}</span>
+          <span className="self-center pr-1 text-xs text-fg-muted">{WEEKDAY_NAMES[day].slice(0, 3)}</span>
           {row.map((n, i) => (
             <span
               key={i}
@@ -63,7 +63,7 @@ export function HourHeatmap({ grid, label, unit }: { grid: number[][]; label: st
       ))}
       <span />
       {Array.from({ length: 24 / hoursPer }, (_, i) => (
-        <span key={i} className="text-center text-[10px] tabular-nums text-fg-muted">
+        <span key={i} className="text-center text-xs tabular-nums text-fg-muted">
           {(i * hoursPer) % 6 === 0 ? `${i * hoursPer}` : ""}
         </span>
       ))}
@@ -77,7 +77,7 @@ export function HourHeatmap({ grid, label, unit }: { grid: number[][]; label: st
       </p>
       {rows(byTwo, 2, largestByTwo, "@xl:hidden")}
       {rows(grid, 1, largest, "hidden @xl:grid")}
-      <div className="flex items-center justify-end gap-1.5 text-[11px] text-fg-muted" aria-hidden>
+      <div className="flex items-center justify-end gap-1.5 text-xs text-fg-muted" aria-hidden>
         <span>Moins</span>
         {[0, 1, 2, 3, 4].map((l) => (
           <span key={l} className={cn("size-3 rounded-[3px]", !l && "bg-surface-hover")} style={shade(l)} />

@@ -183,13 +183,13 @@ export function WorkspaceView({
             <p className="mt-0.5 text-sm text-fg-secondary">
               {catalog.label(ticket)} · <span className="text-fg-muted">{formatIncidentDate(ticket.created_at).relative}, {formatIncidentDate(ticket.created_at).time}</span>
             </p>
-            {ticket.description && <p className="mt-2 text-sm text-fg">{ticket.description}</p>}
+            {ticket.description && <p className="mt-2 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-fg">{ticket.description}</p>}
             <RequestPhotosDisclosure requestId={ticket.id} />
             {showAssignee && (
               <p className="mt-2 flex items-center gap-2 text-sm text-fg-muted">
                 {assignee ? (
                   <>
-                    <Avatar src={avatarSrc({ username: member?.username ?? ticket.assigned_to?.username, staffId: ticket.assigned_staff_id })} name={assignee} className="size-6 text-[10px]" /> {assignee}
+                    <Avatar src={avatarSrc({ username: member?.username ?? ticket.assigned_to?.username, staffId: ticket.assigned_staff_id })} name={assignee} className="size-6 text-xs" /> {assignee}
                   </>
                 ) : (
                   "Personne ne l’a encore prise"
@@ -263,7 +263,7 @@ export function WorkspaceView({
               {t.icon}
               <span className="max-w-full truncate">{t.label}</span>
               {t.badge ? (
-                <span className="absolute right-1.5 top-1 grid min-w-5 place-items-center rounded-full bg-danger-solid px-1 text-[11px] font-semibold leading-5 text-white" aria-label={`${t.badge} à traiter`}>
+                <span className="absolute right-1.5 top-1 grid min-w-5 place-items-center rounded-full bg-danger-solid px-1 text-xs font-semibold leading-5 text-white" aria-label={`${t.badge} à traiter`}>
                   {t.badge}
                 </span>
               ) : null}

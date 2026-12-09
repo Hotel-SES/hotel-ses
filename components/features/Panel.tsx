@@ -30,7 +30,7 @@ export function Panel({
           <div className="flex min-w-0 items-start gap-2.5">
             {icon && <span className="mt-0.5 grid size-5 shrink-0 place-items-center text-fg-muted [&>svg]:size-[18px]">{icon}</span>}
             <div className="min-w-0">
-              {title && <h2 className="text-[15px] font-semibold leading-6 tracking-tight">{title}</h2>}
+              {title && <h2 className="text-base font-semibold leading-6 tracking-tight">{title}</h2>}
               {description && <p className="mt-0.5 text-sm text-fg-muted">{description}</p>}
             </div>
           </div>

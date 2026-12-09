@@ -584,7 +584,7 @@ function EventDetails({
         )}
         {event.note && (
           <Detail icon={<CalendarDays className="size-4" aria-hidden />} label="Note">
-            <span className="whitespace-pre-wrap">{event.note}</span>
+            <span className="max-w-prose whitespace-pre-wrap break-words leading-relaxed">{event.note}</span>
           </Detail>
         )}
         {event.departments.length > 0 && (

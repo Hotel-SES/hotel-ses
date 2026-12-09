@@ -277,7 +277,7 @@ export function NotFound({
       <div className="flex w-full max-w-xl flex-col items-center">
         <Illustration />
 
-        <motion.p {...rise(0.15)} className="mt-2 text-[11.5px] font-medium uppercase tracking-[0.22em] text-fg-subtle">
+        <motion.p {...rise(0.15)} className="mt-2 text-xs font-medium uppercase tracking-[0.22em] text-fg-subtle">
           Erreur 404
         </motion.p>
         <motion.h1
@@ -285,11 +285,11 @@ export function NotFound({
           id="not-found-title"
           tabIndex={-1}
           {...rise(0.22)}
-          className="mt-3 bg-gradient-to-b from-fg to-fg-muted bg-clip-text text-[30px] font-semibold leading-[1.1] tracking-[-0.03em] text-balance text-transparent outline-none sm:text-[42px]"
+          className="mt-3 bg-gradient-to-b from-fg to-fg-muted bg-clip-text text-3xl font-semibold leading-[1.1] tracking-[-0.03em] text-balance text-transparent outline-none sm:text-[42px]"
         >
           {title}
         </motion.h1>
-        <motion.p {...rise(0.3)} className="mt-4 max-w-md text-[15px] leading-relaxed text-fg-muted sm:text-base">
+        <motion.p {...rise(0.3)} className="mt-4 max-w-md text-base leading-relaxed text-fg-muted sm:text-base">
           {description}
         </motion.p>
 

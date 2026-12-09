@@ -235,7 +235,7 @@ function tableCss<T>(scope: string, columns: DataTableColumn<T>[], primary: Data
     `${S} .dt-grid{display:grid;align-items:center;padding:0;gap:0}`,
     `${S} .dt-row{min-height:${rowMinHeight}px}`,
     `${S} .dt-check{display:grid;place-items:center;align-self:stretch}`,
-    `${S} .dt-cell{display:flex;flex:none;max-width:none;padding:${cellPadY}px 12px;font-size:13.5px}`,
+    `${S} .dt-cell{display:flex;flex:none;max-width:none;padding:${cellPadY}px 12px;font-size:14px}`,
     `${S} .dt-cell.dt-end{justify-content:flex-end;text-align:right}`,
     `${S} .dt-cell.dt-center{justify-content:center;text-align:center}`,
     `${S} .dt-label{display:none}`,
@@ -387,7 +387,7 @@ export function DataTable<T extends { id: Id }>({
       transition={{ duration: 0.2, ease: EASE_OUT }}
       className="flex h-full w-full items-center justify-between gap-3"
     >
-      <p className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100" aria-live="polite">
+      <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100" aria-live="polite">
         {selectedIds.length} {selectedIds.length <= 1 ? "sélectionnée" : "sélectionnées"}
       </p>
       <div className="flex items-center gap-1.5">
@@ -395,7 +395,7 @@ export function DataTable<T extends { id: Id }>({
         <button
           type="button"
           onClick={() => setSelected([])}
-          className={`h-9 rounded-xl px-3 text-[12.5px] font-medium text-fg-muted transition-colors duration-150 [@media(hover:hover)]:hover:bg-black/[0.05] [@media(hover:hover)]:hover:text-fg dark:[@media(hover:hover)]:hover:bg-white/[0.07] ${focus}`}
+          className={`h-9 rounded-xl px-3 text-sm font-medium text-fg-muted transition-colors duration-150 [@media(hover:hover)]:hover:bg-black/[0.05] [@media(hover:hover)]:hover:text-fg dark:[@media(hover:hover)]:hover:bg-white/[0.07] ${focus}`}
         >
           Effacer
         </button>
@@ -424,14 +424,14 @@ export function DataTable<T extends { id: Id }>({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label="Rechercher dans le tableau"
-            className="h-10 w-full rounded-xl bg-black/[0.04] pl-9 pr-3 text-[16px] text-neutral-900 outline-none transition-shadow placeholder:text-neutral-400 focus:ring-2 focus:ring-neutral-400/50 dark:bg-white/[0.05] dark:text-neutral-100 sm:h-9 sm:text-[13.5px] dark:focus:ring-white/25 [&::-webkit-search-cancel-button]:hidden"
+            className="h-10 w-full rounded-xl bg-black/[0.04] pl-9 pr-3 text-base text-neutral-900 outline-none transition-shadow placeholder:text-neutral-400 focus:ring-2 focus:ring-neutral-400/50 dark:bg-white/[0.05] dark:text-neutral-100 sm:h-9 sm:text-sm dark:focus:ring-white/25 [&::-webkit-search-cancel-button]:hidden"
           />
         </label>
       ) : (
-        <span className={`text-[13px] ${muted}`}>{processed.length} {processed.length <= 1 ? "ligne" : "lignes"}</span>
+        <span className={`text-sm ${muted}`}>{processed.length} {processed.length <= 1 ? "ligne" : "lignes"}</span>
       )}
       <div className="flex shrink-0 items-center gap-2">
-        {searchable && <span className={`hidden text-[12.5px] tabular-nums sm:block ${muted}`}>{processed.length} {processed.length <= 1 ? "ligne" : "lignes"}</span>}
+        {searchable && <span className={`hidden text-sm tabular-nums sm:block ${muted}`}>{processed.length} {processed.length <= 1 ? "ligne" : "lignes"}</span>}
         {toolbar}
       </div>
     </motion.div>
@@ -477,7 +477,7 @@ export function DataTable<T extends { id: Id }>({
     <div
       role="row"
       className={cx(
-        "dt-head dt-grid sticky top-0 z-10 border-b bg-white/90 text-[12px] font-medium backdrop-blur dark:bg-surface/90",
+        "dt-head dt-grid sticky top-0 z-10 border-b bg-white/90 text-xs font-medium backdrop-blur dark:bg-surface/90",
         hairline,
         scrolled && "shadow-[0_8px_16px_-12px_rgba(0,0,0,0.25)]",
       )}
@@ -596,13 +596,13 @@ export function DataTable<T extends { id: Id }>({
     <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
       {emptyState ?? (
         <>
-          <p className="text-[14px] font-medium text-neutral-900 dark:text-neutral-100">Aucun résultat</p>
-          <p className={`text-[13px] ${muted}`}>{query ? `Aucun résultat pour « ${query} ».` : "Rien à afficher pour le moment."}</p>
+          <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Aucun résultat</p>
+          <p className={`text-sm ${muted}`}>{query ? `Aucun résultat pour « ${query} ».` : "Rien à afficher pour le moment."}</p>
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              className={`h-9 rounded-xl bg-black/[0.05] px-3.5 text-[12.5px] font-medium text-neutral-700 transition-transform active:scale-[0.97] dark:bg-white/[0.07] dark:text-neutral-200 ${focus}`}
+              className={`h-9 rounded-xl bg-black/[0.05] px-3.5 text-sm font-medium text-neutral-700 transition-transform active:scale-[0.97] dark:bg-white/[0.07] dark:text-neutral-200 ${focus}`}
             >
               Effacer la recherche
             </button>
@@ -653,14 +653,14 @@ export function DataTable<T extends { id: Id }>({
         </motion.div>
 
         {processed.length > limit && (
-          <div className={cx("flex items-center justify-between gap-3 border-t px-4 py-3 text-[12.5px]", hairline)}>
+          <div className={cx("flex items-center justify-between gap-3 border-t px-4 py-3 text-sm", hairline)}>
             <span className={`tabular-nums ${muted}`}>
               {visible.length} sur {processed.length} affichées
             </span>
             <button
               type="button"
               onClick={() => setLimit((l) => l + pageSize)}
-              className={`h-9 rounded-xl bg-black/[0.05] px-3.5 text-[12.5px] font-medium text-neutral-700 transition-transform active:scale-[0.97] dark:bg-white/[0.07] dark:text-neutral-200 [@media(hover:hover)]:hover:bg-black/[0.08] dark:[@media(hover:hover)]:hover:bg-white/[0.11] ${focus}`}
+              className={`h-9 rounded-xl bg-black/[0.05] px-3.5 text-sm font-medium text-neutral-700 transition-transform active:scale-[0.97] dark:bg-white/[0.07] dark:text-neutral-200 [@media(hover:hover)]:hover:bg-black/[0.08] dark:[@media(hover:hover)]:hover:bg-white/[0.11] ${focus}`}
             >
               Afficher {Math.min(pageSize, processed.length - limit)} de plus
             </button>

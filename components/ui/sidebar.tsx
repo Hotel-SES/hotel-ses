@@ -293,7 +293,7 @@ function Panel({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               className={cn(
-                "relative rounded-md px-1.5 text-[11px] tabular-nums",
+                "relative rounded-md px-1.5 text-xs tabular-nums",
                 item.badgeTone === "alert"
                   ? "bg-danger-solid font-semibold text-white"
                   : "bg-neutral-200/70 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300"
@@ -338,7 +338,7 @@ function Panel({
                       }}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-400/50 dark:focus-visible:ring-neutral-600/60",
+                        "relative flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-400/50 dark:focus-visible:ring-neutral-600/60",
                         active
                           ? "text-neutral-900 dark:text-white"
                           : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
@@ -353,7 +353,7 @@ function Panel({
                       )}
                       <span className="flex-1 truncate text-left">{c.label}</span>
                       {c.badge !== undefined && (
-                        <span className="text-[11px] tabular-nums text-fg-muted">{c.badge}</span>
+                        <span className="text-xs tabular-nums text-fg-muted">{c.badge}</span>
                       )}
                     </button>
                   );

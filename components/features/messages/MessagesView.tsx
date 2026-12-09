@@ -206,7 +206,7 @@ export function MessengerShell({
           <>
             {/* phone: the page's title (the app's top bar steps aside); computer: the top bar has it, so the search comes up beside « + » */}
             <div className="flex h-16 shrink-0 items-center gap-2 pl-4 pr-3">
-              <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
+              <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
               <div className="hidden min-w-0 flex-1 md:block">{searchField}</div>
               <NewMenu canGroup={canCreateGroups(groupRights)} onNew={setNewChat} />
             </div>
@@ -350,7 +350,7 @@ function ConversationRow({
           <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "text-fg-secondary" : "text-fg-muted")}>{lastMessagePreview(c, myName)}</span>
           {c.muted && <BellOff className="size-3.5 shrink-0 text-fg-subtle" aria-label="En sourdine" />}
           {unread && (
-            <span className={cn("grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums", c.muted ? "bg-surface-hover text-fg-muted" : "bg-brand text-brand-foreground")}>
+            <span className={cn("grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-xs font-semibold tabular-nums", c.muted ? "bg-surface-hover text-fg-muted" : "bg-brand text-brand-foreground")}>
               {c.unread > 99 ? "99+" : c.unread}
               <span className="sr-only"> non lus</span>
             </span>
@@ -808,7 +808,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         <ConversationAvatar conversation={conversation} size="md" />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-medium leading-tight text-fg">{conversationTitle(conversation)}</h2>
-          <p className="truncate text-[13px] leading-tight text-fg-muted">{headerLine(thread, me, jobs.label, services.name)}</p>
+          <p className="truncate text-sm leading-tight text-fg-muted">{headerLine(thread, me, jobs.label, services.name)}</p>
         </div>
         <SoonButton label="Démarrer une réunion" soon={MEETINGS_SOON.startWith(isGroup)}>
           <Video aria-hidden />
@@ -970,7 +970,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                 }
               }}
               placeholder="Écrire un message"
-              className="block max-h-36 w-full resize-none bg-transparent px-1.5 py-3 text-base leading-6 text-fg outline-none placeholder:text-fg-muted [field-sizing:content] md:text-[15px]"
+              className="block max-h-36 w-full resize-none bg-transparent px-1.5 py-3 text-base leading-6 text-fg outline-none placeholder:text-fg-muted [field-sizing:content] md:text-base"
             />
           </label>
           {somethingToSend || editing ? (
@@ -1111,7 +1111,7 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
   const failed = entry.state === "failed";
   return (
     <div className="mt-0.5 flex flex-col items-end" aria-live="polite">
-      <div className={cn("chat-mine max-w-[85%] rounded-2xl px-3 pb-2 pt-2 text-[14.5px] leading-[1.4] md:max-w-[65%]", failed ? "ring-1 ring-danger" : !entry.sentId && "opacity-80")}>
+      <div className={cn("chat-mine max-w-[85%] rounded-2xl px-3 pb-2 pt-2 text-sm leading-[1.4] md:max-w-[65%]", failed ? "ring-1 ring-danger" : !entry.sentId && "opacity-80")}>
         {quoted && (
           <div className="mb-1 flex overflow-hidden rounded-md bg-[var(--chat-quote)]">
             <span className="w-1 shrink-0" style={{ background: nameColor(quoted.sender_staff_id) }} aria-hidden />
@@ -1119,7 +1119,7 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
               <span className="block truncate text-xs font-medium" style={{ color: nameColor(quoted.sender_staff_id) }}>
                 {quoted.sender_name}
               </span>
-              <span className="line-clamp-2 text-[13px] text-[var(--chat-meta)]">{quoted.body || "Pièce jointe"}</span>
+              <span className="line-clamp-2 text-sm text-[var(--chat-meta)]">{quoted.body || "Pièce jointe"}</span>
             </span>
           </div>
         )}
@@ -1131,8 +1131,8 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
                   {f.state === "uploading" ? <LoaderCircle className="animate-spin" aria-hidden /> : f.state === "failed" ? <CircleAlert className="text-danger" aria-hidden /> : isImage(f.file.type) ? <ImageIcon aria-hidden /> : <FileText aria-hidden />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium">{f.file.name}</span>
-                  <span className="block text-[11px] text-[var(--chat-meta)]">
+                  <span className="block truncate text-sm font-medium">{f.file.name}</span>
+                  <span className="block text-xs text-[var(--chat-meta)]">
                     {formatBytes(f.file.size)} · {FILE_STATE[f.state]}
                   </span>
                 </span>
@@ -1141,7 +1141,7 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
           </ul>
         )}
         {entry.body && <p className="whitespace-pre-wrap break-words">{entry.body}</p>}
-        <p className={cn("mt-0.5 flex items-center justify-end gap-1 text-[11px]", failed ? "text-danger" : "text-[var(--chat-meta)]")}>
+        <p className={cn("mt-0.5 flex items-center justify-end gap-1 text-xs", failed ? "text-danger" : "text-[var(--chat-meta)]")}>
           {failed ? <CircleAlert className="size-3.5" aria-hidden /> : entry.sentId ? <Check className="size-3.5" aria-hidden /> : <Clock className="size-3.5" aria-hidden />}
           {failed ? "Non envoyé" : entry.sentId ? "Envoyé" : "Envoi…"}
         </p>
@@ -1271,13 +1271,13 @@ function Bubble({
         ref={bubble}
         onClick={tapToOpen}
         className={cn(
-          "group relative max-w-full rounded-2xl px-3 pb-2 pt-2 text-[14.5px] leading-[1.4]",
+          "group relative max-w-full rounded-2xl px-3 pb-2 pt-2 text-sm leading-[1.4]",
           mine ? "chat-mine" : "chat-theirs",
           firstOfRun && (mine ? "rounded-tr-md" : "rounded-tl-md")
         )}
       >
         {withFace && firstOfRun && (
-          <p className="mb-0.5 truncate pr-6 text-[13px] font-medium" style={{ color }}>
+          <p className="mb-0.5 truncate pr-6 text-sm font-medium" style={{ color }}>
             {message.sender_name}
           </p>
         )}
@@ -1289,7 +1289,7 @@ function Bubble({
               <span className="block truncate text-xs font-medium" style={{ color: nameColor(quoted.sender_staff_id) }}>
                 {quoted.sender_name}
               </span>
-              <span className="line-clamp-2 text-[13px] text-[var(--chat-meta)]">{quoted.deleted_at ? "Message supprimé" : quoted.body || "Pièce jointe"}</span>
+              <span className="line-clamp-2 text-sm text-[var(--chat-meta)]">{quoted.deleted_at ? "Message supprimé" : quoted.body || "Pièce jointe"}</span>
             </span>
           </div>
         )}
@@ -1332,8 +1332,8 @@ function Bubble({
                 >
                   <span className="grid size-8 shrink-0 place-items-center rounded bg-black/15 [&>svg]:size-4">{isImage(a.mime_type) ? <ImageIcon aria-hidden /> : <FileText aria-hidden />}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium">{a.name}</span>
-                    <span className="block text-[11px] text-[var(--chat-meta)]">{formatBytes(a.size_bytes)}</span>
+                    <span className="block truncate text-sm font-medium">{a.name}</span>
+                    <span className="block text-xs text-[var(--chat-meta)]">{formatBytes(a.size_bytes)}</span>
                   </span>
                 </button>
               </li>
@@ -1352,11 +1352,11 @@ function Bubble({
           ) : (
             message.body
           )}
-          <span className="invisible inline-block select-none pl-3 text-[11px]" aria-hidden>
+          <span className="invisible inline-block select-none pl-3 text-xs" aria-hidden>
             {meta}
           </span>
         </p>
-        <span className="absolute bottom-1 right-2 text-[11px] tabular-nums text-[var(--chat-meta)]">{meta}</span>
+        <span className="absolute bottom-1 right-2 text-xs tabular-nums text-[var(--chat-meta)]">{meta}</span>
 
         {!deleted && (
           <button
@@ -1455,13 +1455,13 @@ function Bubble({
               aria-haspopup="dialog"
               aria-label={`${c.emoji} : ${c.staffIds.map(nameOf).join(", ")}`}
               className={cn(
-                "focus-ring inline-flex h-6 items-center gap-1 rounded-full border px-1.5 text-[13px] leading-none shadow-sm transition-colors",
+                "focus-ring inline-flex h-6 items-center gap-1 rounded-full border px-1.5 text-sm leading-none shadow-sm transition-colors",
                 c.mine ? "border-brand bg-brand-subtle" : "border-border bg-surface hover:bg-surface-hover"
               )}
             >
               <span aria-hidden>{c.emoji}</span>
               {c.count > 1 && (
-                <span className="text-[12px] tabular-nums text-fg-secondary" aria-hidden>
+                <span className="text-xs tabular-nums text-fg-secondary" aria-hidden>
                   {c.count}
                 </span>
               )}

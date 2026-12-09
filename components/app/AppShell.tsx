@@ -264,7 +264,7 @@ function BarLink({ item }: { item: NavTabItem }) {
     >
       {item.icon}
       {count > 0 && (
-        <span className="absolute right-1 top-1 grid min-w-[1.125rem] place-items-center rounded-full bg-danger-solid px-1 text-[10px] font-semibold leading-[1.125rem] text-white tabular-nums" aria-hidden>
+        <span className="absolute right-1 top-1 grid min-w-[1.125rem] place-items-center rounded-full bg-danger-solid px-1 text-xs font-semibold leading-[1.125rem] text-white tabular-nums" aria-hidden>
           {count > 9 ? "9+" : count}
         </span>
       )}
