@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Mic, Pause, Play, SendHorizontal, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SpringSelect } from "@/components/ui/spring-select";
 import { VOICE_WAVEFORM_BARS } from "@/lib/voice";
 
 // what the browser records in: Opus in WebM (Chrome, Firefox, Android), AAC in MP4 (Safari, iPhone)
@@ -15,28 +14,7 @@ const FORMATS = [
 // loudness (RMS of the signal, 0..1) under which nothing was heard: a muted or wrong microphone
 const SILENT = 0.01;
 const LIVE_BARS = 36;
-// the microphone chosen on this device, when it is not the system's default
-const MIC_KEY = "voice-note-microphone";
-const CLEAN = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 
-/**
- * The microphone chosen here before, else the system's default one. Asked for by name:
- * left to itself a browser may hand over another input, such as « Stereo Mix », which
- * records what the computer plays and not the voice.
- */
-async function openMicrophone(): Promise<MediaStream> {
-  const saved = localStorage.getItem(MIC_KEY);
-  if (saved) {
-    try {
-      return await navigator.mediaDevices.getUserMedia({ audio: { ...CLEAN, deviceId: { exact: saved } } });
-    } catch (error) {
-      // that microphone is gone (unplugged headset): back to the default one
-      if (!(error instanceof DOMException) || (error.name !== "OverconstrainedError" && error.name !== "NotFoundError")) throw error;
-      localStorage.removeItem(MIC_KEY);
-    }
-  }
-  return navigator.mediaDevices.getUserMedia({ audio: { ...CLEAN, deviceId: { ideal: "default" } } });
-}
 
 /** "0:42" */
 export const clock = (ms: number) => {
@@ -106,9 +84,6 @@ export function VoiceRecorder({
   const keep = useRef(false);
   const startedAt = useRef(0);
   const frame = useRef(0);
-  const restart = useRef(false);
-  const [mics, setMics] = useState<{ value: string; label: string }[]>([]);
-  const [mic, setMic] = useState("");
 
   const release = () => {
     cancelAnimationFrame(frame.current);
@@ -136,18 +111,12 @@ export function VoiceRecorder({
     setState("asking");
     let stream: MediaStream;
     try {
-      stream = await openMicrophone();
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (error) {
       setState("idle");
       const name = error instanceof DOMException ? error.name : "";
       return onError(name === "NotFoundError" ? "Aucun micro trouvé sur cet appareil." : "Le micro n’est pas autorisé. Autorisez-le dans les réglages du navigateur.");
     }
-
-    // the microphones there are (their names show once one is allowed), and the one in use
-    setMic(stream.getAudioTracks()[0]?.getSettings().deviceId ?? "");
-    void navigator.mediaDevices.enumerateDevices().then((all) =>
-      setMics(all.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "communications").map((d, i) => ({ value: d.deviceId, label: d.label || `Micro ${i + 1}` })))
-    );
 
     // the sound as it comes: for the bar on screen, the stored waveform, and to know whether anything was heard
     const context = new AudioContext();
@@ -186,13 +155,8 @@ export function VoiceRecorder({
       release();
       setState("idle");
       setElapsed(0);
-      // another microphone was chosen: this take is dropped, a new one starts with it
-      if (restart.current) {
-        restart.current = false;
-        return void start();
-      }
       if (!keep.current) return;
-      if (loud.current < SILENT) return onError("Aucun son capté : vérifiez que le bon micro est choisi et qu’il n’est pas coupé. Rien n’a été envoyé.");
+      if (loud.current < SILENT) return onError("Aucun son capté : choisissez le bon micro dans les réglages du site (icône à gauche de l’adresse). Rien n’a été envoyé.");
       if (durationMs < minMs) return onError("Message vocal trop court.");
       onRecorded({ file: new File(chunks, `message-vocal.${format.ext}`, { type: format.mime.split(";")[0] }), durationMs, waveform: toWaveform(levels.current) });
     };
@@ -205,12 +169,7 @@ export function VoiceRecorder({
   };
 
   const silentNow = state === "recording" && !heard && elapsed > 1500;
-  const switchTo = (deviceId: string) => {
-    if (deviceId === "default") localStorage.removeItem(MIC_KEY);
-    else localStorage.setItem(MIC_KEY, deviceId);
-    restart.current = true;
-    finish(false);
-  };
+
   return (
     <>
       <button
@@ -232,12 +191,7 @@ export function VoiceRecorder({
             <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-danger motion-reduce:animate-none" aria-hidden />
             <span className="w-10 shrink-0 text-sm tabular-nums text-fg">{clock(elapsed)}</span>
             {silentNow ? (
-              <span className="flex min-w-0 flex-1 items-center gap-2">
-                <span className="min-w-0 truncate text-sm text-danger">Aucun son capté</span>
-                {mics.length > 1 && (
-                  <SpringSelect size="sm" options={mics} value={mic} onChange={switchTo} aria-label="Changer de micro" placeholder="Changer de micro" className="ml-auto min-w-0 max-w-48" />
-                )}
-              </span>
+              <span className="min-w-0 flex-1 truncate text-sm text-danger">Aucun son capté : vérifiez le micro choisi dans le navigateur</span>
             ) : (
               <Bars bars={[...Array(Math.max(LIVE_BARS - live.length, 0)).fill(0), ...live]} played={1} className="min-w-0 flex-1 justify-end overflow-hidden text-fg" />
             )}
