@@ -1079,7 +1079,7 @@ function SoonButton({ label, soon, className, children }: { label: string; soon:
   const anchor = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button ref={anchor} type="button" onClick={() => setOpen(true)} aria-label={`${label} (bientôt disponible)`} title={label} aria-haspopup="dialog" aria-expanded={open} className={cn(ICON_BUTTON, "flex", className)}>
+      <button ref={anchor} type="button" onClick={() => setOpen(true)} aria-label={`${label} (bientôt disponible)`} title={label} aria-haspopup="dialog" aria-expanded={open} className={cn(ICON_BUTTON, className)}>
         {children}
       </button>
       <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="end" role="status" className="w-64 p-3">
