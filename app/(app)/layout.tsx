@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import AppShell from "@/components/app/AppShell";
 import { NotificationsProvider } from "@/components/app/NotificationBell";
 import { NoticeProvider } from "@/components/app/notice";
+import { PushAuto } from "@/components/app/PushAuto";
 import { HotelListsProvider } from "@/components/app/HotelLists";
 import { QuickDispatchProvider } from "@/components/app/QuickDispatch";
 import { RealtimeRefresh } from "@/components/app/RealtimeRefresh";
@@ -73,6 +74,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
           {can(session.rights, "requests.dispatch") ? <QuickDispatchProvider rooms={rooms}>{page}</QuickDispatchProvider> : page}
         </HotelListsProvider>
         <RealtimeRefresh enabled={isLiveSupabase} />
+        <PushAuto />
       </NoticeProvider>
     </RightsProvider>
   );

@@ -3,33 +3,14 @@
 import { useEffect, useState } from "react";
 import { BellOff, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { isStandaloneApp } from "@/components/app/InstallCard";
 import { useFlash } from "@/components/app/notice";
-import { removePushSubscription, savePushSubscription } from "@/app/notification-actions";
+import { disablePush, enablePush, pushState, type PushState } from "@/components/app/push";
 
-const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
-
-/** The key as the browser wants it: bytes, from its URL-safe base64 text. */
-function keyBytes(base64: string): Uint8Array<ArrayBuffer> {
-  const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(padded);
-  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  return bytes;
-}
-
-type State =
-  | "checking"
-  | "unsupported" // this browser cannot receive alerts
-  | "install-first" // iPhone / iPad: only once the app is on the Home Screen
-  | "not-configured" // the hotel's key pair is not set on this server
-  | "blocked" // the person refused alerts for this site in the browser
-  | "off"
-  | "on";
+type State = "checking" | PushState;
 
 /**
- * Alerts on this device (web push): asked for on a tap, never on page load. On an
- * iPhone they exist only for the app added to the Home Screen (iOS 16.4 and later).
+ * Alerts on this device (web push), on or off by hand; PushAuto asks on the first tap
+ * in the app. On an iPhone they exist only for the app on the Home Screen (iOS 16.4+).
  */
 export function PushToggle() {
   const flash = useFlash();
@@ -38,19 +19,9 @@ export function PushToggle() {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      let next: State;
-      if (!supported) next = ios && !isStandaloneApp() ? "install-first" : "unsupported";
-      else if (!PUBLIC_KEY) next = "not-configured";
-      else if (Notification.permission === "denied") next = "blocked";
-      else {
-        const registration = await navigator.serviceWorker.getRegistration();
-        next = (await registration?.pushManager.getSubscription()) ? "on" : "off";
-      }
-      if (!cancelled) setState(next);
-    })().catch(() => !cancelled && setState("unsupported"));
+    pushState()
+      .then((next) => !cancelled && setState(next))
+      .catch(() => !cancelled && setState("unsupported"));
     return () => {
       cancelled = true;
     };
@@ -59,20 +30,9 @@ export function PushToggle() {
   const enable = async () => {
     setBusy(true);
     try {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setState(permission === "denied" ? "blocked" : "off");
-        return;
-      }
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUBLIC_KEY) });
-      const res = await savePushSubscription(subscription.toJSON(), navigator.userAgent);
-      if (!res.success) {
-        await subscription.unsubscribe();
-        flash("danger", res.error || "Impossible d’activer les alertes.");
-        return;
-      }
-      setState("on");
+      const next = await enablePush();
+      setState(next);
+      if (next !== "on") return;
       flash("success", "Les alertes sont activées sur cet appareil.");
     } catch (err) {
       console.error("Failed to enable push alerts:", err);
@@ -85,12 +45,7 @@ export function PushToggle() {
   const disable = async () => {
     setBusy(true);
     try {
-      const registration = await navigator.serviceWorker.getRegistration();
-      const subscription = await registration?.pushManager.getSubscription();
-      if (subscription) {
-        await removePushSubscription(subscription.endpoint);
-        await subscription.unsubscribe();
-      }
+      await disablePush();
       setState("off");
       flash("success", "Les alertes sont désactivées sur cet appareil.");
     } catch (err) {
