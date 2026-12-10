@@ -3,12 +3,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RoomAudioRenderer, RoomContext } from "@livekit/components-react";
 import { Room, RoomEvent } from "livekit-client";
-import { joinMeeting, leftMeeting } from "@/app/meeting-actions";
+import { joinMeeting, leftMeeting, startPlannedMeeting } from "@/app/meeting-actions";
 
 export interface CurrentCall {
   meetingId: number;
   conversationId: number;
   startedAt: string;
+}
+
+/** A planned meeting's occurrence: its meeting opens when the first member joins. */
+export interface PlannedOccurrence {
+  eventId: number;
+  occurrence: string;
+}
+
+/** The meeting being prepared: a live one, or a planned one not opened yet (meetingId null). */
+export interface Preparing {
+  meetingId: number | null;
+  conversationId: number;
+  plan?: PlannedOccurrence;
 }
 
 /** What one comes in with, chosen before joining (PreJoin). */
@@ -27,8 +40,10 @@ type CallState = {
   join: (meetingId: number, choice?: JoinChoice) => Promise<void>;
   leave: () => void;
   /** The meeting being prepared (PreJoin, drawn in its conversation), before joining. */
-  preparing: { meetingId: number; conversationId: number } | null;
-  prepare: (meetingId: number, conversationId: number) => void;
+  preparing: Preparing | null;
+  prepare: (target: Preparing) => void;
+  /** Joins the meeting prepared, opening a planned one first. */
+  joinPrepared: (choice: JoinChoice) => Promise<void>;
   /** Not joining after all: a meeting nobody is in ends (one just started and dropped). */
   cancelPrepare: () => void;
   /** « Réduire » in the conversation: the floating view stays even there. */
@@ -36,7 +51,7 @@ type CallState = {
   setMinimized: (minimized: boolean) => void;
 };
 
-const CallContext = createContext<CallState>({ call: null, status: "idle", error: "", deviceError: "", join: async () => {}, leave: () => {}, minimized: false, setMinimized: () => {}, preparing: null, prepare: () => {}, cancelPrepare: () => {} });
+const CallContext = createContext<CallState>({ call: null, status: "idle", error: "", deviceError: "", join: async () => {}, leave: () => {}, minimized: false, setMinimized: () => {}, preparing: null, prepare: () => {}, joinPrepared: async () => {}, cancelPrepare: () => {} });
 
 /** This device's call, wherever the app is (CallProvider). */
 export const useCall = () => useContext(CallContext);
@@ -67,14 +82,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
     if (current.current === null) setStatus("idle");
   }, []);
 
-  const prepare = useCallback((meetingId: number, conversationId: number) => {
-    setPreparing({ meetingId, conversationId });
+  const prepare = useCallback((target: Preparing) => {
+    setPreparing(target);
     setStatus((s) => (s === "failed" ? "idle" : s));
     setError("");
   }, []);
 
   const cancelPrepare = useCallback(() => {
-    if (preparing && current.current?.meetingId !== preparing.meetingId) void leftMeeting(preparing.meetingId).catch(() => null);
+    if (preparing?.meetingId && current.current?.meetingId !== preparing.meetingId) void leftMeeting(preparing.meetingId).catch(() => null);
     setPreparing(null);
     setStatus((s) => (s === "failed" ? "idle" : s));
   }, [preparing]);
@@ -130,6 +145,27 @@ export function CallProvider({ children }: { children: ReactNode }) {
     [end]
   );
 
+  const joinPrepared = useCallback(
+    async (choice: JoinChoice) => {
+      if (!preparing) return;
+      let meetingId = preparing.meetingId;
+      if (meetingId === null && preparing.plan) {
+        setStatus("connecting");
+        setError("");
+        const res = await startPlannedMeeting(preparing.plan.eventId, preparing.plan.occurrence);
+        if (!res.success) {
+          setStatus("failed");
+          setError(res.error);
+          return;
+        }
+        meetingId = res.data.id;
+        setPreparing({ ...preparing, meetingId });
+      }
+      if (meetingId !== null) await join(meetingId, choice);
+    },
+    [preparing, join]
+  );
+
   // reloading or closing the tab ends the call: the browser asks first
   useEffect(() => {
     if (!call) return;
@@ -139,8 +175,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, [call]);
 
   const value = useMemo(
-    () => ({ call, status, error, deviceError, join, leave, minimized, setMinimized, preparing, prepare, cancelPrepare }),
-    [call, status, error, deviceError, join, leave, minimized, preparing, prepare, cancelPrepare]
+    () => ({ call, status, error, deviceError, join, leave, minimized, setMinimized, preparing, prepare, joinPrepared, cancelPrepare }),
+    [call, status, error, deviceError, join, leave, minimized, preparing, prepare, joinPrepared, cancelPrepare]
   );
   return (
     <CallContext value={value}>

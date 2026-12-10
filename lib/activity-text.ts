@@ -135,6 +135,12 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       if (typeof d.minutes === "number") parts.push(`${d.minutes} min`);
       if (typeof d.people === "number") parts.push(d.people > 1 ? `${d.people} personnes` : `${d.people} personne`);
       break;
+    case "meeting.plan":
+    case "meeting.plan_edit":
+    case "meeting.plan_cancel":
+      parts.push(text(d.title), text(d.conversation));
+      if (d.occurrence) parts.push("une seule fois");
+      break;
     case "list.service":
       parts.push(`${serviceName(text(d.previous_department))} → ${serviceName(text(d.department))}`);
       break;

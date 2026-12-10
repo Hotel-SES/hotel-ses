@@ -74,11 +74,12 @@
   --info-subtle: rgba(161, 161, 166, 0.12);
   --special: #c4b5fd;
   --special-subtle: rgba(196, 181, 253, 0.12);
-  /* Calendar layers (« Moi » is the brand): three hues told apart with any colour vision
-     (dataviz validate_palette.js, all pairs, on --surface; checked 08/12/2026) */
+  /* Calendar layers (« Moi » is the brand): four hues told apart with any colour vision
+     (dataviz validate_palette.js, all pairs, on --surface; meeting added 10/12/2026) */
   --layer-hotel: #3987e5;
   --layer-service: #d95926;
   --layer-marketing: #199e70;
+  --layer-meeting: #b5479b;
 
   /* easyui navbar pill tokens */
   --pill-bg-scrolled: rgba(17, 17, 19, 0.85);
@@ -158,6 +159,7 @@
   --layer-hotel: #2a78d6;
   --layer-service: #eb6834;
   --layer-marketing: #1baf7a;
+  --layer-meeting: #b5479b;
 
   --pill-bg-scrolled: rgba(255, 255, 255, 0.85);
   --pill-bg-idle: rgba(255, 255, 255, 0);
@@ -226,6 +228,7 @@
   --color-layer-hotel: var(--layer-hotel);
   --color-layer-service: var(--layer-service);
   --color-layer-marketing: var(--layer-marketing);
+  --color-layer-meeting: var(--layer-meeting);
 
   --radius-sm: 6px;
   --radius-md: 10px;

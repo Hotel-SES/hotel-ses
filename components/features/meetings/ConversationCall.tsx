@@ -37,7 +37,7 @@ const MIN_HEIGHT = 220;
  */
 export function ConversationCall({ conversationId, title, me, incoming }: { conversationId: number; title: string; me: { name: string; username: string }; incoming: number }) {
   const room = useMaybeRoomContext();
-  const { call, status, error, join, preparing, prepare, cancelPrepare } = useCall();
+  const { call, status, error, joinPrepared, preparing, prepare, cancelPrepare } = useCall();
   const router = useRouter();
   const pathname = usePathname();
   const asked = Number(useSearchParams().get("join")) || null;
@@ -45,7 +45,7 @@ export function ConversationCall({ conversationId, title, me, incoming }: { conv
 
   useEffect(() => {
     if (!asked) return;
-    if (call?.meetingId !== asked) prepare(asked, conversationId);
+    if (call?.meetingId !== asked) prepare({ meetingId: asked, conversationId });
     router.replace(pathname, { scroll: false });
   }, [asked, call?.meetingId, conversationId, prepare, router, pathname]);
 
@@ -55,7 +55,7 @@ export function ConversationCall({ conversationId, title, me, incoming }: { conv
     return (
       <section aria-label="Rejoindre la réunion" className={cn("flex shrink-0 flex-col bg-bg", phone ? "fixed inset-0 z-[70] pt-[var(--safe-top)]" : "h-[clamp(16rem,40vh,24rem)] border-b border-border")}>
         <PreJoin
-          key={preparing.meetingId}
+          key={preparing.plan ? `${preparing.plan.eventId}@${preparing.plan.occurrence}` : preparing.meetingId}
           meetingId={preparing.meetingId}
           title={title}
           me={me}
@@ -63,7 +63,7 @@ export function ConversationCall({ conversationId, title, me, incoming }: { conv
           busy={status === "connecting"}
           note={busyElsewhere ? "Vous êtes déjà dans une autre réunion : la rejoindre quitte l’autre." : status === "failed" ? error : undefined}
           joinLabel={busyElsewhere ? "Quitter l’autre et rejoindre" : status === "failed" ? "Réessayer" : "Rejoindre"}
-          onJoin={(choice) => void join(preparing.meetingId, choice)}
+          onJoin={(choice) => void joinPrepared(choice)}
           onCancel={cancelPrepare}
         />
       </section>

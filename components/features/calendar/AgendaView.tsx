@@ -3,7 +3,7 @@
 import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, Briefcase, CalendarDays, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Repeat, Trash2 } from "lucide-react";
+import { Bell, Briefcase, CalendarDays, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Repeat, Trash2, Video } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/features/DateTimeField";
@@ -51,6 +51,7 @@ const LAYER_TONE = {
   hotel: { dot: "bg-layer-hotel", chip: "border-l-2 border-layer-hotel bg-layer-hotel/10 text-fg" },
   service: { dot: "bg-layer-service", chip: "border-l-2 border-layer-service bg-layer-service/10 text-fg" },
   marketing: { dot: "bg-layer-marketing", chip: "border-l-2 border-layer-marketing bg-layer-marketing/10 text-fg" },
+  meeting: { dot: "bg-layer-meeting", chip: "border-l-2 border-layer-meeting bg-layer-meeting/10 text-fg" },
 } as const;
 
 /** What « Me le rappeler » opens: a reminder about one occurrence of an event. */
@@ -440,11 +441,18 @@ function EventLine({ event: e, day, serviceName, onOpen }: { event: CalendarEven
       <span className="min-w-0 flex-1">
         <span className="block text-sm text-fg">
           <span className="mr-2 font-medium tabular-nums">{when}</span>
+          {e.layer === "meeting" && <Video className="mr-1.5 inline size-3.5 align-[-2px] text-layer-meeting" aria-label="Réunion vidéo" />}
           {e.title}
           {(e.recurrence || e.series_id) && <Repeat className="ml-1.5 inline size-3.5 align-[-2px] text-fg-muted" aria-label="Se répète" />}
         </span>
         <span className="mt-0.5 block text-xs text-fg-muted">
-          {e.layer === "service" && e.department ? serviceName(e.department) : e.layer === "marketing" ? `Marketing${e.status ? ` · ${EVENT_STATUS_LABEL[e.status]}` : ""}` : "Tout l’hôtel"}
+          {e.layer === "meeting"
+            ? "Réunion vidéo · avec les membres de la discussion"
+            : e.layer === "service" && e.department
+              ? serviceName(e.department)
+              : e.layer === "marketing"
+                ? `Marketing${e.status ? ` · ${EVENT_STATUS_LABEL[e.status]}` : ""}`
+                : "Tout l’hôtel"}
           {e.departments.length > 0 && ` · ${e.departments.map(serviceName).join(", ")}`}
         </span>
       </span>

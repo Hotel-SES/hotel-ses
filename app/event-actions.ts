@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { formatDay } from "@/lib/calendar";
-import { canCreateOn, canEdit, cleanRecurrence, eventInstants, eventProblem, eventRights, type EventInput, type EventLayer, type EventScope } from "@/lib/events";
+import { canCreateOn, canEdit, cleanRecurrence, eventInstants, eventProblem, eventRights, type CalendarEvent, type EventInput, type EventLayer, type EventScope } from "@/lib/events";
 import { db, failed, ok, record, refuse, type Db } from "@/lib/server/actions-kit";
 import { clash, stale } from "@/lib/server/clash";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -37,7 +37,7 @@ interface Target {
  * a save writes them all, so any of them changed since would be silently overwritten.
  */
 export type EventSeen = {
-  layer: EventLayer;
+  layer: CalendarEvent["layer"];
   department: string | null;
   title: string;
   note: string | null;

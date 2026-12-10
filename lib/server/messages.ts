@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { MESSAGES_PAGE, type Attachment, type ChatPerson, type ConversationSummary, type MeetingInfo, type Message, type MessageHit, type MessageRevision, type Reaction } from "@/lib/messages";
+import { MESSAGES_PAGE, type Attachment, type ChatPerson, type ConversationSummary, type MeetingInfo, type Message, type MessageHit, type MessageRevision, type PlanInfo, type Reaction } from "@/lib/messages";
 
 /** The private bucket that holds message attachments; reached only through the server. */
 export const MESSAGES_BUCKET = "messages";
@@ -99,17 +99,19 @@ export async function loadMessageHistory(messageId: number): Promise<MessageRevi
 }
 
 const MESSAGE_FIELDS =
-  "id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, kind, meeting:meetings(id, started_at, ended_at, people:meeting_people(staff_id)), attachments:message_attachments(id, name, mime_type, size_bytes, duration_ms, waveform), reactions:message_reactions(staff_id, emoji)";
-type MessageRow = Omit<Message, "attachments" | "reactions" | "meeting"> & {
+  "id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, kind, meeting:meetings(id, started_at, ended_at, people:meeting_people(staff_id)), plan:calendar_events(id, title, note, starts_at, ends_at, recurrence, created_by_staff_id, exceptions:calendar_event_exceptions(occurrence_start), rappels:calendar_event_rappels(minutes_before)), attachments:message_attachments(id, name, mime_type, size_bytes, duration_ms, waveform), reactions:message_reactions(staff_id, emoji)";
+type MessageRow = Omit<Message, "attachments" | "reactions" | "meeting" | "plan"> & {
   attachments: Attachment[] | null;
   reactions: Reaction[] | null;
   meeting: (Omit<MeetingInfo, "people"> & { people: { staff_id: number }[] }) | null;
+  plan: (Omit<PlanInfo, "exceptions" | "rappels"> & { exceptions: { occurrence_start: string }[]; rappels: { minutes_before: number }[] }) | null;
 };
-const toMessage = ({ meeting, ...m }: MessageRow): Message => ({
+const toMessage = ({ meeting, plan, ...m }: MessageRow): Message => ({
   ...m,
   attachments: m.attachments ?? [],
   reactions: m.reactions ?? [],
   meeting: meeting && { ...meeting, people: meeting.people.map((p) => p.staff_id) },
+  plan: plan && { ...plan, exceptions: plan.exceptions.map((x) => x.occurrence_start), rappels: plan.rappels.map((r) => r.minutes_before).sort((a, b) => b - a) },
 });
 
 /**

@@ -87,6 +87,7 @@ import {
   type Message,
   groupReactions,
   nextReaction,
+  meetingDuration,
 } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
@@ -96,6 +97,12 @@ import { GroupMembers } from "./GroupMembers";
 import { VoicePlayer, VoiceRecorder, type VoiceRecording } from "@/components/ui/voice-note";
 import { LinkedText } from "@/components/ui/linked-text";
 import { ConversationCall } from "@/components/features/meetings/ConversationCall";
+import { PlanMeetingSheet, PlannedMeetingSheet } from "@/components/features/meetings/PlanMeetingSheet";
+import { PlanLine } from "./PlanLine";
+import { myMeetings, type MeetingListItem } from "@/app/meeting-actions";
+import { useCall } from "@/components/features/meetings/CallProvider";
+import { JOIN_LOOK } from "@/components/features/meetings/CallParts";
+import { meetingOpen, plannedWhen, type CalendarEvent } from "@/lib/events";
 import { StartMeetingButton } from "@/components/features/meetings/StartMeetingButton";
 import { MeetingLine } from "./MeetingLine";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
@@ -264,7 +271,7 @@ export function MessengerShell({
               />
             </div>
             {filter === "meetings" ? (
-              <MeetingsPane />
+              <MeetingsPane byConversation={byConversation} inbox={inbox} onOpen={openConversation} />
             ) : (
               <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
                 {found.hits !== null && <li className={SECTION_LABEL}>Discussions</li>}
@@ -337,24 +344,111 @@ function NewMenu({ canGroup, onNew }: { canGroup: boolean; onNew: (step: NewChat
 }
 
 /**
- * « Réunions », a filter of the list: meetings live beside the conversations. Until
- * they exist it says what they will be; « + » and a conversation's camera offer them too.
+ * « Réunions », a filter of the list: meetings going on, those planned (next 60 days),
+ * those held (last 30 days), each in its conversation. Read when shown and when the inbox
+ * says something changed.
  */
-function MeetingsPane() {
-  return (
-    <div className="chat-scroll flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pb-6 pt-12 text-center">
-      <span className="grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">
-        <Video aria-hidden />
-      </span>
-      <p className="mt-4 text-base font-medium text-fg">Réunions vidéo</p>
-      <p className="mt-1 max-w-72 text-sm text-fg-muted">Pour démarrer une réunion, ouvrez une discussion ou un groupe et touchez la caméra en haut : ses membres sont appelés. Elle reste dans la discussion.</p>
-      <div className="mt-6 flex w-full max-w-72 flex-col gap-2">
-        <Button variant="outline" disabled leftIcon={<CalendarPlus className="size-4" aria-hidden />} className="justify-center">
-          Planifier une réunion
-        </Button>
+/** « 13:09 » today, else « Hier · 13:09 », « 05/12 · 13:09 ». */
+const pastDay = (at: string) => {
+  const day = shortWhen(at);
+  return day.includes(":") ? day : `${day} · ${formatTime(at)}`;
+};
+
+function MeetingsPane({ byConversation, inbox, onOpen }: { byConversation: Map<number, ConversationSummary>; inbox: number; onOpen: (id: number) => void }) {
+  const { prepare, call } = useCall();
+  const [items, setItems] = useState<MeetingListItem[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let stale = false;
+    void myMeetings().then((res) => {
+      if (stale) return;
+      if (res.success) setItems(res.data);
+      else setError(res.error);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [inbox]);
+
+  const shown = (items ?? []).filter((m) => byConversation.has(m.conversationId));
+  const sections: { label: string; rows: MeetingListItem[] }[] = [
+    { label: "En cours", rows: shown.filter((m) => m.state === "live") },
+    { label: "À venir", rows: shown.filter((m) => m.state === "upcoming") },
+    { label: "Passées", rows: shown.filter((m) => m.state === "past") },
+  ];
+  const hint = <p className="px-3 pb-4 pt-2 text-xs text-fg-muted">Pour en planifier une, ouvrez une discussion ou un groupe : ⋮ › Planifier une réunion. La caméra en haut en démarre une tout de suite.</p>;
+
+  if (items === null && !error) {
+    return (
+      <div className="flex flex-1 items-center justify-center text-fg-muted" role="status">
+        <LoaderCircle className="size-5 animate-spin" aria-hidden />
+        <span className="sr-only">Chargement…</span>
       </div>
-      <p className="mt-3 rounded-full bg-surface-hover px-2.5 py-0.5 text-xs font-medium text-fg-secondary">Bientôt disponible</p>
-    </div>
+    );
+  }
+  if (error) return <p className="px-6 py-12 text-center text-sm text-danger">{error}</p>;
+  if (shown.length === 0) {
+    return (
+      <div className="chat-scroll flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pb-6 pt-12 text-center">
+        <span className="grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">
+          <Video aria-hidden />
+        </span>
+        <p className="mt-4 text-base font-medium text-fg">Aucune réunion</p>
+        <p className="mt-1 max-w-72 text-sm text-fg-muted">Pour en planifier une, ouvrez une discussion ou un groupe : ⋮ › Planifier une réunion. La caméra en haut en démarre une tout de suite.</p>
+      </div>
+    );
+  }
+  return (
+    <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      {sections.map(
+        (section) =>
+          section.rows.length > 0 && (
+            <li key={section.label}>
+              <p className={SECTION_LABEL}>{section.label}</p>
+              <ul>
+                {section.rows.map((m) => {
+                  const c = byConversation.get(m.conversationId)!;
+                  const open = m.state === "live" || (m.state === "upcoming" && m.end !== null && meetingOpen({ starts_at: m.start, ends_at: m.end }));
+                  const join = open && call?.conversationId !== m.conversationId;
+                  const when =
+                    m.state === "live"
+                      ? `En cours depuis ${formatTime(m.start)}`
+                      : m.state === "upcoming" && m.end
+                        ? plannedWhen({ starts_at: m.start, ends_at: m.end })
+                        : `${pastDay(m.start)}${m.end ? ` · ${meetingDuration(m.start, m.end)}` : ""} · ${m.people > 1 ? `${m.people} personnes` : "sans réponse"}`;
+                  return (
+                    <li key={m.key} className="flex items-center gap-1 rounded-xl pr-2 transition-colors hover:bg-surface-hover/60">
+                      <button type="button" onClick={() => onOpen(m.conversationId)} className="focus-ring flex h-[4.5rem] min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left">
+                        <ConversationAvatar conversation={c} size="lg" />
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="truncate text-base text-fg">{m.title ?? conversationTitle(c)}</span>
+                          <span className={cn("truncate text-sm", m.state === "live" ? "font-medium text-success" : "text-fg-muted")}>
+                            {m.title ? `${conversationTitle(c)} · ` : ""}
+                            {when}
+                          </span>
+                        </span>
+                      </button>
+                      {join && (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            prepare({ meetingId: m.meetingId, conversationId: m.conversationId, plan: m.plan ?? undefined });
+                            onOpen(m.conversationId);
+                          }}
+                          className={cn(JOIN_LOOK, "shrink-0 rounded-full")}
+                        >
+                          Rejoindre
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          )
+      )}
+      <li>{hint}</li>
+    </ul>
   );
 }
 
@@ -718,6 +812,8 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const lastId = messages.at(-1)?.id ?? 0;
   const isGroup = conversation.kind === "group";
   const [membersOpen, setMembersOpen] = useState<false | "members" | "rename">(false);
+  // « Planifier une réunion » (new), or a planned one opened from its line
+  const [planning, setPlanning] = useState<CalendarEvent | "new" | null>(null);
   const somethingToSend = Boolean(text.trim()) || files.length > 0;
   const outboxSize = outbox.length;
 
@@ -1048,7 +1144,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             <UsersRound aria-hidden />
           </button>
         ) : (
-          <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen("members")} onRename={canManageGroup(groupRights, conversation.department) ? () => setMembersOpen("rename") : undefined} />
+          <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen("members")} onRename={canManageGroup(groupRights, conversation.department) ? () => setMembersOpen("rename") : undefined} onPlan={() => setPlanning("new")} />
         )}
       </header>
       {searchOpen && (
@@ -1086,6 +1182,8 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         </div>
       )}
       {!reading && <ConversationCall conversationId={conversation.id} title={conversationTitle(conversation)} me={{ name: me.name, username: me.username ?? "" }} incoming={incoming} />}
+      {planning === "new" && <PlanMeetingSheet conversationId={conversation.id} event={null} onClose={() => setPlanning(null)} />}
+      {planning && planning !== "new" && <PlannedMeetingSheet event={planning} me={me.staffId} inConversation onClose={() => setPlanning(null)} />}
       {isGroup && <GroupMembers open={membersOpen !== false} renaming={membersOpen === "rename"} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />}
       {leaving && (
         <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border bg-surface-raised py-2 text-sm text-fg-secondary" role="status">
@@ -1111,7 +1209,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             const newDay = day !== previousDay;
             previousDay = day;
             const prev = shown[i - 1];
-            const firstOfRun = newDay || !prev || prev.kind === "meeting" || prev.sender_staff_id !== message.sender_staff_id;
+            const firstOfRun = newDay || !prev || prev.kind !== "text" || prev.sender_staff_id !== message.sender_staff_id;
             return (
               <div key={message.id} data-message-id={message.id} className={cn("-mx-2 flex flex-col rounded-xl px-2 transition-colors duration-700", lit === message.id && "bg-brand-subtle")}>
                 {newDay && <p className="my-3 self-center rounded-lg bg-surface px-3 py-1 text-xs font-medium text-fg-secondary shadow-sm">{dayLabel(day)}</p>}
@@ -1124,6 +1222,8 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                 )}
                 {message.kind === "meeting" ? (
                   <MeetingLine message={message} mine={message.sender_staff_id === me.staffId} group={isGroup} canJoin={!reading} />
+                ) : message.kind === "plan" ? (
+                  <PlanLine message={message} mine={message.sender_staff_id === me.staffId} group={isGroup} canJoin={!reading} onOpen={setPlanning} />
                 ) : (
                 <Bubble
                   message={message}
@@ -1314,6 +1414,7 @@ function ThreadMenu({
   onLeave,
   onMembers,
   onRename,
+  onPlan,
 }: {
   muted: boolean;
   /** A group: its members, and leaving it (a direct conversation is never left). */
@@ -1324,6 +1425,7 @@ function ThreadMenu({
   onMembers: () => void;
   /** Whoever manages the group renames it. */
   onRename?: () => void;
+  onPlan: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -1338,7 +1440,7 @@ function ThreadMenu({
           <>
             {isGroup && <MenuItem icon={<UsersRound />} label="Membres du groupe" onClick={() => (close(), onMembers())} />}
             {isGroup && onRename && <MenuItem icon={<Pencil />} label="Renommer le groupe" onClick={() => (close(), onRename())} />}
-            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.planWith)} />
+            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" onClick={() => (close(), onPlan())} />
             <MenuItem icon={muted ? <BellRing /> : <BellOff />} label={muted ? "Réactiver les alertes" : "Mettre en sourdine"} onClick={() => (close(), onToggleMute())} />
             {isGroup && <MenuItem icon={<LogOut />} label="Quitter le groupe" tone="danger" onClick={() => (close(), onLeave())} />}
           </>

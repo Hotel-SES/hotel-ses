@@ -38,7 +38,7 @@ export function MeetingLine({ message, mine, group, canJoin }: { message: Messag
             Revenir
           </Button>
         ) : (
-          <Button size="sm" onClick={() => prepare(meeting.id, message.conversation_id)} className={cn(JOIN_LOOK, "h-7 shrink-0 rounded-full px-3 text-xs")}>
+          <Button size="sm" onClick={() => prepare({ meetingId: meeting.id, conversationId: message.conversation_id })} className={cn(JOIN_LOOK, "h-7 shrink-0 rounded-full px-3 text-xs")}>
             Rejoindre
           </Button>
         ))}

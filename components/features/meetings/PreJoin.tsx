@@ -51,7 +51,8 @@ export function PreJoin({
   onJoin,
   onCancel,
 }: {
-  meetingId: number;
+  /** Null: a planned meeting not opened yet (no link to share). */
+  meetingId: number | null;
   title: string;
   me: { name: string; username: string };
   note?: string;
@@ -163,7 +164,7 @@ export function PreJoin({
           {joinLabel}
         </Button>
         <div className={cn("flex items-center gap-1", phone ? "justify-center" : "")}>
-          <MeetingLinkButton meetingId={meetingId} />
+          {meetingId !== null && <MeetingLinkButton meetingId={meetingId} />}
           {!phone && (
             <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
               Annuler

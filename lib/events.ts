@@ -214,7 +214,10 @@ export function rappelAt(occurrenceStart: string, allDay: boolean, minutes: numb
 /** One occurrence of an event, as the calendar shows it. */
 export interface CalendarEvent {
   id: number;
-  layer: EventLayer;
+  /** "meeting": a planned meeting of a conversation (conversation_id), written from Messages only. */
+  layer: EventLayer | "meeting";
+  /** A planned meeting's conversation: its members are its guests. */
+  conversation_id: number | null;
   /** The service of a service event; null otherwise. */
   department: string | null;
   title: string;
@@ -352,7 +355,9 @@ export function eventRights(rights: Rights, me: { id: number; department: string
 }
 
 /** Listed among its people, or one's service among its services. */
-export const concernsMe = (rights: Pick<EventRights, "staffId" | "department">, event: Pick<CalendarEvent, "people" | "departments">) =>
+export const concernsMe = (rights: Pick<EventRights, "staffId" | "department">, event: Pick<CalendarEvent, "people" | "departments"> & { conversation_id?: number | null }) =>
+  // a planned meeting is seen only by the members of its conversation, its guests
+  (event.conversation_id ?? null) !== null ||
   event.people.some((p) => p.id === rights.staffId) || (rights.department !== null && event.departments.includes(rights.department));
 
 /**
@@ -360,8 +365,8 @@ export const concernsMe = (rights: Pick<EventRights, "staffId" | "department">, 
  * « Moi » when it concerns the viewer (an event they see only because they are concerned,
  * a marketing one for reception say, has no layer of theirs to show under).
  */
-export const eventShown = (event: Pick<CalendarEvent, "layer" | "people" | "departments">, layers: readonly CalendarLayer[], rights: Pick<EventRights, "staffId" | "department">) =>
-  layers.includes(event.layer) || (layers.includes("mine") && concernsMe(rights, event));
+export const eventShown = (event: Pick<CalendarEvent, "layer" | "people" | "departments"> & { conversation_id?: number | null }, layers: readonly CalendarLayer[], rights: Pick<EventRights, "staffId" | "department">) =>
+  (event.layer !== "meeting" && layers.includes(event.layer)) || (layers.includes("mine") && concernsMe(rights, event));
 
 export const canCreateEvents = (rights: EventRights) => rights.manage || rights.chefOf !== null;
 
@@ -374,6 +379,7 @@ export function canCreateOn(rights: EventRights, layer: EventLayer, department: 
 export const creatableLayers = (rights: EventRights): EventLayer[] => (rights.manage ? [...EVENT_LAYERS] : rights.chefOf ? ["service"] : []);
 
 export function canEdit(rights: EventRights, event: Pick<CalendarEvent, "layer" | "department" | "created_by_staff_id">): boolean {
+  if (event.layer === "meeting") return false;
   if (rights.manage) return true;
   return (
     event.layer === "service" &&
@@ -394,3 +400,34 @@ export function parseLayers(value: unknown, visible: readonly CalendarLayer[] = 
   const chosen = visible.filter((layer) => value.split(",").includes(layer));
   return chosen.length ? chosen : [...visible];
 }
+
+/* ───────────── planned meetings ───────────── */
+
+/** A planned meeting opens this long before each occurrence (meeting_start_planned). */
+export const MEETING_OPENS_MS = 10 * 60_000;
+
+/** Whether an occurrence's meeting can be joined now: from 10 minutes before to its end. */
+export const meetingOpen = (o: { starts_at: string; ends_at: string }, now = Date.now()) => now >= Date.parse(o.starts_at) - MEETING_OPENS_MS && now < Date.parse(o.ends_at);
+
+/** "jeu. 12/12 · 14:00–14:30": when an occurrence of a planned meeting takes place. */
+export function plannedWhen(o: { starts_at: string; ends_at: string }): string {
+  const start = toHotelDateTimeValue(o.starts_at);
+  const end = toHotelDateTimeValue(o.ends_at);
+  const day = start.slice(0, 10);
+  const date = `${WEEKDAY_NAMES[weekdayOf(day) - 1].slice(0, 3).toLowerCase()}. ${day.slice(8)}/${day.slice(5, 7)}`;
+  return `${date} · ${start.slice(11)}–${end.slice(0, 10) === day ? end.slice(11) : `${end.slice(8, 10)}/${end.slice(5, 7)} ${end.slice(11)}`}`;
+}
+
+export interface PlanInput {
+  title: string;
+  note: string;
+  /** Hotel wall-clock "YYYY-MM-DDTHH:mm". */
+  start: string;
+  end: string;
+  recurrence: Recurrence | null;
+  rappels: number[];
+}
+
+/** Why a planned meeting cannot be saved, or null: an event's rules, timed, with no guests of its own. */
+export const planProblem = (input: PlanInput): string | null =>
+  eventProblem({ ...input, layer: "hotel", allDay: false, people: [], departments: [] })?.replace("l’événement", "la réunion") ?? null;

@@ -73,6 +73,9 @@ export const ACTIVITY_LABEL = {
 
   "meeting.start": "Réunion démarrée",
   "meeting.end": "Réunion terminée",
+  "meeting.plan": "Réunion planifiée",
+  "meeting.plan_edit": "Réunion planifiée modifiée",
+  "meeting.plan_cancel": "Réunion planifiée annulée",
 
   "hotel.edit": "Fiche de l’hôtel modifiée",
   "hotel.logo": "Logo de l’hôtel changé",

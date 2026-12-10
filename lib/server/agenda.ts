@@ -58,7 +58,7 @@ async function loadEvents(from: string, to: string): Promise<CalendarEvent[]> {
   const { data, error } = await supabase
     .from("calendar_events")
     .select(
-      "id, layer, department, title, note, starts_at, ends_at, all_day, recurrence, series_id, original_start, status, channel, created_by_staff_id, author:staff!calendar_events_author_fkey(full_name), people:calendar_event_people(staff(id, full_name, username)), departments:calendar_event_departments(department), rappels:calendar_event_rappels(minutes_before), exceptions:calendar_event_exceptions(occurrence_start)"
+      "id, layer, conversation_id, department, title, note, starts_at, ends_at, all_day, recurrence, series_id, original_start, status, channel, created_by_staff_id, author:staff!calendar_events_author_fkey(full_name), people:calendar_event_people(staff(id, full_name, username)), departments:calendar_event_departments(department), rappels:calendar_event_rappels(minutes_before), exceptions:calendar_event_exceptions(occurrence_start)"
     )
     .lt("starts_at", end)
     .or(`recurrence.not.is.null,ends_at.gt."${start}"`)

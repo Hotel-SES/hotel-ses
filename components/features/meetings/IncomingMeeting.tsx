@@ -40,15 +40,16 @@ function useRingTone(active: boolean) {
 }
 
 /**
- * A meeting started in one of my conversations rings on every page: who started it,
- * « Rejoindre » or « Ignorer ». Not while I am already in it.
+ * A meeting started in one of my conversations, or a planned one at its start, rings on
+ * every page: who started it (or its title), « Rejoindre » or « Ignorer ». Not while I am
+ * already in that conversation's call or preparing it.
  */
 export function IncomingMeeting() {
   const { ringing, dismiss } = useRinging();
   const { call, preparing, prepare } = useCall();
   const router = useRouter();
   const pathname = usePathname();
-  const show = ringing !== null && call?.meetingId !== ringing.meetingId && preparing?.meetingId !== ringing.meetingId;
+  const show = ringing !== null && call?.conversationId !== ringing.conversationId && preparing?.conversationId !== ringing.conversationId;
   useRingTone(show);
   if (!show) return null;
 
@@ -58,8 +59,8 @@ export function IncomingMeeting() {
         <Video aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-medium">{ringing.by || "Quelqu’un"}</p>
-        <p className="truncate text-sm text-fg-muted">vous invite à une réunion</p>
+        <p className="truncate text-[15px] font-medium">{ringing.plan ? ringing.plan.title : ringing.by || "Quelqu’un"}</p>
+        <p className="truncate text-sm text-fg-muted">{ringing.plan ? "La réunion prévue commence" : "vous invite à une réunion"}</p>
       </div>
       <Button variant="secondary" size="icon" onClick={dismiss} aria-label="Ignorer" title="Ignorer" className="rounded-full">
         <X className="size-5" aria-hidden />
@@ -68,7 +69,7 @@ export function IncomingMeeting() {
         variant="primary"
         onClick={() => {
           dismiss();
-          prepare(ringing.meetingId, ringing.conversationId);
+          prepare({ meetingId: ringing.meetingId, conversationId: ringing.conversationId, plan: ringing.plan && { eventId: ringing.plan.eventId, occurrence: ringing.plan.occurrence } });
           if (pathname !== `/messages/${ringing.conversationId}`) router.push(`/messages/${ringing.conversationId}`);
         }}
         className={cn(JOIN_LOOK, "shrink-0 rounded-full")}

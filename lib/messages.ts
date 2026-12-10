@@ -1,6 +1,8 @@
 import { matchesWords, stripAccents } from "./search";
 import { departmentLabel } from "./format";
 import { isShrinkable } from "./image-shrink";
+import { DAY_MS } from "./datetime";
+import { expandOccurrences, type Recurrence } from "./events";
 
 /**
  * Messaging: the shapes the screens read and the words they show. A conversation is
@@ -66,11 +68,31 @@ export interface MeetingInfo {
   people: number[];
 }
 
+/** A planned meeting, as its line in the conversation reads it (calendar_events, layer "meeting"). */
+export interface PlanInfo {
+  id: number;
+  title: string;
+  note: string | null;
+  /** The first occurrence's instants, ISO. */
+  starts_at: string;
+  ends_at: string;
+  recurrence: Recurrence | null;
+  created_by_staff_id: number | null;
+  /** Occurrences cancelled one by one. */
+  exceptions: string[];
+  rappels: number[];
+}
+
 export interface Message {
   id: number;
-  /** "meeting": a line saying a meeting was started (by the sender), not something they wrote. */
-  kind: "text" | "meeting";
+  /**
+   * "meeting": a line saying a meeting was started (by the sender); "plan": a meeting the
+   * sender planned (its title then in body). Neither is something they wrote.
+   */
+  kind: "text" | "meeting" | "plan";
   meeting: MeetingInfo | null;
+  /** A plan's meeting; null once cancelled. */
+  plan: PlanInfo | null;
   conversation_id: number;
   sender_staff_id: number | null;
   sender_name: string;
@@ -329,4 +351,13 @@ export function meetingLine(meeting: MeetingInfo, starter: number | null, mine: 
   if (meeting.people.every((id) => id === starter)) return { label: mine ? "Réunion sans réponse" : "Réunion manquée", details: "", missed: true };
   const came = meeting.people.length;
   return { label: "Réunion", details: `${meetingDuration(meeting.started_at, meeting.ended_at)} · ${came === 1 ? "1 personne" : `${came} personnes`}`, missed: false };
+}
+
+/** The occurrence of a plan a line speaks of: the current or next one, else the last one; null when none is left at all. */
+export function planOccurrence(plan: PlanInfo, now = Date.now()): { start: string; end: string; past: boolean } | null {
+  const from = new Date(now).toISOString();
+  const next = expandOccurrences(plan, plan.exceptions, from, new Date(now + 400 * DAY_MS).toISOString())[0];
+  if (next) return { ...next, past: false };
+  const last = expandOccurrences(plan, plan.exceptions, plan.starts_at, from).at(-1);
+  return last ? { ...last, past: true } : null;
 }

@@ -22,9 +22,12 @@ export const useLiveCounts = () => useContext(LiveCountsContext);
 
 /** A meeting someone just started in one of my conversations: my app rings (meeting_start). */
 export interface IncomingMeeting {
-  meetingId: number;
+  /** Null: a planned meeting at its start, opened by the first who joins. */
+  meetingId: number | null;
   conversationId: number;
   by: string;
+  /** A planned meeting: its title and occurrence. */
+  plan?: { eventId: number; occurrence: string; title: string };
 }
 
 const RingContext = createContext<{ ringing: IncomingMeeting | null; dismiss: () => void }>({ ringing: null, dismiss: () => {} });
@@ -123,6 +126,13 @@ export function LiveBadgesProvider({ staffId, messages, calendar, children }: { 
           const meetingId = Number(payload?.meeting_id);
           const conversationId = Number(payload?.conversation_id);
           if (Number.isInteger(meetingId) && Number.isInteger(conversationId)) setRinging({ meetingId, conversationId, by: String(payload?.by ?? "") });
+        })
+        .on("broadcast", { event: "meeting_planned" }, ({ payload }) => {
+          const eventId = Number(payload?.event_id);
+          const conversationId = Number(payload?.conversation_id);
+          const occurrence = String(payload?.occurrence ?? "");
+          if (Number.isInteger(eventId) && Number.isInteger(conversationId) && occurrence)
+            setRinging({ meetingId: null, conversationId, by: "", plan: { eventId, occurrence, title: String(payload?.title ?? "") } });
         })
         .on("broadcast", { event: "meeting_ended" }, ({ payload }) => setRinging((r) => (r && r.meetingId === Number(payload?.meeting_id) ? null : r)));
     // back after a disconnection: catch up on what came meanwhile

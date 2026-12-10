@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { VideoTrack, isTrackReference, useIsSpeaking, useTrackToggle, type TrackReferenceOrPlaceholder } from "@livekit/components-react";
 import { Track, type Participant } from "livekit-client";
-import { Mic, MicOff, MonitorUp, PhoneOff, Video, VideoOff } from "lucide-react";
+import { Maximize, Maximize2, Mic, MicOff, MonitorUp, PhoneOff, Video, VideoOff, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { FloatingDock, type FloatingDockItem } from "@/components/ui/floating-dock";
 import { avatarSrc } from "@/lib/avatar";
@@ -44,8 +45,13 @@ export function CallTile({ trackRef, compact = false, tiny = false, className }:
   const screen = trackRef.source === Track.Source.ScreenShare;
   const showVideo = isTrackReference(trackRef) && !trackRef.publication.isMuted;
   const name = participant.name || "Participant";
+  const [enlarged, setEnlarged] = useState(false);
+  const canEnlarge = screen && showVideo && !tiny;
   return (
-    <div className={cn("relative grid min-h-0 min-w-0 place-items-center overflow-hidden rounded-xl border border-border bg-surface-raised", speaking && !screen && "ring-2 ring-success", className)}>
+    <div
+      onDoubleClick={canEnlarge ? () => setEnlarged(true) : undefined}
+      className={cn("relative grid min-h-0 min-w-0 place-items-center overflow-hidden rounded-xl border border-border bg-surface-raised", speaking && !screen && "ring-2 ring-success", className)}
+    >
       {showVideo ? (
         <VideoTrack trackRef={trackRef} className={cn("size-full", screen ? "object-contain" : "object-cover", participant.isLocal && !screen && "-scale-x-100")} />
       ) : (
@@ -57,7 +63,56 @@ export function CallTile({ trackRef, compact = false, tiny = false, className }:
           <span className="truncate">{screen ? `Écran de ${name}` : participant.isLocal ? `${name} (vous)` : name}</span>
         </span>
       )}
+      {canEnlarge && (
+        <button
+          type="button"
+          onClick={() => setEnlarged(true)}
+          className="focus-ring absolute right-2 top-2 flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface/90 px-3 text-xs font-medium text-fg backdrop-blur transition-colors hover:bg-surface"
+        >
+          <Maximize2 className="size-3.5" aria-hidden />
+          Agrandir
+        </button>
+      )}
+      {enlarged && isTrackReference(trackRef) && <ShareLightbox trackRef={trackRef} name={name} onClose={() => setEnlarged(false)} />}
     </div>
+  );
+}
+
+/**
+ * A shared screen, large, over the whole app (« Agrandir » or a double click on its tile):
+ * never cropped; « Plein écran » gives it the screen; Échap or « Fermer » goes back.
+ */
+function ShareLightbox({ trackRef, name, onClose }: { trackRef: TrackReferenceOrPlaceholder; name: string; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // in full screen the browser's own Échap leaves it first
+    const key = (e: KeyboardEvent) => e.key === "Escape" && !document.fullscreenElement && onClose();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  if (!isTrackReference(trackRef)) return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex flex-col bg-neutral-950/60 p-3 pt-[calc(var(--safe-top)+0.75rem)] backdrop-blur-[2px] dark:bg-black/80 md:p-6" role="dialog" aria-modal="true" aria-label={`Écran de ${name}`} onClick={onClose}>
+      <div ref={box} className="mx-auto flex min-h-0 w-full max-w-[min(100%,calc((100dvh-6rem)*16/9))] flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface" onClick={(e) => e.stopPropagation()}>
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3 text-sm text-fg">
+          <MonitorUp className="size-4 text-fg-muted" aria-hidden />
+          <span className="min-w-0 flex-1 truncate font-medium">Écran de {name}</span>
+          {typeof document !== "undefined" && document.fullscreenEnabled && (
+            <button type="button" onClick={() => void box.current?.requestFullscreen()} className="focus-ring flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg">
+              <Maximize className="size-3.5" aria-hidden />
+              Plein écran
+            </button>
+          )}
+          <button type="button" onClick={onClose} aria-label="Fermer" title="Fermer (Échap)" className="focus-ring grid size-8 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+        <div className="grid min-h-0 flex-1 place-items-center bg-surface-raised">
+          <VideoTrack trackRef={trackRef} className="size-full object-contain" />
+        </div>
+      </div>
+    </div>,
+    document.body
   );
 }
 

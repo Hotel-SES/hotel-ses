@@ -17,6 +17,9 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Une réunion terminée ouverte depuis une alerte ou un lien mène à sa discussion, sur sa ligne.
 - Un appel ne donne plus deux alertes à l’écran : la sonnerie seulement, sans ligne dans la cloche ; le téléphone ne sonne pas en plus quand l’application est ouverte.
 - Écrans de réunion aux couleurs du thème, clair ou sombre.
+- **Réunions planifiées** : ⋮ › « Planifier une réunion » dans une discussion, par n’importe lequel de ses membres : titre, horaire, répétition, rappels, note. Elle entre dans le calendrier de chaque membre (couleur à part, icône caméra) et laisse une ligne dans la discussion. À l’heure, l’application sonne chez les membres qui l’ont ouverte ; « Rejoindre » est possible dix minutes avant. Son auteur la modifie ou l’annule (une fois ou toute la série). Inscrites au Journal d’activité.
+- **Onglet Réunions** : les réunions en cours, à venir et passées, avec « Rejoindre ».
+- **Partage d’écran en grand** : « Agrandir » (ou un double-clic) sur l’écran partagé l’ouvre par-dessus l’application, sans le rogner ; « Plein écran » lui donne tout l’écran, Échap revient.
 
 ### Notifications
 - **Alertes activées d’office** : à la première touche dans l’application, le navigateur demande lui-même d’autoriser les notifications ; une fois autorisées, l’appareil reçoit les alertes sans autre réglage. Un appareil déjà autorisé se réenregistre seul pour la personne connectée. « Désactiver sur cet appareil » dans Paramètres reste respecté.

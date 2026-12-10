@@ -23,7 +23,7 @@ export function StartMeetingButton({ conversationId, className }: { conversation
     setStarting(true);
     const res = await startMeeting(conversationId).catch(() => null);
     setStarting(false);
-    if (res?.success) prepare(res.data.id, conversationId);
+    if (res?.success) prepare({ meetingId: res.data.id, conversationId });
     else flash("danger", res?.error || "Impossible de démarrer la réunion.");
   };
 
