@@ -127,6 +127,14 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
     case "message.delete":
       if (typeof d.files === "number" && d.files > 0) parts.push(d.files > 1 ? `${d.files} fichiers` : "1 fichier");
       break;
+    case "meeting.start":
+      parts.push(text(d.conversation));
+      break;
+    case "meeting.end":
+      parts.push(text(d.conversation));
+      if (typeof d.minutes === "number") parts.push(`${d.minutes} min`);
+      if (typeof d.people === "number") parts.push(d.people > 1 ? `${d.people} personnes` : `${d.people} personne`);
+      break;
     case "list.service":
       parts.push(`${serviceName(text(d.previous_department))} → ${serviceName(text(d.department))}`);
       break;

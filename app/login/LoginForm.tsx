@@ -12,7 +12,7 @@ import type { HotelIdentity } from "@/lib/hotel";
  * Personal sign-in: username + password. A real form action (POST + redirect), so
  * it works before hydration and password-manager autofill always counts.
  */
-export function LoginForm({ hotel }: { hotel: HotelIdentity }) {
+export function LoginForm({ hotel, next }: { hotel: HotelIdentity; next: string | null }) {
   const [state, action, pending] = useActionState(signInWithForm, null);
   const [dismissed, setDismissed] = useState<FormState>(null);
   const error = state && state !== dismissed ? state.error : null;
@@ -21,6 +21,7 @@ export function LoginForm({ hotel }: { hotel: HotelIdentity }) {
   return (
     <AuthLayout hotel={hotel} title="Connexion" description="Connectez-vous avec l’identifiant et le mot de passe fournis par l’administrateur.">
       <form action={action} noValidate className="mt-5 flex flex-col gap-4">
+        {next && <input type="hidden" name="next" value={next} />}
         <AuthField
           id="username"
           name="username"

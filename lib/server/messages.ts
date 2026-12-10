@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { MESSAGES_PAGE, type Attachment, type ChatPerson, type ConversationSummary, type Message, type MessageHit, type MessageRevision, type Reaction } from "@/lib/messages";
+import { MESSAGES_PAGE, type Attachment, type ChatPerson, type ConversationSummary, type MeetingInfo, type Message, type MessageHit, type MessageRevision, type Reaction } from "@/lib/messages";
 
 /** The private bucket that holds message attachments; reached only through the server. */
 export const MESSAGES_BUCKET = "messages";
@@ -99,9 +99,18 @@ export async function loadMessageHistory(messageId: number): Promise<MessageRevi
 }
 
 const MESSAGE_FIELDS =
-  "id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, attachments:message_attachments(id, name, mime_type, size_bytes, duration_ms, waveform), reactions:message_reactions(staff_id, emoji)";
-type MessageRow = Omit<Message, "attachments" | "reactions"> & { attachments: Attachment[] | null; reactions: Reaction[] | null };
-const toMessage = (m: MessageRow): Message => ({ ...m, attachments: m.attachments ?? [], reactions: m.reactions ?? [] });
+  "id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, kind, meeting:meetings(id, started_at, ended_at, people:meeting_people(staff_id)), attachments:message_attachments(id, name, mime_type, size_bytes, duration_ms, waveform), reactions:message_reactions(staff_id, emoji)";
+type MessageRow = Omit<Message, "attachments" | "reactions" | "meeting"> & {
+  attachments: Attachment[] | null;
+  reactions: Reaction[] | null;
+  meeting: (Omit<MeetingInfo, "people"> & { people: { staff_id: number }[] }) | null;
+};
+const toMessage = ({ meeting, ...m }: MessageRow): Message => ({
+  ...m,
+  attachments: m.attachments ?? [],
+  reactions: m.reactions ?? [],
+  meeting: meeting && { ...meeting, people: meeting.people.map((p) => p.staff_id) },
+});
 
 /**
  * One conversation: its newest messages (loadMessagePage) and its members. Null when I

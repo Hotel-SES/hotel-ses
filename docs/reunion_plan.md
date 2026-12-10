@@ -1,6 +1,8 @@
 # Réunions: plan
 
-Status: plan, not built. Rechecked against the app and the production database on 2026-12-09. LiveKit facts (limits, quotes) come from the first version's check of LiveKit's docs and site on 2026-12-09 and were not re-read in this revision: treat them as unverified until read again.
+Status: instant meetings built and shipped on 2026-12-10 (start from a conversation, ring and push, pre-join, link, floating call, meeting lines). Planned meetings on calendar events and the Réunions list are still to do. Below: the original plan.
+
+Plan status before building: Rechecked against the app and the production database on 2026-12-09. LiveKit facts (limits, quotes) come from the first version's check of LiveKit's docs and site on 2026-12-09 and were not re-read in this revision: treat them as unverified until read again.
 
 ## Decisions
 

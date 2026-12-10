@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { REQUIRES, SECTIONS, accessLevel, capabilityLabel, isEditableCapability, withRight, withoutRight } from "./access";
 import { ADMIN_ONLY, CAPABILITIES, can, defaultCapabilities, defaultRights, type Capability } from "./permissions";
 import { ROLES, type Role } from "./roles";
-import { ROUTES, barFor, canOpenPath, homeFor, navFor } from "./routes";
+import { ROUTES, afterSignIn, barFor, canOpenPath, homeFor, navFor } from "./routes";
 import { WORKSPACES, isTeamMember, workspaceForDepartment } from "./workspaces";
 
 const section = (id: string) => SECTIONS.find((s) => s.id === id)!;
@@ -245,5 +245,13 @@ describe("editable rights", () => {
     ];
     const expected = editable.flatMap((role) => defaultCapabilities(role).map((capability) => `${role} ${capability}`));
     expect(rows.sort()).toEqual(expected.sort());
+  });
+});
+
+describe("afterSignIn", () => {
+  it("returns to a page of this app, nothing else", () => {
+    expect(afterSignIn("/meetings/12")).toBe("/meetings/12");
+    expect(afterSignIn("/messages/8?m=3")).toBe("/messages/8?m=3");
+    for (const bad of ["//evil.tn", "https://evil.tn", "/\\evil.tn", "/login", "/", "", null, 7]) expect(afterSignIn(bad)).toBeNull();
   });
 });

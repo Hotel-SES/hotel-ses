@@ -71,6 +71,9 @@ export const ACTIVITY_LABEL = {
 
   "group.rename": "Groupe renommé",
 
+  "meeting.start": "Réunion démarrée",
+  "meeting.end": "Réunion terminée",
+
   "hotel.edit": "Fiche de l’hôtel modifiée",
   "hotel.logo": "Logo de l’hôtel changé",
 } as const;
@@ -78,7 +81,7 @@ export const ACTIVITY_LABEL = {
 export type ActivityAction = keyof typeof ACTIVITY_LABEL;
 
 /** What an action is about: the part before the dot. */
-export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group";
+export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group" | "meeting";
 
 export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   request: "Demandes",
@@ -92,6 +95,7 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   access: "Droits d’accès",
   message: "Messages",
   group: "Groupes",
+  meeting: "Réunions",
 };
 
 export const activityEntity = (action: ActivityAction) => action.slice(0, action.indexOf(".")) as ActivityEntity;

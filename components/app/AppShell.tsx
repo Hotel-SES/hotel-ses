@@ -19,6 +19,7 @@ import { HotelLogo } from "./HotelLogo";
 import { useHotel } from "./HotelLists";
 import { AppBadge } from "./AppBadge";
 import { ConnectionBanner } from "./ConnectionBanner";
+import { CallBanner } from "@/components/features/meetings/MiniCall";
 import { BottomNav, MenuButton } from "./BottomNav";
 import { useAppNav, type NavBadges, type NavTabItem } from "./nav";
 import { useLiveCounts } from "./LiveBadges";
@@ -98,7 +99,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   // computer (tabs on a phone); « Menu » on a phone.
   const header = (
     // z-40, the tab bar's layer: the header's menus open over the page's floating buttons (« + », selection bars: z-30)
-    <header className={cn("sticky top-0 z-40 border-b print:hidden border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md", messagesItem?.isActive && "max-md:hidden")}>
+    <header className={cn("sticky top-0 z-40 border-b print:hidden border-border bg-bg/85 pt-[var(--safe-top)] backdrop-blur-md", (messagesItem?.isActive || inMeeting(pathname)) && "max-md:hidden")}>
       <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-2 px-page sm:gap-3">
         <Brand className="md:hidden max-[359px]:hidden" wordmarkClassName="sr-only" />
         <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</h1>
@@ -125,8 +126,9 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   // header or the tabs under the system bars.
   // One tree for every page, only the classes change: the sidebar, the bars and the bell
   // stay mounted from a page to Messages and back (a collapsed sidebar stays collapsed).
-  const pinned = messagesItem?.isActive === true;
-  const inConversation = pinned && /^\/messages\/\d+/.test(pathname);
+  // a meeting too: on a phone, the call takes the whole screen
+  const pinned = messagesItem?.isActive === true || inMeeting(pathname);
+  const inConversation = (pinned && /^\/messages\/\d+/.test(pathname)) || inMeeting(pathname);
 
   return (
     <div className={cn("flex", pinned ? "fixed inset-0 overflow-hidden" : "min-h-dvh")}>
@@ -141,6 +143,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
         <main id="main" className={pinned ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex-1 px-page pb-[calc(5rem+var(--safe-bottom))] pt-section md:pb-8 print:p-0!"}>
           <div className={pinned ? "flex min-h-0 flex-1 flex-col" : "mx-auto flex w-full max-w-screen-2xl flex-col gap-section"}>
             <ConnectionBanner />
+            <CallBanner />
             {children}
           </div>
         </main>
@@ -151,6 +154,9 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
     </div>
   );
 }
+
+/** A meeting's room (/meetings/<id>). */
+const inMeeting = (pathname: string) => /^\/meetings\/\d+/.test(pathname);
 
 /* ───────────── memoised shell parts ───────────── */
 

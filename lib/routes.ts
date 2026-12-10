@@ -94,3 +94,13 @@ export function navFor(rights: Rights, chef = false): AppRoute[] {
 export function barFor(rights: Rights): AppRoute[] {
   return ROUTES.filter((r) => r.nav?.bar && can(rights, r.capability));
 }
+
+/**
+ * Where to go after signing in (`?next=` on /login, set when a signed-out person opened
+ * an app page, such as a meeting link): a page of this app only, never another site.
+ */
+export function afterSignIn(next: unknown): string | null {
+  if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return null;
+  const path = next.split(/[?#]/)[0];
+  return path === "/login" || path === "/" ? null : next;
+}

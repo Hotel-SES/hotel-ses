@@ -20,6 +20,21 @@ const LiveCountsContext = createContext<LiveCounts>({ messages: 0, calendar: 0, 
 /** The top bar's live counts: unread messages, new reminders in the calendar. */
 export const useLiveCounts = () => useContext(LiveCountsContext);
 
+/** A meeting someone just started in one of my conversations: my app rings (meeting_start). */
+export interface IncomingMeeting {
+  meetingId: number;
+  conversationId: number;
+  by: string;
+}
+
+const RingContext = createContext<{ ringing: IncomingMeeting | null; dismiss: () => void }>({ ringing: null, dismiss: () => {} });
+
+/** The meeting ringing now, if any, and how to stop it (IncomingMeetingBanner). */
+export const useRinging = () => useContext(RingContext);
+
+/** How long a meeting rings before it gives up. */
+const RING_MS = 45_000;
+
 const OnlineContext = createContext<ReadonlySet<number>>(new Set());
 
 /** The employees whose app is open and on screen now (the presence channel `online`). */
@@ -41,6 +56,14 @@ export function LiveBadgesProvider({ staffId, messages, calendar, children }: { 
   const marking = useRef(false);
   const [inbox, setInbox] = useState(0);
   const [online, setOnline] = useState<ReadonlySet<number>>(new Set());
+  const [ringing, setRinging] = useState<IncomingMeeting | null>(null);
+
+  // a ring stops by itself after a while
+  useEffect(() => {
+    if (!ringing) return;
+    const timer = setTimeout(() => setRinging(null), RING_MS);
+    return () => clearTimeout(timer);
+  }, [ringing]);
 
   // « En ligne »: present on the channel while the app is on screen; hidden, it leaves
   useEffect(() => {
@@ -92,7 +115,16 @@ export function LiveBadgesProvider({ staffId, messages, calendar, children }: { 
     };
     const mine = `staff_id=eq.${staffId}`;
     const build = () => supabase.channel(`live-counts-${staffId}`).on("postgres_changes", { event: "*", schema: "public", table: "reminders", filter: mine }, () => reread());
-    const buildInbox = () => supabase.channel(`inbox:${staffId}`, { config: { private: true } }).on("broadcast", { event: "conversations" }, () => reread(true));
+    const buildInbox = () =>
+      supabase
+        .channel(`inbox:${staffId}`, { config: { private: true } })
+        .on("broadcast", { event: "conversations" }, () => reread(true))
+        .on("broadcast", { event: "meeting" }, ({ payload }) => {
+          const meetingId = Number(payload?.meeting_id);
+          const conversationId = Number(payload?.conversation_id);
+          if (Number.isInteger(meetingId) && Number.isInteger(conversationId)) setRinging({ meetingId, conversationId, by: String(payload?.by ?? "") });
+        })
+        .on("broadcast", { event: "meeting_ended" }, ({ payload }) => setRinging((r) => (r && r.meetingId === Number(payload?.meeting_id) ? null : r)));
     // back after a disconnection: catch up on what came meanwhile
     const watch = (list: boolean) => {
       let wasDown = false;
@@ -126,9 +158,12 @@ export function LiveBadgesProvider({ staffId, messages, calendar, children }: { 
   }, [onCalendar, liveCalendar, setCalendar]);
 
   const value = useMemo(() => ({ messages: liveMessages, calendar: liveCalendar, inbox }), [liveMessages, liveCalendar, inbox]);
+  const ring = useMemo(() => ({ ringing, dismiss: () => setRinging(null) }), [ringing]);
   return (
     <LiveCountsContext value={value}>
-      <OnlineContext value={online}>{children}</OnlineContext>
+      <OnlineContext value={online}>
+        <RingContext value={ring}>{children}</RingContext>
+      </OnlineContext>
     </LiveCountsContext>
   );
 }

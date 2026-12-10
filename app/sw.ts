@@ -53,7 +53,7 @@ serwist.addEventListeners();
 // An alert with a tag replaces the one with the same tag still on screen, without
 // ringing again: that is how a « résolue » alert becomes « rouverte » after an undo.
 self.addEventListener("push", (event) => {
-  let data: { title?: string; body?: string; link?: string; tag?: string } = {};
+  let data: { title?: string; body?: string; link?: string; tag?: string; ring?: boolean } = {};
   try {
     data = event.data?.json() ?? {};
   } catch {
@@ -67,7 +67,9 @@ self.addEventListener("push", (event) => {
       badge: "/icons/icon-128x128.png",
       data: { link },
       ...(typeof data.tag === "string" && data.tag ? { tag: data.tag } : {}),
-    })
+      // an incoming meeting stays until answered and buzzes like a call
+      ...(data.ring === true ? { requireInteraction: true, renotify: true, vibrate: [400, 200, 400, 200, 400] } : {}),
+    } as NotificationOptions)
   );
 });
 

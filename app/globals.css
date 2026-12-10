@@ -498,3 +498,9 @@ body:has([data-fab]) #main {
   .print-report .sign { margin-top: 14pt; display: grid; grid-template-columns: 1fr 1fr; gap: 20pt; font-size: 8pt; color: #444; break-inside: avoid; }
   .print-report .sign p { border-top: .5pt solid #999; padding-top: 3pt; height: 34pt; }
 }
+
+/* The floating call (components/features/meetings/MiniCall.tsx) sits above the
+   floating action button when it takes a bottom corner. */
+body:has([data-fab]) {
+  --fab-room: 4.5rem;
+}

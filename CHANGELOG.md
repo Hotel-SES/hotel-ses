@@ -7,6 +7,14 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ## Non publié
 
+### Réunions
+- **Réunions vidéo** : la caméra en haut d’une discussion démarre une réunion avec ses membres. Les autres reçoivent l’invitation sur n’importe quelle page (sonnerie, « Ignorer » / « Rejoindre ») et une alerte sur leur téléphone, même application fermée, qui reste à l’écran jusqu’à ce qu’on y réponde.
+- **Préparation avant d’entrer**, comme sur Meet : son image, micro activé et caméra coupée par défaut ; le navigateur demande l’accès ici, pas au milieu de la réunion.
+- **Lien de la réunion** : « Copier le lien » (le partage du téléphone sur mobile). Ouvert sans être connecté, il mène à la connexion puis revient à la réunion.
+- **La réunion continue ailleurs dans l’application** : « Réduire » la garde dans une petite fenêtre déplaçable sur ordinateur, une bulle et une barre verte « Réunion en cours · Revenir » sur téléphone. Fermer l’onglet demande confirmation.
+- La discussion garde une ligne par réunion : qui l’a démarrée, quand, puis « Réunion terminée · 32 min · 4 personnes ». Inscrite au Journal d’activité. Rien n’est enregistré (ni image ni son).
+- Écrans de réunion aux couleurs du thème, clair ou sombre.
+
 ### Notifications
 - **Alertes activées d’office** : à la première touche dans l’application, le navigateur demande lui-même d’autoriser les notifications ; une fois autorisées, l’appareil reçoit les alertes sans autre réglage. Un appareil déjà autorisé se réenregistre seul pour la personne connectée. « Désactiver sur cet appareil » dans Paramètres reste respecté.
 

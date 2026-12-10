@@ -25,6 +25,8 @@ export interface Notice {
   link?: string;
   /** Phone alerts with the same tag replace each other on the device (app/sw.ts). */
   tag?: string;
+  /** An incoming meeting: delivered at once or not at all (1 min), stays on screen and vibrates. */
+  ring?: boolean;
 }
 
 const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -65,12 +67,13 @@ export async function notify(staffIds: readonly (number | null | undefined)[], n
 
     const { data: devices, error: devicesError } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").in("staff_id", recipients);
     if (devicesError || !devices?.length) return;
-    const payload = JSON.stringify({ title: notice.title, body: notice.body ?? "", link: notice.link ?? "/", tag: notice.tag });
+    const payload = JSON.stringify({ title: notice.title, body: notice.body ?? "", link: notice.link ?? "/", tag: notice.tag, ring: notice.ring === true });
+    const delivery = notice.ring ? { TTL: 60, urgency: "high" as const } : { TTL: 3600 };
     const gone: number[] = [];
     await Promise.allSettled(
       devices.map(async (device) => {
         try {
-          await sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, payload, { TTL: 3600 });
+          await sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, payload, delivery);
         } catch (err) {
           const status = (err as { statusCode?: number }).statusCode;
           // the browser says this device no longer wants alerts: forget it

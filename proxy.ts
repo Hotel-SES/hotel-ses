@@ -1,7 +1,7 @@
 import { type NextRequest } from "next/server";
 import { createClient } from "@/utils/supabase/middleware";
 import { isRole } from "@/lib/roles";
-import { ACCOUNT_PATHS, PASSWORD_PATH, routeFor } from "@/lib/routes";
+import { ACCOUNT_PATHS, PASSWORD_PATH, afterSignIn, routeFor } from "@/lib/routes";
 
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
@@ -24,7 +24,7 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/login" || pathname === "/") {
     if (!role) return pathname === "/" ? redirect("/login") : response();
     if (mustChangePassword) return redirect(PASSWORD_PATH);
-    return pathname === "/login" ? redirect("/") : response();
+    return pathname === "/login" ? redirect(afterSignIn(request.nextUrl.searchParams.get("next")) ?? "/") : response();
   }
 
   // A temporary password is changed before anything else.
@@ -32,7 +32,8 @@ export async function proxy(request: NextRequest) {
 
   // App pages and account pages need a session (the page checks the rights).
   const isAppPage = routeFor(pathname) !== undefined || ACCOUNT_PATHS.some((p) => under(pathname, p));
-  if (isAppPage && !role) return redirect("/login");
+  // signed in, they come back here (a meeting link opened on a signed-out phone)
+  if (isAppPage && !role) return redirect(`/login?next=${encodeURIComponent(pathname + request.nextUrl.search)}`);
 
   return response();
 }

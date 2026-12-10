@@ -14,12 +14,9 @@ import { cn } from "@/lib/utils";
 /** A round icon button (back, ⋮, the camera…). */
 export const ICON_BUTTON = "focus-ring grid size-10 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50 [&>svg]:size-5";
 
-/** What meetings will do, said wherever they are offered until they exist. */
+/** What planned meetings will do, said wherever they are offered until they exist. */
 export const MEETINGS_SOON = {
-  start: "Réunions vidéo : bientôt, une réunion démarrée tout de suite, avec qui vous voulez.",
   plan: "Planifier une réunion : bientôt, elle sera aussi dans le calendrier de chacun.",
-  /** From a conversation: with its people. */
-  startWith: (isGroup: boolean) => `Réunions vidéo : bientôt, la caméra démarrera une réunion avec ${isGroup ? "les membres du groupe" : "cette personne"}.`,
   planWith: "Planifier une réunion avec les membres : bientôt, elle sera aussi dans le calendrier de chacun.",
 };
 

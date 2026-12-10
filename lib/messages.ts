@@ -27,6 +27,8 @@ export interface ConversationSummary {
   last_deleted: boolean | null;
   /** The last message is a voice message. */
   last_voice: boolean | null;
+  /** The last message is a meeting line. */
+  last_meeting: boolean | null;
   unread: number;
   /** Direct conversations: the other person. */
   other_staff_id: number | null;
@@ -54,8 +56,21 @@ export interface Reaction {
   emoji: string;
 }
 
+/** The meeting a meeting line stands for (supabase/migrations/20261210120000_meetings.sql). */
+export interface MeetingInfo {
+  id: number;
+  started_at: string;
+  /** Null while it is going on. */
+  ended_at: string | null;
+  /** Who came in (staff ids). */
+  people: number[];
+}
+
 export interface Message {
   id: number;
+  /** "meeting": a line saying a meeting was started (by the sender), not something they wrote. */
+  kind: "text" | "meeting";
+  meeting: MeetingInfo | null;
   conversation_id: number;
   sender_staff_id: number | null;
   sender_name: string;
@@ -244,9 +259,9 @@ export function personMatches(
 }
 
 /** The line under a conversation's name in the list: who said what last. */
-export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted" | "last_voice">, myName: string): string {
+export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted" | "last_voice"> & { last_meeting?: boolean | null }, myName: string): string {
   if (c.last_sender === null) return "Aucun message pour l’instant";
-  const text = c.last_deleted ? "Message supprimé" : c.last_body || (c.last_voice ? "Message vocal" : "Pièce jointe");
+  const text = c.last_meeting ? "Réunion" : c.last_deleted ? "Message supprimé" : c.last_body || (c.last_voice ? "Message vocal" : "Pièce jointe");
   if (c.last_sender === myName) return `Vous : ${text}`;
   return c.kind === "direct" ? text : `${c.last_sender.split(" ")[0]} : ${text}`;
 }
@@ -295,3 +310,20 @@ export const isViewableImage = (mimeType: string) => /^image\/(png|jpeg|webp|gif
 
 /** At most this many picture links asked for at once (one thread's worth). */
 export const IMAGE_LINKS_MAX = 100;
+
+/** "45 s", "12 min", "1 h 05": how long a meeting lasted. */
+export function meetingDuration(startedAt: string, endedAt: string): string {
+  const seconds = Math.max(0, Math.round((new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** What a meeting line says, after who started it (`starter`) and when: going on, or how it went. */
+export function meetingSummary(meeting: MeetingInfo, starter: number | null): string {
+  if (!meeting.ended_at) return "Réunion en cours";
+  const came = meeting.people.length;
+  const people = meeting.people.every((id) => id === starter) ? "personne n’a rejoint" : came === 1 ? "1 personne" : `${came} personnes`;
+  return `Réunion terminée · ${meetingDuration(meeting.started_at, meeting.ended_at)} · ${people}`;
+}

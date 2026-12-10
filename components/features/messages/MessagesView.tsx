@@ -95,6 +95,8 @@ import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage
 import { GroupMembers } from "./GroupMembers";
 import { VoicePlayer, VoiceRecorder, type VoiceRecording } from "@/components/ui/voice-note";
 import { LinkedText } from "@/components/ui/linked-text";
+import { StartMeetingButton } from "@/components/features/meetings/StartMeetingButton";
+import { MeetingLine } from "./MeetingLine";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem, OnlineDot } from "./parts";
 import { matchesWords } from "@/lib/search";
@@ -308,8 +310,7 @@ export function MessengerShell({
 
 /**
  * « + » above the list: a conversation, a group (for whoever manages groups), and
- * meetings, which live beside the conversations rather than in a tab of their own: a
- * meeting started now (there are no phone calls) or planned. Meetings say « Bientôt ».
+ * a planned meeting (« Bientôt »). A meeting now starts from a conversation's camera.
  */
 function NewMenu({ canGroup, onNew }: { canGroup: boolean; onNew: (step: NewChatStep) => void }) {
   const [open, setOpen] = useState(false);
@@ -326,7 +327,6 @@ function NewMenu({ canGroup, onNew }: { canGroup: boolean; onNew: (step: NewChat
             <MenuItem icon={<MessageSquarePlus />} label="Nouvelle discussion" onClick={() => (close(), onNew("start"))} />
             {canGroup && <MenuItem icon={<UsersRound />} label="Nouveau groupe" onClick={() => (close(), onNew("group"))} />}
             <span className="my-1 block h-px bg-border" aria-hidden />
-            <MenuItem icon={<Video />} label="Démarrer une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.start)} />
             <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.plan)} />
           </>
         )}
@@ -346,11 +346,8 @@ function MeetingsPane() {
         <Video aria-hidden />
       </span>
       <p className="mt-4 text-base font-medium text-fg">Réunions vidéo</p>
-      <p className="mt-1 max-w-72 text-sm text-fg-muted">Les réunions en cours et à venir s’afficheront ici. Démarrez-en une tout de suite ou planifiez-la ; depuis une discussion, la caméra la lance avec ses membres.</p>
+      <p className="mt-1 max-w-72 text-sm text-fg-muted">Pour démarrer une réunion, ouvrez une discussion ou un groupe et touchez la caméra en haut : ses membres sont appelés. Elle reste dans la discussion.</p>
       <div className="mt-6 flex w-full max-w-72 flex-col gap-2">
-        <Button variant="primary" disabled leftIcon={<Video className="size-4" aria-hidden />} className="justify-center">
-          Démarrer une réunion
-        </Button>
         <Button variant="outline" disabled leftIcon={<CalendarPlus className="size-4" aria-hidden />} className="justify-center">
           Planifier une réunion
         </Button>
@@ -1031,9 +1028,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             </p>
           )}
         </div>
-        <SoonButton label="Démarrer une réunion" soon={MEETINGS_SOON.startWith(isGroup)}>
-          <Video aria-hidden />
-        </SoonButton>
+        {!reading && <StartMeetingButton conversationId={conversation.id} className={ICON_BUTTON} />}
         <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
         <button
           type="button"
@@ -1112,7 +1107,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             const newDay = day !== previousDay;
             previousDay = day;
             const prev = shown[i - 1];
-            const firstOfRun = newDay || !prev || prev.sender_staff_id !== message.sender_staff_id;
+            const firstOfRun = newDay || !prev || prev.kind === "meeting" || prev.sender_staff_id !== message.sender_staff_id;
             return (
               <div key={message.id} data-message-id={message.id} className={cn("-mx-2 flex flex-col rounded-xl px-2 transition-colors duration-700", lit === message.id && "bg-brand-subtle")}>
                 {newDay && <p className="my-3 self-center rounded-lg bg-surface px-3 py-1 text-xs font-medium text-fg-secondary shadow-sm">{dayLabel(day)}</p>}
@@ -1123,6 +1118,9 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                     <span className="h-px flex-1 bg-border-strong" aria-hidden />
                   </p>
                 )}
+                {message.kind === "meeting" ? (
+                  <MeetingLine message={message} mine={message.sender_staff_id === me.staffId} canJoin={!reading} />
+                ) : (
                 <Bubble
                   message={message}
                   mine={message.sender_staff_id === me.staffId}
@@ -1142,6 +1140,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                   readOnly={reading}
                   canSeeHistory={canSeeHistory}
                 />
+                )}
               </div>
             );
           })}
@@ -1341,26 +1340,6 @@ function ThreadMenu({
           </>
         )}
       </Menu>
-    </>
-  );
-}
-
-/**
- * A button for what is coming (calls, meetings, voice messages, search): it is there,
- * and says so when pressed instead of doing nothing.
- */
-function SoonButton({ label, soon, className, children }: { label: string; soon: string; className?: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <button ref={anchor} type="button" onClick={() => setOpen(true)} aria-label={`${label} (bientôt disponible)`} title={label} aria-haspopup="dialog" aria-expanded={open} className={cn(ICON_BUTTON, className)}>
-        {children}
-      </button>
-      <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="end" role="status" className="w-64 p-3">
-        <p className="text-sm font-medium text-fg">{label}</p>
-        <p className="mt-0.5 text-sm text-fg-muted">{soon}</p>
-      </AnchoredPopover>
     </>
   );
 }

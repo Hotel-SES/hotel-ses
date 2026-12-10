@@ -21,6 +21,9 @@ import { can } from "@/lib/permissions";
 import { countOpenTickets, countRoomsNeedingAttention } from "@/lib/tickets";
 import { loadHotelData } from "@/utils/loadHotelData";
 import { tourEnabled } from "@/lib/tour";
+import { CallProvider } from "@/components/features/meetings/CallProvider";
+import { IncomingMeeting } from "@/components/features/meetings/IncomingMeeting";
+import { MiniCall } from "@/components/features/meetings/MiniCall";
 
 export const dynamic = "force-dynamic";
 
@@ -59,10 +62,14 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const page = (
     <NotificationsProvider staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]}>
       <LiveBadgesProvider staffId={staffId} messages={live.messages} calendar={live.calendar}>
-        <AppShell role={session.role} chef={me?.isSupervisor === true} user={user} badges={badges} tour={tourEnabled(process.env.PRODUCT_TOUR)}>
-          {children}
-          {modal}
-        </AppShell>
+        <CallProvider>
+          <AppShell role={session.role} chef={me?.isSupervisor === true} user={user} badges={badges} tour={tourEnabled(process.env.PRODUCT_TOUR)}>
+            {children}
+            {modal}
+          </AppShell>
+          <MiniCall />
+          <IncomingMeeting />
+        </CallProvider>
       </LiveBadgesProvider>
     </NotificationsProvider>
   );
