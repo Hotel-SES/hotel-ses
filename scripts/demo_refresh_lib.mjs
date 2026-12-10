@@ -4,7 +4,7 @@
  * scripts/refresh_demo_data.mjs (existing data) and by scripts/seed_demo_data.mjs
  * (right after generating), so both end in the same state: every employee with an
  * account, a phone, skills and a usual week; every request with its people and its
- * times in order; a few recent requests waiting to be taken in each team service; guests
+ * times in order; a couple of recent requests in each person's hands, older ones resolved; a few recent requests waiting to be taken in each team service; guests
  * who have not already left; something in the calendar and in the messaging.
  *
  * Demo data only: it invents phone numbers, picks who took a request, and moves
@@ -21,6 +21,8 @@ const DAY = 24 * 60 * MINUTE;
 const TEAM_SERVICES = ["TECHNICAL", "HOUSEKEEPING"];
 /** Requests nobody has taken yet that each team service keeps, so « À prendre » has work in it. */
 const WAITING_PER_SERVICE = 3;
+/** Requests in hand that each person keeps; older ones left open are resolved. */
+const IN_HAND_PER_PERSON = 2;
 
 const SKILLS = {
   manager: ["operations", "guest relations"],
@@ -127,6 +129,32 @@ export async function refreshDemoData(db, log = console.log) {
   const guestsByRoom = new Map();
   for (const guest of guests) guestsByRoom.set(guest.room_id, [...(guestsByRoom.get(guest.room_id) ?? []), guest]);
   const now = Date.now();
+
+  // work in hand: each person keeps their newest few, from today; what was left open before is done
+  {
+    const stale = await must(
+      "read requests in hand",
+      db.from("reclamations").select("id, room_id, assigned_staff_id, created_at").neq("status", "RESOLVED").not("assigned_staff_id", "is", null).lt("created_at", iso(now - DAY)).order("created_at", { ascending: false }).order("id", { ascending: false }),
+    );
+    const recentIn = await must("read recent requests in hand", db.from("reclamations").select("assigned_staff_id").neq("status", "RESOLVED").not("assigned_staff_id", "is", null).gte("created_at", iso(now - DAY)));
+    const kept = new Map();
+    for (const r of recentIn) kept.set(r.assigned_staff_id, (kept.get(r.assigned_staff_id) ?? 0) + 1);
+    for (const r of stale) {
+      const n = kept.get(r.assigned_staff_id) ?? 0;
+      if (n < IN_HAND_PER_PERSON) {
+        kept.set(r.assigned_staff_id, n + 1);
+        const created = now - (90 + n * 70 + (stable(r.id, 19) % 30)) * MINUTE;
+        const guest = guests.find((g) => g.room_id === r.room_id && g.status === "ACTIVE");
+        // (taken is set again below, after the new creation time)
+        await must(`request ${r.id}`, db.from("reclamations").update({ created_at: iso(created), sla_deadline: iso(created + 30 * MINUTE), acknowledged_at: null, resident_id: guest?.id ?? null }).eq("id", r.id));
+        count("requests in hand: brought to today");
+      } else {
+        const created = Date.parse(r.created_at);
+        await must(`request ${r.id}`, db.from("reclamations").update({ status: "RESOLVED", resolved_at: iso(Math.min(created + (20 + (stable(r.id, 3) % 70)) * MINUTE, now - MINUTE)) }).eq("id", r.id));
+        count("requests in hand: old ones resolved");
+      }
+    }
+  }
 
   const requests = await all(db, "reclamations", "id, room_id, resident_id, created_by_staff_id, assigned_staff_id, acknowledged_by_staff_id, resolved_by_staff_id, department, status, created_at, acknowledged_at, resolved_at, sla_deadline");
   for (const r of requests) {
