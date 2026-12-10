@@ -1,7 +1,9 @@
+import { APP_NAME } from "./brand";
+
 /**
  * The hotel's own identity and settings (table hotels): what the admin changes in the
  * app (Paramètres › Hôtel, « Parc des chambres ») instead of the code. One hotel per
- * deployment today. « Hotel SES » is the product, not the hotel.
+ * deployment today. The product's name (lib/brand.ts) is not the hotel's.
  * Plain module: the server, the pages and the tests.
  */
 
@@ -27,7 +29,7 @@ export const HOTEL_IDENTITY_COLUMNS = "id, name, description, city, country, log
 export const HOTEL_COLUMNS = `${HOTEL_IDENTITY_COLUMNS}, room_sides_by_parity`;
 
 /** What the app shows when the hotel cannot be read: the product, not a wrong hotel. */
-export const NO_HOTEL: Hotel = { id: 0, name: "Hotel SES", description: "", city: "", country: "", logo_path: null, room_sides_by_parity: false };
+export const NO_HOTEL: Hotel = { id: 0, name: APP_NAME, description: "", city: "", country: "", logo_path: null, room_sides_by_parity: false };
 
 /** The logo's public bucket (migration 20261204150000_hotel_identity.sql). */
 export const HOTEL_BUCKET = "hotel-public";

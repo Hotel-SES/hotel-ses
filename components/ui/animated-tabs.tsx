@@ -38,7 +38,7 @@ export const AnimatedTabs: React.FC<AnimatedTabsProps> = ({
 }) => {
   const [internalActiveTab, setInternalActiveTab] = useState<string>(defaultTab || tabs[0]?.id || '');
   const activeTab = controlledActiveTab !== undefined ? controlledActiveTab : internalActiveTab;
-  // Hotel SES: one indicator per tab row, placed from the active tab's offsetLeft/Width.
+  // Maho: one indicator per tab row, placed from the active tab's offsetLeft/Width.
   // Those ignore ancestor transforms and scrolling, so the pill slides correctly inside a
   // modal that scales in and in rows that scroll sideways (layoutId measured on-screen
   // boxes and slid from the wrong place there). `layoutId` is kept for API compatibility.
@@ -136,7 +136,7 @@ export const AnimatedTabs: React.FC<AnimatedTabsProps> = ({
               tabIndex={isActive ? 0 : -1}
               onClick={() => handleTabClick(tab.id)}
               className={cn(
-                // Hotel SES: labels never wrap; a long tab row scrolls instead. The focus ring
+                // Maho: labels never wrap; a long tab row scrolls instead. The focus ring
                 // sits on the pill's edge (offset 0), not as a second outline around it.
                 'relative shrink-0 whitespace-nowrap text-xs sm:text-sm font-medium transition-colors focus-ring focus-visible:outline-offset-0 select-none flex items-center gap-2 cursor-pointer',
                 isGlass

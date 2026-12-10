@@ -37,13 +37,13 @@ export interface DataTableColumn<T> {
   align?: "left" | "right" | "center";
   /** Default true */
   sortable?: boolean;
-  /** Hotel SES: smallest width this column can be read at, in rem, cell padding included
+  /** Maho: smallest width this column can be read at, in rem, cell padding included
    *  (default 0). Below the width where the essential columns' minimums fit, the table
    *  shows the phone list instead, so it never scrolls sideways. */
   minWidth?: number;
   /** Share of the remaining width (default: 1.8 for the primary column, 1 otherwise). */
   grow?: number;
-  /** Hotel SES: 1 = essential (default). When the list runs out of width, columns with a
+  /** Maho: 1 = essential (default). When the list runs out of width, columns with a
    *  higher number are hidden first (highest first); the phone list always shows them. */
   priority?: number;
   /** The row's name: first line of the phone list item. Usually your first column */
@@ -107,7 +107,7 @@ export interface DataTableProps<T extends { id: Id }> {
   /** Rows shown at first; "Show more" reveals this many each time (default 20, Infinity = all) */
   pageSize?: number;
   /** Table mode: scroll height in px before the header sticks (default 520).
-   *  Hotel SES: null = no internal scroll (the page scrolls). */
+   *  Maho: null = no internal scroll (the page scrolls). */
   maxHeight?: number | null;
   density?: "comfortable" | "compact";
   /** Container width below which the table always shows the phone list (default 640) */
@@ -126,7 +126,7 @@ const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 const ring = "ring-1 ring-black/[0.07] dark:ring-white/[0.07]";
 const hairline = "border-black/[0.06] dark:border-white/[0.07]";
-const muted = "text-neutral-500 dark:text-neutral-400"; // Hotel SES: >= 4.5:1 on dark surfaces
+const muted = "text-neutral-500 dark:text-neutral-400"; // Maho: >= 4.5:1 on dark surfaces
 const focus =
   "outline-none focus-visible:ring-2 focus-visible:ring-neutral-400/70 dark:focus-visible:ring-white/40";
 
@@ -441,7 +441,7 @@ export function DataTable<T extends { id: Id }>({
   const renderCell = (row: T, col: DataTableColumn<T>): ReactNode => {
     if (col.cell) return col.cell(row);
     const v = read(row, col);
-    return v == null ? <span className="text-fg-subtle">—</span> : String(v instanceof Date ? formatDate(v) : v); // Hotel SES: dd/MM/yyyy, hotel time
+    return v == null ? <span className="text-fg-subtle">—</span> : String(v instanceof Date ? formatDate(v) : v); // Maho: dd/MM/yyyy, hotel time
   };
 
   /* ------------------------------ render: header ---------------------------- */
@@ -615,7 +615,7 @@ export function DataTable<T extends { id: Id }>({
   return (
     <div className={cx("dt w-full text-neutral-700 antialiased dark:text-neutral-300", scope, className)}>
       <style>{css}</style>
-      {/* toolbar / selection bar (same height so nothing jumps). Hotel SES: omitted when
+      {/* toolbar / selection bar (same height so nothing jumps). Maho: omitted when
           there is nothing to put in it (no search, tools or selection), e.g. when the
           page already filters the rows in its own toolbar. */}
       {(searchable || toolbar || selectable) && (
@@ -625,7 +625,7 @@ export function DataTable<T extends { id: Id }>({
           </AnimatePresence>
         </div>
       )}
-      {/* Hotel SES: with bulk actions, the selection floats at the bottom of the screen (SelectionBar). */}
+      {/* Maho: with bulk actions, the selection floats at the bottom of the screen (SelectionBar). */}
       {selectable && bulkActions && (
         <SelectionBar count={selectedIds.length} noun={["sélectionnée", "sélectionnées"]} onClear={() => setSelected([])}>
           {bulkActions(selectedIds)}
@@ -638,7 +638,7 @@ export function DataTable<T extends { id: Id }>({
         className={cx("overflow-hidden rounded-2xl bg-white dark:bg-surface", ring)}
         style={{ boxShadow: "0 1px 2px rgba(0,0,0,0.04), 0 24px 48px -32px rgba(0,0,0,0.2)" }}
       >
-        {/* Hotel SES: only a height-capped table (table mode, `maxHeight`) is its own
+        {/* Maho: only a height-capped table (table mode, `maxHeight`) is its own
             vertical scroller; uncapped, wheel and touch scrolling pass to the page. */}
         <motion.div layoutScroll onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)} className="dt-scroll">
           <div role="table" aria-label={ariaLabel} aria-rowcount={processed.length + 1} aria-colcount={columns.length + (selectable ? 1 : 0)}>

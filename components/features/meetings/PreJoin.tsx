@@ -10,6 +10,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 import { JOIN_LOOK } from "./CallParts";
 import type { JoinChoice } from "./CallProvider";
+import { pageTitle } from "@/lib/brand";
 
 const REFUSED = "Accès refusé : autorisez-le dans les réglages du site (icône à gauche de l’adresse).";
 
@@ -19,7 +20,7 @@ export function MeetingLinkButton({ meetingId, className }: { meetingId: number;
   const copy = async () => {
     const url = `${window.location.origin}/meetings/${meetingId}`;
     if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
-      await navigator.share({ title: "Réunion · Hotel SES", url }).catch(() => null);
+      await navigator.share({ title: pageTitle("Réunion"), url }).catch(() => null);
       return;
     }
     try {

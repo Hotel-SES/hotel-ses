@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// easyui Alert (Surajmaurya1/easyui/alert), colours mapped to Hotel SES theme tokens.
+// easyui Alert (Surajmaurya1/easyui/alert), colours mapped to Maho theme tokens.
 
 export type AlertTone = "neutral" | "info" | "success" | "warning" | "danger";
 

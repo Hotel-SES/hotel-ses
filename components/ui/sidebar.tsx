@@ -41,13 +41,13 @@ export type SidebarItem = {
   label: string;
   icon?: React.ReactNode;
   badge?: string | number;
-  /** Hotel SES: "alert" renders the badge in the danger colour (actionable counts). */
+  /** Maho: "alert" renders the badge in the danger colour (actionable counts). */
   badgeTone?: "neutral" | "alert";
   children?: SidebarChild[];
 };
 export type SidebarSection = { title?: string; items: SidebarItem[] };
 
-/** Hotel SES: `showTip` / `hideTip` let footer controls use the same tooltip as nav items
+/** Maho: `showTip` / `hideTip` let footer controls use the same tooltip as nav items
  *  (the rail clips overflow, so the tooltip is fixed-positioned and owned by the panel).
  *  It shows whenever asked: the caller decides (an icon-only button always, a labelled row only on the rail). */
 const SidebarContext = React.createContext<{
@@ -369,7 +369,7 @@ function Panel({
   return (
     <SidebarContext.Provider value={ctx}>
       <div className="flex h-full flex-col">
-        {/* Hotel SES: brand + collapse toggle in the header. Collapsed, the brand is
+        {/* Maho: brand + collapse toggle in the header. Collapsed, the brand is
             hidden and the (expand) toggle takes its place. */}
         {(header || onToggle) && (
           <div className={cn("flex h-14 shrink-0 items-center gap-2 overflow-hidden", collapsed ? "justify-center px-2" : "pl-4 pr-2")}>
@@ -430,7 +430,7 @@ function Panel({
         {footer && <div className="shrink-0 space-y-1 border-t border-border p-2">{footer}</div>}
       </div>
 
-      {/* Hotel SES: in a portal on <body>. Inside the animated sidebar, the tooltip's z-index
+      {/* Maho: in a portal on <body>. Inside the animated sidebar, the tooltip's z-index
           only counted within the sidebar's own stacking context, so page content covered it. */}
       {portalReady &&
         createPortal(

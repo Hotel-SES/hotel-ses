@@ -9,7 +9,7 @@ import { createClient } from "@/utils/supabase/server";
 import { loadHotelData } from "@/utils/loadHotelData";
 import { AnalyticsClient } from "./AnalyticsClient";
 
-export const metadata: Metadata = { title: "Analyses · Hotel SES" };
+export const metadata: Metadata = { title: "Analyses" };
 
 /**
  * Analytics over a period chosen in the address (?period=7|30|month|custom&from&to):

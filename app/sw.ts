@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 /**
- * Hotel SES service worker (Serwist), bundled and served by app/serwist/[path]/route.ts.
+ * Maho service worker (Serwist), bundled and served by app/serwist/[path]/route.ts.
  *
  * Rules: operational data must never be stale.
  * - Precache (cache-first, replaced on every deploy): build JS/CSS/fonts, icons, the
@@ -14,6 +14,7 @@
  */
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { NetworkOnly, Serwist } from "serwist";
+import { APP_NAME } from "../lib/brand";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -67,7 +68,7 @@ self.addEventListener("push", (event) => {
         const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
         if (windows.some((w) => (w as WindowClient).visibilityState === "visible")) return;
       }
-      await self.registration.showNotification(data.title || "Hotel SES", {
+      await self.registration.showNotification(data.title || APP_NAME, {
         body: data.body || undefined,
         icon: "/icons/icon-192x192.png",
         badge: "/icons/icon-128x128.png",

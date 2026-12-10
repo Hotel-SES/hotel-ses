@@ -1,6 +1,6 @@
 # Open Source Software & Asset Licensing Attributions
 
-Hotel SES utilizes open-source libraries and typography licensed for commercial and enterprise production use:
+Maho utilizes open-source libraries and typography licensed for commercial and enterprise production use:
 
 ---
 
@@ -27,5 +27,5 @@ Hotel SES utilizes open-source libraries and typography licensed for commercial 
 
 ---
 
-## 4. Hotel SES Proprietary Assets
+## 4. Maho Proprietary Assets
 * **Property Architecture, Data Models & Business Logic**: Copyright © Grand Palace Hotel Management S.A.S. All rights reserved.

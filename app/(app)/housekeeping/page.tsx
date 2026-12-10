@@ -3,7 +3,7 @@ import { WorkspaceView } from "@/components/features/work/WorkspaceView";
 import { loadWorkspace } from "@/lib/server/workspace";
 import { WORKSPACES } from "@/lib/workspaces";
 
-export const metadata: Metadata = { title: "Gouvernance · Hotel SES" };
+export const metadata: Metadata = { title: "Gouvernance" };
 
 /** Housekeeping's workspace: the service's requests, and the rooms to clean. */
 export default async function HousekeepingPage() {

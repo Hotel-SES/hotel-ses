@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/app/components/ThemeProvider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
 import { Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
+import { APP_DESCRIPTION, APP_NAME } from "@/lib/brand";
 
 // Self-hosted by next/font; exposed as CSS variables consumed by the
 // Tailwind theme in globals.css (--font-sans / --font-mono).
@@ -35,13 +36,15 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Hotel SES",
-  description: "Hotel SES : tableau de bord opérationnel, état des chambres en temps réel et gestion des demandes d’intervention, propulsé par Next.js et Supabase.",
+  // each page names itself; the tab reads « Chambres · Maho »
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+  description: APP_DESCRIPTION,
+  applicationName: APP_NAME,
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Hotel SES",
+    title: APP_NAME,
     startupImage: [
       { url: "/splash/splash-640x1136.png", media: "(device-width: 320px) and (device-height: 568px)" },
       { url: "/splash/splash-750x1334.png", media: "(device-width: 375px) and (device-height: 667px)" },
@@ -62,7 +65,7 @@ export const metadata: Metadata = {
     "mobile-web-app-capable": "yes",
     "apple-mobile-web-app-capable": "yes",
     "apple-mobile-web-app-status-bar-style": "black-translucent",
-    "apple-mobile-web-app-title": "Hotel SES",
+    "apple-mobile-web-app-title": APP_NAME,
     "msapplication-TileColor": "#111113",
     "msapplication-TileImage": "/icons/icon-144x144.png",
   },

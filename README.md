@@ -1,6 +1,8 @@
-# Hotel SES
+# Maho
 
 Operations app for Hôtel Méditerranée Thalasso Golf Hammamet (340 rooms). Front desk, HR, management, the technical and housekeeping teams, the IT manager and the administrator track rooms, guest requests and staff in real time, from a phone or a desktop. The interface is in French.
+
+The product's name and one-line description live in `lib/brand.json` (read through `lib/brand.ts` by every page, the manifest `app/manifest.ts`, the service worker and `scripts/generate_pwa_assets.js`): change them there and nowhere else. The app icon is the hotel's own logo, `assets/app-icon.jpg`; after changing either, run `node scripts/generate_pwa_assets.js` and commit `public/icons` and `public/splash`.
 
 Built with Next.js 16, React 19, Supabase and the [easyui](https://easyui.site) component set. Installable as a PWA.
 
@@ -184,7 +186,7 @@ Nothing about the building or the hotel is in the code: the admin sets it in the
 
 **The plan** (`roomLayout` in `lib/rooms.ts`) goes floor by floor, then block by block in the list's order. When `hotels.room_sides_by_parity` is on (the switch on « Configuration › Chambres »; on for this hotel) each corridor shows odd numbers on the left and even on the right, by the digits of the number; off, one row in number order.
 
-**The hotel's identity** (`lib/hotel.ts`, `app/hotel-actions.ts`, Paramètres › « Hôtel », admin only: `hotel.manage`) is `hotels.name`, `description`, `city`, `country` and `logo_path`. It shows on the sign-in and password pages, in the menu, on the printed password slip, in the PDF report and in the privacy and terms pages. Those pages read it before anyone signs in: the database lets a signed-out visitor read these columns and nothing else of `hotels`. The logo is a PNG, JPEG or WebP of 1 MB at most in the public Storage bucket `hotel-public` (`<hotel id>/logo-<random>.<ext>`), uploaded through a short-lived link the server signs; a new logo gets a new name and the old file is deleted. Without a logo the app shows the hotel's initial. « Hotel SES » (the product, the page titles, the app icon) and the time zone (Africa/Tunis, `lib/datetime.ts`) stay in the code. Every time is shown and entered in hotel time; on a device whose clock is in another zone, the planning and calendar headers and the time fields say so (« Heures de l’hôtel (UTC+1) », `components/app/HotelTimeNote.tsx`); on the hotel's own devices nothing shows.
+**The hotel's identity** (`lib/hotel.ts`, `app/hotel-actions.ts`, Paramètres › « Hôtel », admin only: `hotel.manage`) is `hotels.name`, `description`, `city`, `country` and `logo_path`. It shows on the sign-in and password pages, in the menu, on the printed password slip, in the PDF report and in the privacy and terms pages. Those pages read it before anyone signs in: the database lets a signed-out visitor read these columns and nothing else of `hotels`. The logo is a PNG, JPEG or WebP of 1 MB at most in the public Storage bucket `hotel-public` (`<hotel id>/logo-<random>.<ext>`), uploaded through a short-lived link the server signs; a new logo gets a new name and the old file is deleted. Without a logo the app shows the hotel's initial. The product's name (« Maho », `lib/brand.json`), the app icon (`assets/app-icon.jpg`) and the time zone (Africa/Tunis, `lib/datetime.ts`) stay in the code. Every time is shown and entered in hotel time; on a device whose clock is in another zone, the planning and calendar headers and the time fields say so (« Heures de l’hôtel (UTC+1) », `components/app/HotelTimeNote.tsx`); on the hotel's own devices nothing shows.
 
 ## Data model
 

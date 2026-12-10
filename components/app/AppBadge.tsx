@@ -10,7 +10,7 @@ type BadgeNavigator = Navigator & { setAppBadge?: (count?: number) => Promise<vo
 /**
  * What is waiting, outside the page: unread messages and notifications, on the
  * installed app's icon (where the device supports app badges) and at the start of
- * the browser tab's title, « (3) Messages · Hotel SES ». Nothing is shown at zero.
+ * the browser tab's title, « (3) Messages · Maho ». Nothing is shown at zero.
  */
 export function AppBadge({ messages }: { messages: number }) {
   const { unread } = useNotifications();

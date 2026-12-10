@@ -2,10 +2,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/app/LegalLayout";
 import { loadHotelIdentity } from "@/lib/server/hotel";
+import { APP_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Conditions d’utilisation | Hotel SES",
-  description: "Règles d’utilisation de Hotel SES par le personnel de l’hôtel : comptes, rôles, confidentialité et traçabilité.",
+  title: "Conditions d’utilisation",
+  description: `Règles d’utilisation de ${APP_NAME} par le personnel de l’hôtel : comptes, rôles, confidentialité et traçabilité.`,
 };
 
 /* Keep in step with the app: roles and what they may do come from lib/permissions.ts. */
@@ -18,9 +19,9 @@ export default async function TermsOfServicePage() {
 
       <header>
         <p className="legal-eyebrow">Charte d’utilisation</p>
-        <h1>Conditions d’utilisation de Hotel SES</h1>
+        <h1>Conditions d’utilisation de {APP_NAME}</h1>
         <p>
-          Hotel SES est l’outil interne de l’établissement {hotel.name} pour suivre l’état des chambres, traiter les demandes des clients et organiser le personnel. Ces conditions s’appliquent à
+          {APP_NAME} est l’outil interne de l’établissement {hotel.name} pour suivre l’état des chambres, traiter les demandes des clients et organiser le personnel. Ces conditions s’appliquent à
           toute personne qui s’y connecte. Se connecter vaut acceptation.
         </p>
       </header>
@@ -115,7 +116,7 @@ export default async function TermsOfServicePage() {
 
         <section>
           <h2>5. Traçabilité</h2>
-          <p>Hotel SES conserve, pour le suivi du service :</p>
+          <p>{APP_NAME} conserve, pour le suivi du service :</p>
           <ul>
             <li>l’auteur de chaque demande, la personne assignée, qui l’a prise en charge et qui l’a résolue, avec les heures ;</li>
             <li>
@@ -141,7 +142,7 @@ export default async function TermsOfServicePage() {
 
       <footer className="legal-footer">
         <div>
-          &copy; {new Date().getFullYear()} {hotel.name} • Hotel SES
+          &copy; {new Date().getFullYear()} {hotel.name} • {APP_NAME}
         </div>
         <div>
           <Link href="/privacy">Politique de confidentialité</Link>

@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import { LegalLayout } from "@/components/app/LegalLayout";
 import { hotelPlace } from "@/lib/hotel";
 import { loadHotelIdentity } from "@/lib/server/hotel";
+import { APP_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Politique de confidentialité | Hotel SES",
-  description: "Données personnelles traitées par Hotel SES, finalités, destinataires, cookies, conservation et droits des personnes.",
+  title: "Politique de confidentialité",
+  description: `Données personnelles traitées par ${APP_NAME}, finalités, destinataires, cookies, conservation et droits des personnes.`,
 };
 
 /* Describes what the app does today: keep in step with the database (supabase/*.sql),
@@ -23,7 +24,7 @@ export default async function PrivacyPolicyPage() {
         <p className="legal-eyebrow">Protection des données personnelles</p>
         <h1>Politique de confidentialité</h1>
         <p>
-          Cette politique décrit les données personnelles que Hotel SES, l’outil interne de l’établissement {hotel.name}, enregistre sur le personnel et sur les clients, pourquoi, qui y a accès et
+          Cette politique décrit les données personnelles que {APP_NAME}, l’outil interne de l’établissement {hotel.name}, enregistre sur le personnel et sur les clients, pourquoi, qui y a accès et
           comment exercer vos droits.
         </p>
       </header>
@@ -84,7 +85,7 @@ export default async function PrivacyPolicyPage() {
               <strong>Avatars :</strong> les initiales de l’employé sur un fond de couleur, générées par l’application à partir de son identifiant. Ce n’est pas une photo.
             </li>
           </ul>
-          <p>Hotel SES n’enregistre ni donnée bancaire, ni pièce d’identité, ni localisation.</p>
+          <p>{APP_NAME} n’enregistre ni donnée bancaire, ni pièce d’identité, ni localisation.</p>
         </section>
 
         <section>
@@ -114,7 +115,7 @@ export default async function PrivacyPolicyPage() {
 
         <section>
           <h2>5. Cookies et stockage sur l’appareil</h2>
-          <p>Hotel SES n’utilise aucun cookie publicitaire ni outil de mesure d’audience.</p>
+          <p>{APP_NAME} n’utilise aucun cookie publicitaire ni outil de mesure d’audience.</p>
           <div className="legal-callout">
             <h3>Cookie de session (strictement nécessaire)</h3>
             <ul>
@@ -168,7 +169,7 @@ export default async function PrivacyPolicyPage() {
               <strong>Personnel :</strong> jusqu’à la suppression de l’employé par les ressources humaines.
             </li>
             <li>
-              <strong>Clients et demandes :</strong> conservés pour l’historique des chambres et les analyses. Hotel SES ne les supprime pas automatiquement : une demande se supprime depuis
+              <strong>Clients et demandes :</strong> conservés pour l’historique des chambres et les analyses. {APP_NAME} ne les supprime pas automatiquement : une demande se supprime depuis
               l’application, et toute autre suppression se demande au contact ci-dessus.
             </li>
           </ul>
@@ -196,7 +197,7 @@ export default async function PrivacyPolicyPage() {
 
       <footer className="legal-footer">
         <div>
-          &copy; {new Date().getFullYear()} {hotel.name} • Hotel SES
+          &copy; {new Date().getFullYear()} {hotel.name} • {APP_NAME}
         </div>
         <div>
           <Link href="/tos">Conditions d’utilisation</Link>

@@ -4,7 +4,7 @@ import { getSession } from "@/lib/server/session";
 import { loadHotelIdentity } from "@/lib/server/hotel";
 import { PasswordForm } from "./PasswordForm";
 
-export const metadata: Metadata = { title: "Mot de passe · Hotel SES" };
+export const metadata: Metadata = { title: "Mot de passe" };
 export const dynamic = "force-dynamic";
 
 /** Change the signed-in account's password: required after a temporary one, optional otherwise. */

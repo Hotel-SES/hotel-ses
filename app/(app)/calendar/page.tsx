@@ -10,7 +10,7 @@ import { loadChannels, orEmpty } from "@/lib/server/lists";
 import { loadChatPeople } from "@/lib/server/messages";
 import { getOwnStaff, requireRoute } from "@/lib/server/session";
 
-export const metadata: Metadata = { title: "Calendrier · Hotel SES" };
+export const metadata: Metadata = { title: "Calendrier" };
 
 const VIEWS: readonly AgendaViewId[] = ["week", "month"];
 

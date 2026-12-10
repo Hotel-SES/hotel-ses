@@ -17,7 +17,7 @@ export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon' | 'icon-sm' | 'touch';
 export const variantStyles: Record<ButtonVariant, string> = {
   default:
     'bg-[var(--text-primary)] text-[var(--bg)] hover:opacity-90 shadow-xs border border-transparent font-medium cursor-pointer',
-  // Hotel SES: primary actions use the brand tokens (easyui monochrome: black/white).
+  // Maho: primary actions use the brand tokens (easyui monochrome: black/white).
   primary:
     'bg-[var(--brand)] text-[var(--brand-foreground)] hover:bg-[var(--brand-hover)] shadow-xs border border-transparent font-semibold cursor-pointer',
   secondary:
@@ -47,7 +47,7 @@ export const sizeStyles: Record<ButtonSize, string> = {
   touch: 'h-10 px-3 text-sm rounded-lg gap-1.5',
 };
 
-/** Hotel SES: Button's look as classes, shared with ButtonLink (links styled as buttons). */
+/** Maho: Button's look as classes, shared with ButtonLink (links styled as buttons). */
 export function buttonClasses({ variant = 'primary', size = 'md', fullWidth = false, className }: { variant?: ButtonVariant; size?: ButtonSize; fullWidth?: boolean; className?: string } = {}) {
   return cn(
     // whitespace-nowrap: a label never wraps onto several lines (rows stay one line tall).

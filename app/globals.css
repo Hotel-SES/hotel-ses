@@ -14,7 +14,7 @@
 }
 
 /* =====================================================================
-   HOTEL SES DESIGN TOKENS: easyui.site monochrome
+   MAHO DESIGN TOKENS: easyui.site monochrome
    Values are easyui's own tokens (src/styles/tokens.css), so registry
    components look exactly as designed. Primary emphasis ("brand") is
    black on light / white on dark. Status colours are kept because they
@@ -467,7 +467,6 @@ body:has([data-fab]) #main {
   @page report {
     size: A4;
     margin: 16mm 14mm 18mm;
-    @bottom-left { content: "Hotel SES · Rapport d’analyse des demandes"; font-size: 7.5pt; color: #666; }
     @bottom-right { content: "Page " counter(page) " / " counter(pages); font-size: 7.5pt; color: #666; }
   }
   html:has(.print-report) body { background: #fff; }

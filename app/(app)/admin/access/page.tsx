@@ -8,7 +8,7 @@ import { ROLES, isRole, type Role } from "@/lib/roles";
 import { requireRoute } from "@/lib/server/session";
 import { createClient } from "@/utils/supabase/server";
 
-export const metadata: Metadata = { title: "Droits d’accès · Hotel SES" };
+export const metadata: Metadata = { title: "Droits d’accès" };
 
 /**
  * What each access role can see and do (components/features/AccessMatrix.tsx), from

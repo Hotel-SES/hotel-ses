@@ -15,6 +15,7 @@ import { ROLE_LABEL, type Role } from "@/lib/roles";
 import { signOutToLogin } from "@/lib/session";
 import { setThemePreference, THEME_OPTIONS, useThemePreference, type ThemePreference } from "@/lib/theme";
 import { APP_COMMIT, APP_VERSION } from "@/lib/version";
+import { APP_NAME } from "@/lib/brand";
 
 const THEME_ICONS: Record<ThemePreference, ReactNode> = {
   system: <Monitor aria-hidden />,
@@ -59,7 +60,7 @@ export function SettingsView({
       </header>
 
       <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-section px-page pb-[calc(2rem+var(--safe-bottom))] pt-section">
-        <Panel title="Apparence" description="Apparence de Hotel SES sur cet appareil." icon={<Palette />}>
+        <Panel title="Apparence" description={`Apparence de ${APP_NAME} sur cet appareil.`} icon={<Palette />}>
           <SettingRow label="Thème" description="Le mode Système suit le réglage clair ou sombre de votre appareil.">
             <Segmented<ThemePreference> label="Thème" hideLabel value={theme} onChange={setThemePreference} options={THEME_CHOICES} />
           </SettingRow>

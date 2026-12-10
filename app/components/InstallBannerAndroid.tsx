@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { dismissedRecently, InstallCard, isStandaloneApp, rememberDismissal } from "@/components/app/InstallCard";
+import { APP_NAME } from "@/lib/brand";
 
 const KEY = "hotel-pwa-dismissed";
 
@@ -39,7 +40,7 @@ export default function InstallBannerAndroid() {
 
   return (
     <InstallCard
-      title="Installer Hotel SES"
+      title={`Installer ${APP_NAME}`}
       icon={<Smartphone />}
       onDismiss={dismiss}
       actions={

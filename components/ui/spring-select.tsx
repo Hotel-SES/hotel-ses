@@ -8,7 +8,7 @@ import { motionTransitions } from "@/lib/motion-tokens";
 import { AnchoredPopover } from "./anchored-popover";
 
 /*
- * easyui SpringSelect (Surajmaurya1/easyui/spring-select), adapted for Hotel SES:
+ * easyui SpringSelect (Surajmaurya1/easyui/spring-select), adapted for Maho:
  * - list rendered in a portal (never clipped by sheets or tables), flips/clamps to the viewport
  * - WAI-ARIA select-only combobox: focus stays on the trigger, arrows / Home / End /
  *   type-ahead move the active option, Enter / Space pick, Escape closes without closing the sheet

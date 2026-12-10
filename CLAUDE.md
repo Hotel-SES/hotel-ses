@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# Working on Hotel SES
+# Working on Maho
 
 - A push to `main` is a production deploy (Vercel). `.env.local` points at the production Supabase project.
 - Checks before every commit: `npm run typecheck`, `npm test`, `npm run build`.

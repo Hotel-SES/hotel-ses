@@ -9,7 +9,7 @@ import { serviceCatalog } from "@/lib/lists";
 import { departmentLabel } from "@/lib/format";
 import { createClient } from "@/utils/supabase/server";
 
-export const metadata: Metadata = { title: "Journal d’activité · Hotel SES" };
+export const metadata: Metadata = { title: "Journal d’activité" };
 
 /** How many lines the page shows: the most recent ones. */
 const LIMIT = 500;

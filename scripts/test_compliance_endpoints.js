@@ -1,5 +1,5 @@
 /**
- * Compliance and access checks against a running Hotel SES (no session needed):
+ * Compliance and access checks against a running Maho (no session needed):
  * security headers, the legal pages and their content, links from the login page,
  * and that app pages send visitors without a session to /login.
  *
@@ -22,7 +22,7 @@ async function get(path) {
 }
 
 async function main() {
-  console.log(`Hotel SES compliance checks against ${BASE}\n`);
+  console.log(`Maho compliance checks against ${BASE}\n`);
 
   console.log("Security headers (/login)");
   const login = await get("/login");

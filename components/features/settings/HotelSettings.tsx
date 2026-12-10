@@ -16,7 +16,7 @@ import { createClient } from "@/utils/supabase/client";
 /**
  * Paramètres › Hôtel (the admin): the hotel's name, description, city and country, and
  * its logo. They show on the sign-in page, in the menu, on printed slips and reports,
- * and in the privacy and terms pages. « Hotel SES » stays the product's name.
+ * and in the privacy and terms pages. The product's name (lib/brand.ts) stays as it is.
  * Render with a key from the saved values, so a save shows them as stored. Each save
  * sends `hotel` as what it replaces: refused if someone changed it since, and the
  * current values are then loaded (useActions `refused`).

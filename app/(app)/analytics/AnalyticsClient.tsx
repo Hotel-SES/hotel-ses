@@ -36,6 +36,7 @@ import { can } from "@/lib/permissions";
 import { useRights } from "@/components/app/RightsProvider";
 import { departmentLabel, percent, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { APP_NAME } from "@/lib/brand";
 
 const HEADCOUNT_SERIES: Series[] = [
   { key: "onShift", label: "En service", color: "var(--success)" },
@@ -111,7 +112,7 @@ export function AnalyticsClient({
   const openRoom = useCallback((room: HotelRoom) => router.push(`/rooms/${room.room_number}`, { scroll: false }), [router]);
   const versus = `${period.days.length} jours précédents`;
   // the PDF's suggested name: ISO dates, which survive as a file name
-  const exportedAt = usePrintReport(`Rapport d'analyse Hotel SES ${period.from} au ${period.to}`);
+  const exportedAt = usePrintReport(`Rapport d'analyse ${APP_NAME} ${period.from} au ${period.to}`);
   // a label under every column for a week; about eight across a longer period
   const step = Math.max(1, Math.ceil(period.days.length / 8));
   const dayTicks = period.days.map((d, i) => (i % step === 0 ? (period.days.length <= 7 ? WEEKDAY_NAMES[weekdayOf(d) - 1].slice(0, 3) + " " + Number(d.slice(8)) : formatDay(d).slice(0, 5)) : ""));

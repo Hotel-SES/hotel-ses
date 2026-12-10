@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
 import { useBlocks, useHotel, useProblems } from "@/components/app/HotelLists";
 import { HotelLogo } from "@/components/app/HotelLogo";
+import { APP_NAME } from "@/lib/brand";
 import { headcountByDepartment } from "@/components/features/hr/staff";
 import { change, formatDuration, type DepartmentRow, type Period, type RequestSummary } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";
@@ -384,6 +385,8 @@ export function AnalyticsReport({
 
   return (
     <article className="print-report hidden print:block">
+      {/* the footer of every printed page (the rest of @page report is in app/globals.css) */}
+      <style>{`@page report { @bottom-left { content: "${APP_NAME} · Rapport d’analyse des demandes"; font-size: 7.5pt; color: #666; } }`}</style>
       <header>
         <p className="hotel">
           <HotelLogo hotel={hotel} className="logo" />

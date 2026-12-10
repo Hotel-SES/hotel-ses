@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { motionTransitions } from "@/lib/motion-tokens";
 
 /*
- * easyui VelocityToast (Surajmaurya1/easyui/velocity-toast), adapted for Hotel SES:
+ * easyui VelocityToast (Surajmaurya1/easyui/velocity-toast), adapted for Maho:
  * - the fixed container is a persistent polite live region, so every message is announced
  * - sits above open sheets (z-80), clears the safe area, full width on phones
  * - messages wrap instead of truncating; 14px text
@@ -30,7 +30,7 @@ export interface VelocityToastProps {
   position?: VelocityToastPosition;
   showProgress?: boolean;
   icon?: React.ReactNode;
-  /** Hotel SES: one inline action, e.g. « Annuler » to undo; it also closes the toast. */
+  /** Maho: one inline action, e.g. « Annuler » to undo; it also closes the toast. */
   action?: { label: string; onClick: () => void };
   className?: string;
 }

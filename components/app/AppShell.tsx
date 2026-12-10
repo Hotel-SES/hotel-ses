@@ -23,6 +23,7 @@ import { CallBanner } from "@/components/features/meetings/MiniCall";
 import { BottomNav, MenuButton } from "./BottomNav";
 import { useAppNav, type NavBadges, type NavTabItem } from "./nav";
 import { useLiveCounts } from "./LiveBadges";
+import { APP_NAME } from "@/lib/brand";
 
 const TONE_TEXT = { muted: "text-fg-muted", success: "text-success", special: "text-special" } as const;
 
@@ -187,14 +188,14 @@ const ShellSidebar = memo(function ShellSidebar({
   );
 });
 
-/** The hotel's logo and "Hotel SES": sidebar header and mobile top bar. */
+/** The hotel's logo and the product's name: sidebar header and mobile top bar. */
 /** `wordmarkClassName` lets the phone top bar keep only the logo, to leave room for the name. */
 export const Brand = memo(function Brand({ className, wordmarkClassName }: { className?: string; wordmarkClassName?: string }) {
   const hotel = useHotel();
   return (
     <div className={cn("flex min-w-0 shrink-0 items-center gap-2.5", className)} title={hotel.name}>
       <HotelLogo hotel={hotel} className="size-8 rounded-lg text-sm" />
-      <p className={cn("truncate text-sm font-semibold tracking-tight", wordmarkClassName)}>Hotel SES</p>
+      <p className={cn("truncate text-sm font-semibold tracking-tight", wordmarkClassName)}>{APP_NAME}</p>
     </div>
   );
 });

@@ -7,6 +7,9 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ## Non publié
 
+### Nom
+- **L’application s’appelle désormais Maho** : onglets du navigateur, écran de connexion, menu, application installée, alertes, pages légales et rapport imprimé. Son icône et son écran de démarrage reprennent le logo de l’hôtel. Une application déjà installée prend le nouveau nom et la nouvelle icône à sa prochaine mise à jour (sur iPhone, il faut la réinstaller depuis Safari).
+
 ### Réunions
 - **Réunions vidéo** : la caméra en haut d’une discussion démarre une réunion avec ses membres. Les autres reçoivent l’invitation sur n’importe quelle page (sonnerie, « Ignorer » / « Rejoindre ») et une alerte sur leur téléphone, même application fermée, qui reste à l’écran jusqu’à ce qu’on y réponde.
 - **Préparation avant d’entrer**, comme sur Meet, sur place dans la discussion (aucune autre page ne s’ouvre) : son image, micro activé et caméra coupée par défaut ; le navigateur demande l’accès ici, pas au milieu de la réunion. « Annuler » termine une réunion où personne n’est entré.

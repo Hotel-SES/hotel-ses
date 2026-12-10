@@ -3,7 +3,7 @@ import { requireRoute } from "@/lib/server/session";
 import { loadHotelData } from "@/utils/loadHotelData";
 import { DashboardClient } from "./DashboardClient";
 
-export const metadata: Metadata = { title: "Tableau de bord · Hotel SES" };
+export const metadata: Metadata = { title: "Tableau de bord" };
 
 export default async function DashboardPage() {
   const session = await requireRoute("/dashboard");

@@ -6,7 +6,7 @@ import { loadRoomDetail } from "@/utils/loadHotelData";
 
 export async function generateMetadata({ params }: PageProps<"/rooms/[number]">): Promise<Metadata> {
   const { number } = await params;
-  return { title: `Chambre ${number} · Hotel SES` };
+  return { title: `Chambre ${number}` };
 }
 
 /** A room as a full page (refresh, shared link); from inside the app it opens as a modal instead. */

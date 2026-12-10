@@ -8,6 +8,7 @@ import { HotelLogo } from "./HotelLogo";
 import { INPUT_ICON } from "@/lib/styles";
 import { cn } from "@/lib/utils";
 import { VERSION_LABEL } from "@/lib/version";
+import { APP_NAME } from "@/lib/brand";
 
 /** Centred card under the hotel's logo and name: the sign-in and password pages. */
 export function AuthLayout({ hotel, title, description, children }: { hotel: HotelIdentity; title: string; description: string; children: ReactNode }) {
@@ -16,7 +17,7 @@ export function AuthLayout({ hotel, title, description, children }: { hotel: Hot
       <div className="w-full max-w-sm">
         <header className="mb-8 flex flex-col items-center text-center">
           <HotelLogo hotel={hotel} className="mb-4 size-16 rounded-2xl text-2xl shadow-float" />
-          <h1 className="text-2xl font-semibold tracking-tight">Hotel SES</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{APP_NAME}</h1>
           <p className="mt-1 text-sm text-fg-muted">{hotel.name}</p>
         </header>
 

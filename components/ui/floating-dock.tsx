@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * easyui SmallFloatingDock (Surajmaurya1/easyui/small-floating-dock), adapted for Hotel SES:
+ * easyui SmallFloatingDock (Surajmaurya1/easyui/small-floating-dock), adapted for Maho:
  * - placed by its parent (not fixed to a corner), so the call and its floating view share it
  * - items can be toggles (`pressed`, announced with aria-pressed) or a red `danger` action
  * - theme tokens instead of fixed colours, so it follows light and dark

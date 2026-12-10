@@ -6,7 +6,7 @@ import { can } from "@/lib/permissions";
 import { loadCalendar } from "@/lib/server/calendar";
 import { requireRoute } from "@/lib/server/session";
 
-export const metadata: Metadata = { title: "Emploi du temps · Hotel SES" };
+export const metadata: Metadata = { title: "Emploi du temps" };
 
 const VIEWS: readonly CalendarViewId[] = ["day", "week", "month"];
 

@@ -8,7 +8,7 @@ import { createClient } from "@/utils/supabase/server";
 import { loadHotelData } from "@/utils/loadHotelData";
 import { ConfigClient } from "./ConfigClient";
 
-export const metadata: Metadata = { title: "Configuration · Hotel SES" };
+export const metadata: Metadata = { title: "Configuration" };
 
 /** How far back an « Autre » counts towards a suggestion, and how often it must come up. */
 const SUGGEST_DAYS = 30;

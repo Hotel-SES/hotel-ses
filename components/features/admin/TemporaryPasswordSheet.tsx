@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatTime } from "@/lib/datetime";
 import { useHotel } from "@/components/app/HotelLists";
+import { APP_NAME } from "@/lib/brand";
 
 /** What a new or reset account hands over to its person. */
 export interface HandOver {
@@ -94,7 +95,7 @@ function Slip({ credentials, address }: { credentials: HandOver; address: string
   return (
     <div className="print-slip" aria-hidden>
       <p className="print-slip__hotel">{hotel.name}</p>
-      <h1>Votre accès à Hotel SES</h1>
+      <h1>Votre accès à {APP_NAME}</h1>
       <p>Bonjour {credentials.fullName},</p>
       <dl>
         <dt>Adresse</dt>
