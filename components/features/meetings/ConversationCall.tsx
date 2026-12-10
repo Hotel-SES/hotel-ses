@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMaybeRoomContext, useTracks } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import { ChevronDown, Maximize2, MessageSquareText, Minimize2, PhoneOff, PictureInPicture2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CallControls, CallTile, useCallClock } from "./CallParts";
 import { useCall } from "./CallProvider";
-import { MeetingLinkButton } from "./PreJoin";
+import { MeetingLinkButton, PreJoin } from "./PreJoin";
 
 const PHONE = "(max-width: 767px)";
 const watchPhone = (change: () => void) => {
@@ -27,15 +28,48 @@ const MIN_HEIGHT = 220;
 
 /**
  * The call of this conversation, inside it (ThreadPane), above the messages:
+ * - first its preparation (PreJoin), in place: no page of its own;
  * - computer: a band whose height the handle sets; « Plein écran » gives it the page,
  *   « Réduire » sends it to the floating view (MiniCall);
  * - phone: the full screen, or a strip over the messages after « Discussion » (minimized).
  * `incoming`: messages from the others so far, for the badge on « Discussion ».
+ * `?join=<meeting>` (a shared link, a phone alert: /meetings/<id> sends here) opens the preparation.
  */
-export function ConversationCall({ conversationId, incoming }: { conversationId: number; incoming: number }) {
+export function ConversationCall({ conversationId, title, me, incoming }: { conversationId: number; title: string; me: { name: string; username: string }; incoming: number }) {
   const room = useMaybeRoomContext();
-  const { call, status } = useCall();
-  if (!room || call?.conversationId !== conversationId || status !== "connected") return null;
+  const { call, status, error, join, preparing, prepare, cancelPrepare } = useCall();
+  const router = useRouter();
+  const pathname = usePathname();
+  const asked = Number(useSearchParams().get("join")) || null;
+  const phone = useIsPhone();
+
+  useEffect(() => {
+    if (!asked) return;
+    if (call?.meetingId !== asked) prepare(asked, conversationId);
+    router.replace(pathname, { scroll: false });
+  }, [asked, call?.meetingId, conversationId, prepare, router, pathname]);
+
+  const inThis = call?.conversationId === conversationId && status === "connected";
+  if (preparing?.conversationId === conversationId && !(inThis && call?.meetingId === preparing.meetingId)) {
+    const busyElsewhere = call !== null && call.meetingId !== preparing.meetingId;
+    return (
+      <section aria-label="Rejoindre la réunion" className={cn("flex shrink-0 flex-col bg-bg", phone ? "fixed inset-0 z-[70] pt-[var(--safe-top)]" : "h-[clamp(16rem,40vh,24rem)] border-b border-border")}>
+        <PreJoin
+          key={preparing.meetingId}
+          meetingId={preparing.meetingId}
+          title={title}
+          me={me}
+          phone={phone}
+          busy={status === "connecting"}
+          note={busyElsewhere ? "Vous êtes déjà dans une autre réunion : la rejoindre quitte l’autre." : status === "failed" ? error : undefined}
+          joinLabel={busyElsewhere ? "Quitter l’autre et rejoindre" : status === "failed" ? "Réessayer" : "Rejoindre"}
+          onJoin={(choice) => void join(preparing.meetingId, choice)}
+          onCancel={cancelPrepare}
+        />
+      </section>
+    );
+  }
+  if (!room || !inThis) return null;
   return <DockedCall incoming={incoming} />;
 }
 

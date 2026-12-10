@@ -9,7 +9,7 @@ import { FloatingDock, type FloatingDockItem } from "@/components/ui/floating-do
 import { avatarSrc } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 
-/* What the full call (MeetingStage) and its floating view (MiniCall) share. */
+/* What the call in its conversation (ConversationCall) and its floating view (MiniCall) share. */
 
 /** « Rejoindre » and anything live: the success colour, on a Button or ButtonLink. */
 export const JOIN_LOOK = "bg-success text-bg hover:bg-success hover:brightness-110";

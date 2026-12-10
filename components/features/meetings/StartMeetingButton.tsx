@@ -11,7 +11,7 @@ import { useCall } from "./CallProvider";
 
 /** A conversation's camera: a meeting with its members (the live one if there is one), or back to mine. */
 export function StartMeetingButton({ conversationId, className }: { conversationId: number; className: string }) {
-  const { call, setMinimized } = useCall();
+  const { call, setMinimized, prepare } = useCall();
   const { flash } = useActions();
   const router = useRouter();
   const [starting, setStarting] = useState(false);
@@ -23,7 +23,7 @@ export function StartMeetingButton({ conversationId, className }: { conversation
     setStarting(true);
     const res = await startMeeting(conversationId).catch(() => null);
     setStarting(false);
-    if (res?.success) router.push(`/meetings/${res.data.id}`);
+    if (res?.success) prepare(res.data.id, conversationId);
     else flash("danger", res?.error || "Impossible de démarrer la réunion.");
   };
 

@@ -26,19 +26,24 @@ type CallState = {
   deviceError: string;
   join: (meetingId: number, choice?: JoinChoice) => Promise<void>;
   leave: () => void;
+  /** The meeting being prepared (PreJoin, drawn in its conversation), before joining. */
+  preparing: { meetingId: number; conversationId: number } | null;
+  prepare: (meetingId: number, conversationId: number) => void;
+  /** Not joining after all: a meeting nobody is in ends (one just started and dropped). */
+  cancelPrepare: () => void;
   /** « Réduire » in the conversation: the floating view stays even there. */
   minimized: boolean;
   setMinimized: (minimized: boolean) => void;
 };
 
-const CallContext = createContext<CallState>({ call: null, status: "idle", error: "", deviceError: "", join: async () => {}, leave: () => {}, minimized: false, setMinimized: () => {} });
+const CallContext = createContext<CallState>({ call: null, status: "idle", error: "", deviceError: "", join: async () => {}, leave: () => {}, minimized: false, setMinimized: () => {}, preparing: null, prepare: () => {}, cancelPrepare: () => {} });
 
 /** This device's call, wherever the app is (CallProvider). */
 export const useCall = () => useContext(CallContext);
 
 /**
  * Holds this device's meeting call above the pages (app layout): moving to another page
- * keeps the connection; /meetings/<id> draws the call, other pages its floating view
+ * keeps the connection; its conversation draws the call (ConversationCall), other pages its floating view
  * (MiniCall). Always the same element tree, in a call or not, so nothing else remounts.
  * The others are heard on every page (RoomAudioRenderer).
  */
@@ -49,6 +54,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [deviceError, setDeviceError] = useState("");
   const [minimized, setMinimized] = useState(false);
+  const [preparing, setPreparing] = useState<CallState["preparing"]>(null);
   const current = useRef<{ room: Room; meetingId: number } | null>(null);
 
   const end = useCallback(async (meetingId: number) => {
@@ -60,6 +66,18 @@ export function CallProvider({ children }: { children: ReactNode }) {
     await leftMeeting(meetingId).catch(() => null);
     if (current.current === null) setStatus("idle");
   }, []);
+
+  const prepare = useCallback((meetingId: number, conversationId: number) => {
+    setPreparing({ meetingId, conversationId });
+    setStatus((s) => (s === "failed" ? "idle" : s));
+    setError("");
+  }, []);
+
+  const cancelPrepare = useCallback(() => {
+    if (preparing && current.current?.meetingId !== preparing.meetingId) void leftMeeting(preparing.meetingId).catch(() => null);
+    setPreparing(null);
+    setStatus((s) => (s === "failed" ? "idle" : s));
+  }, [preparing]);
 
   const leave = useCallback(() => {
     const c = current.current;
@@ -102,6 +120,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       setRoom(next);
       setCall({ meetingId, conversationId: res.data.conversationId, startedAt: res.data.startedAt });
       setStatus("connected");
+      setPreparing(null);
       try {
         await Promise.all([next.localParticipant.setMicrophoneEnabled(choice.mic), next.localParticipant.setCameraEnabled(choice.camera)]);
       } catch {
@@ -119,7 +138,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [call]);
 
-  const value = useMemo(() => ({ call, status, error, deviceError, join, leave, minimized, setMinimized }), [call, status, error, deviceError, join, leave, minimized]);
+  const value = useMemo(
+    () => ({ call, status, error, deviceError, join, leave, minimized, setMinimized, preparing, prepare, cancelPrepare }),
+    [call, status, error, deviceError, join, leave, minimized, preparing, prepare, cancelPrepare]
+  );
   return (
     <CallContext value={value}>
       <RoomContext.Provider value={room}>

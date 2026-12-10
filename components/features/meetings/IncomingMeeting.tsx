@@ -45,10 +45,10 @@ function useRingTone(active: boolean) {
  */
 export function IncomingMeeting() {
   const { ringing, dismiss } = useRinging();
-  const { call } = useCall();
+  const { call, preparing, prepare } = useCall();
   const router = useRouter();
   const pathname = usePathname();
-  const show = ringing !== null && call?.meetingId !== ringing.meetingId && pathname !== `/meetings/${ringing.meetingId}`;
+  const show = ringing !== null && call?.meetingId !== ringing.meetingId && preparing?.meetingId !== ringing.meetingId;
   useRingTone(show);
   if (!show) return null;
 
@@ -68,7 +68,8 @@ export function IncomingMeeting() {
         variant="primary"
         onClick={() => {
           dismiss();
-          router.push(`/meetings/${ringing.meetingId}`);
+          prepare(ringing.meetingId, ringing.conversationId);
+          if (pathname !== `/messages/${ringing.conversationId}`) router.push(`/messages/${ringing.conversationId}`);
         }}
         className={cn(JOIN_LOOK, "shrink-0 rounded-full")}
       >

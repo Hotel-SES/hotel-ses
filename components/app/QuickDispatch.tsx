@@ -62,8 +62,8 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
   return (
     <QuickDispatchContext.Provider value={value}>
       {children}
-      {/* not over the message composer, whose send button sits in the same corner, nor over a call */}
-      {!pathname.startsWith("/messages") && !pathname.startsWith("/meetings") && <Fab label="Créer la demande" onClick={value.openDispatch} />}
+      {/* not over the message composer, whose send button sits in the same corner */}
+      {!pathname.startsWith("/messages") && <Fab label="Créer la demande" onClick={value.openDispatch} />}
       <ResponsiveSheet
         open={sheet === "dispatch"}
         onOpenChange={(o) => !o && close()}

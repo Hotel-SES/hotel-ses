@@ -21,9 +21,8 @@ const CORNERS: Record<Corner, string> = {
   br: "right-3 bottom-[calc(var(--safe-bottom)+5.5rem+var(--fab-room,0rem))] md:right-6 md:bottom-[calc(1.5rem+var(--fab-room,0rem))]",
 };
 
-/** The call is drawn by the page: its preparation screen, or its conversation (ConversationCall) unless reduced there (a phone shows the strip instead). */
-const drawnByPage = (pathname: string, call: { meetingId: number; conversationId: number }, minimized: boolean, phone: boolean) =>
-  pathname === `/meetings/${call.meetingId}` || (pathname === `/messages/${call.conversationId}` && (!minimized || phone));
+/** The call is drawn by its conversation (ConversationCall) unless reduced there (a phone shows the strip instead). */
+const drawnByPage = (pathname: string, call: { conversationId: number }, minimized: boolean, phone: boolean) => pathname === `/messages/${call.conversationId}` && (!minimized || phone);
 
 /**
  * The call while one is elsewhere in the app: a floating window on a computer (whoever

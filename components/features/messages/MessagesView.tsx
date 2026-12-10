@@ -1085,7 +1085,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           )}
         </div>
       )}
-      {!reading && <ConversationCall conversationId={conversation.id} incoming={incoming} />}
+      {!reading && <ConversationCall conversationId={conversation.id} title={conversationTitle(conversation)} me={{ name: me.name, username: me.username ?? "" }} incoming={incoming} />}
       {isGroup && <GroupMembers open={membersOpen !== false} renaming={membersOpen === "rename"} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />}
       {leaving && (
         <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border bg-surface-raised py-2 text-sm text-fg-secondary" role="status">

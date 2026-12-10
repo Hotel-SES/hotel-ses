@@ -9,7 +9,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ### Réunions
 - **Réunions vidéo** : la caméra en haut d’une discussion démarre une réunion avec ses membres. Les autres reçoivent l’invitation sur n’importe quelle page (sonnerie, « Ignorer » / « Rejoindre ») et une alerte sur leur téléphone, même application fermée, qui reste à l’écran jusqu’à ce qu’on y réponde.
-- **Préparation avant d’entrer**, comme sur Meet : son image, micro activé et caméra coupée par défaut ; le navigateur demande l’accès ici, pas au milieu de la réunion.
+- **Préparation avant d’entrer**, comme sur Meet, sur place dans la discussion (aucune autre page ne s’ouvre) : son image, micro activé et caméra coupée par défaut ; le navigateur demande l’accès ici, pas au milieu de la réunion. « Annuler » termine une réunion où personne n’est entré.
 - **Lien de la réunion** : « Copier le lien » (le partage du téléphone sur mobile). Ouvert sans être connecté, il mène à la connexion puis revient à la réunion.
 - **La réunion continue ailleurs dans l’application** : « Réduire » la garde dans une petite fenêtre déplaçable sur ordinateur, une bulle et une barre verte « Réunion en cours · Revenir » sur téléphone. Fermer l’onglet demande confirmation.
 - **La réunion dans la discussion** : sur ordinateur, la réunion s’affiche au-dessus des messages, qu’on continue de lire et d’écrire ; une poignée règle sa hauteur, « Plein écran » lui donne la page. Sur téléphone, elle occupe l’écran ; « Discussion » la réduit à un bandeau au-dessus des messages, avec un compteur des nouveaux messages.
