@@ -8,6 +8,7 @@ import {
   createHistoricalReclamation,
   createRapidReclamation,
   deleteReclamation,
+  reopenRequest,
   resolveReclamation,
   updateReclamation,
 } from "@/app/actions";
@@ -125,6 +126,19 @@ export function useTicketMutations(p: HotelState, actor: string) {
     [updateTicket]
   );
 
+  /** « Rouvrir »: back to « À prendre », with nobody on it. */
+  const reopen = useCallback(
+    (id: number) =>
+      updateTicket(
+        id,
+        { status: "OPEN", assigned_staff_id: null, assigned_to: undefined, resolved_at: undefined, resolved_by_staff_id: null, resolved_by: null, reopened_at: new Date().toISOString() },
+        () => reopenRequest(id),
+        "Demande rouverte : elle revient « À prendre » dans son service.",
+        "Impossible de rouvrir la demande."
+      ),
+    [updateTicket]
+  );
+
   /** Edits subject, priority, details and assignee; the row shows the change at once. Saved only if `ticket` (as on screen) is still current. */
   const editTicket = useCallback(
     (ticket: Reclamation, input: TicketEditInput, assignee: Pick<Staff, "id" | "full_name" | "role"> | null) =>
@@ -220,5 +234,5 @@ export function useTicketMutations(p: HotelState, actor: string) {
     [selectedRoom, recordPast]
   );
 
-  return { acknowledge, resolve, bulkAcknowledge, bulkResolve, editTicket, deleteTicket, createTicket, recordPast, createInSelectedRoom, recordInSelectedRoom };
+  return { acknowledge, resolve, reopen, bulkAcknowledge, bulkResolve, editTicket, deleteTicket, createTicket, recordPast, createInSelectedRoom, recordInSelectedRoom };
 }

@@ -122,6 +122,8 @@ A request counts as open until it is resolved. `ACKNOWLEDGED` exists in the sche
 
 **Assignment.** Nobody is given a request automatically: someone of the service takes it (« Prendre en charge » in « À prendre »), or a team lead (`staff.is_supervisor`) or the admin hands it out (« Confier à… »). For Gouvernance and the Service technique, a new request alerts the members who can take it now (database function `staff_available_now`: active, present, not absent that day, on shift) and the team leads (`notifyRequestWaiting`). An employee declared absent gets nothing new and their open requests go back to « À prendre », with the same alert; « Annuler » gives back those nobody has taken since.
 
+**Reopening.** A request resolved less than 7 days ago whose problem came back is reopened (« Rouvrir », `reopenRequest`) instead of a new one being made: in the request detail for whoever may resolve requests (reception, direction, admin), and in the « Équipe » tab for the head of its service (resolved since yesterday). It goes back to « À prendre » with nobody on it, the service and whoever had it are alerted (« Demande rouverte »), and its timeline shows who reopened it (`reopened_at`, `reopened_by_staff_id`). The database refuses a reopen after 7 days (trigger `reclamation_reopen_window`).
+
 | Field | Values |
 | --- | --- |
 | Priority | Normale, Haute, Urgente (`STANDARD`, `HIGH`, `EMERGENCY`) |
@@ -377,6 +379,8 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 70 | `supabase/migrations/20261210212000_my_account.sql` | Applied 2026-12-10. `my_account()`: the signed-in account's employee record, none once disabled (`lib/server/session.ts`) |
 | 71 | `supabase/migrations/20261210213000_disabled_releases_requests.sql` | Applied 2026-12-10. A disabled account's open requests go back to « À prendre » |
 | 72 | `supabase/migrations/20261210220000_drop_first_available_staff.sql` | Applied 2026-12-10. Drops `first_available_staff` (automatic assignment) |
+| 73 | `supabase/migrations/20261210230000_reopen_requests.sql` | Applied 2026-12-10. `reclamations.reopened_at`, `reopened_by_staff_id`; trigger `reclamation_reopen_window` (no reopen after 7 days) |
+| 74 | `supabase/migrations/20261210231000_team_roles_reopen.sql` | Applied 2026-12-10. A team role may set the reopen columns (`team_roles_request_changes`) |
 | 46 | `supabase/migrations/20261208120000_seen_required.sql` | Applied 2026-12-08. Drops `planning_paint()` without `p_seen` and `set_role_rights(role, caps)`; `calendar_event_save()` refuses an edit without `p_seen` instead of saving it unchecked |
 
 ### Accounts

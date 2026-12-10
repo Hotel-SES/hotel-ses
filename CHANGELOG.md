@@ -10,6 +10,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Demandes
 - **Plus d’attribution automatique** : une nouvelle demande n’est confiée à personne d’office. Un membre du service la prend (« Prendre en charge ») ou un chef de service la confie (« Confier à… »). En Gouvernance et au Service technique, les personnes en poste et le chef de service reçoivent « Nouvelle demande à prendre ». Avant, elle partait toujours à la même personne.
 - Un employé déclaré absent ne garde pas ses demandes ouvertes : elles reviennent « À prendre » dans son service, qui est prévenu. « Annuler » les lui rend, sauf celles prises entre-temps.
+- **« Rouvrir »** : une demande résolue depuis moins de 7 jours dont le problème revient est rouverte au lieu d’en créer une nouvelle. Elle revient « À prendre », le service et la personne qui l’avait sont prévenus, et son suivi garde qui l’a rouverte. Pour la réception, la direction et le chef du service (onglet « Équipe »).
 
 ### Accès
 - **Un compte désactivé perd l’accès tout de suite** : il est déconnecté partout, ses écrans ouverts reviennent à la page de connexion, il ne reçoit plus d’alertes, ses demandes ouvertes reviennent « À prendre » et il quitte une réunion en cours. Avant, il gardait l’accès jusqu’à une heure.

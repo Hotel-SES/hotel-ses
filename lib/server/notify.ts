@@ -168,6 +168,17 @@ export async function notifyRequestResolved(requestId: number) {
 }
 
 /**
+ * A resolved request was reopened: the service is told it waits again (as a new one),
+ * and so is whoever had it.
+ */
+export async function notifyRequestReopened(requestId: number, previousAssignee: number | null) {
+  const request = await requestRow(requestId);
+  if (!request) return;
+  const people = [...new Set([...(await serviceTakers(request.department)), ...(previousAssignee ? [previousAssignee] : [])])];
+  if (people.length) await notify(people, { kind: "request.waiting", title: "Demande rouverte", body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
+}
+
+/**
  * A resolve was undone (« Annuler »): the « résolue » notification is no longer true.
  * Its line leaves the creator's bell (the bell drops it live), and on the creator's
  * phones the alert, if still shown, is replaced by « rouverte » without ringing again.

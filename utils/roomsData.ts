@@ -81,10 +81,14 @@ export interface Reclamation {
   created_at?: string;
   acknowledged_at?: string;
   resolved_at?: string;
+  /** The last time it was reopened (« Rouvrir »), and by whom. */
+  reopened_at?: string | null;
+  reopened_by_staff_id?: number | null;
   room?: { room_number: string };
   resident?: { first_name: string; last_name: string };
   created_by?: { full_name: string; role: string; username?: string | null };
   assigned_to?: { full_name: string; role: string; username?: string | null };
   acknowledged_by?: { full_name: string; username?: string | null } | null;
   resolved_by?: { full_name: string; username?: string | null } | null;
+  reopened_by?: { full_name: string; username?: string | null } | null;
 }

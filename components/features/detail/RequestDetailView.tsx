@@ -31,7 +31,7 @@ function useClose(frame: "sheet" | "page") {
 export function RequestDetailView({ role, ticket, staff, frame }: { role: Role; ticket: Reclamation; staff: Staff[]; frame: "sheet" | "page" }) {
   const rights = useRights();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: useMemo(() => [ticket], [ticket]) });
-  const { editTicket, deleteTicket } = useTicketMutations(p, ROLE_BADGE[role].code);
+  const { editTicket, deleteTicket, reopen } = useTicketMutations(p, ROLE_BADGE[role].code);
   const close = useClose(frame);
   // The request as the form showed it when it opened: its fields keep that draft while live
   // updates refresh `ticket`, so this, not `ticket`, is what a save or delete says it saw.
@@ -48,6 +48,14 @@ export function RequestDetailView({ role, ticket, staff, frame }: { role: Role; 
       staff={staff}
       pending={p.isPending}
       readOnly={!can(rights, "requests.edit")}
+      onReopen={
+        can(rights, "requests.resolve")
+          ? () => {
+              reopen(opened.id);
+              close();
+            }
+          : undefined
+      }
       onSave={(input, assignee) => {
         editTicket(opened, input, assignee);
         close();

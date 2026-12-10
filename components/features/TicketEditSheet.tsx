@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { Save, Trash2 } from "lucide-react";
+import { RotateCcw, Save, Trash2 } from "lucide-react";
 import type { Reclamation, Staff } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,8 @@ import { TicketTrail } from "@/components/features/TicketTrail";
 import { RequestPhotos } from "@/components/features/RequestPhotos";
 import type { TicketEditInput } from "@/hooks/useTicketMutations";
 import { useProblems, useServices } from "@/components/app/HotelLists";
-import { TICKET_STATUS } from "@/lib/tickets";
+import { REOPEN_DAYS, reopenable, TICKET_STATUS } from "@/lib/tickets";
+import { formatIncidentDate } from "@/lib/format";
 
 type Assignee = Pick<Staff, "id" | "full_name" | "role">;
 
@@ -30,6 +31,7 @@ export function TicketEditSheet({
   onDelete,
   frame = "sheet",
   readOnly = false,
+  onReopen,
 }: {
   ticket: Reclamation;
   open: boolean;
@@ -42,6 +44,8 @@ export function TicketEditSheet({
   frame?: "sheet" | "page";
   /** Without the right to edit: the same fields, disabled, and only a close button. */
   readOnly?: boolean;
+  /** « Rouvrir », for whoever may reopen it: shown while the request is reopenable. */
+  onReopen?: () => void;
 }) {
   const id = useId();
   const catalog = useProblems();
@@ -50,8 +54,9 @@ export function TicketEditSheet({
   const [priority, setPriority] = useState<Reclamation["priority"]>(ticket.priority);
   const [details, setDetails] = useState(ticket.description ?? "");
   const [assigneeId, setAssigneeId] = useState(ticket.assigned_staff_id ? String(ticket.assigned_staff_id) : "");
-  // Two-step delete inside this modal (no second modal stacked on top of it).
+  // Two-step delete and reopen inside this modal (no second modal stacked on top of it).
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmReopen, setConfirmReopen] = useState(false);
 
   // Staff of the chosen service, on-shift first; the current assignee stays listed even
   // when they belong to another service, so opening and saving never drops them.
@@ -115,6 +120,26 @@ export function TicketEditSheet({
       </Button>
     </SheetActions>
   );
+  const resolved = ticket.resolved_at ? formatIncidentDate(ticket.resolved_at) : null;
+  const reopen = onReopen && reopenable(ticket) && resolved && (
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-hover/50 p-3 sm:flex-row sm:items-center">
+      <p className="min-w-0 flex-1 text-sm text-fg-secondary">
+        {confirmReopen
+          ? "Elle revient « À prendre » dans son service, qui est prévenu."
+          : `Résolue ${resolved.relative.toLowerCase()}, ${resolved.time}. Le problème est revenu ? Rouvrez-la (jusqu’à ${REOPEN_DAYS} jours).`}
+      </p>
+      <Button
+        type="button"
+        variant={confirmReopen ? "primary" : "outline"}
+        disabled={pending}
+        onClick={() => (confirmReopen ? onReopen() : setConfirmReopen(true))}
+        leftIcon={<RotateCcw className="size-4" aria-hidden />}
+        className="w-full justify-center sm:w-auto"
+      >
+        {confirmReopen ? "Confirmer : rouvrir" : "Rouvrir"}
+      </Button>
+    </div>
+  );
   const form = (
     <form
       id={`${id}-form`}
@@ -136,6 +161,7 @@ export function TicketEditSheet({
         );
       }}
     >
+      {reopen}
       <fieldset disabled={readOnly} className="contents">
         <DepartmentIssueFields id={id} subject={subject} />
         <Segmented label="Priorité" value={priority} onChange={setPriority} options={PRIORITIES} />

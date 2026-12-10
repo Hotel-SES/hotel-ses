@@ -2,15 +2,16 @@
 
 import { hotelWallTimeToISO } from "@/lib/datetime";
 import { db, failed, offeredJob, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
-import { deny, getOwnStaffId, getSession } from "@/lib/server/session";
+import { deny, getOwnStaff, getOwnStaffId, getSession, NOT_ALLOWED } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { workspaceForDepartment } from "@/lib/workspaces";
-import { isRequestSeen, REQUEST_STATUS_COLUMNS, type RequestSeen, type RequestStatusFields } from "@/lib/tickets";
+import { isRequestSeen, REOPEN_DAYS, REQUEST_STATUS_COLUMNS, reopenable, type RequestSeen, type RequestStatusFields } from "@/lib/tickets";
+import { can } from "@/lib/permissions";
 import { clash, requestClash, roomClash, stillAs } from "@/lib/server/clash";
 import type { HotelRoom } from "@/utils/roomsData";
 import { nextStay } from "@/lib/rooms";
 import { createPerson, otherActiveAdmins, removalProblem, removeSignIn, setAppMetadata } from "@/lib/server/people";
-import { notify, notifyRequestAssigned, notifyRequestResolved, notifyRequestsReleased, notifyRequestWaiting, staffWithRole } from "@/lib/server/notify";
+import { notify, notifyRequestAssigned, notifyRequestReopened, notifyRequestResolved, notifyRequestsReleased, notifyRequestWaiting, staffWithRole } from "@/lib/server/notify";
 import { OTHER_PROBLEM, labelProblem, tidyLabel } from "@/lib/problems";
 import type { Role } from "@/lib/roles";
 
@@ -255,6 +256,50 @@ export async function resolveReclamation(reclamationId: number) {
   await record("request.resolve", reclamationId);
   revalidateApp();
   return ok({ before: before as RequestStatusFields | null });
+}
+
+/**
+ * « Rouvrir »: a request resolved less than REOPEN_DAYS ago whose problem came back. It
+ * goes back to « À prendre » with nobody on it; the service and whoever had it are told.
+ * For whoever may resolve requests (reception, direction) and the head of its service.
+ */
+export async function reopenRequest(reclamationId: number) {
+  const session = await getSession();
+  if (!session || session.mustChangePassword) return NOT_ALLOWED;
+  const supabase = await db();
+  const { data: ticket, error: readError } = await supabase.from("reclamations").select(`department, ${REQUEST_STATUS_COLUMNS}`).eq("id", reclamationId).maybeSingle();
+  if (readError) return failed("read request", readError);
+  if (!ticket) return requestClash(supabase, reclamationId);
+
+  const me = await getOwnStaff();
+  const workspace = workspaceForDepartment(ticket.department);
+  const headOfService = Boolean(me?.isSupervisor && me.department === ticket.department && workspace && can(session.rights, workspace.capability));
+  if (!can(session.rights, "requests.resolve") && !headOfService) return NOT_ALLOWED;
+  if (ticket.status !== "RESOLVED") return requestClash(supabase, reclamationId);
+  if (!reopenable(ticket)) return refuse(`Résolue il y a plus de ${REOPEN_DAYS} jours : créez une nouvelle demande.`);
+
+  const { data: reopened, error } = await supabase
+    .from("reclamations")
+    .update({
+      status: "OPEN",
+      assigned_staff_id: null,
+      acknowledged_at: null,
+      acknowledged_by_staff_id: null,
+      resolved_at: null,
+      resolved_by_staff_id: null,
+      reopened_at: new Date().toISOString(),
+      reopened_by_staff_id: me?.id ?? null,
+    })
+    .eq("id", reclamationId)
+    .eq("status", "RESOLVED")
+    .select("id");
+  if (error) return failed("reopen request", error);
+  if (!reopened?.length) return requestClash(supabase, reclamationId);
+
+  await notifyRequestReopened(reclamationId, ticket.assigned_staff_id ?? null);
+  await record("request.reopen", reclamationId, { resolved_at: ticket.resolved_at, resolved_by_staff_id: ticket.resolved_by_staff_id, assigned_staff_id: ticket.assigned_staff_id });
+  revalidateApp();
+  return ok();
 }
 
 const PRIORITIES = ["STANDARD", "HIGH", "EMERGENCY"] as const;

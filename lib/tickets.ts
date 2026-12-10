@@ -131,6 +131,15 @@ export function averageResolutionMinutes(tickets: readonly Pick<Reclamation, "st
   return n ? Math.round(total / n / 60000) : null;
 }
 
+/** How long after it was resolved a request can still be reopened (also checked by the database). */
+export const REOPEN_DAYS = 7;
+
+/** Whether a request can be reopened now: resolved, less than REOPEN_DAYS ago. */
+export function reopenable(ticket: Pick<Reclamation, "status" | "resolved_at">, at: number = Date.now()): boolean {
+  if (ticket.status !== "RESOLVED" || !ticket.resolved_at) return false;
+  return at - Date.parse(ticket.resolved_at) < REOPEN_DAYS * 24 * 3_600_000;
+}
+
 /** A request's status as a status change leaves it: what an undo puts back. */
 export type RequestStatusFields = Pick<Reclamation, "id" | "status" | "acknowledged_by_staff_id" | "assigned_staff_id" | "resolved_by_staff_id"> & {
   acknowledged_at: string | null;

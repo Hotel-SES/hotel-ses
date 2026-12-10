@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRequestSeen, requestSeen, UNDO_WINDOW_MS, undoRefusal, type RequestStatusFields } from "./tickets";
+import { isRequestSeen, REOPEN_DAYS, reopenable, requestSeen, UNDO_WINDOW_MS, undoRefusal, type RequestStatusFields } from "./tickets";
 import type { Reclamation } from "@/utils/roomsData";
 
 const at = Date.parse("2026-12-07T12:00:00Z");
@@ -42,5 +42,18 @@ describe("requestSeen / isRequestSeen", () => {
     expect(isRequestSeen({ ...requestSeen(ticket), status: "OPEN" })).toBe(false); // an extra field
     expect(isRequestSeen({ ...requestSeen(ticket), assigned_staff_id: "3" })).toBe(false);
     expect(isRequestSeen({ ...requestSeen(ticket), other_problem: undefined })).toBe(false);
+  });
+});
+
+describe("reopenable", () => {
+  const day = 24 * 60;
+  it("lets a request resolved less than REOPEN_DAYS ago be reopened, not later", () => {
+    expect(reopenable({ status: "RESOLVED", resolved_at: minutesAgo(5) }, at)).toBe(true);
+    expect(reopenable({ status: "RESOLVED", resolved_at: minutesAgo(REOPEN_DAYS * day - 1) }, at)).toBe(true);
+    expect(reopenable({ status: "RESOLVED", resolved_at: minutesAgo(REOPEN_DAYS * day) }, at)).toBe(false);
+  });
+  it("only for a resolved request with its time", () => {
+    expect(reopenable({ status: "IN_PROGRESS", resolved_at: minutesAgo(5) }, at)).toBe(false);
+    expect(reopenable({ status: "RESOLVED", resolved_at: undefined }, at)).toBe(false);
   });
 });

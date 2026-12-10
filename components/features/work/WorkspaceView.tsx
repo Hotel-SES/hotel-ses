@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { BedDouble, CalendarRange, CheckCircle2, ClipboardList, Hand, Inbox, UserRoundCheck, UsersRound } from "lucide-react";
+import { BedDouble, CalendarRange, CheckCircle2, ClipboardList, Hand, Inbox, RotateCcw, UserRoundCheck, UsersRound } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import type { TeamMember } from "@/lib/server/workspace";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
@@ -19,7 +19,7 @@ import { categoryIcon } from "@/lib/icons";
 import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, roomLocation, skippedRoomsNote } from "@/lib/rooms";
 import { TICKET_PRIORITY } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
-import { cycleRoomCleaning } from "@/app/actions";
+import { cycleRoomCleaning, reopenRequest } from "@/app/actions";
 import { resolveRequest, takeRequest } from "@/app/work-actions";
 import { setRoomsCleaning, undoRequestStatus, undoRoomsCleaning } from "@/app/bulk-actions";
 import { SelectionBar } from "@/components/ui/selection-bar";
@@ -75,6 +75,10 @@ export function WorkspaceView({
   const mine = useMemo(() => open.filter((t) => me.staffId !== null && t.assigned_staff_id === me.staffId), [open, me.staffId]);
   const unassigned = useMemo(() => open.filter((t) => !t.assigned_staff_id), [open]);
   const doneToday = tickets.length - open.length;
+  /** Resolved since yesterday, newest first: what a team lead can reopen. */
+  const resolved = useMemo(() => tickets.filter((t) => t.status === "RESOLVED").sort((a, b) => Date.parse(b.resolved_at ?? "") - Date.parse(a.resolved_at ?? "")), [tickets]);
+  /** The resolved request whose « Rouvrir » asks for a second click. */
+  const [reopening, setReopening] = useState<number | null>(null);
   const teamById = useMemo(() => new Map(team.map((m) => [m.id, m])), [team]);
 
   const act = (ticket: Reclamation, step: Step, forMember?: TeamMember) =>
@@ -106,6 +110,21 @@ export function WorkspaceView({
             flash("success", `Annulé : chambre ${ticket.room?.room_number ?? ""}, la demande est revenue à son état d’avant.`);
           }),
       });
+    });
+
+  const reopen = (ticket: Reclamation) =>
+    run(async () => {
+      setReopening(null);
+      const res = await reopenRequest(ticket.id);
+      if (!res.success) return refused(res, res.error || "Impossible de rouvrir la demande.");
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === ticket.id
+            ? { ...t, status: "OPEN", assigned_staff_id: null, assigned_to: undefined, acknowledged_at: undefined, resolved_at: undefined, resolved_by_staff_id: null, reopened_at: new Date().toISOString() }
+            : t
+        )
+      );
+      flash("success", `Chambre ${ticket.room?.room_number ?? ""} : demande rouverte, elle revient « À prendre ».`);
     });
 
   const advanceRoom = (room: HotelRoom) =>
@@ -274,6 +293,38 @@ export function WorkspaceView({
         {tab === "mine" && list(mine, false, { title: "Rien pour vous en ce moment", description: "Les demandes que vous prenez en charge, ou qu’on vous confie, apparaissent ici." })}
         {tab === "open" && list(unassigned, false, { title: "Aucune demande à prendre", description: "Toutes les demandes du service ont quelqu’un." })}
         {tab === "team" && list(open, true, { title: "Aucune demande ouverte", description: "Le service est à jour." })}
+        {tab === "team" && me.lead && resolved.length > 0 && (
+          <section aria-label="Résolues depuis hier" className="mt-5">
+            <h3 className="mb-2 text-xs font-medium text-fg-muted">Résolues depuis hier · à rouvrir si le problème revient</h3>
+            <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+              {resolved.map((ticket) => {
+                const at = formatIncidentDate(ticket.resolved_at);
+                return (
+                  <li key={ticket.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        Chambre {ticket.room?.room_number ?? "?"} · {catalog.label(ticket)}
+                      </p>
+                      <p className="truncate text-xs text-fg-muted">
+                        Résolue {at.relative.toLowerCase()}, {at.time}
+                        {ticket.resolved_by?.full_name ? ` par ${ticket.resolved_by.full_name}` : ""}
+                      </p>
+                    </div>
+                    <Button
+                      variant={reopening === ticket.id ? "primary" : "outline"}
+                      size="sm"
+                      disabled={isPending}
+                      onClick={() => (reopening === ticket.id ? reopen(ticket) : setReopening(ticket.id))}
+                      leftIcon={<RotateCcw className="size-3.5" aria-hidden />}
+                    >
+                      {reopening === ticket.id ? "Confirmer : rouvrir" : "Rouvrir"}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {tab === "rooms" &&
           (rooms.length ? (
             <ul className="flex flex-col gap-3">
