@@ -63,29 +63,35 @@ export async function notify(staffIds: readonly (number | null | undefined)[], n
         return;
       }
     }
-    if (!pushReady) return;
-
-    const { data: devices, error: devicesError } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").in("staff_id", recipients);
-    if (devicesError || !devices?.length) return;
-    const payload = JSON.stringify({ title: notice.title, body: notice.body ?? "", link: notice.link ?? "/", tag: notice.tag, ring: notice.ring === true });
-    const delivery = notice.ring ? { TTL: 60, urgency: "high" as const } : { TTL: 3600 };
-    const gone: number[] = [];
-    await Promise.allSettled(
-      devices.map(async (device) => {
-        try {
-          await sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, payload, delivery);
-        } catch (err) {
-          const status = (err as { statusCode?: number }).statusCode;
-          // the browser says this device no longer wants alerts: forget it
-          if (status === 404 || status === 410) gone.push(device.id);
-          else console.error("Failed to send a push alert:", status ?? err);
-        }
-      })
-    );
-    if (gone.length) await admin.from("push_subscriptions").delete().in("id", gone);
+    await pushTo(recipients, notice);
   } catch (err) {
     console.error(`Failed to notify (${notice.kind}):`, err);
   }
+}
+
+/** The phone alert alone, to these employees' devices (no actor check, no bell line). */
+export async function pushTo(recipients: readonly number[], notice: Omit<Notice, "kind">): Promise<void> {
+  if (!pushReady || recipients.length === 0) return;
+  const admin = createAdminClient();
+  const { data: devices, error: devicesError } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").in("staff_id", recipients);
+  if (devicesError) console.error("Failed to read the devices for a push alert:", devicesError);
+  if (devicesError || !devices?.length) return;
+  const payload = JSON.stringify({ title: notice.title, body: notice.body ?? "", link: notice.link ?? "/", tag: notice.tag, ring: notice.ring === true });
+  const delivery = notice.ring ? { TTL: 60, urgency: "high" as const } : { TTL: 3600 };
+  const gone: number[] = [];
+  await Promise.allSettled(
+    devices.map(async (device) => {
+      try {
+        await sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, payload, delivery);
+      } catch (err) {
+        const status = (err as { statusCode?: number }).statusCode;
+        // the browser says this device no longer wants alerts: forget it
+        if (status === 404 || status === 410) gone.push(device.id);
+        else console.error("Failed to send a push alert:", status ?? err);
+      }
+    })
+  );
+  if (gone.length) await admin.from("push_subscriptions").delete().in("id", gone);
 }
 
 type RequestRow = { id: number; department: string; category: string; other_problem: string | null; created_by_staff_id: number | null; assigned_staff_id: number | null; room: { room_number: string } | null };

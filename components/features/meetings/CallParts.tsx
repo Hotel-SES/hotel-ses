@@ -84,6 +84,19 @@ export function CallTile({ trackRef, compact = false, tiny = false, className }:
  */
 function ShareLightbox({ trackRef, name, onClose }: { trackRef: TrackReferenceOrPlaceholder; name: string; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const watch = new ResizeObserver(([entry]) => setRoom({ w: entry.contentRect.width, h: entry.contentRect.height }));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const [wide, setWide] = useState(false);
+  const measure = (e: { currentTarget: HTMLVideoElement }) => setWide(e.currentTarget.videoWidth > e.currentTarget.videoHeight);
+  // a wide screen on an upright phone: a quarter turn uses the height, as video players do
+  const turn = wide && room.h > room.w;
   useEffect(() => {
     // in full screen the browser's own Échap leaves it first
     const key = (e: KeyboardEvent) => e.key === "Escape" && !document.fullscreenElement && onClose();
@@ -107,8 +120,13 @@ function ShareLightbox({ trackRef, name, onClose }: { trackRef: TrackReferenceOr
             <X className="size-4" aria-hidden />
           </button>
         </div>
-        <div className="grid min-h-0 flex-1 place-items-center bg-surface-raised">
-          <VideoTrack trackRef={trackRef} className="size-full object-contain" />
+        <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden bg-surface-raised">
+          <div
+            className="absolute left-1/2 top-1/2"
+            style={turn ? { width: room.h, height: room.w, transform: "translate(-50%, -50%) rotate(90deg)" } : { width: "100%", height: "100%", transform: "translate(-50%, -50%)" }}
+          >
+            <VideoTrack trackRef={trackRef} onLoadedMetadata={measure} onResize={measure} className="size-full object-contain" />
+          </div>
         </div>
       </div>
     </div>,

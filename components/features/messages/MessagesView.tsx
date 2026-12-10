@@ -106,7 +106,7 @@ import { meetingOpen, plannedWhen, type CalendarEvent } from "@/lib/events";
 import { StartMeetingButton } from "@/components/features/meetings/StartMeetingButton";
 import { MeetingLine } from "./MeetingLine";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
-import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem, OnlineDot } from "./parts";
+import { ICON_BUTTON, Menu, MenuItem, OnlineDot } from "./parts";
 import { matchesWords } from "@/lib/search";
 
 export interface Thread {
@@ -179,6 +179,7 @@ export function MessengerShell({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [newChat, setNewChat] = useState<NewChatStep | null>(null);
+  const [planAny, setPlanAny] = useState(false);
   const activeId = conversationInPath(pathname);
   const [opening, startOpening] = useTransition();
   const [openingId, setOpeningId] = useState<number | null>(null);
@@ -237,6 +238,7 @@ export function MessengerShell({
     // on a phone the app's tab bar is under the list (AppShell) and steps aside in a conversation, whose composer then sits on the safe area
     // side by side from xl (1280px): below it the app's menu leaves a conversation too little room, so the list and a conversation take turns as on a phone
     <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-surface pt-[var(--safe-top)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] md:pt-0", activeId !== null && "pb-[var(--safe-bottom)]")}>
+      {planAny && <PlanMeetingSheet conversationId={null} conversations={conversations} event={null} onClose={() => setPlanAny(false)} />}
       <aside className={cn("flex min-h-0 flex-col border-border xl:border-r", activeId !== null && "hidden xl:flex")} aria-label="Discussions">
         {newChat ? (
           <NewChatPanel
@@ -258,7 +260,7 @@ export function MessengerShell({
             <div className="flex h-16 shrink-0 items-center gap-2 pl-4 pr-3">
               <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
               <div className="hidden min-w-0 flex-1 md:block">{searchField}</div>
-              <NewMenu canGroup={canCreateGroups(groupRights)} onNew={setNewChat} />
+              <NewMenu canGroup={canCreateGroups(groupRights)} onNew={setNewChat} onPlan={() => setPlanAny(true)} />
             </div>
             <div className="px-3 pb-2 md:hidden">{searchField}</div>
             <div className="px-3 pb-2">
@@ -320,7 +322,7 @@ export function MessengerShell({
  * « + » above the list: a conversation, a group (for whoever manages groups), and
  * a planned meeting (« Bientôt »). A meeting now starts from a conversation's camera.
  */
-function NewMenu({ canGroup, onNew }: { canGroup: boolean; onNew: (step: NewChatStep) => void }) {
+function NewMenu({ canGroup, onNew, onPlan }: { canGroup: boolean; onNew: (step: NewChatStep) => void; onPlan: () => void }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
@@ -330,14 +332,10 @@ function NewMenu({ canGroup, onNew }: { canGroup: boolean; onNew: (step: NewChat
         <Plus className="size-5" aria-hidden />
       </Button>
       <Menu open={open} onClose={close} anchorRef={anchor} label="Nouveau">
-        {(soon) => (
-          <>
-            <MenuItem icon={<MessageSquarePlus />} label="Nouvelle discussion" onClick={() => (close(), onNew("start"))} />
-            {canGroup && <MenuItem icon={<UsersRound />} label="Nouveau groupe" onClick={() => (close(), onNew("group"))} />}
-            <span className="my-1 block h-px bg-border" aria-hidden />
-            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.plan)} />
-          </>
-        )}
+        <MenuItem icon={<MessageSquarePlus />} label="Nouvelle discussion" onClick={() => (close(), onNew("start"))} />
+        {canGroup && <MenuItem icon={<UsersRound />} label="Nouveau groupe" onClick={() => (close(), onNew("group"))} />}
+        <span className="my-1 block h-px bg-border" aria-hidden />
+        <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" onClick={() => (close(), onPlan())} />
       </Menu>
     </>
   );
@@ -1436,15 +1434,11 @@ function ThreadMenu({
         <EllipsisVertical aria-hidden />
       </button>
       <Menu open={open} onClose={close} anchorRef={anchor} label="Options de la discussion" className="w-64">
-        {(soon) => (
-          <>
-            {isGroup && <MenuItem icon={<UsersRound />} label="Membres du groupe" onClick={() => (close(), onMembers())} />}
-            {isGroup && onRename && <MenuItem icon={<Pencil />} label="Renommer le groupe" onClick={() => (close(), onRename())} />}
-            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" onClick={() => (close(), onPlan())} />
-            <MenuItem icon={muted ? <BellRing /> : <BellOff />} label={muted ? "Réactiver les alertes" : "Mettre en sourdine"} onClick={() => (close(), onToggleMute())} />
-            {isGroup && <MenuItem icon={<LogOut />} label="Quitter le groupe" tone="danger" onClick={() => (close(), onLeave())} />}
-          </>
-        )}
+        {isGroup && <MenuItem icon={<UsersRound />} label="Membres du groupe" onClick={() => (close(), onMembers())} />}
+        {isGroup && onRename && <MenuItem icon={<Pencil />} label="Renommer le groupe" onClick={() => (close(), onRename())} />}
+        <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" onClick={() => (close(), onPlan())} />
+        <MenuItem icon={muted ? <BellRing /> : <BellOff />} label={muted ? "Réactiver les alertes" : "Mettre en sourdine"} onClick={() => (close(), onToggleMute())} />
+        {isGroup && <MenuItem icon={<LogOut />} label="Quitter le groupe" tone="danger" onClick={() => (close(), onLeave())} />}
       </Menu>
     </>
   );

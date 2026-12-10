@@ -11,9 +11,11 @@ import { Detail, RappelsField, RepeatFields, repeatState, toRecurrence } from "@
 import { DateTimeField } from "@/components/features/DateTimeField";
 import { Field, TextArea, TextInput } from "@/components/features/Forms";
 import { ButtonLink } from "@/components/ui/button-link";
+import { SpringSelect } from "@/components/ui/spring-select";
 import { Button } from "@/components/ui/button";
 import { toHotelDateTimeValue } from "@/lib/datetime";
 import { EVENT_NOTE_MAX, EVENT_TITLE_MAX, eventFormValues, meetingOpen, plannedWhen, rappelLabel, recurrenceLabel, type CalendarEvent } from "@/lib/events";
+import { conversationTitle, type ConversationSummary } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 import { JOIN_LOOK } from "./CallParts";
 import { useCall } from "./CallProvider";
@@ -31,7 +33,18 @@ function nextSlot(): { start: string; end: string } {
  * guests are the conversation's members; they see it in their calendar, get its rappels,
  * and their apps ring when it starts.
  */
-export function PlanMeetingSheet({ conversationId, event, onClose }: { conversationId: number; event: CalendarEvent | null; onClose: () => void }) {
+export function PlanMeetingSheet({
+  conversationId: fixed,
+  conversations = [],
+  event,
+  onClose,
+}: {
+  /** Null: picked in the form, among `conversations` (« + » of the Messages page). */
+  conversationId: number | null;
+  conversations?: readonly ConversationSummary[];
+  event: CalendarEvent | null;
+  onClose: () => void;
+}) {
   const id = useId();
   const flash = useFlash();
   const router = useRouter();
@@ -44,6 +57,9 @@ export function PlanMeetingSheet({ conversationId, event, onClose }: { conversat
   const [repeat, setRepeat] = useState(() => repeatState(event?.recurrence ?? null, initial.start.slice(0, 10)));
   const [rappels, setRappels] = useState<number[]>(event?.rappels ?? [15]);
   const [error, setError] = useState("");
+  const [picked, setPicked] = useState<number | undefined>(undefined);
+  const conversationId = fixed ?? picked;
+  const choices = fixed === null ? conversations.filter((c) => c.is_member).map((c) => ({ value: c.id, label: conversationTitle(c) })) : [];
 
   // a new start keeps the meeting's length
   const changeStart = (value: string) => {
@@ -55,6 +71,7 @@ export function PlanMeetingSheet({ conversationId, event, onClose }: { conversat
   };
   const recurrence = toRecurrence(repeat);
   const valid =
+    conversationId !== undefined &&
     title.trim() &&
     start &&
     end > start &&
@@ -64,11 +81,13 @@ export function PlanMeetingSheet({ conversationId, event, onClose }: { conversat
 
   const save = () =>
     run(async () => {
+      if (conversationId === undefined) return;
       const res = await planMeeting(conversationId, event?.id ?? null, { title, note, start, end, recurrence, rappels });
       if (!res.success) return setError(res.error);
       flash("success", event ? "Réunion modifiée : les membres sont prévenus." : "Réunion planifiée : les membres sont prévenus.");
       onClose();
-      router.refresh();
+      if (fixed === null) router.push(`/messages/${conversationId}`);
+      else router.refresh();
     });
 
   return (
@@ -93,8 +112,11 @@ export function PlanMeetingSheet({ conversationId, event, onClose }: { conversat
           if (valid) save();
         }}
       >
+        {fixed === null && (
+          <SpringSelect<number> id={`${id}-conversation`} label="Discussion" placeholder="Choisir une discussion" options={choices} value={picked} onChange={setPicked} />
+        )}
         <Field label="Titre" htmlFor={`${id}-title`}>
-          <TextInput id={`${id}-title`} required autoFocus={!event} maxLength={EVENT_TITLE_MAX} placeholder="Point de la semaine" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <TextInput id={`${id}-title`} required autoFocus={!event && fixed !== null} maxLength={EVENT_TITLE_MAX} placeholder="Point de la semaine" value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
         <div className="flex flex-col gap-4">
           <DateTimeField id={`${id}-start`} label="Début" value={start} onChange={changeStart} required />
