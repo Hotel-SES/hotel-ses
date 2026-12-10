@@ -96,7 +96,7 @@ function MiniCallView() {
       )}
     >
       {shown && <CallTile trackRef={shown} compact className="h-full rounded-none md:aspect-video md:h-auto" />}
-      <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1.5 rounded-full bg-surface/85 px-2 py-0.5 text-[11px] font-medium tabular-nums text-fg backdrop-blur">
+      <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1.5 rounded-full bg-surface/85 px-2 py-0.5 text-xs font-medium tabular-nums text-fg backdrop-blur">
         <span className="size-1.5 rounded-full bg-success" aria-hidden />
         {clock}
       </span>

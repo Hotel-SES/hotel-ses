@@ -632,7 +632,7 @@ function WeekCell({ day, showKind }: { day: DayPlan; showKind: boolean }) {
         <span className="@4xl:hidden">{short}</span>
       </span>
       {day.actual && (
-        <span className="whitespace-nowrap text-[11px] tabular-nums text-fg-muted">
+        <span className="whitespace-nowrap text-xs tabular-nums text-fg-muted">
           <span className="hidden @4xl:inline">fait {formatHours(day.actual)} </span>
           <span className="font-medium text-fg-secondary">{formatDifference(minutesOf(day.actual), day.absence ? 0 : minutesOf(day.planned))}</span>
         </span>
@@ -691,9 +691,9 @@ function WeekStrip({
                 on ? "border-brand bg-brand-subtle" : "border-border hover:bg-surface-hover"
               )}
             >
-              <span className={cn("text-[11px] font-medium uppercase", date === today ? "text-brand" : "text-fg-muted")}>{WEEKDAY_SHORT[weekdayOf(date) - 1].slice(0, 1)}</span>
+              <span className={cn("text-xs font-medium uppercase", date === today ? "text-brand" : "text-fg-muted")}>{WEEKDAY_SHORT[weekdayOf(date) - 1].slice(0, 1)}</span>
               <span className={cn("text-base font-semibold tabular-nums", date === today ? "text-brand" : "text-fg")}>{Number(date.slice(8))}</span>
-              <span className="text-[11px] tabular-nums text-fg-muted">{working}</span>
+              <span className="text-xs tabular-nums text-fg-muted">{working}</span>
               {picked > 0 && <span className="absolute right-1 top-1 size-2 rounded-full bg-brand" aria-hidden />}
             </button>
           );
@@ -709,7 +709,7 @@ function WeekTotal({ index, staffId, dates }: { index: CalendarIndex; staffId: n
   return (
     <span className="flex flex-col items-end leading-tight">
       <span className="text-sm font-medium tabular-nums text-fg">{formatDuration(sum.planned)}</span>
-      {sum.daysEntered > 0 && <span className="text-[11px] tabular-nums text-fg-muted">écart {formatDifference(sum.worked, sum.plannedWhereWorked)}</span>}
+      {sum.daysEntered > 0 && <span className="text-xs tabular-nums text-fg-muted">écart {formatDifference(sum.worked, sum.plannedWhereWorked)}</span>}
     </span>
   );
 }
@@ -904,7 +904,7 @@ function MonthView({
             >
               <span className={cn("text-xs font-semibold tabular-nums", day === today ? "text-brand" : "text-fg")}>{Number(day.slice(8))}</span>
               {own ? (
-                <span className={cn("text-[11px] leading-tight tabular-nums", TONE_CLASS[daySummary(own, false).tone])}>
+                <span className={cn("text-xs leading-tight tabular-nums", TONE_CLASS[daySummary(own, false).tone])}>
                   {own.absence ? "Absent" : own.planned ? (
                     <>
                       {own.planned.start}
@@ -916,12 +916,12 @@ function MonthView({
                 </span>
               ) : (
                 <>
-                  <span className="text-[11px] leading-tight tabular-nums text-fg-secondary">
+                  <span className="text-xs leading-tight tabular-nums text-fg-secondary">
                     {working}
                     <span className="hidden sm:inline"> en poste</span>
                   </span>
                   {away > 0 && (
-                    <span className="text-[11px] leading-tight tabular-nums text-warning">
+                    <span className="text-xs leading-tight tabular-nums text-warning">
                       {away}
                       <span className="hidden sm:inline"> {away > 1 ? "absents" : "absent"}</span>
                       <span className="sm:hidden"> abs.</span>

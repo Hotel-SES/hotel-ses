@@ -30,7 +30,7 @@ export function PersonLine({ person, compact = false, suffix, online = false }: 
         {online && <OnlineDot />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={cn("block truncate text-fg", compact ? "text-sm font-medium" : "text-[15px]")}>
+        <span className={cn("block truncate text-fg", compact ? "text-sm font-medium" : "text-sm")}>
           {person.full_name}
           {suffix && <span className="ml-1.5 font-normal text-fg-muted">· {suffix}</span>}
         </span>
@@ -71,7 +71,7 @@ export function MenuItem({ icon, label, onClick, tone, badge }: { icon: ReactNod
     >
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {badge && <span className="shrink-0 rounded-full bg-surface-hover px-2 py-0.5 text-[11px] text-fg-muted">{badge}</span>}
+      {badge && <span className="shrink-0 rounded-full bg-surface-hover px-2 py-0.5 text-xs text-fg-muted">{badge}</span>}
     </button>
   );
 }

@@ -59,7 +59,7 @@ export function IncomingMeeting() {
         <Video aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-medium">{ringing.plan ? ringing.plan.title : ringing.by || "Quelqu’un"}</p>
+        <p className="truncate text-base font-medium">{ringing.plan ? ringing.plan.title : ringing.by || "Quelqu’un"}</p>
         <p className="truncate text-sm text-fg-muted">{ringing.plan ? "La réunion prévue commence" : "vous invite à une réunion"}</p>
       </div>
       <Button variant="secondary" size="icon" onClick={dismiss} aria-label="Ignorer" title="Ignorer" className="rounded-full">

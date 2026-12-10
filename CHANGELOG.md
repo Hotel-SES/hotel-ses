@@ -16,6 +16,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Un changement d’accès, de service ou de chef de service s’applique aussitôt : les écrans de la personne se rechargent avec ses nouveaux droits.
 - Un nouveau mot de passe temporaire déconnecte les appareils de la personne.
 
+### Affichage
+- **Une seule échelle de texte** (12, 14, 16, 20 et 24 px, rien sous 12 px) sur tous les écrans. Sur téléphone, les lignes secondaires des listes passent à 12 px et les messages à 14 px.
+- Sur téléphone, le message de confirmation garde toute la largeur pour son texte : « Annuler » passe dessous.
+- Sur téléphone, les cartes de demande ont moins de marge et une icône plus petite, pour laisser la place au texte.
+
 ## 0.4.0 — 10/12/2026
 
 ### Nom

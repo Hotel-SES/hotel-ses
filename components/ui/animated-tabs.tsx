@@ -151,7 +151,7 @@ export const AnimatedTabs: React.FC<AnimatedTabsProps> = ({
                 {tab.icon && <span>{tab.icon}</span>}
                 {tab.label}
                 {tab.badge !== undefined && tab.badge !== 0 && (
-                  <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-surface-hover border border-border text-text-secondary">
+                  <span className="px-1.5 py-0.5 text-xs font-mono rounded bg-surface-hover border border-border text-text-secondary">
                     {tab.badge}
                   </span>
                 )}

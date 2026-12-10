@@ -146,22 +146,25 @@ export const VelocityToast: React.FC<VelocityToastProps> = ({
               <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface-raised" aria-hidden>
                 {variantIcon(variant, icon)}
               </div>
-              <div className="min-w-0 flex-1 self-center pr-1">
-                <p className="text-sm font-medium text-fg">{title}</p>
-                {description && <p className="mt-0.5 text-sm text-fg-secondary">{description}</p>}
+              {/* on a phone the action goes under the text, which keeps the full width */}
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 self-center sm:flex-row sm:items-center sm:gap-3">
+                <div className="min-w-0 flex-1 pr-1">
+                  <p className="text-sm font-medium text-fg">{title}</p>
+                  {description && <p className="mt-0.5 text-sm text-fg-secondary">{description}</p>}
+                </div>
+                {action && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      action.onClick();
+                      handleDismiss();
+                    }}
+                    className="focus-ring -mx-2.5 h-8 shrink-0 cursor-pointer rounded-md px-2.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover sm:-my-1 sm:mx-0"
+                  >
+                    {action.label}
+                  </button>
+                )}
               </div>
-              {action && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    action.onClick();
-                    handleDismiss();
-                  }}
-                  className="focus-ring -my-1 h-8 shrink-0 cursor-pointer self-center rounded-md px-2.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-hover"
-                >
-                  {action.label}
-                </button>
-              )}
               <button
                 type="button"
                 onClick={handleDismiss}

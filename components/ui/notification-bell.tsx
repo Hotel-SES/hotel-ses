@@ -225,7 +225,7 @@ export function BellBadge({ unread, className }: { unread: number; className?: s
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0, opacity: 0 }}
           transition={motionTransitions.springSnappy}
-          className={cn("absolute grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger-solid px-1 text-[10px] font-semibold leading-none text-white tabular-nums ring-2 ring-bg", className)}
+          className={cn("absolute grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger-solid px-1 text-xs font-semibold leading-none text-white tabular-nums ring-2 ring-bg", className)}
           aria-hidden
         >
           {unread > 99 ? "99+" : unread}

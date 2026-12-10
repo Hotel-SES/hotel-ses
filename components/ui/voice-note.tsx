@@ -297,7 +297,7 @@ export function VoicePlayer({
         >
           <Bars bars={bars} played={total ? at / total : 0} className="justify-between" />
         </button>
-        <span className="text-[11px] tabular-nums opacity-70">{failed ? "Impossible de lire ce message" : status ?? clock(playing || at ? at : total)}</span>
+        <span className="text-xs tabular-nums opacity-70">{failed ? "Impossible de lire ce message" : status ?? clock(playing || at ? at : total)}</span>
       </span>
     </div>
   );

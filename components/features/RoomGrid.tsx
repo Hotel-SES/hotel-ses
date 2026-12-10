@@ -109,7 +109,7 @@ const BlockCard = memo(function BlockCard({
       {block.sides.map((side, i) => (
         <div key={side.side}>
           {i > 0 && (
-            <div className="my-3 flex items-center gap-2 text-[11px] uppercase tracking-wider text-fg-subtle" aria-hidden>
+            <div className="my-3 flex items-center gap-2 text-xs uppercase tracking-wider text-fg-subtle" aria-hidden>
               <span className="h-px flex-1 bg-border" />
               Couloir
               <span className="h-px flex-1 bg-border" />
@@ -168,7 +168,7 @@ const RoomTile = memo(function RoomTile({
       aria-label={`Chambre ${room.room_number}, ${head.label}, ${room.is_occupied ? "occupée" : "libre"}, ${blocks.label(room.block)}`}
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="text-[15px] font-semibold tabular-nums tracking-tight">{room.room_number}</span>
+        <span className="text-base font-semibold tabular-nums tracking-tight">{room.room_number}</span>
         {selecting ? (
           <span
             className={cn("grid size-4 shrink-0 place-items-center rounded-[5px] border", picked ? "border-brand bg-brand text-brand-foreground" : "border-border-hover bg-surface")}

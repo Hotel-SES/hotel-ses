@@ -375,7 +375,7 @@
   .dt-head { display: none; }
   .dt-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; row-gap: 0.375rem; padding: 0.75rem 1rem; }
   .dt-check { display: flex; flex: none; }
-  .dt-cell { display: flex; align-items: center; gap: 0.375rem; max-width: 100%; order: 1; font-size: 12.5px; }
+  .dt-cell { display: flex; align-items: center; gap: 0.375rem; max-width: 100%; order: 1; font-size: 12px; }
   .dt-primary { flex: 1 1 100%; order: 0; font-size: 14px; }
   .dt-check + .dt-primary { flex-basis: calc(100% - 18px - 1rem); }
   .dt-wide { flex-basis: 100%; order: 2; }

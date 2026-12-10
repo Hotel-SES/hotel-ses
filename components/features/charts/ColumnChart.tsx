@@ -45,7 +45,7 @@ export function ColumnChart({
         <div className="pointer-events-none absolute inset-x-0 top-0 h-40" aria-hidden>
           {[0, 0.5].map((f) => (
             <div key={f} className="absolute inset-x-0 border-t border-dashed border-border" style={{ top: `${f * 100}%` }}>
-              <span className="absolute -top-2.5 left-0 bg-surface pr-1 text-[11px] tabular-nums text-fg-muted">{format(top * (1 - f))}</span>
+              <span className="absolute -top-2.5 left-0 bg-surface pr-1 text-xs tabular-nums text-fg-muted">{format(top * (1 - f))}</span>
             </div>
           ))}
         </div>
@@ -85,7 +85,7 @@ export function ColumnChart({
         </div>
         <div className="flex gap-0.5 pl-10 pt-1" aria-hidden>
           {ticks.map((t, i) => (
-            <span key={i} className="min-w-0 flex-1 overflow-visible whitespace-nowrap text-center text-[11px] tabular-nums text-fg-muted">
+            <span key={i} className="min-w-0 flex-1 overflow-visible whitespace-nowrap text-center text-xs tabular-nums text-fg-muted">
               {t}
             </span>
           ))}

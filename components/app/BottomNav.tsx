@@ -252,7 +252,7 @@ function Tab({
       aria-controls={controls}
       data-tour={tour}
       className={cn(
-        "focus-ring relative flex min-h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+        "focus-ring relative flex min-h-16 w-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors",
         active ? "text-brand" : "text-fg-muted hover:text-fg"
       )}
     >

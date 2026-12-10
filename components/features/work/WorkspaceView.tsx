@@ -169,10 +169,11 @@ export function WorkspaceView({
     const member = ticket.assigned_staff_id ? teamById.get(ticket.assigned_staff_id) : undefined;
     const assignee = member?.full_name ?? ticket.assigned_to?.full_name ?? null;
     return (
-      <li key={ticket.id} className="rounded-xl border border-border bg-surface p-4 shadow-card">
-        <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-hover text-fg-muted">
-            <Icon className="size-5" aria-hidden />
+      <li key={ticket.id} className="rounded-xl border border-border bg-surface p-3 shadow-card sm:p-4">
+        {/* inside a panel already: on a phone, less padding and a smaller icon leave the text its width */}
+        <div className="flex items-start gap-2.5 sm:gap-3">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-hover text-fg-muted sm:size-10">
+            <Icon className="size-4 sm:size-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -189,7 +190,7 @@ export function WorkspaceView({
               <p className="mt-2 flex items-center gap-2 text-sm text-fg-muted">
                 {assignee ? (
                   <>
-                    <Avatar src={avatarSrc({ username: member?.username ?? ticket.assigned_to?.username, staffId: ticket.assigned_staff_id })} name={assignee} className="size-6 text-[10px]" /> {assignee}
+                    <Avatar src={avatarSrc({ username: member?.username ?? ticket.assigned_to?.username, staffId: ticket.assigned_staff_id })} name={assignee} className="size-6 text-xs" /> {assignee}
                   </>
                 ) : (
                   "Personne ne l’a encore prise"
@@ -263,7 +264,7 @@ export function WorkspaceView({
               {t.icon}
               <span className="max-w-full truncate">{t.label}</span>
               {t.badge ? (
-                <span className="absolute right-1.5 top-1 grid min-w-5 place-items-center rounded-full bg-danger-solid px-1 text-[11px] font-semibold leading-5 text-white" aria-label={`${t.badge} à traiter`}>
+                <span className="absolute right-1.5 top-1 grid min-w-5 place-items-center rounded-full bg-danger-solid px-1 text-xs font-semibold leading-5 text-white" aria-label={`${t.badge} à traiter`}>
                   {t.badge}
                 </span>
               ) : null}
@@ -279,7 +280,7 @@ export function WorkspaceView({
               {rooms.map((room) => {
                 const next = NEXT_CLEANING[room.cleaning_status] ?? "DIRTY";
                 return (
-                  <li key={room.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border bg-surface p-4 shadow-card transition-colors", picked.has(room.id) ? "border-brand" : "border-border")}>
+                  <li key={room.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border bg-surface p-3 shadow-card transition-colors sm:p-4", picked.has(room.id) ? "border-brand" : "border-border")}>
                     <label className="-m-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-surface-hover">
                       <input type="checkbox" checked={picked.has(room.id)} onChange={() => togglePick(room.id)} aria-label={`Sélectionner la chambre ${room.room_number}`} className="size-5 accent-[var(--color-brand)]" />
                     </label>

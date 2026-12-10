@@ -186,7 +186,7 @@ function ActionRow({ icon, label, onClick }: { icon: ReactNode; label: string; o
       <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground [&>svg]:size-5" aria-hidden>
         {icon}
       </span>
-      <span className="text-[15px] text-fg">{label}</span>
+      <span className="text-sm text-fg">{label}</span>
     </button>
   );
 }
