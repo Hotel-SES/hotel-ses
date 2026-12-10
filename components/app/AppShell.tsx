@@ -188,14 +188,17 @@ const ShellSidebar = memo(function ShellSidebar({
   );
 });
 
-/** The hotel's logo and the product's name: sidebar header and mobile top bar. */
-/** `wordmarkClassName` lets the phone top bar keep only the logo, to leave room for the name. */
+/** The hotel's logo and name, with the product under it: sidebar header and mobile top bar. */
+/** `wordmarkClassName` lets the phone top bar keep only the logo, to leave room for the page's name. */
 export const Brand = memo(function Brand({ className, wordmarkClassName }: { className?: string; wordmarkClassName?: string }) {
   const hotel = useHotel();
   return (
     <div className={cn("flex min-w-0 shrink-0 items-center gap-2.5", className)} title={hotel.name}>
       <HotelLogo hotel={hotel} className="size-8 rounded-lg text-sm" />
-      <p className={cn("truncate text-sm font-semibold tracking-tight", wordmarkClassName)}>{APP_NAME}</p>
+      <span className={cn("flex min-w-0 flex-col leading-tight", wordmarkClassName)}>
+        <span className="line-clamp-2 text-sm font-semibold tracking-tight text-fg">{hotel.name}</span>
+        <span className="truncate text-xs text-fg-muted">Propulsé par {APP_NAME}</span>
+      </span>
     </div>
   );
 });
