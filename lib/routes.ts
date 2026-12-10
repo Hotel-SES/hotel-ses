@@ -48,6 +48,8 @@ export const ROUTES: AppRoute[] = [
 /** Pages any signed-in account may open. */
 export const ACCOUNT_PATHS = ["/settings", "/account"];
 export const PASSWORD_PATH = "/account/password";
+/** Clears the cookies of a session whose account is disabled or gone, then opens /login (app/signed-out/route.ts). */
+export const SIGNED_OUT_PATH = "/signed-out";
 
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 

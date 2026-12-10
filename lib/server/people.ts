@@ -4,6 +4,7 @@ import { authEmail, isValidUsername, normalizeUsername, passwordProblem, propose
 import type { Role } from "@/lib/roles";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { ACCOUNT_COLUMNS, type AccountRow } from "./accounts";
+import { removeFromRooms } from "./livekit";
 
 /**
  * A person at the hotel is one record with its own account: there is no employee
@@ -134,5 +135,22 @@ export async function removalProblem(admin: Admin, target: { user_id: string | n
 export async function removeSignIn(admin: Admin, userId: string | null): Promise<{ message: string } | null> {
   if (!userId) return null;
   const { error } = await admin.auth.admin.deleteUser(userId);
+  if (!error) await leaveLiveMeetings(admin, userId);
   return error ? { message: error.message } : null;
+}
+
+/**
+ * Ends every session of an account (a new password, a disabled account): each device is
+ * signed out at its next request. Disabling does it in the database too (trigger on staff).
+ */
+export async function endSessions(admin: Admin, userId: string): Promise<{ message: string } | null> {
+  const { error } = await admin.rpc("end_account_sessions", { p_user: userId });
+  return error ? { message: error.message } : null;
+}
+
+/** Takes an account out of the meetings going on now (a call stays open once joined). */
+export async function leaveLiveMeetings(admin: Admin, userId: string): Promise<void> {
+  const { data, error } = await admin.from("meetings").select("room").is("ended_at", null);
+  if (error) console.error("Failed to read the live meetings:", error);
+  if (data?.length) await removeFromRooms(data.map((m) => m.room as string), userId);
 }

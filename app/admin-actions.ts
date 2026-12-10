@@ -9,8 +9,9 @@ import { stale, stillAs } from "@/lib/server/clash";
 import { loadHotel } from "@/lib/server/hotel";
 import { deny, getSession } from "@/lib/server/session";
 import { ACCOUNT_COLUMNS, toAccount, type AccountRow } from "@/lib/server/accounts";
-import { otherActiveAdmins, setAppMetadata, temporaryPassword } from "@/lib/server/people";
+import { endSessions, leaveLiveMeetings, otherActiveAdmins, setAppMetadata, temporaryPassword } from "@/lib/server/people";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { notifyRequestsReleased } from "@/lib/server/notify";
 
 /**
  * Administration: accounts (capability accounts.manage: the IT manager and the admin)
@@ -134,6 +135,10 @@ export async function resetAccountPassword(id: string) {
   const metaError = await setAppMetadata(admin, id, { must_change_password: true, temporary_password_expires_at: expiresAt });
   if (metaError) return failed("flag password change", metaError);
   await admin.from("staff").update({ must_change_password: true }).eq("user_id", id);
+  // whoever is signed in with the old password is signed out
+  const endError = await endSessions(admin, id);
+  if (endError) return failed("end sessions", endError);
+  await leaveLiveMeetings(admin, id);
   await record("account.reset_password", current.id, { username: current.username });
   return ok({ temporaryPassword: password, expiresAt });
 }
@@ -154,7 +159,17 @@ export async function setAccountActive(id: string, active: boolean) {
   // ~100 years: Supabase refuses sign-in for a banned user; "none" lifts it
   const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h" });
   if (error) return failed("change account status", error);
-  await admin.from("staff").update({ is_active: active }).eq("user_id", id);
+  // its open requests, which the database gives back to the service (trigger on staff)
+  const { count: released } = active
+    ? { count: 0 }
+    : await admin.from("reclamations").select("id", { count: "exact", head: true }).eq("assigned_staff_id", current.id).in("status", ["OPEN", "ACKNOWLEDGED", "IN_PROGRESS"]);
+  // the database then refuses everything to this account, ends its sessions and reloads its screens
+  const { error: staffError } = await admin.from("staff").update({ is_active: active }).eq("user_id", id);
+  if (staffError) return failed("change account status", staffError);
+  if (!active) {
+    await leaveLiveMeetings(admin, id);
+    await notifyRequestsReleased(current.department, released ?? 0);
+  }
   await record(active ? "account.enable" : "account.disable", current.id, { username: current.username });
   return ok();
 }

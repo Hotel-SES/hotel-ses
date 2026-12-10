@@ -11,6 +11,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Plus d’attribution automatique** : une nouvelle demande n’est confiée à personne d’office. Un membre du service la prend (« Prendre en charge ») ou un chef de service la confie (« Confier à… »). En Gouvernance et au Service technique, les personnes en poste et le chef de service reçoivent « Nouvelle demande à prendre ». Avant, elle partait toujours à la même personne.
 - Un employé déclaré absent ne garde pas ses demandes ouvertes : elles reviennent « À prendre » dans son service, qui est prévenu. « Annuler » les lui rend, sauf celles prises entre-temps.
 
+### Accès
+- **Un compte désactivé perd l’accès tout de suite** : il est déconnecté partout, ses écrans ouverts reviennent à la page de connexion, il ne reçoit plus d’alertes, ses demandes ouvertes reviennent « À prendre » et il quitte une réunion en cours. Avant, il gardait l’accès jusqu’à une heure.
+- Un changement d’accès, de service ou de chef de service s’applique aussitôt : les écrans de la personne se rechargent avec ses nouveaux droits.
+- Un nouveau mot de passe temporaire déconnecte les appareils de la personne.
+
 ## 0.4.0 — 10/12/2026
 
 ### Nom

@@ -122,6 +122,8 @@ export function LiveBadgesProvider({ staffId, messages, calendar, children }: { 
       supabase
         .channel(`inbox:${staffId}`, { config: { private: true } })
         .on("broadcast", { event: "conversations" }, () => reread(true))
+        // the account changed (role, service, disabled): the page reads it again from the database
+        .on("broadcast", { event: "account" }, () => window.location.reload())
         .on("broadcast", { event: "meeting" }, ({ payload }) => {
           const meetingId = Number(payload?.meeting_id);
           const conversationId = Number(payload?.conversation_id);

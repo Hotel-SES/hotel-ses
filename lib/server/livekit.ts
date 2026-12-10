@@ -58,6 +58,14 @@ export async function roomPeople(room: string): Promise<string[]> {
   }
 }
 
+/** Takes one person out of these rooms now (their pass only checks the way in). */
+export async function removeFromRooms(rooms_: readonly string[], identity: string): Promise<void> {
+  const service = rooms();
+  if (!service) return;
+  // not in that room: nothing to do
+  await Promise.allSettled(rooms_.map((room) => service.removeParticipant(room, identity)));
+}
+
 export async function closeRoom(room: string): Promise<void> {
   try {
     await rooms()?.deleteRoom(room);

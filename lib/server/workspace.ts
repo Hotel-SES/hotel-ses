@@ -26,7 +26,7 @@ export async function loadWorkspace(workspace: Workspace) {
   const since = new Date(Date.now() - DAY_MS).toISOString();
   const [tickets, team, rooms, me] = await Promise.all([
     supabase.from("reclamations").select(TICKET_SELECT).eq("department", workspace.department).or(`status.neq.RESOLVED,resolved_at.gte.${since}`).order("created_at", { ascending: true }),
-    supabase.from("staff").select("id, full_name, role, is_present, username").eq("department", workspace.department).order("full_name"),
+    supabase.from("staff").select("id, full_name, role, is_present, username").eq("department", workspace.department).eq("is_active", true).order("full_name"),
     workspace.rooms ? supabase.from("rooms").select("*").neq("cleaning_status", "CLEAN").order("room_number") : null,
     getOwnStaff(),
   ]);

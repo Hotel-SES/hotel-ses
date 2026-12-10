@@ -373,6 +373,9 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 66 | `supabase/migrations/20261210150000_planned_meetings.sql` | Applied 2026-12-10. Planned meetings: a calendar event of the layer `meeting` tied to a conversation, whose members are its guests; `ring_due_planned_meetings()` rings them at the start |
 | 67 | `supabase/migrations/20261210170000_push_outbox.sql` | Applied 2026-12-10. `push_outbox`: phone alerts the database sends on its own (reminders, event rappels, a planned meeting's ring), handed to `/api/push/dispatch` through `pg_net`; retried every minute by cron |
 | 68 | `supabase/migrations/20261210190000_requests_taken_by_hand.sql` | Applied 2026-12-10. `staff_available_now(department)`: every active member who can take a request now, for the « Nouvelle demande à prendre » alert. Nothing is assigned automatically any more; `first_available_staff` is dropped once the app no longer calls it |
+| 69 | `supabase/migrations/20261210210000_access_from_staff.sql` | Applied 2026-12-10. `app_role`, `app_hotel_id`, `app_staff_id`, `app_department`, `app_is_supervisor`, `app_chef_of` read `staff` and see only active accounts; `end_account_sessions(user)`; trigger `staff_access_changed` (reload signal `account` on `inbox:<staff id>`, and on disabling: sessions ended, devices forgotten) |
+| 70 | `supabase/migrations/20261210212000_my_account.sql` | Applied 2026-12-10. `my_account()`: the signed-in account's employee record, none once disabled (`lib/server/session.ts`) |
+| 71 | `supabase/migrations/20261210213000_disabled_releases_requests.sql` | Applied 2026-12-10. A disabled account's open requests go back to « À prendre » |
 | 46 | `supabase/migrations/20261208120000_seen_required.sql` | Applied 2026-12-08. Drops `planning_paint()` without `p_seen` and `set_role_rights(role, caps)`; `calendar_event_save()` refuses an edit without `p_seen` instead of saving it unchecked |
 
 ### Accounts
@@ -380,12 +383,12 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | Item | Detail |
 | --- | --- |
 | Sign-in | Username + password (Supabase Auth). Usernames map to an internal address `<username>@staff.hotel-ses.local`; no email is ever sent |
-| Roles | `reception`, `rh`, `gm`, `maintenance`, `housekeeping`, `staff`, `it`, `marketing`, `admin`, stored in the signed session (`app_metadata.role`, writable only with the secret key) and on the employee (`staff.app_role`) |
+| Roles | `reception`, `rh`, `gm`, `maintenance`, `housekeeping`, `staff`, `it`, `marketing`, `admin`, read from the employee (`staff.app_role`) on every request: by the database rules (`app_role()`, `app_can()`) and by the pages (`getSession`, RPC `my_account`). The copy in the signed session (`app_metadata.role`) is not trusted for rights, so a change applies at once |
 | One record | An account is the employee's `staff` row: `user_id`, `username`, `app_role`. Signed-in roles cannot write those columns (column privileges): only the server does |
 | Reading | Follows the role in the database too: the basic role reads the staff directory and its own hours, nothing about rooms, requests or guests |
 | New account | Created with a temporary password valid 7 days (`TEMPORARY_PASSWORD_DAYS`); the person must set their own at first sign-in before any page opens. After the deadline, sign-in refuses it and Comptes shows « Mot de passe expiré »: the IT manager resets it. The username is generated from the name as `prenom.nom` (accents removed, a number added when taken). It stays editable, then and later: everything points to the employee's number, so a rename only changes what the person types to sign in |
 | Forgotten password | The IT manager or the admin resets it (new temporary password) from Comptes |
-| Disable | The IT manager or the admin disables an account (sign-in refused) and can re-enable it; the last active admin cannot be removed, and only an admin manages an admin |
+| Disable | The IT manager or the admin disables an account and can re-enable it; the last active admin cannot be removed, and only an admin manages an admin. Disabling takes effect at once (trigger `staff_access_changed`): the database refuses everything to the account, its sessions end, its open screens reload to the login page, its devices stop getting alerts, its open requests go back to « À prendre », and it is taken out of a live meeting. A password reset also ends the account's sessions. A change of role, service or team lead flag reloads the person's screens with the new rights |
 
 First administrator, once, after the migrations (their employee record is created with the account):
 

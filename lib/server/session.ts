@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { isRole, type Role } from "@/lib/roles";
 import { CAPABILITIES, can, isCapability, type Capability, type Rights } from "@/lib/permissions";
-import { PASSWORD_PATH, canOpenPath, homeFor, routeFor } from "@/lib/routes";
+import { PASSWORD_PATH, SIGNED_OUT_PATH, canOpenPath, homeFor, routeFor } from "@/lib/routes";
 
 export interface Session {
   userId: string;
@@ -17,27 +17,40 @@ export interface Session {
   mustChangePassword: boolean;
 }
 
+type AccountRow = { staff_id: number; role: string; username: string | null; full_name: string; department: string; is_supervisor: boolean; must_change_password: boolean };
+
 /**
- * The signed-in account, or null. Verified, not just read: getClaims() checks the
- * JWT signature. The role comes from app_metadata, which only the server (secret
- * key) can write. Its rights are read with it, so a change on « Droits d’accès »
- * applies at the next page each person opens. Cached per request.
+ * Who is signed in (getClaims checks the JWT signature) and their employee record,
+ * read from the database (my_account) on every request: the role, service and team
+ * lead flag of the record, not the copy in the session, so a change or a disabled
+ * account applies at once. Null when signed out or the account is disabled.
  */
-export const getSession = cache(async (): Promise<Session | null> => {
+const readAccount = cache(async (): Promise<{ claims: { sub: string; user_metadata?: unknown }; account: AccountRow | null } | null> => {
   const supabase = createClient(await cookies());
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (error || !claims) return null;
-  const app = (claims.app_metadata ?? {}) as Record<string, unknown>;
-  const role = app.role;
-  if (!isRole(role)) return null;
+  const { data: rows, error: accountError } = await supabase.rpc("my_account");
+  if (accountError) console.error("Failed to read the signed-in account:", accountError);
+  return { claims, account: ((rows as AccountRow[] | null) ?? [])[0] ?? null };
+});
+
+/**
+ * The signed-in account that may use the app, or null. Its rights are read with it, so
+ * a change on « Droits d’accès » applies at the next page each person opens. Cached per request.
+ */
+export const getSession = cache(async (): Promise<Session | null> => {
+  const read = await readAccount();
+  const account = read?.account;
+  if (!read || !account || !isRole(account.role)) return null;
+  const username = account.username ?? "";
   return {
-    userId: claims.sub,
-    username: String(app.username ?? ""),
-    displayName: String((claims.user_metadata as Record<string, unknown> | undefined)?.display_name ?? app.username ?? ""),
-    role,
-    rights: await readRights(supabase, role),
-    mustChangePassword: app.must_change_password === true,
+    userId: read.claims.sub,
+    username,
+    displayName: String((read.claims.user_metadata as Record<string, unknown> | undefined)?.display_name ?? username),
+    role: account.role,
+    rights: await readRights(createClient(await cookies()), account.role),
+    mustChangePassword: account.must_change_password === true,
   };
 });
 
@@ -67,12 +80,8 @@ export interface OwnStaff {
  * sign-in), or null if it has none. Cached per request.
  */
 export const getOwnStaff = cache(async (): Promise<OwnStaff | null> => {
-  const session = await getSession();
-  if (!session) return null;
-  const supabase = createClient(await cookies());
-  const { data, error } = await supabase.from("staff").select("id, full_name, department, is_supervisor").eq("user_id", session.userId).maybeSingle();
-  if (error) console.error("Failed to read the account's employee record:", error);
-  return data ? { id: data.id, fullName: data.full_name, department: data.department, isSupervisor: data.is_supervisor === true } : null;
+  const account = (await readAccount())?.account;
+  return account && isRole(account.role) ? { id: account.staff_id, fullName: account.full_name, department: account.department, isSupervisor: account.is_supervisor === true } : null;
 });
 
 /** The number of the signed-in account's employee record, or null. */
@@ -85,7 +94,8 @@ export const getOwnStaffId = async (): Promise<number | null> => (await getOwnSt
  */
 export async function requireSession(): Promise<Session> {
   const session = await getSession();
-  if (!session) redirect("/login");
+  // still signed in, but the account is disabled or gone: its cookies are cleared first
+  if (!session) redirect((await readAccount()) ? SIGNED_OUT_PATH : "/login");
   if (session.mustChangePassword) redirect(PASSWORD_PATH);
   return session;
 }

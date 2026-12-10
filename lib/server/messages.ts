@@ -138,7 +138,7 @@ export async function loadThread(conversationId: number) {
 /** Everyone I can write to: the hotel's directory (people with an account), by name. */
 export async function loadChatPeople(): Promise<ChatPerson[]> {
   const supabase = createClient(await cookies());
-  const { data, error } = await supabase.from("staff").select("id, full_name, username, department, role").not("user_id", "is", null).order("full_name");
+  const { data, error } = await supabase.from("staff").select("id, full_name, username, department, role").not("user_id", "is", null).eq("is_active", true).order("full_name");
   if (error) throw new Error(`Could not load the directory: ${error.message}`);
   return (data ?? []) as ChatPerson[];
 }

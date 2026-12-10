@@ -51,10 +51,15 @@ if (pushReady) setVapidDetails(subject!, publicKey!, privateKey!);
 export async function notify(staffIds: readonly (number | null | undefined)[], notice: Notice, { bell = true }: { bell?: boolean } = {}): Promise<void> {
   try {
     const actor = await getOwnStaffId();
-    const recipients = [...new Set(staffIds.filter((id): id is number => typeof id === "number" && id !== actor))];
-    if (recipients.length === 0) return;
+    const asked = [...new Set(staffIds.filter((id): id is number => typeof id === "number" && id !== actor))];
+    if (asked.length === 0) return;
 
     const admin = createAdminClient();
+    // a disabled account is told nothing
+    const { data: active, error: activeError } = await admin.from("staff").select("id").in("id", asked).eq("is_active", true);
+    if (activeError) console.error("Failed to read who may be notified:", activeError);
+    const recipients = (active ?? []).map((row) => row.id as number);
+    if (recipients.length === 0) return;
     if (bell) {
       const { error } = await admin
         .from("notifications")

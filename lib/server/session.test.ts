@@ -3,10 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * The page guards on their own, without the proxy in front: what a page does with
  * no session, a temporary password, or a role that may not open it. The session's
- * claims and the stored rights (role_capabilities) are stubbed; redirect() throws as it does in Next.
+ * claims, the employee record (my_account) and the stored rights (role_capabilities)
+ * are stubbed; redirect() throws as it does in Next.
  */
 
 let claims: Record<string, unknown> | null = null;
+/** The employee record the database gives for the signed-in account; null once disabled. */
+let account: Record<string, unknown> | null = null;
 /** role_capabilities: the defaults unless a test changes them. */
 let stored: Record<string, string[]> = {};
 
@@ -21,6 +24,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/utils/supabase/server", () => ({
   createClient: () => ({
     auth: { getClaims: async () => ({ data: claims ? { claims } : null, error: null }) },
+    rpc: async () => ({ data: account ? [account] : [], error: null }),
     from: () => ({ select: () => ({ eq: async (_column: string, role: string) => ({ data: (stored[role] ?? []).map((capability) => ({ capability })), error: null }) }) }),
   }),
 }));
@@ -36,7 +40,9 @@ const { defaultCapabilities } = await import("@/lib/permissions");
 const { ROLES } = await import("@/lib/roles");
 
 const signedIn = (role: string, mustChangePassword = false) => {
-  claims = { sub: "u1", app_metadata: { role, username: "x.y", must_change_password: mustChangePassword } };
+  // the session's copy says admin: only the employee record counts
+  claims = { sub: "u1", app_metadata: { role: "admin", username: "x.y", must_change_password: false } };
+  account = { staff_id: 1, role, username: "x.y", full_name: "X Y", department: "HOUSEKEEPING", is_supervisor: false, must_change_password: mustChangePassword };
 };
 const landing = async (guard: () => Promise<unknown>) => {
   try {
@@ -50,6 +56,7 @@ const landing = async (guard: () => Promise<unknown>) => {
 
 beforeEach(() => {
   claims = null;
+  account = null;
   stored = Object.fromEntries(ROLES.map((role) => [role, defaultCapabilities(role)]));
 });
 
@@ -57,6 +64,13 @@ describe("page guards", () => {
   it("send a signed-out visitor to the login page", async () => {
     expect(await landing(requireSession)).toBe("/login");
     expect(await landing(() => requireRoute("/dashboard"))).toBe("/login");
+  });
+
+  it("clear the cookies of a session whose account is disabled", async () => {
+    signedIn("admin");
+    account = null;
+    expect(await landing(requireSession)).toBe("/signed-out");
+    expect(await landing(() => requireRoute("/dashboard"))).toBe("/signed-out");
   });
 
   it("send an account with a temporary password to the password page, before any role check", async () => {

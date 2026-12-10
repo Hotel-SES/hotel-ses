@@ -56,7 +56,7 @@ export function useAccounts(
     (a: Account) =>
       ask({
         title: "Réinitialiser le mot de passe",
-        description: `Générer un nouveau mot de passe temporaire pour ${a.display_name} (${a.username}) ? L’actuel ne fonctionnera plus.`,
+        description: `Générer un nouveau mot de passe temporaire pour ${a.display_name} (${a.username}) ? L’actuel ne fonctionnera plus et ses appareils sont déconnectés.`,
         confirmLabel: "Réinitialiser",
         tone: "primary",
         action: async () => {
@@ -83,7 +83,7 @@ export function useAccounts(
       if (!a.is_active) return run(apply);
       ask({
         title: "Désactiver le compte",
-        description: `${a.display_name} (${a.username}) ne pourra plus se connecter tant que le compte n’est pas réactivé.`,
+        description: `${a.display_name} (${a.username}) est déconnecté(e) tout de suite, partout, et ne pourra plus se connecter tant que le compte n’est pas réactivé. Ses demandes ouvertes reviennent à son service.`,
         confirmLabel: "Désactiver",
         tone: "danger",
         action: apply,
