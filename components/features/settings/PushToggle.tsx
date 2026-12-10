@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { BellOff, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useFlash } from "@/components/app/notice";
-import { disablePush, enablePush, pushState, type PushState } from "@/components/app/push";
+import { PushServiceOff, disablePush, enablePush, isBrave, pushState, type PushState } from "@/components/app/push";
 
 type State = "checking" | PushState;
 
@@ -35,6 +35,7 @@ export function PushToggle() {
       if (next !== "on") return;
       flash("success", "Les alertes sont activées sur cet appareil.");
     } catch (err) {
+      if (err instanceof PushServiceOff) return setState("service-off");
       console.error("Failed to enable push alerts:", err);
       flash("danger", "Impossible d’activer les alertes sur cet appareil.");
     } finally {
@@ -63,11 +64,20 @@ export function PushToggle() {
         Désactiver sur cet appareil
       </Button>
     );
-  if (state === "off")
+  if (state === "off" || state === "service-off")
     return (
-      <Button variant="primary" size="touch" onClick={enable} isLoading={busy} loadingText="Activation" leftIcon={<BellRing className="size-4" aria-hidden />}>
-        Activer sur cet appareil
-      </Button>
+      <div className="flex flex-col items-start gap-2 sm:items-end">
+        {state === "service-off" && (
+          <p className="max-w-sm text-sm text-fg-secondary" role="status">
+            {isBrave()
+              ? "Brave bloque les alertes par défaut : ouvrez brave://settings/privacy, activez les services Google pour les notifications push, redémarrez Brave, puis réessayez."
+              : "Le service d’alertes de ce navigateur a refusé l’inscription. Essayez avec Chrome, Edge, Firefox ou Safari."}
+          </p>
+        )}
+        <Button variant="primary" size="touch" onClick={enable} isLoading={busy} loadingText="Activation" leftIcon={<BellRing className="size-4" aria-hidden />}>
+          {state === "service-off" ? "Réessayer" : "Activer sur cet appareil"}
+        </Button>
+      </div>
     );
   return (
     <p className="text-sm text-fg-muted">

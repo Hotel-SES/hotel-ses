@@ -34,11 +34,28 @@ function keyBytes(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+/** The browser's push service refused to sign this device up. */
+export class PushServiceOff extends Error {
+  constructor() {
+    super("push service refused the subscription");
+  }
+}
+
+function sameBytes(a: ArrayBuffer | null, b: Uint8Array): boolean {
+  if (!a || a.byteLength !== b.length) return false;
+  const view = new Uint8Array(a);
+  return view.every((byte, i) => byte === b[i]);
+}
+
+/** Brave turns its push service off by default (its privacy settings turn it on). */
+export const isBrave = () => typeof navigator !== "undefined" && "brave" in navigator;
+
 export type PushState =
   | "unsupported" // this browser cannot receive alerts
   | "install-first" // iPhone / iPad: only once the app is on the Home Screen
   | "not-configured" // the hotel's key pair is not set on this server
   | "blocked" // the person refused alerts for this site in the browser
+  | "service-off" // the browser's push service refused (Brave: off until its Google push option is on)
   | "off"
   | "on";
 
@@ -59,9 +76,21 @@ export async function pushState(): Promise<PushState> {
  */
 export async function registerDevice(): Promise<{ success: boolean; error?: string }> {
   const registration = await navigator.serviceWorker.ready;
-  const subscription =
-    (await registration.pushManager.getSubscription()) ??
-    (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUBLIC_KEY) }));
+  const key = keyBytes(PUBLIC_KEY);
+  let subscription = await registration.pushManager.getSubscription();
+  // signed up under an older key pair: the server can no longer reach it
+  if (subscription && !sameBytes(subscription.options.applicationServerKey, key)) {
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+  if (!subscription) {
+    try {
+      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") throw new PushServiceOff();
+      throw err;
+    }
+  }
   const res = await savePushSubscription(subscription.toJSON(), navigator.userAgent);
   if (!res.success) await subscription.unsubscribe();
   return res;

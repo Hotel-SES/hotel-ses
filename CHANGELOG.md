@@ -22,6 +22,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Partage d’écran en grand** : « Agrandir » (ou un double-clic) sur l’écran partagé l’ouvre par-dessus l’application, sans le rogner ; « Plein écran » lui donne tout l’écran, Échap revient. Sur un téléphone tenu droit, un écran large pivote d’un quart de tour pour prendre toute la hauteur.
 
 ### Notifications
+- Quand le navigateur refuse d’inscrire l’appareil aux alertes, Paramètres dit pourquoi au lieu d’un message d’échec : sur Brave, où elles sont coupées par défaut, le réglage à activer. Un appareil inscrit avec une ancienne clé du serveur se réinscrit seul.
 - **Alertes même application fermée** pour ce que l’application envoie d’elle-même : les rappels, les rappels d’événements (désormais à la minute près, au lieu de toutes les 5 minutes) et la sonnerie d’une réunion planifiée, qui sonne comme un appel.
 - **Alertes activées d’office** : à la première touche dans l’application, le navigateur demande lui-même d’autoriser les notifications ; une fois autorisées, l’appareil reçoit les alertes sans autre réglage. Un appareil déjà autorisé se réenregistre seul pour la personne connectée. « Désactiver sur cet appareil » dans Paramètres reste respecté.
 
