@@ -196,7 +196,7 @@ export const Brand = memo(function Brand({ className, wordmarkClassName }: { cla
     <div className={cn("flex min-w-0 shrink-0 items-center gap-2.5", className)} title={hotel.name}>
       <HotelLogo hotel={hotel} className="size-8 rounded-lg text-sm" />
       <span className={cn("flex min-w-0 flex-col leading-tight", wordmarkClassName)}>
-        <span className="line-clamp-2 text-sm font-semibold tracking-tight text-fg">{hotel.name}</span>
+        <span className="truncate text-sm font-semibold tracking-tight text-fg">{hotel.name}</span>
         <span className="truncate text-xs text-fg-muted">Propulsé par {APP_NAME}</span>
       </span>
     </div>
