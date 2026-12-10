@@ -26,9 +26,12 @@ type CallState = {
   deviceError: string;
   join: (meetingId: number, choice?: JoinChoice) => Promise<void>;
   leave: () => void;
+  /** « Réduire » in the conversation: the floating view stays even there. */
+  minimized: boolean;
+  setMinimized: (minimized: boolean) => void;
 };
 
-const CallContext = createContext<CallState>({ call: null, status: "idle", error: "", deviceError: "", join: async () => {}, leave: () => {} });
+const CallContext = createContext<CallState>({ call: null, status: "idle", error: "", deviceError: "", join: async () => {}, leave: () => {}, minimized: false, setMinimized: () => {} });
 
 /** This device's call, wherever the app is (CallProvider). */
 export const useCall = () => useContext(CallContext);
@@ -45,6 +48,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<CallState["status"]>("idle");
   const [error, setError] = useState("");
   const [deviceError, setDeviceError] = useState("");
+  const [minimized, setMinimized] = useState(false);
   const current = useRef<{ room: Room; meetingId: number } | null>(null);
 
   const end = useCallback(async (meetingId: number) => {
@@ -73,6 +77,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         await previous.room.disconnect();
       }
       setStatus("connecting");
+      setMinimized(false);
       setError("");
       setDeviceError("");
       const res = await joinMeeting(meetingId);
@@ -114,7 +119,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [call]);
 
-  const value = useMemo(() => ({ call, status, error, deviceError, join, leave }), [call, status, error, deviceError, join, leave]);
+  const value = useMemo(() => ({ call, status, error, deviceError, join, leave, minimized, setMinimized }), [call, status, error, deviceError, join, leave, minimized]);
   return (
     <CallContext value={value}>
       <RoomContext.Provider value={room}>

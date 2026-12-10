@@ -23,6 +23,8 @@ export interface FloatingDockItem {
   /** Hanging up, leaving: red, a little wider. */
   danger?: boolean;
   disabled?: boolean;
+  /** Something new behind it (unread messages). */
+  badge?: number;
 }
 
 const SIZES = {
@@ -59,6 +61,11 @@ export function FloatingDock({ items, size = "md", label, className }: { items: 
             )}
           >
             {item.icon}
+            {!!item.badge && (
+              <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger-solid px-1 text-[10px] font-semibold tabular-nums text-white ring-2 ring-surface" aria-hidden>
+                {item.badge > 99 ? "99+" : item.badge}
+              </span>
+            )}
           </motion.button>
           {tip === item.id && (
             <motion.span

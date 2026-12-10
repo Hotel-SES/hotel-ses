@@ -320,10 +320,13 @@ export function meetingDuration(startedAt: string, endedAt: string): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
-/** What a meeting line says, after who started it (`starter`) and when: going on, or how it went. */
-export function meetingSummary(meeting: MeetingInfo, starter: number | null): string {
-  if (!meeting.ended_at) return "Réunion en cours";
+/**
+ * A meeting's line in the thread, around its start time: `label · HH:MM · details`.
+ * Nobody but the one who started it came: « manquée » for the others, « sans réponse » for them.
+ */
+export function meetingLine(meeting: MeetingInfo, starter: number | null, mine: boolean): { label: string; details: string; missed: boolean } {
+  if (!meeting.ended_at) return { label: "Réunion en cours", details: "", missed: false };
+  if (meeting.people.every((id) => id === starter)) return { label: mine ? "Réunion sans réponse" : "Réunion manquée", details: "", missed: true };
   const came = meeting.people.length;
-  const people = meeting.people.every((id) => id === starter) ? "personne n’a rejoint" : came === 1 ? "1 personne" : `${came} personnes`;
-  return `Réunion terminée · ${meetingDuration(meeting.started_at, meeting.ended_at)} · ${people}`;
+  return { label: "Réunion", details: `${meetingDuration(meeting.started_at, meeting.ended_at)} · ${came === 1 ? "1 personne" : `${came} personnes`}`, missed: false };
 }

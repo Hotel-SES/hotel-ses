@@ -64,7 +64,9 @@ export async function startMeeting(conversationId: number) {
         link: `/meetings/${meeting.id}`,
         tag: `meeting-${meeting.id}`,
         ring: true,
-      }
+      },
+      // on screen the ring is the alert, and the thread keeps the meeting's line: no bell line, no toast
+      { bell: false }
     );
   }
   return ok({ id: meeting.id });

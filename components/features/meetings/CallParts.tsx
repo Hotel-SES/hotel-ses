@@ -37,7 +37,8 @@ function usernameOf(participant: Participant): string | null {
 }
 
 /** One person, or a shared screen: the video when there is one, else their photo; a ring while they speak. */
-export function CallTile({ trackRef, compact = false, className }: { trackRef: TrackReferenceOrPlaceholder; compact?: boolean; className?: string }) {
+/** `compact`: no name chip (small views); `tiny`: also a small photo (the phone's strip). */
+export function CallTile({ trackRef, compact = false, tiny = false, className }: { trackRef: TrackReferenceOrPlaceholder; compact?: boolean; tiny?: boolean; className?: string }) {
   const participant = trackRef.participant;
   const speaking = useIsSpeaking(participant);
   const screen = trackRef.source === Track.Source.ScreenShare;
@@ -48,9 +49,9 @@ export function CallTile({ trackRef, compact = false, className }: { trackRef: T
       {showVideo ? (
         <VideoTrack trackRef={trackRef} className={cn("size-full", screen ? "object-contain" : "object-cover", participant.isLocal && !screen && "-scale-x-100")} />
       ) : (
-        <Avatar src={avatarSrc({ username: usernameOf(participant) })} name={name} size="lg" className={cn(compact ? "size-12" : "size-20 text-2xl")} />
+        <Avatar src={avatarSrc({ username: usernameOf(participant) })} name={name} size="lg" className={cn(tiny ? "size-8 text-xs" : compact ? "size-12" : "size-20 text-2xl")} />
       )}
-      {!compact && (
+      {!compact && !tiny && (
         <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-md bg-surface/85 px-2 py-0.5 text-xs font-medium text-fg backdrop-blur">
           {!participant.isMicrophoneEnabled && !screen && <MicOff className="size-3.5 shrink-0" aria-label="Micro coupé" />}
           <span className="truncate">{screen ? `Écran de ${name}` : participant.isLocal ? `${name} (vous)` : name}</span>
@@ -61,7 +62,7 @@ export function CallTile({ trackRef, compact = false, className }: { trackRef: T
 }
 
 /** Micro, caméra, (on a computer) partager l’écran, quitter: the shared dock (components/ui/floating-dock). */
-export function CallControls({ onHangUp, small = false, share = false }: { onHangUp?: () => void; small?: boolean; share?: boolean }) {
+export function CallControls({ onHangUp, small = false, share = false, extra = [] }: { onHangUp?: () => void; small?: boolean; share?: boolean; extra?: FloatingDockItem[] }) {
   const mic = useTrackToggle({ source: Track.Source.Microphone });
   const camera = useTrackToggle({ source: Track.Source.Camera });
   const screen = useTrackToggle({ source: Track.Source.ScreenShare });
@@ -70,6 +71,7 @@ export function CallControls({ onHangUp, small = false, share = false }: { onHan
     { id: "camera", icon: camera.enabled ? <Video aria-hidden /> : <VideoOff aria-hidden />, label: camera.enabled ? "Couper la caméra" : "Activer la caméra", pressed: !camera.enabled, disabled: camera.pending, action: () => void camera.toggle() },
   ];
   if (share) items.push({ id: "share", icon: <MonitorUp aria-hidden />, label: screen.enabled ? "Arrêter le partage d’écran" : "Partager l’écran", pressed: screen.enabled, disabled: screen.pending, action: () => void screen.toggle() });
+  items.push(...extra);
   if (onHangUp) items.push({ id: "leave", icon: <PhoneOff aria-hidden />, label: "Quitter la réunion", danger: true, action: onHangUp });
   return <FloatingDock items={items} size={small ? "sm" : "md"} label="Commandes de la réunion" />;
 }

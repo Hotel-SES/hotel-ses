@@ -11,7 +11,7 @@ import { useCall } from "./CallProvider";
 
 /** A conversation's camera: a meeting with its members (the live one if there is one), or back to mine. */
 export function StartMeetingButton({ conversationId, className }: { conversationId: number; className: string }) {
-  const { call } = useCall();
+  const { call, setMinimized } = useCall();
   const { flash } = useActions();
   const router = useRouter();
   const [starting, setStarting] = useState(false);
@@ -19,7 +19,7 @@ export function StartMeetingButton({ conversationId, className }: { conversation
   const label = inIt ? "Revenir à la réunion" : "Démarrer une réunion";
 
   const start = async () => {
-    if (inIt) return router.push(`/meetings/${call.meetingId}`);
+    if (inIt) return setMinimized(false);
     setStarting(true);
     const res = await startMeeting(conversationId).catch(() => null);
     setStarting(false);

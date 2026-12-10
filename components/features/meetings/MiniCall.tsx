@@ -9,6 +9,7 @@ import { Maximize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CallControls, CallTile, JOIN_LOOK, useCallClock } from "./CallParts";
 import { useCall } from "./CallProvider";
+import { useIsPhone } from "./ConversationCall";
 
 type Corner = "tl" | "tr" | "bl" | "br";
 
@@ -20,7 +21,9 @@ const CORNERS: Record<Corner, string> = {
   br: "right-3 bottom-[calc(var(--safe-bottom)+5.5rem+var(--fab-room,0rem))] md:right-6 md:bottom-[calc(1.5rem+var(--fab-room,0rem))]",
 };
 
-const onMeetingPage = (pathname: string, meetingId: number) => pathname === `/meetings/${meetingId}`;
+/** The call is drawn by the page: its preparation screen, or its conversation (ConversationCall) unless reduced there (a phone shows the strip instead). */
+const drawnByPage = (pathname: string, call: { meetingId: number; conversationId: number }, minimized: boolean, phone: boolean) =>
+  pathname === `/meetings/${call.meetingId}` || (pathname === `/messages/${call.conversationId}` && (!minimized || phone));
 
 /**
  * The call while one is elsewhere in the app: a floating window on a computer (whoever
@@ -34,9 +37,10 @@ export function MiniCall() {
 }
 
 function MiniCallView() {
-  const { call, status, leave } = useCall();
+  const { call, status, leave, minimized, setMinimized } = useCall();
   const pathname = usePathname();
   const router = useRouter();
+  const phone = useIsPhone();
   const clock = useCallClock(call?.startedAt);
   const [corner, setCorner] = useState<Corner>("br");
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
@@ -44,11 +48,14 @@ function MiniCallView() {
   const tracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }], { onlySubscribed: false });
   const speaking = useSpeakingParticipants();
 
-  if (!call || status !== "connected" || onMeetingPage(pathname, call.meetingId)) return null;
+  if (!call || status !== "connected" || drawnByPage(pathname, call, minimized, phone)) return null;
   const others = tracks.filter((t) => !t.participant.isLocal);
   const speaker = speaking.find((p) => !p.isLocal);
   const shown = others.find((t) => t.participant.identity === speaker?.identity) ?? others[0] ?? tracks[0];
-  const open = () => router.push(`/meetings/${call.meetingId}`);
+  const open = () => {
+    setMinimized(false);
+    router.push(`/messages/${call.conversationId}`);
+  };
 
   const down = (e: ReactPointerEvent) => {
     if ((e.target as Element).closest("button")) return;
@@ -109,12 +116,12 @@ function MiniCallView() {
 
 /** On a phone, above the page: the call is still on, one tap back to it. */
 export function CallBanner() {
-  const { call, status } = useCall();
+  const { call, status, minimized, setMinimized } = useCall();
   const pathname = usePathname();
   const clock = useCallClock(call?.startedAt);
-  if (!call || status !== "connected" || onMeetingPage(pathname, call.meetingId)) return null;
+  if (!call || status !== "connected" || drawnByPage(pathname, call, minimized, true)) return null;
   return (
-    <ButtonLink href={`/meetings/${call.meetingId}`} size="sm" className={cn(JOIN_LOOK, "w-full shrink-0 rounded-none text-sm md:hidden print:hidden")}>
+    <ButtonLink href={`/messages/${call.conversationId}`} onClick={() => setMinimized(false)} size="sm" className={cn(JOIN_LOOK, "w-full shrink-0 rounded-none text-sm md:hidden print:hidden")}>
       <span className="size-2 animate-pulse rounded-full bg-bg" aria-hidden />
       Réunion en cours · <span className="tabular-nums">{clock}</span> · Revenir
     </ButtonLink>

@@ -61,15 +61,22 @@ self.addEventListener("push", (event) => {
   }
   const link = typeof data.link === "string" && /^\/(?!\/)/.test(data.link) ? data.link : "/";
   event.waitUntil(
-    self.registration.showNotification(data.title || "Hotel SES", {
-      body: data.body || undefined,
-      icon: "/icons/icon-192x192.png",
-      badge: "/icons/icon-128x128.png",
-      data: { link },
-      ...(typeof data.tag === "string" && data.tag ? { tag: data.tag } : {}),
-      // an incoming meeting stays until answered and buzzes like a call
-      ...(data.ring === true ? { requireInteraction: true, renotify: true, vibrate: [400, 200, 400, 200, 400] } : {}),
-    } as NotificationOptions)
+    (async () => {
+      // an incoming meeting on a device where the app is on screen: its ring is already there
+      if (data.ring === true) {
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        if (windows.some((w) => (w as WindowClient).visibilityState === "visible")) return;
+      }
+      await self.registration.showNotification(data.title || "Hotel SES", {
+        body: data.body || undefined,
+        icon: "/icons/icon-192x192.png",
+        badge: "/icons/icon-128x128.png",
+        data: { link },
+        ...(typeof data.tag === "string" && data.tag ? { tag: data.tag } : {}),
+        // an incoming meeting stays until answered and buzzes like a call
+        ...(data.ring === true ? { requireInteraction: true, renotify: true, vibrate: [400, 200, 400, 200, 400] } : {}),
+      } as NotificationOptions);
+    })()
   );
 });
 

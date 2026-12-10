@@ -12,7 +12,10 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Préparation avant d’entrer**, comme sur Meet : son image, micro activé et caméra coupée par défaut ; le navigateur demande l’accès ici, pas au milieu de la réunion.
 - **Lien de la réunion** : « Copier le lien » (le partage du téléphone sur mobile). Ouvert sans être connecté, il mène à la connexion puis revient à la réunion.
 - **La réunion continue ailleurs dans l’application** : « Réduire » la garde dans une petite fenêtre déplaçable sur ordinateur, une bulle et une barre verte « Réunion en cours · Revenir » sur téléphone. Fermer l’onglet demande confirmation.
-- La discussion garde une ligne par réunion : qui l’a démarrée, quand, puis « Réunion terminée · 32 min · 4 personnes ». Inscrite au Journal d’activité. Rien n’est enregistré (ni image ni son).
+- **La réunion dans la discussion** : sur ordinateur, la réunion s’affiche au-dessus des messages, qu’on continue de lire et d’écrire ; une poignée règle sa hauteur, « Plein écran » lui donne la page. Sur téléphone, elle occupe l’écran ; « Discussion » la réduit à un bandeau au-dessus des messages, avec un compteur des nouveaux messages.
+- La discussion garde une ligne courte par réunion : « Réunion · 12:14 · 25 s · 2 personnes », « Réunion manquée » ou « Réunion en cours » avec « Rejoindre ». Inscrite au Journal d’activité. Rien n’est enregistré (ni image ni son).
+- Une réunion terminée ouverte depuis une alerte ou un lien mène à sa discussion, sur sa ligne.
+- Un appel ne donne plus deux alertes à l’écran : la sonnerie seulement, sans ligne dans la cloche ; le téléphone ne sonne pas en plus quand l’application est ouverte.
 - Écrans de réunion aux couleurs du thème, clair ou sombre.
 
 ### Notifications
@@ -27,6 +30,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Messages vocaux** : le micro du champ de saisie enregistre (jusqu’à 5 minutes) en montrant le son capté, puis « Supprimer » ou « Envoyer ». Si aucun son n’arrive (micro coupé ou mauvais micro), l’application le dit, indique où choisir le micro (réglages du site dans le navigateur) et n’envoie rien. Le message s’écoute dans la discussion avec son onde : toucher l’onde y va directement. L’alerte du téléphone dit « Message vocal ».
 - **Invitations du calendrier plus claires** : la notification dit qu’il s’agit d’un événement et nomme le service invité (« Syrine Ellouze invite le service Réception à l’événement « apero » », puis « Calendrier · le … à … »).
 - Les comptes administrateurs rangés par erreur dans la Réception et le Service technique sont dans la Direction, comme le veut leur fonction : ils ne reçoivent plus ce qui est destiné à ces services.
+- Le point vert « En ligne » est de nouveau sur la photo dans la liste des discussions.
 - **En ligne** : un point vert sur la photo d’une personne dans la liste des discussions et dans « Membres du groupe », et « En ligne » en haut de la discussion, quand elle a l’application ouverte à l’écran. Rien n’est enregistré.
 - **« … écrit »** : pendant qu’une personne écrit, les autres le voient sous le nom de la discussion (« écrit… », ou « Amira écrit… » dans un groupe). Rien n’est enregistré.
 - **Renommer un groupe** : qui gère le groupe (direction, RH, administrateur, ou le chef de son service) le renomme depuis le menu ⋮ ou « Membres du groupe ». Les membres voient le nouveau nom aussitôt, et le changement est inscrit au Journal d’activité avec l’ancien nom.

@@ -31,7 +31,7 @@ export function PersonLine({ person, compact = false, suffix, online = false }: 
   const services = useServices();
   return (
     <>
-      <span className="relative shrink-0">
+      <span className="relative grid shrink-0">
         <Avatar src={avatarSrc({ username: person.username })} name={person.full_name} size="md" className={compact ? "size-10" : "size-12"} />
         {online && <OnlineDot />}
       </span>

@@ -1,41 +1,48 @@
 "use client";
 
-import { Video } from "lucide-react";
+import { Video, VideoOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { JOIN_LOOK } from "@/components/features/meetings/CallParts";
 import { useCall } from "@/components/features/meetings/CallProvider";
 import { formatTime } from "@/lib/datetime";
-import { meetingSummary, type Message } from "@/lib/messages";
+import { meetingLine, type Message } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
 /**
- * A meeting in the conversation: who started it and when, then « en cours » with a way
- * in, or how long it lasted and how many came. Written by the database, never edited.
+ * A meeting in the conversation, one slim centred line: « Réunion · 12:14 · 25 s · 2 personnes »,
+ * « Réunion manquée · 12:25 », or « Réunion en cours » with a way in. Written by the database, never edited.
  */
-export function MeetingLine({ message, mine, canJoin }: { message: Message; mine: boolean; canJoin: boolean }) {
-  const { call } = useCall();
+export function MeetingLine({ message, mine, group, canJoin }: { message: Message; mine: boolean; group: boolean; canJoin: boolean }) {
+  const { call, minimized, setMinimized } = useCall();
   const meeting = message.meeting;
   if (!meeting) return null;
+  const { label, details, missed } = meetingLine(meeting, message.sender_staff_id, mine);
   const live = meeting.ended_at === null;
   const inIt = call?.meetingId === meeting.id;
-  const who = mine ? "Vous avez" : `${message.sender_name.split(" ")[0]} a`;
+  // in it and on screen above: nothing to offer
+  const offer = live && canJoin && !(inIt && !minimized);
+  const by = group && !mine ? `${message.sender_name.split(" ")[0]} · ` : "";
+  const Icon = missed ? VideoOff : Video;
 
   return (
-    <div className="my-2 flex items-center gap-3 self-center rounded-2xl bg-surface px-3 py-2 shadow-sm ring-1 ring-border">
-      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full [&>svg]:size-4", live ? "bg-success text-bg" : "bg-surface-hover text-fg-muted")}>
-        <Video aria-hidden />
+    <div className={cn("my-1.5 flex max-w-full items-center gap-2 self-center rounded-full border border-border bg-surface py-1 pl-3 text-xs", offer ? "pr-1" : "pr-3", missed && !mine ? "text-danger" : "text-fg-muted")}>
+      <Icon className={cn("size-3.5 shrink-0", live && "text-success")} aria-hidden />
+      <span className={cn("min-w-0 truncate", live && "font-medium text-fg")}>
+        {by}
+        {label} · <span className="tabular-nums">{formatTime(meeting.started_at)}</span>
+        {details && ` · ${details}`}
       </span>
-      <div className="min-w-0">
-        <p className="text-sm text-fg">
-          {who} démarré une réunion · <span className="tabular-nums">{formatTime(meeting.started_at)}</span>
-        </p>
-        <p className={cn("text-xs", live ? "font-medium text-success" : "text-fg-muted")}>{meetingSummary(meeting, message.sender_staff_id)}</p>
-      </div>
-      {live && canJoin && (
-        <ButtonLink href={`/meetings/${meeting.id}`} size="sm" className={cn(JOIN_LOOK, "ml-1 shrink-0 rounded-full")}>
-          {inIt ? "Revenir" : "Rejoindre"}
-        </ButtonLink>
-      )}
+      {offer &&
+        (inIt ? (
+          <Button size="sm" onClick={() => setMinimized(false)} className={cn(JOIN_LOOK, "h-7 shrink-0 rounded-full px-3 text-xs")}>
+            Revenir
+          </Button>
+        ) : (
+          <ButtonLink href={`/meetings/${meeting.id}`} size="sm" className={cn(JOIN_LOOK, "h-7 shrink-0 rounded-full px-3 text-xs")}>
+            Rejoindre
+          </ButtonLink>
+        ))}
     </div>
   );
 }

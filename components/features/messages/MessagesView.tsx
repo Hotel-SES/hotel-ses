@@ -95,6 +95,7 @@ import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage
 import { GroupMembers } from "./GroupMembers";
 import { VoicePlayer, VoiceRecorder, type VoiceRecording } from "@/components/ui/voice-note";
 import { LinkedText } from "@/components/ui/linked-text";
+import { ConversationCall } from "@/components/features/meetings/ConversationCall";
 import { StartMeetingButton } from "@/components/features/meetings/StartMeetingButton";
 import { MeetingLine } from "./MeetingLine";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
@@ -385,7 +386,7 @@ function ConversationRow({
       aria-busy={opening || undefined}
       className={cn("focus-ring flex h-[4.5rem] items-center gap-3 rounded-xl px-3 transition-colors", active || opening ? "bg-surface-hover" : "hover:bg-surface-hover/60")}
     >
-      <span className="relative shrink-0">
+      <span className="relative grid shrink-0">
         <ConversationAvatar conversation={c} size="lg" />
         {opening && (
           <span className="absolute inset-0 grid place-items-center rounded-full bg-surface/70">
@@ -516,7 +517,8 @@ function ConversationAvatar({ conversation, size }: { conversation: Conversation
   if (conversation.kind === "direct") {
     const here = conversation.other_staff_id !== null && online.has(conversation.other_staff_id);
     return (
-      <span className="relative shrink-0">
+      // a box of its own (grid), so the dot sits on the avatar wherever it is placed
+      <span className="relative grid shrink-0">
         <Avatar src={avatarSrc({ username: conversation.other_username })} name={conversationTitle(conversation)} size="md" className={box} />
         {here && <OnlineDot />}
       </span>
@@ -660,6 +662,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const online = useOnline();
   const otherOnline = conversation.kind === "direct" && conversation.other_staff_id !== null && online.has(conversation.other_staff_id);
   const messages = older.all;
+  const incoming = messages.reduce((n, m) => (m.sender_staff_id !== me.staffId ? n + 1 : n), 0);
   const canSeeHistory = can(useRights(), "messages.history");
   // the admin reading a group they are not in: no writing, reacting or read marks
   const reading = !conversation.is_member;
@@ -1082,6 +1085,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           )}
         </div>
       )}
+      {!reading && <ConversationCall conversationId={conversation.id} incoming={incoming} />}
       {isGroup && <GroupMembers open={membersOpen !== false} renaming={membersOpen === "rename"} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />}
       {leaving && (
         <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border bg-surface-raised py-2 text-sm text-fg-secondary" role="status">
@@ -1119,7 +1123,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                   </p>
                 )}
                 {message.kind === "meeting" ? (
-                  <MeetingLine message={message} mine={message.sender_staff_id === me.staffId} canJoin={!reading} />
+                  <MeetingLine message={message} mine={message.sender_staff_id === me.staffId} group={isGroup} canJoin={!reading} />
                 ) : (
                 <Bubble
                   message={message}
