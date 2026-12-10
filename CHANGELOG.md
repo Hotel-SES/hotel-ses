@@ -7,6 +7,8 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ## Non publié
 
+## 0.4.0 — 10/12/2026
+
 ### Nom
 - **L’application s’appelle désormais Maho** : onglets du navigateur, écran de connexion, menu, application installée, alertes, pages légales et rapport imprimé. Son icône, l’icône de l’onglet et l’écran de démarrage reprennent le logo choisi dans **Paramètres › Hôtel** : un nouveau logo les remplace partout. Le menu affiche le nom de l’hôtel, « Propulsé par MAHO » en dessous. Une application déjà installée prend le nouveau nom et la nouvelle icône à sa prochaine mise à jour (sur iPhone, il faut la réinstaller depuis Safari).
 
@@ -38,7 +40,6 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Messages vocaux** : le micro du champ de saisie enregistre (jusqu’à 5 minutes) en montrant le son capté, puis « Supprimer » ou « Envoyer ». Si aucun son n’arrive (micro coupé ou mauvais micro), l’application le dit, indique où choisir le micro (réglages du site dans le navigateur) et n’envoie rien. Le message s’écoute dans la discussion avec son onde : toucher l’onde y va directement. L’alerte du téléphone dit « Message vocal ».
 - **Invitations du calendrier plus claires** : la notification dit qu’il s’agit d’un événement et nomme le service invité (« Syrine Ellouze invite le service Réception à l’événement « apero » », puis « Calendrier · le … à … »).
 - Les comptes administrateurs rangés par erreur dans la Réception et le Service technique sont dans la Direction, comme le veut leur fonction : ils ne reçoivent plus ce qui est destiné à ces services.
-- Le point vert « En ligne » est de nouveau sur la photo dans la liste des discussions.
 - **En ligne** : un point vert sur la photo d’une personne dans la liste des discussions et dans « Membres du groupe », et « En ligne » en haut de la discussion, quand elle a l’application ouverte à l’écran. Rien n’est enregistré.
 - **« … écrit »** : pendant qu’une personne écrit, les autres le voient sous le nom de la discussion (« écrit… », ou « Amira écrit… » dans un groupe). Rien n’est enregistré.
 - **Renommer un groupe** : qui gère le groupe (direction, RH, administrateur, ou le chef de son service) le renomme depuis le menu ⋮ ou « Membres du groupe ». Les membres voient le nouveau nom aussitôt, et le changement est inscrit au Journal d’activité avec l’ancien nom.
@@ -52,12 +53,10 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Ajouter tout un service à un groupe**, comme dans un événement : en créant un groupe ou dans « Ajouter des personnes », « Ajouter un service entier » coche d’un coup les personnes d’un service (un second appui les retire), et on peut encore en décocher une. Le groupe garde ces personnes : quelqu’un qui arrive ensuite dans le service s’ajoute à la main.
 - **L’administrateur voit et lit tous les groupes**, même ceux dont il n’est pas membre (pas la direction ni les RH), pour les gérer. Il les lit sans y écrire, réagir ni laisser de marque de lecture ; pour écrire, il s’ajoute au groupe (« M’ajouter pour écrire ») et les membres le voient dans la liste. Les discussions à deux restent privées.
 - **Membres du groupe** (menu ⋮ d’un groupe) : la liste des membres pour tous ; « Ajouter des personnes » et « Retirer » pour qui gère le groupe. Une personne ajoutée est prévenue.
-- **Filtre « Réunions »** dans Messages, à côté de Toutes, Non lues et Groupes : les réunions en cours et à venir s’y afficheront (toujours « Bientôt disponible »). La recherche reste à sa place sur ce filtre : taper y ramène à toutes les discussions, où sont les résultats.
+- **Filtre « Réunions »** dans Messages, à côté de Toutes, Non lues et Groupes : les réunions en cours et à venir. La recherche reste à sa place sur ce filtre : taper y ramène à toutes les discussions, où sont les résultats.
 - Un champ de formulaire inactif se voit désormais comme tel (grisé, curseur interdit).
 - **Recherches plus tolérantes** : dans les choix de personnes (groupes, événements), la liste des discussions et le journal d’activité, les accents et l’ordre des mots ne comptent plus (« reception ahmed » trouve Ahmed Dridi, de la Réception).
-- **Messages garde le menu de l’application** : sur ordinateur, le menu et la barre du haut restent affichés ; sur téléphone, la liste des discussions garde la barre du bas (Accueil · Messages · Calendrier · Notifications), et une discussion ouverte prend tout l’écran, comme WhatsApp, pour laisser la place au clavier. Les réunions n’ont plus d’onglet à part : le bouton « + » propose Nouvelle discussion, Nouveau groupe, Démarrer une réunion et Planifier une réunion (toujours « Bientôt »). Sur un écran de moins de 1280 px, la liste et la discussion s’affichent l’une après l’autre.
-- **Réunions remplace Appels** : il n’y a pas d’appels téléphoniques, seulement des réunions ; un appel est une réunion démarrée tout de suite. L’onglet Réunions propose « Démarrer maintenant » et « Planifier », la caméra d’une discussion lancera une réunion avec ses membres. Toujours « Bientôt disponible ».
-- Sur téléphone, la barre du bas n’a plus que Discussions et Réunions ; les groupes sont dans Discussions (filtre « Groupes »).
+- **Messages garde le menu de l’application** : sur ordinateur, le menu et la barre du haut restent affichés ; sur téléphone, la liste des discussions garde la barre du bas (Accueil · Messages · Calendrier · Notifications), et une discussion ouverte prend tout l’écran, comme WhatsApp, pour laisser la place au clavier. Les réunions n’ont pas d’onglet à part : le bouton « + » propose Nouvelle discussion, Nouveau groupe, Démarrer une réunion et Planifier une réunion. Sur un écran de moins de 1280 px, la liste et la discussion s’affichent l’une après l’autre.
 
 ### Mises à jour en direct
 - Après une longue veille (ordinateur ou téléphone), la connexion en direct se rétablit d’elle-même. Avant, « Mises à jour en direct suspendues » pouvait rester affiché jusqu’au rechargement de la page, sans que rien n’arrive.
@@ -82,7 +81,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Fiche d’une chambre : « Séjour » ne propose que l’action possible, « Enregistrer l’arrivée » pour une chambre libre, « Enregistrer le départ » pour une chambre occupée. Le serveur refuse l’autre.
 
 ### Base de données
-- 10 migrations (41 à 50 du README), appliquées sur la base de production le 08/12/2026.
+- 27 migrations (41 à 67 du README), appliquées sur la base de production entre le 08/12 et le 10/12/2026.
 
 ## 0.3.0 — 08/12/2026
 
