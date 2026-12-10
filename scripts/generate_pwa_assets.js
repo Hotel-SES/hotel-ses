@@ -21,8 +21,14 @@ async function run() {
   const { data } = await sharp(SOURCE).extract({ left: 2, top: 2, width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true });
   const background = { r: data[0], g: data[1], b: data[2], alpha: 1 };
 
-  const square = (size) => sharp(SOURCE).resize(size, size, { fit: "cover" }).png();
-  // maskable: the launcher may crop to a circle of 80%, so the logo sits in that safe zone
+  // browser tabs and desktops show the icon as is: rounded corners, transparent outside
+  const rounded = async (size) => {
+    const r = Math.round(size * 0.2);
+    const mask = Buffer.from(`<svg width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${r}" fill="#fff"/></svg>`);
+    return sharp(SOURCE).resize(size, size, { fit: "cover" }).composite([{ input: mask, blend: "dest-in" }]).png();
+  };
+  // maskable and iOS: the system cuts its own shape (iOS fills transparency with black), so square
+  // with the logo inside the 80% safe zone
   const maskable = async (size) => {
     const inner = Math.round(size * 0.8);
     const logo = await sharp(SOURCE).resize(inner, inner).png().toBuffer();
@@ -31,12 +37,12 @@ async function run() {
       .png();
   };
 
-  for (const size of [72, 96, 128, 144, 152, 192, 384, 512]) await (await square(size)).toFile(path.join(iconsDir, `icon-${size}x${size}.png`));
+  for (const size of [72, 96, 128, 144, 152, 192, 384, 512]) await (await rounded(size)).toFile(path.join(iconsDir, `icon-${size}x${size}.png`));
   for (const size of [192, 512]) await (await maskable(size)).toFile(path.join(iconsDir, `icon-maskable-${size}x${size}.png`));
   await (await maskable(180)).toFile(path.join(iconsDir, "apple-touch-icon.png"));
-  await (await square(32)).toFile(path.join(iconsDir, "favicon-32x32.png"));
-  await (await square(16)).toFile(path.join(iconsDir, "favicon-16x16.png"));
-  await (await square(48)).toFile(path.join(__dirname, "../public/favicon.ico"));
+  await (await rounded(32)).toFile(path.join(iconsDir, "favicon-32x32.png"));
+  await (await rounded(16)).toFile(path.join(iconsDir, "favicon-16x16.png"));
+  await (await rounded(48)).toFile(path.join(__dirname, "../public/favicon.ico"));
   console.log("✓ icons");
 
   const splashSizes = [
