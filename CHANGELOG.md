@@ -11,6 +11,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Alertes activées d’office** : à la première touche dans l’application, le navigateur demande lui-même d’autoriser les notifications ; une fois autorisées, l’appareil reçoit les alertes sans autre réglage. Un appareil déjà autorisé se réenregistre seul pour la personne connectée. « Désactiver sur cet appareil » dans Paramètres reste respecté.
 
 ### Messages
+- **Liens cliquables** : une adresse web dans un message (https://… ou www.…) s’ouvre d’un clic ; un autre site dans un nouvel onglet, une page de l’application sur place.
 - **Tout l’historique** : une discussion s’ouvre sur ses 50 derniers messages ; remonter charge les précédents, sans que l’écran saute, jusqu’à « Début de la discussion ». Avant, seuls les 200 derniers étaient visibles.
 - **En direct, sans rechargement** : un nouveau message, une modification, une suppression, une réaction ou un « Lu » apparaît aussitôt dans la discussion ouverte, même dans les anciens messages ; la liste et les compteurs se mettent à jour seuls. Chaque personne ne reçoit que ses propres discussions.
 - La page Messages ne redemande plus les autres pages en boucle en arrière-plan (correctif de Next.js 16.5).

@@ -434,6 +434,7 @@ body:has([data-fab]) #main {
   color: var(--text-primary);
   --chat-meta: var(--text-muted);
   --chat-quote: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  --link: var(--chat-read);
 }
 .chat-theirs {
   background: var(--surface);
@@ -441,6 +442,7 @@ body:has([data-fab]) #main {
   box-shadow: inset 0 0 0 1px var(--border);
   --chat-meta: var(--text-muted);
   --chat-quote: var(--surface-hover);
+  --link: var(--chat-read);
 }
 .chat-scroll {
   scrollbar-width: thin;

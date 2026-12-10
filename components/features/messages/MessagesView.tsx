@@ -94,6 +94,7 @@ import { shrinkImage } from "@/lib/image-shrink";
 import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, findMessages, voiceLink, leaveConversation, loadAroundMessage, loadOlderMessages, loadOneMessage, markConversationRead, messageHistory, myConversations, revisionFileLink, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
 import { VoicePlayer, VoiceRecorder, type VoiceRecording } from "@/components/ui/voice-note";
+import { LinkedText } from "@/components/ui/linked-text";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem, OnlineDot } from "./parts";
 import { matchesWords } from "@/lib/search";
@@ -1407,7 +1408,7 @@ function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: bo
           {revisions.map((r) => (
             <li key={r.id} className="border-b border-border px-3 py-2 last:border-b-0">
               <p className="text-xs text-fg-muted">{r.kind === "delete" ? `Supprimé le ${when(r.changed_at)}` : `Modifié le ${when(r.changed_at)}, avant :`}</p>
-              {r.body ? <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg">{r.body}</p> : r.files.length === 0 && <p className="mt-0.5 text-sm italic text-fg-muted">Sans texte</p>}
+              {r.body ? <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg"><LinkedText text={r.body} /></p> : r.files.length === 0 && <p className="mt-0.5 text-sm italic text-fg-muted">Sans texte</p>}
               {r.files.length > 0 && (
                 <ul className="mt-1 space-y-0.5">
                   {r.files.map((f, i) => (
@@ -1426,7 +1427,7 @@ function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: bo
           {!message.deleted_at && (
             <li className="px-3 py-2">
               <p className="text-xs text-fg-muted">Version actuelle :</p>
-              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg">{message.body}</p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg"><LinkedText text={message.body} /></p>
             </li>
           )}
           {revisions.length === 0 && <li className="px-3 py-2 text-sm text-fg-muted">Aucune version antérieure enregistrée (modifié avant la mise en place de l’historique).</li>}
@@ -1647,7 +1648,7 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
             ))}
           </ul>
         )}
-        {entry.body && <p className="whitespace-pre-wrap break-words">{entry.body}</p>}
+        {entry.body && <p className="whitespace-pre-wrap break-words"><LinkedText text={entry.body} /></p>}
         <p className={cn("mt-0.5 flex items-center justify-end gap-1 text-[11px]", failed ? "text-danger" : "text-[var(--chat-meta)]")}>
           {failed ? <CircleAlert className="size-3.5" aria-hidden /> : entry.sentId ? <Check className="size-3.5" aria-hidden /> : <Clock className="size-3.5" aria-hidden />}
           {failed ? "Non envoyé" : entry.sentId ? "Envoyé" : "Envoi…"}
@@ -1766,7 +1767,7 @@ function Bubble({
   // bar are portals, so React still bubbles their clicks up to here: only a tap on the
   // bubble itself counts, or picking « Réagir » or an emoji would reopen the menu.
   const tapToOpen = (e: ReactMouseEvent) => {
-    if (!bubble.current?.contains(e.target as Node)) return;
+    if (!bubble.current?.contains(e.target as Node) || (e.target as Element).closest("a")) return;
     if ((!deleted || hasHistory) && window.matchMedia("(hover: none)").matches) openMenu();
   };
 
@@ -1875,7 +1876,7 @@ function Bubble({
               Message supprimé
             </>
           ) : (
-            message.body
+            <LinkedText text={message.body} />
           )}
           <span className="invisible inline-block select-none pl-3 text-[11px]" aria-hidden>
             {meta}
