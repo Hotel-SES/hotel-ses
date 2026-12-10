@@ -4,6 +4,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { requestLabel, requestLinkForAssignee, type NotificationKind } from "@/lib/notifications";
 import { problemCatalog } from "@/lib/problems";
 import { UNDO_WINDOW_MS } from "@/lib/tickets";
+import { workspaceForDepartment } from "@/lib/workspaces";
 import { orEmpty, readProblems } from "./lists";
 import { getOwnStaffId } from "./session";
 
@@ -119,6 +120,40 @@ export async function notifyRequestAssigned(requestId: number, staffId: number |
 
 /** One tag per request's « résolue » alert, so a later alert about it replaces it on the phone. */
 const resolvedTag = (requestId: number) => `request-${requestId}-resolved`;
+
+/**
+ * Who can act on a service's waiting requests: its active members able to take one now
+ * (staff_available_now) and its team leads, who hand them out. None for a service
+ * without a team page: its requests stay with reception.
+ */
+async function serviceTakers(department: string): Promise<number[]> {
+  if (!workspaceForDepartment(department)) return [];
+  const admin = createAdminClient();
+  const [available, leads] = await Promise.all([
+    admin.rpc("staff_available_now", { p_department: department }),
+    admin.from("staff").select("id").eq("department", department).eq("is_supervisor", true).eq("is_active", true),
+  ]);
+  if (available.error) console.error(`Failed to read who can take a request in ${department}:`, available.error);
+  if (leads.error) console.error(`Failed to read the team leads of ${department}:`, leads.error);
+  const ids = [...((available.data as number[] | null) ?? []), ...(leads.data ?? []).map((row) => row.id as number)];
+  return [...new Set(ids.map(Number))];
+}
+
+/** Tells a service a new request waits for someone to take it. */
+export async function notifyRequestWaiting(requestId: number) {
+  const request = await requestRow(requestId);
+  if (!request) return;
+  const takers = await serviceTakers(request.department);
+  if (takers.length) await notify(takers, { kind: "request.waiting", title: "Nouvelle demande à prendre", body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
+}
+
+/** Tells a service that an absent colleague's requests are back for someone to take. */
+export async function notifyRequestsReleased(department: string, count: number) {
+  const workspace = workspaceForDepartment(department);
+  if (!workspace || count === 0) return;
+  const takers = await serviceTakers(department);
+  if (takers.length) await notify(takers, { kind: "request.waiting", title: count > 1 ? `${count} demandes à reprendre` : "Une demande à reprendre", body: "Un collègue de votre service est absent.", link: workspace.path });
+}
 
 /** Tells whoever created a request that it is resolved. */
 export async function notifyRequestResolved(requestId: number) {

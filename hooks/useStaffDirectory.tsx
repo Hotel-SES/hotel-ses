@@ -9,7 +9,7 @@ import {
   anonymizeStaffRecord,
   createStaffMember,
   deleteStaffMember,
-  markStaffAbsentAndRedistribute,
+  markStaffAbsent,
   toggleStaffShift,
   undoStaffAbsence,
   updateStaffMember,
@@ -61,24 +61,24 @@ export function useStaffDirectory(
     [run, setStaff, flash]
   );
 
-  /* ───────────── absence: confirmed, requests move within the service, undo restores both ───────────── */
+  /* ───────────── absence: confirmed, requests go back to the service, undo restores both ───────────── */
   const markAbsent = useCallback(
     async (member: Staff) => {
-      const res = await markStaffAbsentAndRedistribute(member.id);
+      const res = await markStaffAbsent(member.id);
       if (!res.success) return flash("danger", `Impossible de déclarer ${member.full_name} absent(e).`);
-      const { previousShift, previousPresent, substituteId, movedTicketIds, unassignedCount } = res.data;
+      const { previousShift, previousPresent, releasedTicketIds } = res.data;
       setStaff((prev) => prev.map((s) => (s.id === member.id ? { ...s, shift_status: "OFF_SHIFT", is_present: false } : s)));
-      const detail = movedTicketIds.length
-        ? `${plural(movedTicketIds.length, "demande réassignée", "demandes réassignées")} dans son service.`
-        : unassignedCount
-          ? `Aucun collègue présent dans son service : ${plural(unassignedCount, "demande reste", "demandes restent")} à réassigner.`
-          : "Aucune demande ouverte à réassigner.";
+      const detail = releasedTicketIds.length
+        ? `${plural(releasedTicketIds.length, "demande remise", "demandes remises")} à prendre dans son service.`
+        : "Aucune demande ouverte.";
       const undo = () =>
         run(async () => {
-          const back = await undoStaffAbsence(member.id, { shift: previousShift, present: previousPresent }, substituteId, movedTicketIds);
+          const back = await undoStaffAbsence(member.id, { shift: previousShift, present: previousPresent }, releasedTicketIds);
           if (back.success) {
             setStaff((prev) => prev.map((s) => (s.id === member.id ? { ...s, shift_status: previousShift, is_present: previousPresent } : s)));
-            flash("success", `Absence de ${member.full_name} annulée.`);
+            const taken = releasedTicketIds.length - back.data.returned;
+            const kept = taken ? ` ${plural(taken, "demande prise", "demandes prises")} entre-temps ${taken > 1 ? "restent" : "reste"} à qui l’a prise.` : "";
+            flash("success", `Absence de ${member.full_name} annulée.${kept}`);
           } else flash("danger", `Impossible d’annuler l’absence de ${member.full_name}.`);
         });
       flash("success", `${member.full_name} déclaré(e) absent(e). ${detail}`, { label: "Annuler", onClick: undo });
@@ -90,7 +90,7 @@ export function useStaffDirectory(
     (member: Staff) =>
       ask({
         title: "Déclarer absent",
-        description: `Déclarer ${member.full_name} absent(e) aujourd’hui ? Ses demandes ouvertes passent à un collègue présent de son service.`,
+        description: `Déclarer ${member.full_name} absent(e) aujourd’hui ? Ses demandes ouvertes reviennent à son service, à prendre.`,
         confirmLabel: "Déclarer absent",
         tone: "primary",
         action: () => markAbsent(member),

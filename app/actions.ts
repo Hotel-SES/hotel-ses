@@ -10,7 +10,7 @@ import { clash, requestClash, roomClash, stillAs } from "@/lib/server/clash";
 import type { HotelRoom } from "@/utils/roomsData";
 import { nextStay } from "@/lib/rooms";
 import { createPerson, otherActiveAdmins, removalProblem, removeSignIn, setAppMetadata } from "@/lib/server/people";
-import { notify, notifyRequestAssigned, notifyRequestResolved, staffWithRole } from "@/lib/server/notify";
+import { notify, notifyRequestAssigned, notifyRequestResolved, notifyRequestsReleased, notifyRequestWaiting, staffWithRole } from "@/lib/server/notify";
 import { OTHER_PROBLEM, labelProblem, tidyLabel } from "@/lib/problems";
 import type { Role } from "@/lib/roles";
 
@@ -28,17 +28,6 @@ const ADMIN_ONLY = "Seul un administrateur peut gérer la fiche d’un administr
 // =====================================================================
 // SHARED HELPERS (not exported: only exported async functions are server actions)
 // =====================================================================
-
-/**
- * The first member of a service who can take a request now: present, not absent today
- * and on shift (the database function first_available_staff; someone with no hours
- * on file counts on presence alone). Null when nobody can: the request stays unassigned.
- */
-async function findAvailableStaffId(supabase: Db, department: string): Promise<number | null> {
-  const { data, error } = await supabase.rpc("first_available_staff", { p_department: department });
-  if (error) console.error("Failed to find an available employee:", error);
-  return typeof data === "number" ? data : null;
-}
 
 /**
  * The service and problem a request may be saved with: a service that receives
@@ -101,16 +90,16 @@ export async function createRapidReclamation(data: {
   if (!problem.ok) return refuse(problem.error);
 
   // The author is the employee behind the signed-in account (none when the account
-  // has no linked employee). Assigned to the first member of the target service who
-  // is available now; with nobody available the request stays unassigned.
-  const [reporterId, assignedStaffId] = await Promise.all([getOwnStaffId(), findAvailableStaffId(supabase, targetDepartment)]);
+  // has no linked employee). Nobody is given it: someone of the service takes it, or a
+  // team lead hands it out.
+  const reporterId = await getOwnStaffId();
 
   const { data: inserted, error } = await supabase.from("reclamations").insert([
     {
       room_id: data.roomId,
       resident_id: data.residentId || null,
       created_by_staff_id: reporterId,
-      assigned_staff_id: assignedStaffId,
+      assigned_staff_id: null,
       department: targetDepartment,
       category: problem.category,
       other_problem: problem.other_problem,
@@ -126,8 +115,8 @@ export async function createRapidReclamation(data: {
     return failed("create rapid reclamation", error);
   }
 
-  await notifyRequestAssigned(inserted.id, assignedStaffId, "Nouvelle demande pour vous");
-  await record("request.create", inserted.id, { room_id: data.roomId, department: targetDepartment, category: problem.category, other_problem: problem.other_problem, priority: data.priority || "STANDARD", assigned_staff_id: assignedStaffId });
+  await notifyRequestWaiting(inserted.id);
+  await record("request.create", inserted.id, { room_id: data.roomId, department: targetDepartment, category: problem.category, other_problem: problem.other_problem, priority: data.priority || "STANDARD" });
   revalidateApp();
   return ok(inserted);
 }
@@ -406,11 +395,11 @@ const SHIFT_STATUSES = ["ON_SHIFT", "OFF_SHIFT", "ON_BREAK"] as const;
 type ShiftStatus = (typeof SHIFT_STATUSES)[number];
 
 /**
- * Marks a staff member absent and hands their open requests to a present colleague of
- * the same department. Returns what changed, so the HR screen can offer an undo.
- * With nobody present in that department, the requests stay assigned and are counted.
+ * Marks a staff member absent. Their open requests go back to their service, with
+ * nobody on them, for a colleague to take or a team lead to hand out; the service is
+ * told. Returns what changed, so the HR screen can offer an undo.
  */
-export async function markStaffAbsentAndRedistribute(staffId: number) {
+export async function markStaffAbsent(staffId: number) {
   const denied = await deny("staff.manage");
   if (denied) return denied;
   const supabase = await db();
@@ -425,57 +414,30 @@ export async function markStaffAbsentAndRedistribute(staffId: number) {
   const { error: absentError } = await supabase.from("staff").update({ shift_status: "OFF_SHIFT", is_present: false }).eq("id", staffId);
   if (absentError) return failed("mark staff absent", absentError);
 
-  const substituteId = await findAvailableStaffId(supabase, member.department);
-  let movedTicketIds: number[] = [];
-  let unassignedCount = 0;
-  if (substituteId) {
-    const { data: moved, error: moveError } = await supabase
-      .from("reclamations")
-      .update({ assigned_staff_id: substituteId })
-      .eq("assigned_staff_id", staffId)
-      .in("status", OPEN_TICKET_STATUSES)
-      .select("id");
-    if (moveError) return failed("reassign open requests", moveError);
-    movedTicketIds = (moved ?? []).map((t) => t.id as number);
-  } else {
-    const { count, error: countError } = await supabase
-      .from("reclamations")
-      .select("id", { count: "exact", head: true })
-      .eq("assigned_staff_id", staffId)
-      .in("status", OPEN_TICKET_STATUSES);
-    if (countError) return failed("count open requests", countError);
-    unassignedCount = count ?? 0;
-  }
+  const { data: released, error: releaseError } = await supabase
+    .from("reclamations")
+    .update({ assigned_staff_id: null })
+    .eq("assigned_staff_id", staffId)
+    .in("status", OPEN_TICKET_STATUSES)
+    .select("id");
+  if (releaseError) return failed("release open requests", releaseError);
+  const releasedTicketIds = (released ?? []).map((t) => t.id as number);
 
-  if (substituteId && movedTicketIds.length) {
-    await notify([substituteId], {
-      kind: "request.assigned",
-      title: movedTicketIds.length > 1 ? `${movedTicketIds.length} demandes vous sont confiées` : "Une demande vous est confiée",
-      body: "Un collègue de votre service est absent.",
-      link: workspaceForDepartment(member.department)?.path ?? "/requests",
-    });
-  }
-  await record("staff.absent", staffId, { substitute_id: substituteId, moved_requests: movedTicketIds.length, left_assigned: unassignedCount });
+  await notifyRequestsReleased(member.department, releasedTicketIds.length);
+  await record("staff.absent", staffId, { released_requests: releasedTicketIds.length });
   revalidateApp();
   return ok({
     previousShift: member.shift_status as ShiftStatus,
     previousPresent: Boolean(member.is_present),
-    substituteId,
-    movedTicketIds,
-    unassignedCount,
+    releasedTicketIds,
   });
 }
 
 /**
- * Undo of markStaffAbsentAndRedistribute: restores the previous shift status and takes
- * back the moved requests that are still open and still with the substitute.
+ * Undo of markStaffAbsent: restores the previous shift status and gives back the
+ * released requests that are still open and that nobody has taken since.
  */
-export async function undoStaffAbsence(
-  staffId: number,
-  previous: { shift: string; present: boolean },
-  substituteId: number | null,
-  movedTicketIds: number[]
-) {
+export async function undoStaffAbsence(staffId: number, previous: { shift: string; present: boolean }, releasedTicketIds: number[]) {
   const denied = await deny("staff.manage");
   if (denied) return denied;
   const supabase = await db();
@@ -484,19 +446,22 @@ export async function undoStaffAbsence(
   const { error } = await supabase.from("staff").update({ shift_status: shift, is_present: previous.present }).eq("id", staffId);
   if (error) return failed("restore staff status", error);
 
-  if (substituteId && movedTicketIds.length) {
-    const { error: backError } = await supabase
+  let returned = 0;
+  if (releasedTicketIds.length) {
+    const { data: back, error: backError } = await supabase
       .from("reclamations")
       .update({ assigned_staff_id: staffId })
-      .in("id", movedTicketIds)
-      .eq("assigned_staff_id", substituteId)
-      .in("status", OPEN_TICKET_STATUSES);
-    if (backError) return failed("return reassigned requests", backError);
+      .in("id", releasedTicketIds)
+      .is("assigned_staff_id", null)
+      .in("status", OPEN_TICKET_STATUSES)
+      .select("id");
+    if (backError) return failed("return released requests", backError);
+    returned = back?.length ?? 0;
   }
 
-  await record("staff.absent_undo", staffId, { returned_requests: movedTicketIds.length });
+  await record("staff.absent_undo", staffId, { returned_requests: returned });
   revalidateApp();
-  return ok();
+  return ok({ returned });
 }
 
 export async function createStaffMember(data: {

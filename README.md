@@ -120,7 +120,7 @@ stateDiagram-v2
 
 A request counts as open until it is resolved. `ACKNOWLEDGED` exists in the schema; acknowledging moves a request straight to `IN_PROGRESS`.
 
-**Assignment.** A new request goes to the first employee of its service who is present, not absent that day and on shift (database function `first_available_staff`). Otherwise it stays unassigned, visible to the whole team, until someone takes it or edits it.
+**Assignment.** Nobody is given a request automatically: someone of the service takes it (« Prendre en charge » in « À prendre »), or a team lead (`staff.is_supervisor`) or the admin hands it out (« Confier à… »). For Gouvernance and the Service technique, a new request alerts the members who can take it now (database function `staff_available_now`: active, present, not absent that day, on shift) and the team leads (`notifyRequestWaiting`). An employee declared absent gets nothing new and their open requests go back to « À prendre », with the same alert; « Annuler » gives back those nobody has taken since.
 
 | Field | Values |
 | --- | --- |
@@ -372,6 +372,7 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 65 | `supabase/migrations/20261210130000_meeting_join_started.sql` | Applied 2026-12-10. `meeting_join()` also returns when the meeting started (the call's timer) |
 | 66 | `supabase/migrations/20261210150000_planned_meetings.sql` | Applied 2026-12-10. Planned meetings: a calendar event of the layer `meeting` tied to a conversation, whose members are its guests; `ring_due_planned_meetings()` rings them at the start |
 | 67 | `supabase/migrations/20261210170000_push_outbox.sql` | Applied 2026-12-10. `push_outbox`: phone alerts the database sends on its own (reminders, event rappels, a planned meeting's ring), handed to `/api/push/dispatch` through `pg_net`; retried every minute by cron |
+| 68 | `supabase/migrations/20261210190000_requests_taken_by_hand.sql` | Applied 2026-12-10. `staff_available_now(department)`: every active member who can take a request now, for the « Nouvelle demande à prendre » alert. Nothing is assigned automatically any more; `first_available_staff` is dropped once the app no longer calls it |
 | 46 | `supabase/migrations/20261208120000_seen_required.sql` | Applied 2026-12-08. Drops `planning_paint()` without `p_seen` and `set_role_rights(role, caps)`; `calendar_event_save()` refuses an edit without `p_seen` instead of saving it unchecked |
 
 ### Accounts

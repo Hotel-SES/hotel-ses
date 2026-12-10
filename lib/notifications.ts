@@ -8,6 +8,7 @@ import { workspaceForDepartment } from "./workspaces";
 
 export type NotificationKind =
   | "request.assigned" // a request was given to you
+  | "request.waiting" // a request in your service waits for someone to take it
   | "request.resolved" // a request you created is resolved
   | "request.reopened" // (phone alert only) that resolve was undone: replaces the « résolue » alert
   | "hours.changed" // your usual week, one of your days or an absence changed
