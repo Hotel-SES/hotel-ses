@@ -49,6 +49,9 @@ export function hotelLogoUrl(hotel: Pick<HotelIdentity, "logo_path">): string | 
   return hotel.logo_path && base ? `${base}/storage/v1/object/public/${HOTEL_BUCKET}/${hotel.logo_path}` : null;
 }
 
+/** The letter shown in place of a missing logo: « Hôtel Méditerranée » → « M ». */
+export const hotelInitial = (name: string) => name.replace(/^(h[oô]tel|the)\s+/i, "").trim().charAt(0).toUpperCase() || "H";
+
 /** « Hammamet, Tunisie », or what of it is known. */
 export const hotelPlace = (hotel: Pick<HotelIdentity, "city" | "country">) => [hotel.city.trim(), hotel.country.trim()].filter(Boolean).join(", ");
 

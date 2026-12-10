@@ -8,6 +8,8 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
 import { Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { APP_DESCRIPTION, APP_NAME } from "@/lib/brand";
+import { APPLE_ICON_SIZE, SPLASH_SCREENS, appImageUrl, type AppImage } from "@/lib/app-icons";
+import { loadHotelIdentity } from "@/lib/server/hotel";
 
 // Self-hosted by next/font; exposed as CSS variables consumed by the
 // Tailwind theme in globals.css (--font-sans / --font-mono).
@@ -35,41 +37,36 @@ export const viewport: Viewport = {
   ],
 };
 
-export const metadata: Metadata = {
-  // each page names itself; the tab reads « Chambres · Maho »
-  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description: APP_DESCRIPTION,
-  applicationName: APP_NAME,
-  manifest: "/manifest.webmanifest",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: APP_NAME,
-    startupImage: [
-      { url: "/splash/splash-640x1136.png", media: "(device-width: 320px) and (device-height: 568px)" },
-      { url: "/splash/splash-750x1334.png", media: "(device-width: 375px) and (device-height: 667px)" },
-      { url: "/splash/splash-1125x2436.png", media: "(device-width: 375px) and (device-height: 812px)" },
-      { url: "/splash/splash-1170x2532.png", media: "(device-width: 390px) and (device-height: 844px)" },
-      { url: "/splash/splash-1179x2556.png", media: "(device-width: 393px) and (device-height: 852px)" },
-      { url: "/splash/splash-1290x2796.png", media: "(device-width: 430px) and (device-height: 932px)" },
-    ],
-  },
-  icons: {
-    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
-    icon: [
-      { url: "/icons/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-      { url: "/icons/favicon-32x32.png", sizes: "32x32", type: "image/png" },
-    ],
-  },
-  other: {
-    "mobile-web-app-capable": "yes",
-    "apple-mobile-web-app-capable": "yes",
-    "apple-mobile-web-app-status-bar-style": "black-translucent",
-    "apple-mobile-web-app-title": APP_NAME,
-    "msapplication-TileColor": "#111113",
-    "msapplication-TileImage": "/icons/icon-144x144.png",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // icons and launch screens are drawn from the hotel's logo (Paramètres › Hôtel)
+  const hotel = await loadHotelIdentity();
+  const image = (i: AppImage) => appImageUrl(hotel, i);
+  return {
+    // each page names itself; the tab reads « Chambres · Maho »
+    title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+    description: APP_DESCRIPTION,
+    applicationName: APP_NAME,
+    manifest: "/manifest.webmanifest",
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "black-translucent",
+      title: APP_NAME,
+      startupImage: SPLASH_SCREENS.map(({ width, height, media }) => ({ url: image({ kind: "splash", width, height }), media })),
+    },
+    icons: {
+      apple: [{ url: image({ kind: "apple", size: APPLE_ICON_SIZE }), sizes: `${APPLE_ICON_SIZE}x${APPLE_ICON_SIZE}` }],
+      icon: [16, 32, 48].map((size) => ({ url: image({ kind: "icon", size }), sizes: `${size}x${size}`, type: "image/png" })),
+    },
+    other: {
+      "mobile-web-app-capable": "yes",
+      "apple-mobile-web-app-capable": "yes",
+      "apple-mobile-web-app-status-bar-style": "black-translucent",
+      "apple-mobile-web-app-title": APP_NAME,
+      "msapplication-TileColor": "#111113",
+      "msapplication-TileImage": image({ kind: "icon", size: 144 }),
+    },
+  };
+}
 
 export default function RootLayout({
   children,

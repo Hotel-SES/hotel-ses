@@ -18,14 +18,11 @@ const revision =
 export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } = createSerwistRoute({
   swSrc: "app/sw.ts",
   useNativeEsbuild: true,
-  additionalPrecacheEntries: [{ url: "/offline", revision }, { url: "/manifest.webmanifest", revision }],
-  // App shell only: build output plus the few public files every page uses.
-  // (iOS splash images are fetched by the OS itself, not by the app.)
+  additionalPrecacheEntries: [{ url: "/offline", revision }],
+  // App shell only: build output. Icons and launch screens come from /brand, fetched by the OS itself.
   // Fonts: only the preloaded ("*.p.*") Latin files; other next/font subsets load on demand.
   globPatterns: [
     ".next/static/**/*.{js,css}",
     ".next/static/media/*.p.*.woff2",
-    "public/favicon.ico",
-    "public/icons/{icon-192x192,icon-512x512,apple-touch-icon}.png",
   ],
 });

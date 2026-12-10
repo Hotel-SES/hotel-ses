@@ -1,17 +1,14 @@
 import type { MetadataRoute } from "next";
 import { APP_DESCRIPTION, APP_NAME } from "@/lib/brand";
+import { ICON_SIZES, MASKABLE_SIZES, appImageUrl } from "@/lib/app-icons";
+import { loadHotelIdentity } from "@/lib/server/hotel";
 
-type Icon = NonNullable<MetadataRoute.Manifest["icons"]>[number];
+/** The installed app (served at /manifest.webmanifest): its name from lib/brand.ts, its icons from the hotel's logo. */
+export const dynamic = "force-dynamic";
 
-const icon = (size: number, purpose?: "maskable"): Icon => ({
-  src: purpose ? `/icons/icon-maskable-${size}x${size}.png` : `/icons/icon-${size}x${size}.png`,
-  sizes: `${size}x${size}`,
-  type: "image/png",
-  ...(purpose ? { purpose } : {}),
-});
-
-/** The installed app (served at /manifest.webmanifest): its name and description come from lib/brand.ts. */
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const hotel = await loadHotelIdentity();
+  const shortcutIcon = [{ src: appImageUrl(hotel, { kind: "icon", size: 96 }), sizes: "96x96" }];
   return {
     name: APP_NAME,
     short_name: APP_NAME,
@@ -26,12 +23,14 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "fr",
     dir: "ltr",
     categories: ["business", "productivity"],
-    // the hotel's logo (scripts/generate_pwa_assets.js); maskable ones keep it in the safe zone
-    icons: [icon(72), icon(96), icon(128), icon(144), icon(152), icon(192), icon(192, "maskable"), icon(384), icon(512), icon(512, "maskable")],
+    icons: [
+      ...ICON_SIZES.filter((size) => size >= 72).map((size) => ({ src: appImageUrl(hotel, { kind: "icon", size }), sizes: `${size}x${size}`, type: "image/png" })),
+      ...MASKABLE_SIZES.map((size) => ({ src: appImageUrl(hotel, { kind: "maskable", size }), sizes: `${size}x${size}`, type: "image/png", purpose: "maskable" as const })),
+    ],
     shortcuts: [
-      { name: "Espace Réception", short_name: "Réception", url: "/login", icons: [{ src: "/icons/icon-96x96.png", sizes: "96x96" }] },
-      { name: "Espace RH", short_name: "RH", url: "/login", icons: [{ src: "/icons/icon-96x96.png", sizes: "96x96" }] },
-      { name: "Espace Direction", short_name: "Direction", url: "/login", icons: [{ src: "/icons/icon-96x96.png", sizes: "96x96" }] },
+      { name: "Espace Réception", short_name: "Réception", url: "/login", icons: shortcutIcon },
+      { name: "Espace RH", short_name: "RH", url: "/login", icons: shortcutIcon },
+      { name: "Espace Direction", short_name: "Direction", url: "/login", icons: shortcutIcon },
     ],
   };
 }

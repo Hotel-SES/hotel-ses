@@ -70,8 +70,8 @@ self.addEventListener("push", (event) => {
       }
       await self.registration.showNotification(data.title || APP_NAME, {
         body: data.body || undefined,
-        icon: "/icons/icon-192x192.png",
-        badge: "/icons/icon-128x128.png",
+        icon: "/brand/icon-192.png",
+        badge: "/brand/icon-128.png",
         data: { link },
         ...(typeof data.tag === "string" && data.tag ? { tag: data.tag } : {}),
         // an incoming meeting stays until answered and buzzes like a call

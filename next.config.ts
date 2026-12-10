@@ -27,6 +27,10 @@ const nextConfig: NextConfig = {
   // not just localhost. Without it the page renders but never hydrates there.
   allowedDevOrigins: ["127.0.0.1"],
   // « Parc des chambres » and « Listes » became tabs of « Configuration » (2026-12-04)
+  // browsers that ask for /favicon.ico get the icon drawn from the hotel's logo
+  async rewrites() {
+    return [{ source: "/favicon.ico", destination: "/brand/icon-48.png" }];
+  },
   async redirects() {
     return [
       { source: "/admin/rooms", destination: "/admin/config?tab=rooms", permanent: false },
@@ -71,7 +75,7 @@ const nextConfig: NextConfig = {
       {
         source: "/manifest.webmanifest",
         headers: [
-          { key: "Cache-Control", value: "public, max-age=86400" },
+          { key: "Cache-Control", value: "public, max-age=0, must-revalidate" }, // follows a new logo at once
           { key: "Content-Type", value: "application/manifest+json" },
         ],
       },
