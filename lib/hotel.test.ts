@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkHotelIdentity, hotelLogoUrl, hotelPlace, logoPathPattern, logoProblem, LOGO_MAX_BYTES } from "./hotel";
+import { checkHotelIdentity, hotelInitial, hotelLogoUrl, hotelPlace, hotelShortName, logoPathPattern, logoProblem, LOGO_MAX_BYTES } from "./hotel";
 
 describe("hotel identity", () => {
   const valid = { name: "  Hôtel   Méditerranée ", description: " Face à la mer. ", city: " Hammamet ", country: "Tunisie" };
@@ -19,6 +19,14 @@ describe("hotel identity", () => {
   it("says where the hotel is with what is known", () => {
     expect(hotelPlace({ city: "Hammamet", country: "Tunisie" })).toBe("Hammamet, Tunisie");
     expect(hotelPlace({ city: " ", country: "Tunisie" })).toBe("Tunisie");
+  });
+
+  it("shortens the name for the home screen, without the « Hôtel » prefix", () => {
+    expect(hotelShortName("Hôtel Méditerranée")).toBe("Méditerranée");
+    expect(hotelShortName("hotel  Royal")).toBe("Royal");
+    expect(hotelShortName("Dar El Marsa")).toBe("Dar El Marsa");
+    expect(hotelShortName("Hôtel")).toBe("Hôtel");
+    expect(hotelInitial("Hôtel Méditerranée")).toBe("M");
   });
 });
 

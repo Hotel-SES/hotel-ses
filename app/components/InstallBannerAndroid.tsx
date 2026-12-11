@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Download, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { dismissedRecently, InstallCard, isStandaloneApp, rememberDismissal } from "@/components/app/InstallCard";
-import { APP_NAME } from "@/lib/brand";
 
 const KEY = "hotel-pwa-dismissed";
 
@@ -13,7 +12,8 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-export default function InstallBannerAndroid() {
+/** `appName`: the hotel's, as the installed app is named. */
+export default function InstallBannerAndroid({ appName }: { appName: string }) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
@@ -40,7 +40,7 @@ export default function InstallBannerAndroid() {
 
   return (
     <InstallCard
-      title={`Installer ${APP_NAME}`}
+      title={`Installer ${appName}`}
       icon={<Smartphone />}
       onDismiss={dismiss}
       actions={

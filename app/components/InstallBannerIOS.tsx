@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { Share, SquarePlus, Smartphone } from "lucide-react";
 import { dismissedRecently, InstallCard, isStandaloneApp, rememberDismissal } from "@/components/app/InstallCard";
-import { APP_NAME } from "@/lib/brand";
 
 const KEY = "hotel-ios-pwa-dismissed";
 
-export default function InstallBannerIOS() {
+/** `appName`: the hotel's, as the installed app is named. */
+export default function InstallBannerIOS({ appName }: { appName: string }) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function InstallBannerIOS() {
 
   return (
     <InstallCard
-      title={`Ajouter ${APP_NAME} à l’écran d’accueil`}
+      title={`Ajouter ${appName} à l’écran d’accueil`}
       icon={<Smartphone />}
       onDismiss={() => {
         rememberDismissal(KEY);

@@ -7,7 +7,8 @@ import { ThemeProvider } from "@/app/components/ThemeProvider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
 import { Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { APP_DESCRIPTION, APP_NAME } from "@/lib/brand";
+import { appDescription } from "@/lib/brand";
+import { hotelShortName } from "@/lib/hotel";
 import { APPLE_ICON_SIZE, SPLASH_SCREENS, appImageUrl, type AppImage } from "@/lib/app-icons";
 import { loadHotelIdentity } from "@/lib/server/hotel";
 
@@ -44,13 +45,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     // each page names itself; the tab reads « Chambres · Hôtel Méditerranée » (the product's name when the hotel can't be read)
     title: { default: hotel.name, template: `%s · ${hotel.name}` },
-    description: APP_DESCRIPTION,
-    applicationName: APP_NAME,
+    description: appDescription(hotel.name),
+    applicationName: hotel.name,
     manifest: "/manifest.webmanifest",
     appleWebApp: {
       capable: true,
       statusBarStyle: "black-translucent",
-      title: APP_NAME,
+      title: hotelShortName(hotel.name),
       startupImage: SPLASH_SCREENS.map(({ width, height, media }) => ({ url: image({ kind: "splash", width, height }), media })),
     },
     icons: {
@@ -61,18 +62,18 @@ export async function generateMetadata(): Promise<Metadata> {
       "mobile-web-app-capable": "yes",
       "apple-mobile-web-app-capable": "yes",
       "apple-mobile-web-app-status-bar-style": "black-translucent",
-      "apple-mobile-web-app-title": APP_NAME,
       "msapplication-TileColor": "#111113",
       "msapplication-TileImage": image({ kind: "icon", size: 144 }),
     },
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const hotel = await loadHotelIdentity();
   return (
     <html
       lang="fr"
@@ -95,8 +96,8 @@ export default function RootLayout({
         </ThemeProvider>
 
         {/* PWA install prompts */}
-        <InstallBannerAndroid />
-        <InstallBannerIOS />
+        <InstallBannerAndroid appName={hotel.name} />
+        <InstallBannerIOS appName={hotel.name} />
       </body>
     </html>
   );

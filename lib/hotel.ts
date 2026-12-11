@@ -49,8 +49,14 @@ export function hotelLogoUrl(hotel: Pick<HotelIdentity, "logo_path">): string | 
   return hotel.logo_path && base ? `${base}/storage/v1/object/public/${HOTEL_BUCKET}/${hotel.logo_path}` : null;
 }
 
+/** The name without its « Hôtel » prefix: « Hôtel Méditerranée » → « Méditerranée ». */
+const withoutPrefix = (name: string) => name.replace(/^(h[oô]tel|the)\s+/i, "").trim();
+
 /** The letter shown in place of a missing logo: « Hôtel Méditerranée » → « M ». */
-export const hotelInitial = (name: string) => name.replace(/^(h[oô]tel|the)\s+/i, "").trim().charAt(0).toUpperCase() || "H";
+export const hotelInitial = (name: string) => withoutPrefix(name).charAt(0).toUpperCase() || "H";
+
+/** Under the home-screen icon, where about 12 characters fit: « Méditerranée ». */
+export const hotelShortName = (name: string) => withoutPrefix(name) || name.trim();
 
 /** « Hammamet, Tunisie », or what of it is known. */
 export const hotelPlace = (hotel: Pick<HotelIdentity, "city" | "country">) => [hotel.city.trim(), hotel.country.trim()].filter(Boolean).join(", ");

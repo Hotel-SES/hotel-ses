@@ -1,18 +1,19 @@
 import type { MetadataRoute } from "next";
-import { APP_DESCRIPTION, APP_NAME } from "@/lib/brand";
+import { appDescription } from "@/lib/brand";
+import { hotelShortName } from "@/lib/hotel";
 import { ICON_SIZES, MASKABLE_SIZES, appImageUrl } from "@/lib/app-icons";
 import { loadHotelIdentity } from "@/lib/server/hotel";
 
-/** The installed app (served at /manifest.webmanifest): its name from lib/brand.ts, its icons from the hotel's logo. */
+/** The installed app (served at /manifest.webmanifest): the hotel's name and logo, as in the menu. */
 export const dynamic = "force-dynamic";
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const hotel = await loadHotelIdentity();
   const shortcutIcon = [{ src: appImageUrl(hotel, { kind: "icon", size: 96 }), sizes: "96x96" }];
   return {
-    name: APP_NAME,
-    short_name: APP_NAME,
-    description: APP_DESCRIPTION,
+    name: hotel.name,
+    short_name: hotelShortName(hotel.name),
+    description: appDescription(hotel.name),
     start_url: "/login",
     scope: "/",
     display: "standalone",

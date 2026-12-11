@@ -4,7 +4,6 @@ import { ButtonLink } from "@/components/ui/button-link";
 import { RotateCw, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusScreen } from "@/components/app/StatusScreen";
-import { APP_NAME } from "@/lib/brand";
 
 export default function OfflinePage() {
   return (
@@ -23,7 +22,7 @@ export default function OfflinePage() {
         </>
       }
     >
-      {APP_NAME} a besoin d’une connexion pour synchroniser l’état des chambres et les demandes. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.
+      L’application a besoin d’une connexion pour synchroniser l’état des chambres et les demandes. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.
     </StatusScreen>
   );
 }
