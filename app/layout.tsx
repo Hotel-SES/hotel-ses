@@ -42,8 +42,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const hotel = await loadHotelIdentity();
   const image = (i: AppImage) => appImageUrl(hotel, i);
   return {
-    // each page names itself; the tab reads « Chambres · Maho »
-    title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+    // each page names itself; the tab reads « Chambres · Hôtel Méditerranée » (the product's name when the hotel can't be read)
+    title: { default: hotel.name, template: `%s · ${hotel.name}` },
     description: APP_DESCRIPTION,
     applicationName: APP_NAME,
     manifest: "/manifest.webmanifest",

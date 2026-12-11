@@ -17,8 +17,11 @@ export function AuthLayout({ hotel, title, description, children }: { hotel: Hot
       <div className="w-full max-w-sm">
         <header className="mb-8 flex flex-col items-center text-center">
           <HotelLogo hotel={hotel} className="mb-4 size-16 rounded-2xl text-2xl shadow-float" />
-          <h1 className="text-2xl font-semibold tracking-tight">{APP_NAME}</h1>
-          <p className="mt-1 text-sm text-fg-muted">{hotel.name}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{hotel.name}</h1>
+          {/* the same signature as the sidebar's (AppShell Brand) */}
+          <p className="mt-1 text-sm text-fg-muted">
+            Propulsé par <span className="uppercase">{APP_NAME}</span>
+          </p>
         </header>
 
         <section className="rounded-2xl border border-border bg-surface p-5 shadow-float sm:p-6">
