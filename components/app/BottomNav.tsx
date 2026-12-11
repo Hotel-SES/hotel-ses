@@ -9,6 +9,7 @@ import { HamburgerMenu } from "@/components/ui/hamburger-menu";
 import { BellBadge, bellLabel, bellShake, NotificationBell } from "@/components/ui/notification-bell";
 import { OriginDropdown } from "@/components/ui/origin-dropdown";
 import { cn } from "@/lib/utils";
+import { PHONE_PANEL_ABOVE_TAB_BAR, PHONE_PANEL_BELOW_TOP_BAR } from "@/lib/styles";
 import { useNotifications } from "./NotificationBell";
 import type { NavTabItem } from "./nav";
 
@@ -71,7 +72,7 @@ export function BottomNav({
           <NotificationBell
             {...bell}
             // the whole width above the bar: a phone has no room for a panel beside the tab
-            panelClassName="fixed inset-x-3 bottom-[calc(4.5rem+var(--safe-bottom))] max-h-[calc(100dvh-var(--safe-top)-8.5rem-var(--safe-bottom))] origin-bottom"
+            panelClassName={PHONE_PANEL_ABOVE_TAB_BAR}
             renderTrigger={({ open, toggle, unread, shaking, panelId }) => (
               <Tab
                 active={open}
@@ -129,8 +130,8 @@ export function MenuButton({
       panelRole="region"
       panelLabel="Menu"
       className={className}
-      // the screen's width less the header's margins; scrolls between the two bars
-      panelClassName="flex w-[calc(100vw-2rem)] max-w-sm flex-col max-h-[calc(100dvh-var(--safe-top)-9rem-var(--safe-bottom))] overflow-hidden"
+      // the same place as the notifications panel; scrolls between the two bars
+      panelClassName={cn(PHONE_PANEL_BELOW_TOP_BAR, "flex flex-col overflow-hidden")}
       trigger={({ open, setOpen, panelId }) => (
         <span className="relative inline-grid">
           <HamburgerMenu
