@@ -17,7 +17,7 @@ import { useBlocks, useProblems, useServices } from "@/components/app/HotelLists
 import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
 import { EmptyState } from "./Panel";
 import { PriorityBadge, TicketStatusBadge, ToneBadge } from "./StatusBadges";
-import { OverdueBadge } from "./OverdueBadge";
+import { DeadlineBadge } from "./DeadlineBadge";
 
 type TabId = "overview" | "open" | "history" | "patterns";
 
@@ -287,7 +287,7 @@ export function TicketCard({ ticket, actions, onEdit }: { ticket: Reclamation; a
             <span className="font-medium">{catalog.label(ticket)}</span>
             <PriorityBadge priority={ticket.priority} />
             <TicketStatusBadge status={ticket.status} />
-            <OverdueBadge ticket={ticket} />
+            <DeadlineBadge ticket={ticket} />
             {onEdit && (
               <Button variant="ghost" size="sm" className="ml-auto flex-none" title="Modifier la demande" aria-label="Modifier la demande" onClick={() => onEdit(ticket)}>
                 <Pencil className="size-3.5" aria-hidden />

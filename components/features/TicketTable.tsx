@@ -12,7 +12,7 @@ import { useProblems, useServices } from "@/components/app/HotelLists";
 import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
 import { EmptyState } from "./Panel";
 import { PriorityBadge, TicketStatusBadge } from "./StatusBadges";
-import { OverdueBadge } from "./OverdueBadge";
+import { DeadlineBadge } from "./DeadlineBadge";
 
 
 /**
@@ -113,7 +113,7 @@ export const TicketTable = memo(function TicketTable({
         cell: (t) => (
           <span className="flex flex-col items-start gap-1">
             <TicketStatusBadge status={t.status} />
-            <OverdueBadge ticket={t} />
+            <DeadlineBadge ticket={t} />
           </span>
         ),
       },

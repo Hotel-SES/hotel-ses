@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRequestSeen, lateFor, minutesLate, REOPEN_DAYS, reopenable, requestSeen, UNDO_WINDOW_MS, undoRefusal, type RequestStatusFields } from "./tickets";
+import { deadlineBy, deadlineState, isRequestSeen, lateFor, minutesLate, REOPEN_DAYS, reopenable, requestSeen, UNDO_WINDOW_MS, undoRefusal, type RequestStatusFields } from "./tickets";
 import type { Reclamation } from "@/utils/roomsData";
 
 const at = Date.parse("2026-12-07T12:00:00Z");
@@ -71,5 +71,36 @@ describe("minutesLate", () => {
   });
   it("reads as minutes, hours or days", () => {
     expect([lateFor(25), lateFor(130), lateFor(3 * 24 * 60 + 5)]).toEqual(["25 min", "2 h", "3 j"]);
+  });
+});
+
+describe("deadlineState", () => {
+  // a 4 h window: created 60 min ago, due in 180 min
+  const normal = { status: "OPEN" as const, created_at: minutesAgo(60), reopened_at: null, sla_deadline: minutesAgo(-180) };
+  it("has time left, then is soon in the last quarter of its window, then late", () => {
+    expect(deadlineState(normal, at)).toEqual({ kind: "ok", minutesLeft: 180 });
+    expect(deadlineState({ ...normal, created_at: minutesAgo(180), sla_deadline: minutesAgo(-60) }, at)).toEqual({ kind: "soon", minutesLeft: 60 });
+    expect(deadlineState({ ...normal, created_at: minutesAgo(179), sla_deadline: minutesAgo(-61) }, at)).toEqual({ kind: "ok", minutesLeft: 61 });
+    expect(deadlineState({ ...normal, created_at: minutesAgo(300), sla_deadline: minutesAgo(60) }, at)).toEqual({ kind: "late", minutesLate: 60 });
+  });
+  it("is soon in the last 5 minutes of a short window", () => {
+    const urgent = { ...normal, created_at: minutesAgo(9), sla_deadline: minutesAgo(-6) };
+    expect(deadlineState(urgent, at)?.kind).toBe("ok");
+    expect(deadlineState({ ...urgent, created_at: minutesAgo(10), sla_deadline: minutesAgo(-5) }, at)?.kind).toBe("soon");
+  });
+  it("counts a reopened request's window from the reopen", () => {
+    const reopened = { ...normal, created_at: minutesAgo(3000), reopened_at: minutesAgo(10), sla_deadline: minutesAgo(-230) };
+    expect(deadlineState(reopened, at)).toEqual({ kind: "ok", minutesLeft: 230 });
+  });
+  it("is null once resolved or without a deadline", () => {
+    expect(deadlineState({ ...normal, status: "RESOLVED" }, at)).toBeNull();
+    expect(deadlineState({ ...normal, sla_deadline: undefined }, at)).toBeNull();
+  });
+});
+
+describe("deadlineBy", () => {
+  it("gives the time today and the date another day, in hotel time", () => {
+    expect(deadlineBy(minutesAgo(-30), at)).toMatch(/^avant \d\d:\d\d$/);
+    expect(deadlineBy(minutesAgo(-3 * 24 * 60), at)).toMatch(/^avant le \d\d\/12\/2026 à \d\d:\d\d$/);
   });
 });

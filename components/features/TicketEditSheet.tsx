@@ -9,6 +9,7 @@ import { DepartmentIssueFields, Field, PRIORITIES, Segmented, Select, TextArea, 
 import { staffDepartment } from "@/components/features/hr/staff";
 import { TicketTrail } from "@/components/features/TicketTrail";
 import { RequestPhotos } from "@/components/features/RequestPhotos";
+import { DeadlineLine } from "@/components/features/DeadlineBadge";
 import type { TicketEditInput } from "@/hooks/useTicketMutations";
 import { useProblems, useServices } from "@/components/app/HotelLists";
 import { REOPEN_DAYS, reopenable, TICKET_STATUS } from "@/lib/tickets";
@@ -161,6 +162,7 @@ export function TicketEditSheet({
         );
       }}
     >
+      <DeadlineLine ticket={ticket} />
       {reopen}
       <fieldset disabled={readOnly} className="contents">
         <DepartmentIssueFields id={id} subject={subject} />

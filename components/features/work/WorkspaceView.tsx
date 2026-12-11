@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
 import { PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/features/StatusBadges";
-import { OverdueBadge } from "@/components/features/OverdueBadge";
+import { DeadlineBadge } from "@/components/features/DeadlineBadge";
 import { useNow } from "@/hooks/useNow";
 import { useActions, useSyncedState } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
@@ -209,7 +209,7 @@ export function WorkspaceView({
               <span className="text-base font-semibold tracking-tight">Chambre {ticket.room?.room_number ?? "?"}</span>
               <PriorityBadge priority={ticket.priority} />
               {ticket.status !== "OPEN" && <TicketStatusBadge status={ticket.status} />}
-              <OverdueBadge ticket={ticket} />
+              <DeadlineBadge ticket={ticket} />
             </p>
             <p className="mt-0.5 text-sm text-fg-secondary">
               {catalog.label(ticket)} · <span className="text-fg-muted">{formatIncidentDate(ticket.created_at).relative}, {formatIncidentDate(ticket.created_at).time}</span>

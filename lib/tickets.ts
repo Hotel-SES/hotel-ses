@@ -1,6 +1,6 @@
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import { departmentLabel } from "@/lib/format";
-import { hotelDayNumber } from "@/lib/datetime";
+import { formatDate, formatTime, hotelDayNumber } from "@/lib/datetime";
 import type { Tone } from "@/lib/rooms";
 
 /** A ticket is open until it is resolved (OPEN, ACKNOWLEDGED or IN_PROGRESS). */
@@ -21,8 +21,23 @@ export function countRoomsNeedingAttention(
   return rooms.filter((r) => r.cleaning_status === "DIRTY" || withOpenTicket.has(r.id)).length;
 }
 
-/** How long a request has to be resolved, by priority (the database sets the deadline: request_resolve_within). */
-export const RESOLVE_WITHIN_MINUTES: Record<Reclamation["priority"], number> = { EMERGENCY: 15, HIGH: 60, STANDARD: 240 };
+export type DeadlineState = { kind: "ok" | "soon"; minutesLeft: number } | { kind: "late"; minutesLate: number };
+
+/**
+ * Where an open request stands against its deadline (set by the database, from its
+ * priority): time left, « soon » in the last quarter of its window (at least the last
+ * 5 minutes), or late. The window starts at the last reopen, else the creation.
+ */
+export function deadlineState(ticket: Pick<Reclamation, "status" | "sla_deadline" | "created_at" | "reopened_at">, at: number): DeadlineState | null {
+  if (!isOpenTicket(ticket) || !ticket.sla_deadline) return null;
+  const deadline = Date.parse(ticket.sla_deadline);
+  const late = minutesLate(ticket, at);
+  if (late != null) return { kind: "late", minutesLate: late };
+  const minutesLeft = Math.max(0, Math.ceil((deadline - at) / 60_000));
+  const start = Date.parse(ticket.reopened_at ?? ticket.created_at ?? "");
+  const window = Number.isNaN(start) ? 0 : (deadline - start) / 60_000;
+  return { kind: minutesLeft <= Math.max(5, window / 4) ? "soon" : "ok", minutesLeft };
+}
 
 /** Minutes past its deadline for an open request, null when it is not late. */
 export function minutesLate(ticket: Pick<Reclamation, "status" | "sla_deadline">, at: number): number | null {
@@ -31,7 +46,13 @@ export function minutesLate(ticket: Pick<Reclamation, "status" | "sla_deadline">
   return late >= 1 ? late : null;
 }
 
-/** "25 min", "2 h", "3 j": how late, rounded down. */
+/** « avant 14:30 » today, « avant le 12/12/2026 à 09:00 » another day (hotel time). */
+export function deadlineBy(deadline: string, at: number): string {
+  const time = formatTime(deadline);
+  return hotelDayNumber(deadline) === hotelDayNumber(at) ? `avant ${time}` : `avant le ${formatDate(deadline)} à ${time}`;
+}
+
+/** "25 min", "2 h", "3 j": a duration, rounded down (how late, how long left). */
 export function lateFor(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
   if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h`;
