@@ -10,6 +10,8 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Demandes
 - **Plus d’attribution automatique** : une nouvelle demande n’est confiée à personne d’office. Un membre du service la prend (« Prendre en charge ») ou un chef de service la confie (« Confier à… »). En Gouvernance et au Service technique, les personnes en poste et le chef de service reçoivent « Nouvelle demande à prendre ». Avant, elle partait toujours à la même personne.
 - Un employé déclaré absent ne garde pas ses demandes ouvertes : elles reviennent « À prendre » dans son service, qui est prévenu. « Annuler » les lui rend, sauf celles prises entre-temps.
+- **Demandes en retard** : chaque demande a un délai selon sa priorité (Urgente 15 min, Haute 1 h, Normale 4 h). Passé ce délai, elle affiche « En retard · 2 h » dans les listes, les pages d’équipe et le tableau de bord. Le chef du service est prévenu (la direction s’il n’y en a pas), puis la direction une heure plus tard, sur la cloche et sur le téléphone.
+- **« Signaler un défaut »** : en Gouvernance, on signale ce qui est cassé dans une chambre au service technique (problème, détails, photos), depuis le haut de la page ou la clé sur une chambre. La demande arrive « À prendre » au service technique.
 - **« Rouvrir »** : une demande résolue depuis moins de 7 jours dont le problème revient est rouverte au lieu d’en créer une nouvelle. Elle revient « À prendre », le service et la personne qui l’avait sont prévenus, et son suivi garde qui l’a rouverte. Pour la réception, la direction et le chef du service (onglet « Équipe »).
 
 ### Accès
@@ -18,6 +20,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Un nouveau mot de passe temporaire déconnecte les appareils de la personne.
 
 ### Affichage
+- **Menu en sections** : le travail du jour en premier, puis « Équipe », « Pilotage » et « Administration ». Un menu court reste une seule liste.
 - **Une seule échelle de texte** (12, 14, 16, 20 et 24 px, rien sous 12 px) sur tous les écrans. Sur téléphone, les lignes secondaires des listes passent à 12 px et les messages à 14 px.
 - Sur téléphone, le message de confirmation garde toute la largeur pour son texte : « Annuler » passe dessous.
 - Sur téléphone, les cartes de demande ont moins de marge et une icône plus petite, pour laisser la place au texte.

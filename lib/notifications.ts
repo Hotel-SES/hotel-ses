@@ -10,6 +10,7 @@ export type NotificationKind =
   | "request.assigned" // a request was given to you
   | "request.waiting" // a request in your service waits for someone to take it
   | "request.resolved" // a request you created is resolved
+  | "request.overdue" // (heads of service, direction) a request is past its deadline (written by the database)
   | "request.reopened" // (phone alert only) that resolve was undone: replaces the « résolue » alert
   | "hours.changed" // your usual week, one of your days or an absence changed
   | "account.created" // (IT managers) a person was added, with their account

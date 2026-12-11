@@ -9,18 +9,28 @@ import { can, type Capability, type Rights } from "./permissions";
 
 export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "calendar" | "messages" | "planning" | "lists";
 
+/** Menu sections, in order; a route without one is daily work (« Exploitation »). */
+export type NavGroup = "work" | "team" | "insight" | "admin";
+const NAV_GROUPS: readonly { id: NavGroup; title: string }[] = [
+  { id: "work", title: "Exploitation" },
+  { id: "team", title: "Équipe" },
+  { id: "insight", title: "Pilotage" },
+  { id: "admin", title: "Administration" },
+];
+/** Below this many pages the menu is one list: titles over one or two pages each are noise. */
+const SECTIONED_FROM = 5;
+
 export interface AppRoute {
   path: string;
   capability: Capability;
   /** False for a page everyone has but nobody works from (messages, the calendar): a role lands there only if it has nothing else (the calendar, then). */
   home?: false;
   /**
-   * In the menu when set. `group: "admin"` puts it under « Administration », apart from
-   * daily work. `bar: true` puts it in the top bar instead, as an icon beside the bell,
+   * In the menu when set. `group` is its section (NAV_GROUPS; none: « Exploitation »). `bar: true` puts it in the top bar instead, as an icon beside the bell,
    * on every screen size: pages everyone has, reached from anywhere. `listedFor` lists
    * it only for the roles that have that capability too (others reach it by a link).
    */
-  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages" | "calendar"; group?: "admin"; bar?: true; listedFor?: Capability };
+  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability };
   /** Also open to a chef de service (staff.is_supervisor), whatever their role: the page shows their own service. */
   orChef?: true;
 }
@@ -31,13 +41,13 @@ export const ROUTES: AppRoute[] = [
   { path: "/requests", capability: "requests.view", nav: { label: "Demandes", icon: "requests", badge: "open" } },
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
-  { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff" } },
-  { path: "/planning", capability: "planning.view", home: false, orChef: true, nav: { label: "Emploi du temps", icon: "planning" } },
+  { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff", group: "team" } },
+  { path: "/planning", capability: "planning.view", home: false, orChef: true, nav: { label: "Emploi du temps", icon: "planning", group: "team" } },
   { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages", bar: true } },
   // meetings: reached from a conversation or the calendar, never from the menu
   { path: "/meetings", capability: "messages.use", home: false },
   { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", badge: "calendar", bar: true } },
-  { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics" } },
+  { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics", group: "insight" } },
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
   // rooms and blocks (rooms.inventory: the admin) are tabs of it; the admin has lists.manage too
   { path: "/admin/config", capability: "lists.manage", nav: { label: "Configuration", shortLabel: "Config.", icon: "lists", group: "admin" } },
@@ -90,6 +100,20 @@ export function navFor(rights: Rights, chef = false): AppRoute[] {
   const home = homeFor(rights);
   const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && opens(rights, r, chef) && (!r.nav.listedFor || can(rights, r.nav.listedFor)));
   return [...routes.filter((r) => r.path === home), ...routes.filter((r) => r.path !== home)];
+}
+
+/**
+ * The menu (navFor) in sections: the one of the role's home page first, untitled (its daily
+ * work), then the others in NAV_GROUPS order, titled. A short menu is one untitled list.
+ */
+export function navSections<T extends { group?: NavGroup }>(menu: readonly T[]): { title?: string; items: T[] }[] {
+  if (menu.length < SECTIONED_FROM) return menu.length ? [{ items: [...menu] }] : [];
+  const groupOf = (item: T) => item.group ?? "work";
+  const first = groupOf(menu[0]);
+  const order = [first, ...NAV_GROUPS.map((g) => g.id).filter((id) => id !== first)];
+  return order
+    .map((id, i) => ({ title: i === 0 ? undefined : NAV_GROUPS.find((g) => g.id === id)!.title, items: menu.filter((item) => groupOf(item) === id) }))
+    .filter((section) => section.items.length > 0);
 }
 
 /** The pages of a role shown in the top bar, beside the bell (messages, the calendar). */

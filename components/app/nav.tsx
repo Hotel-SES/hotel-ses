@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, ListChecks, MessageSquareText, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
-import { barFor, navFor, routeFor, type AppRoute, type NavIcon } from "@/lib/routes";
+import { barFor, navFor, navSections, routeFor, type AppRoute, type NavGroup, type NavIcon } from "@/lib/routes";
 import type { Rights } from "@/lib/permissions";
 
 export interface NavTabItem {
@@ -17,8 +17,8 @@ export interface NavTabItem {
   badge?: number;
   /** "alert" = something needs action (danger colour); "neutral" = informational count. */
   badgeTone?: "neutral" | "alert";
-  /** Menu section: "admin" items are listed under « Administration ». */
-  group?: "admin";
+  /** Its menu section (lib/routes.ts navSections). */
+  group?: NavGroup;
   onClick: () => void;
   isActive: boolean;
 }
@@ -75,6 +75,7 @@ export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
   );
   const items = useMemo(() => menu.map(toItem), [menu, toItem]);
   const barItems = useMemo(() => bar.map(toItem), [bar, toItem]);
+  const sections = useMemo(() => navSections(items), [items]);
 
-  return { items, barItems, title: [...menu, ...bar].find((r) => r.path === active)?.nav?.label ?? "" };
+  return { items, sections, barItems, title: [...menu, ...bar].find((r) => r.path === active)?.nav?.label ?? "" };
 }

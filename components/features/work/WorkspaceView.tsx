@@ -2,7 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { BedDouble, CalendarRange, CheckCircle2, ClipboardList, Hand, Inbox, RotateCcw, UserRoundCheck, UsersRound } from "lucide-react";
+import { BedDouble, CalendarRange, CheckCircle2, ClipboardList, Hand, Inbox, RotateCcw, UserRoundCheck, UsersRound, Wrench } from "lucide-react";
+import { ReportFaultSheet } from "@/components/features/work/ReportFault";
+import { useRights } from "@/components/app/RightsProvider";
+import { can } from "@/lib/permissions";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import type { TeamMember } from "@/lib/server/workspace";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
@@ -11,13 +14,15 @@ import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
 import { PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/features/StatusBadges";
+import { OverdueBadge } from "@/components/features/OverdueBadge";
+import { useNow } from "@/hooks/useNow";
 import { useActions, useSyncedState } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 import { formatIncidentDate, plural } from "@/lib/format";
 import { useBlocks, useJobs, useProblems } from "@/components/app/HotelLists";
 import { categoryIcon } from "@/lib/icons";
 import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, roomLocation, skippedRoomsNote } from "@/lib/rooms";
-import { TICKET_PRIORITY } from "@/lib/tickets";
+import { minutesLate, TICKET_PRIORITY } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
 import { cycleRoomCleaning, reopenRequest } from "@/app/actions";
 import { resolveRequest, takeRequest } from "@/app/work-actions";
@@ -54,6 +59,9 @@ export function WorkspaceView({
 }) {
   const router = useRouter();
   const { run, refused, flash, isPending } = useActions();
+  const canReport = can(useRights(), "requests.report");
+  /** « Signaler un défaut » is open: for this room number, or "" to type it. */
+  const [reporting, setReporting] = useState<string | null>(null);
   const catalog = useProblems();
   const jobs = useJobs();
   const blocks = useBlocks();
@@ -75,6 +83,8 @@ export function WorkspaceView({
   const mine = useMemo(() => open.filter((t) => me.staffId !== null && t.assigned_staff_id === me.staffId), [open, me.staffId]);
   const unassigned = useMemo(() => open.filter((t) => !t.assigned_staff_id), [open]);
   const doneToday = tickets.length - open.length;
+  const now = useNow();
+  const late = open.filter((t) => minutesLate(t, now) != null).length;
   /** Resolved since yesterday, newest first: what a team lead can reopen. */
   const resolved = useMemo(() => tickets.filter((t) => t.status === "RESOLVED").sort((a, b) => Date.parse(b.resolved_at ?? "") - Date.parse(a.resolved_at ?? "")), [tickets]);
   /** The resolved request whose « Rouvrir » asks for a second click. */
@@ -199,6 +209,7 @@ export function WorkspaceView({
               <span className="text-base font-semibold tracking-tight">Chambre {ticket.room?.room_number ?? "?"}</span>
               <PriorityBadge priority={ticket.priority} />
               {ticket.status !== "OPEN" && <TicketStatusBadge status={ticket.status} />}
+              <OverdueBadge ticket={ticket} />
             </p>
             <p className="mt-0.5 text-sm text-fg-secondary">
               {catalog.label(ticket)} · <span className="text-fg-muted">{formatIncidentDate(ticket.created_at).relative}, {formatIncidentDate(ticket.created_at).time}</span>
@@ -255,14 +266,23 @@ export function WorkspaceView({
     <PageStack>
       <Panel
         title={title}
-        description={`${plural(open.length, "demande ouverte", "demandes ouvertes")} dans le service · ${plural(doneToday, "résolue", "résolues")} depuis hier`}
+        description={`${plural(open.length, "demande ouverte", "demandes ouvertes")} dans le service${late ? ` · ${late} en retard` : ""} · ${plural(doneToday, "résolue", "résolues")} depuis hier`}
         icon={<ClipboardList />}
         actions={
-          // a team lead: who works when in the service
-          me.lead && (
-            <ButtonLink href="/planning" variant="outline" size="touch" leftIcon={<CalendarRange className="size-4" aria-hidden />}>
-              Emploi du temps de l’équipe
-            </ButtonLink>
+          (canReport || me.lead) && (
+            <>
+              {canReport && (
+                <Button variant="outline" size="touch" onClick={() => setReporting("")} leftIcon={<Wrench className="size-4" aria-hidden />}>
+                  Signaler un défaut
+                </Button>
+              )}
+              {/* a team lead: who works when in the service */}
+              {me.lead && (
+                <ButtonLink href="/planning" variant="outline" size="touch" leftIcon={<CalendarRange className="size-4" aria-hidden />}>
+                  Emploi du temps de l’équipe
+                </ButtonLink>
+              )}
+            </>
           )
         }
       >
@@ -344,9 +364,16 @@ export function WorkspaceView({
                         {roomLocation(room, blocks.label)} · {room.is_occupied ? "Occupée" : "Libre"}
                       </p>
                     </div>
-                    <Button variant={next === "CLEAN" ? "primary" : "secondary"} size="touch" className="w-full justify-center sm:w-auto" disabled={isPending} onClick={() => advanceRoom(room)}>
-                      Passer à : {CLEANING_LABEL[next]}
-                    </Button>
+                    <div className="flex w-full gap-2 sm:w-auto">
+                      <Button variant={next === "CLEAN" ? "primary" : "secondary"} size="touch" className="flex-1 justify-center sm:flex-none" disabled={isPending} onClick={() => advanceRoom(room)}>
+                        Passer à : {CLEANING_LABEL[next]}
+                      </Button>
+                      {canReport && (
+                        <Button variant="outline" size="touch" className="w-10 justify-center px-0" title="Signaler un défaut" aria-label={`Signaler un défaut, chambre ${room.room_number}`} onClick={() => setReporting(room.room_number)}>
+                          <Wrench className="size-4" aria-hidden />
+                        </Button>
+                      )}
+                    </div>
                   </li>
                 );
               })}
@@ -368,6 +395,8 @@ export function WorkspaceView({
           </SelectionBar>
         )}
       </Panel>
+
+      {canReport && <ReportFaultSheet open={reporting !== null} onOpenChange={(isOpen) => !isOpen && setReporting(null)} room={reporting || undefined} />}
 
       <ResponsiveSheet
         open={choosing !== null}

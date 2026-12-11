@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { REQUIRES, SECTIONS, accessLevel, capabilityLabel, isEditableCapability, withRight, withoutRight } from "./access";
 import { ADMIN_ONLY, CAPABILITIES, can, defaultCapabilities, defaultRights, type Capability } from "./permissions";
 import { ROLES, type Role } from "./roles";
-import { ROUTES, afterSignIn, barFor, canOpenPath, homeFor, navFor } from "./routes";
+import { ROUTES, afterSignIn, barFor, canOpenPath, homeFor, navFor, navSections } from "./routes";
 import { WORKSPACES, isTeamMember, workspaceForDepartment } from "./workspaces";
 
 const section = (id: string) => SECTIONS.find((s) => s.id === id)!;
@@ -236,9 +236,11 @@ describe("editable rights", () => {
     // and the message history was given (20261209130000_message_history.sql)
     const history = readFileSync(new URL("../supabase/migrations/20261209130000_message_history.sql", import.meta.url), "utf8");
     const grant = /^select h\.id, v\.role, '([a-z.]+)'\nfrom public\.hotels h, \(values (.+)\) as v \(role\)$/m;
-    const given = [groups.match(grant), history.match(grant)];
+    // and « Défaut constaté » (20261211100000_report_fault.sql)
+    const report = readFileSync(new URL("../supabase/migrations/20261211100000_report_fault.sql", import.meta.url), "utf8");
+    const given = [groups.match(grant), history.match(grant), report.match(grant)];
     expect(dropped).toEqual(["channels.manage"]);
-    expect(given.map((g) => g?.[1])).toEqual(["groups.manage", "messages.history"]);
+    expect(given.map((g) => g?.[1])).toEqual(["groups.manage", "messages.history", "requests.report"]);
     const rows = [
       ...seeded.filter((row) => !dropped.includes(row.split(" ")[1])),
       ...given.flatMap((g) => [...g![2].matchAll(/'([a-z]+)'/g)].map(([, role]) => `${role} ${g![1]}`)),
@@ -253,5 +255,22 @@ describe("afterSignIn", () => {
     expect(afterSignIn("/meetings/12")).toBe("/meetings/12");
     expect(afterSignIn("/messages/8?m=3")).toBe("/messages/8?m=3");
     for (const bad of ["//evil.tn", "https://evil.tn", "/\\evil.tn", "/login", "/", "", null, 7]) expect(afterSignIn(bad)).toBeNull();
+  });
+});
+
+describe("navSections", () => {
+  const sections = (role: Role, chef = false) => navSections(navFor(defaultRights(role), chef).map((r) => ({ path: r.path, group: r.nav!.group }))).map((s) => [s.title ?? "", s.items.map((i) => i.path)]);
+  it("titles the sections of a long menu, the home page's first and untitled", () => {
+    expect(sections("admin")).toEqual([
+      ["", ["/dashboard", "/rooms", "/requests", "/maintenance", "/housekeeping"]],
+      ["Équipe", ["/staff", "/planning"]],
+      ["Pilotage", ["/analytics"]],
+      ["Administration", ["/admin/accounts", "/admin/config", "/admin/access", "/admin/activity"]],
+    ]);
+    expect(sections("rh")[0]).toEqual(["", ["/staff", "/planning"]]);
+  });
+  it("keeps a short menu one list", () => {
+    expect(sections("housekeeping", true)).toEqual([["", ["/housekeeping", "/planning"]]]);
+    expect(sections("staff")).toEqual([]);
   });
 });

@@ -27,6 +27,9 @@ export const WORKSPACES: Record<WorkspaceId, Workspace> = {
 };
 
 /** The workspace that works on a service's requests, or undefined (reception handles the others). */
+/** Where a fault found in a room goes (« Défaut constaté », requests.report); the database allows only this service. */
+export const FAULT_SERVICE = "TECHNICAL";
+
 export const workspaceForDepartment = (department: string): Workspace | undefined => Object.values(WORKSPACES).find((w) => w.department === department);
 
 /** The people a request can be done by, or for: the members of its service. */

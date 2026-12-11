@@ -4,7 +4,7 @@ import { hotelWallTimeToISO } from "@/lib/datetime";
 import { db, failed, offeredJob, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
 import { deny, getOwnStaff, getOwnStaffId, getSession, NOT_ALLOWED } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
-import { workspaceForDepartment } from "@/lib/workspaces";
+import { FAULT_SERVICE, workspaceForDepartment } from "@/lib/workspaces";
 import { isRequestSeen, REOPEN_DAYS, REQUEST_STATUS_COLUMNS, reopenable, type RequestSeen, type RequestStatusFields } from "@/lib/tickets";
 import { can } from "@/lib/permissions";
 import { clash, requestClash, roomClash, stillAs } from "@/lib/server/clash";
@@ -108,7 +108,6 @@ export async function createRapidReclamation(data: {
       priority: data.priority || "STANDARD",
       status: "OPEN",
       is_confidential: Boolean(data.isConfidential),
-      sla_deadline: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     },
   ]).select().single();
 
@@ -120,6 +119,49 @@ export async function createRapidReclamation(data: {
   await record("request.create", inserted.id, { room_id: data.roomId, department: targetDepartment, category: problem.category, other_problem: problem.other_problem, priority: data.priority || "STANDARD" });
   revalidateApp();
   return ok(inserted);
+}
+
+/**
+ * « Défaut constaté »: someone of housekeeping (requests.report) reports a fault found in
+ * a room to the service technique, in their own name. It waits « À prendre » there, like
+ * any new request. The database allows nothing else with this right.
+ */
+export async function reportFault(data: { roomNumber: string; category: string; otherProblem?: string | null; description: string; priority: string }) {
+  const denied = await deny("requests.report");
+  if (denied) return denied;
+  const reporterId = await getOwnStaffId();
+  if (reporterId === null) return NOT_ALLOWED;
+  if (!(PRIORITIES as readonly string[]).includes(data.priority)) return refuse("Priorité non valide.");
+  const supabase = await db();
+  const number = data.roomNumber.trim();
+  if (!number) return refuse("Saisissez un numéro de chambre.");
+  const { data: room, error: roomError } = await supabase.from("rooms").select("id, room_number").eq("room_number", number).maybeSingle();
+  if (roomError) return failed("find room", roomError);
+  if (!room) return refuse(`Aucune chambre n° ${number}.`);
+  const problem = await checkProblem(supabase, { department: FAULT_SERVICE, category: data.category, otherProblem: data.otherProblem });
+  if (!problem.ok) return refuse(problem.error);
+
+  const { data: inserted, error } = await supabase
+    .from("reclamations")
+    .insert({
+      room_id: room.id,
+      created_by_staff_id: reporterId,
+      assigned_staff_id: null,
+      department: FAULT_SERVICE,
+      category: problem.category,
+      other_problem: problem.other_problem,
+      description: data.description.trim(),
+      priority: data.priority,
+      status: "OPEN",
+    })
+    .select("id")
+    .single();
+  if (error) return failed("report fault", error);
+
+  await notifyRequestWaiting(inserted.id);
+  await record("request.report", inserted.id, { room_id: room.id, department: FAULT_SERVICE, category: problem.category, other_problem: problem.other_problem, priority: data.priority });
+  revalidateApp();
+  return ok({ id: inserted.id as number, roomNumber: room.room_number as string });
 }
 
 /**

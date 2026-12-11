@@ -21,6 +21,23 @@ export function countRoomsNeedingAttention(
   return rooms.filter((r) => r.cleaning_status === "DIRTY" || withOpenTicket.has(r.id)).length;
 }
 
+/** How long a request has to be resolved, by priority (the database sets the deadline: request_resolve_within). */
+export const RESOLVE_WITHIN_MINUTES: Record<Reclamation["priority"], number> = { EMERGENCY: 15, HIGH: 60, STANDARD: 240 };
+
+/** Minutes past its deadline for an open request, null when it is not late. */
+export function minutesLate(ticket: Pick<Reclamation, "status" | "sla_deadline">, at: number): number | null {
+  if (!isOpenTicket(ticket) || !ticket.sla_deadline) return null;
+  const late = Math.floor((at - Date.parse(ticket.sla_deadline)) / 60_000);
+  return late >= 1 ? late : null;
+}
+
+/** "25 min", "2 h", "3 j": how late, rounded down. */
+export function lateFor(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h`;
+  return `${Math.floor(minutes / (24 * 60))} j`;
+}
+
 /** Open and emergency or high priority. */
 export function isUrgentOpenTicket(ticket: Pick<Reclamation, "status" | "priority">): boolean {
   return isOpenTicket(ticket) && (ticket.priority === "EMERGENCY" || ticket.priority === "HIGH");

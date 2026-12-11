@@ -24,6 +24,7 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "requests.view": { label: "Voir les demandes", read: true },
   "requests.create": { label: "Créer une demande" },
   "requests.dispatch": { label: "Créer une demande depuis n’importe quelle page" },
+  "requests.report": { label: "Signaler un défaut au service technique (depuis la gouvernance)" },
   "requests.acknowledge": { label: "Prendre une demande en charge" },
   "requests.resolve": { label: "Marquer une demande résolue" },
   "requests.edit": { label: "Modifier une demande" },
@@ -67,7 +68,7 @@ export const SECTIONS: readonly AccessSection[] = [
   {
     id: "requests",
     label: "Demandes",
-    capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete"],
+    capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.report", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete"],
   },
   { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work"] },
   { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign", "events.manage", "marketing.view"] },

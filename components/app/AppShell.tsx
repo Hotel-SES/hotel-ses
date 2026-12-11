@@ -63,7 +63,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const live = useLiveCounts();
   const badges = useMemo<NavBadges>(() => ({ ...pageBadges, ...live }), [pageBadges, live]);
   const rights = useRights();
-  const { items, barItems, title } = useAppNav(rights, chef, badges);
+  const { items, sections: navSections, barItems, title } = useAppNav(rights, chef, badges);
   const pathname = usePathname();
 
   // Phone: tabs for home, messages, the calendar and the bell; « Menu » (top right) has
@@ -71,7 +71,6 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const home = homeFor(rights);
   const homeItem = [...items, ...barItems].find((i) => i.id === home);
   const messagesItem = barItems.find((i) => i.id === "/messages");
-  const menuItems = items;
   const searchPages = useMemo(() => [...items, ...barItems], [items, barItems]);
 
   // Latest items behind a ref so the sidebar callback never changes identity.
@@ -82,15 +81,14 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
     itemsRef.current.find((i) => i.id === id)?.onClick();
   }, []);
 
-  // Rebuild sidebar data only when what it displays changes.
-  // Daily work first, then « Administration » (accounts, room configuration) when the role has it.
+  // Rebuild sidebar data only when what it displays changes (lib/routes.ts navSections).
   const navKey = items.map((i) => `${i.id}:${i.label}:${i.badge ?? ""}`).join("|");
+  const sectionsRef = useRef(navSections);
+  sectionsRef.current = navSections;
   const sections = useMemo<SidebarSection[]>(
     () => {
       const toItem = (i: NavTabItem): SidebarItem => ({ id: i.id, label: i.label, icon: i.icon, badge: i.badge ? i.badge : undefined, badgeTone: i.badgeTone });
-      const daily = itemsRef.current.filter((i) => !i.group).map(toItem);
-      const admin = itemsRef.current.filter((i) => i.group === "admin").map(toItem);
-      return [{ items: daily }, ...(admin.length ? [{ title: "Administration", items: admin }] : [])];
+      return sectionsRef.current.map((s) => ({ title: s.title, items: s.items.map(toItem) }));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [navKey]
@@ -112,7 +110,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
             ))}
             <NotificationButton />
           </div>
-          <MenuButton className="md:hidden" menu={menuItems} user={user} who={<WhoIsSignedIn role={role} user={user} />} onSignOut={signOut} />
+          <MenuButton className="md:hidden" menu={navSections} user={user} who={<WhoIsSignedIn role={role} user={user} />} onSignOut={signOut} />
         </div>
       </div>
     </header>

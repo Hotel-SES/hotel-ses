@@ -31,6 +31,7 @@ const RULES = {
   "requests.view": ["reception", "rh", "gm"],
   "requests.create": ["reception", "rh", "gm"], // from a room, or a past incident
   "requests.dispatch": ["reception"], // front desk: « Créer la demande » everywhere
+  "requests.report": ["housekeeping"], // « Défaut constaté »: a fault found in a room, to the service technique (lib/workspaces.ts FAULT_SERVICE)
   "requests.acknowledge": ["reception"],
   "requests.resolve": ["reception", "gm"],
   "requests.edit": ["reception", "gm"],

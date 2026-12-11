@@ -17,7 +17,8 @@ import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
 import { useRights } from "@/components/app/RightsProvider";
 import type { Role } from "@/lib/roles";
-import { averageResolutionMinutes, isUrgentOpenTicket } from "@/lib/tickets";
+import { averageResolutionMinutes, isUrgentOpenTicket, minutesLate } from "@/lib/tickets";
+import { useNow } from "@/hooks/useNow";
 import { roomStatusCounts } from "@/lib/rooms";
 import { formatMinutes, percent, plural } from "@/lib/format";
 
@@ -39,6 +40,8 @@ export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: H
 
   const counts = useMemo(() => roomStatusCounts(p.liveRooms), [p.liveRooms]);
   const urgent = useMemo(() => p.tickets.filter(isUrgentOpenTicket), [p.tickets]);
+  const now = useNow();
+  const late = useMemo(() => p.tickets.filter((t) => minutesLate(t, now) != null).length, [p.tickets, now]);
   const go = (href: string) => () => router.push(href);
   const openRequest = (t: Reclamation) => router.push(`/requests/${t.id}`);
 
@@ -53,7 +56,7 @@ export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: H
     />
   );
 
-  if (role === "reception") return <FrontDesk p={p} counts={counts} urgentCount={urgent.length} go={go} urgentPanel={urgentPanel} />;
+  if (role === "reception") return <FrontDesk p={p} counts={counts} urgentCount={urgent.length} lateCount={late} go={go} urgentPanel={urgentPanel} />;
 
   const mttr = averageResolutionMinutes(p.tickets);
   return (
@@ -65,8 +68,8 @@ export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: H
         <Kpi
           label="Demandes ouvertes"
           value={p.openCount}
-          hint={mttr != null ? `Résolution moyenne : ${formatMinutes(mttr)}` : "Aucune demande résolue pour l’instant"}
-          tone={p.openCount ? "danger" : "neutral"}
+          hint={late ? `${late} en retard` : p.openCount ? "Aucune en retard" : "Tout est résolu"}
+          tone={late ? "danger" : p.openCount ? "warning" : "neutral"}
           icon={<ClipboardList />}
           onClick={go("/requests")}
         />
@@ -94,12 +97,14 @@ function FrontDesk({
   p,
   counts,
   urgentCount,
+  lateCount,
   go,
   urgentPanel,
 }: {
   p: ReturnType<typeof useHotelState>;
   counts: ReturnType<typeof roomStatusCounts>;
   urgentCount: number;
+  lateCount: number;
   go: (href: string) => () => void;
   urgentPanel: React.ReactNode;
 }) {
@@ -123,7 +128,7 @@ function FrontDesk({
         <Kpi label="Chambres occupées" value={counts.occupied} hint={`${percent(counts.occupied, p.liveRooms.length)} sur ${plural(p.liveRooms.length, "chambre")}`} icon={<Hotel />} onClick={go("/rooms?status=OCCUPIED")} />
         <Kpi label="Libres et propres" value={counts.vacantClean} hint="Prêtes pour l’arrivée" tone="success" icon={<Sparkles />} onClick={go("/rooms?status=VACANT_CLEAN")} />
         <Kpi label="Chambres à nettoyer" value={counts.dirty} hint="En attente de la gouvernance" tone={counts.dirty ? "danger" : "neutral"} icon={<TriangleAlert />} onClick={go("/rooms?status=DIRTY")} />
-        <Kpi label="Demandes ouvertes" value={p.openCount} hint={plural(urgentCount, "urgente")} tone={p.openCount ? "warning" : "neutral"} icon={<ClipboardList />} onClick={go("/requests")} />
+        <Kpi label="Demandes ouvertes" value={p.openCount} hint={[plural(urgentCount, "urgente"), lateCount ? `${lateCount} en retard` : ""].filter(Boolean).join(" · ")} tone={lateCount ? "danger" : p.openCount ? "warning" : "neutral"} icon={<ClipboardList />} onClick={go("/requests")} />
       </KpiGrid>
 
       {urgentPanel}

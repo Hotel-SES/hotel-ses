@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRequestSeen, REOPEN_DAYS, reopenable, requestSeen, UNDO_WINDOW_MS, undoRefusal, type RequestStatusFields } from "./tickets";
+import { isRequestSeen, lateFor, minutesLate, REOPEN_DAYS, reopenable, requestSeen, UNDO_WINDOW_MS, undoRefusal, type RequestStatusFields } from "./tickets";
 import type { Reclamation } from "@/utils/roomsData";
 
 const at = Date.parse("2026-12-07T12:00:00Z");
@@ -55,5 +55,21 @@ describe("reopenable", () => {
   it("only for a resolved request with its time", () => {
     expect(reopenable({ status: "IN_PROGRESS", resolved_at: minutesAgo(5) }, at)).toBe(false);
     expect(reopenable({ status: "RESOLVED", resolved_at: undefined }, at)).toBe(false);
+  });
+});
+
+describe("minutesLate", () => {
+  it("counts the minutes past the deadline of an open request", () => {
+    expect(minutesLate({ status: "OPEN", sla_deadline: minutesAgo(25) }, at)).toBe(25);
+    expect(minutesLate({ status: "IN_PROGRESS", sla_deadline: minutesAgo(130) }, at)).toBe(130);
+  });
+  it("is null before the deadline, once resolved, or without a deadline", () => {
+    expect(minutesLate({ status: "OPEN", sla_deadline: minutesAgo(-10) }, at)).toBeNull();
+    expect(minutesLate({ status: "OPEN", sla_deadline: minutesAgo(0) }, at)).toBeNull();
+    expect(minutesLate({ status: "RESOLVED", sla_deadline: minutesAgo(90) }, at)).toBeNull();
+    expect(minutesLate({ status: "OPEN", sla_deadline: undefined }, at)).toBeNull();
+  });
+  it("reads as minutes, hours or days", () => {
+    expect([lateFor(25), lateFor(130), lateFor(3 * 24 * 60 + 5)]).toEqual(["25 min", "2 h", "3 j"]);
   });
 });

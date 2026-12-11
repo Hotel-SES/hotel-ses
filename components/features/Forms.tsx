@@ -176,13 +176,16 @@ export function useTicketSubject(defaultDepartment?: string, initial?: { categor
   };
 }
 
-export function DepartmentIssueFields({ id, subject }: { id: string; subject: ReturnType<typeof useTicketSubject> }) {
+/** `fixedService`: the service is set by the form (« Défaut constaté »): only the problem is chosen. */
+export function DepartmentIssueFields({ id, subject, fixedService = false }: { id: string; subject: ReturnType<typeof useTicketSubject>; fixedService?: boolean }) {
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Service" htmlFor={`${id}-dept`}>
-          <Select id={`${id}-dept`} value={subject.department} options={subject.services} onChange={subject.changeDepartment} />
-        </Field>
+      <div className={cn("grid grid-cols-1 gap-4", !fixedService && "sm:grid-cols-2")}>
+        {!fixedService && (
+          <Field label="Service" htmlFor={`${id}-dept`}>
+            <Select id={`${id}-dept`} value={subject.department} options={subject.services} onChange={subject.changeDepartment} />
+          </Field>
+        )}
         <Field label="Problème" htmlFor={`${id}-cat`}>
           <Select id={`${id}-cat`} value={subject.category} options={subject.options} onChange={subject.setCategory} />
         </Field>
@@ -204,7 +207,7 @@ export function DepartmentIssueFields({ id, subject }: { id: string; subject: Re
   );
 }
 
-function RoomNumberField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+export function RoomNumberField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
   return (
     <Field label="Numéro de chambre" htmlFor={`${id}-room`}>
       <TextInput id={`${id}-room`} inputMode="numeric" required placeholder="ex. 1031" value={value} onChange={(e) => onChange(e.target.value)} />
@@ -213,7 +216,7 @@ function RoomNumberField({ id, value, onChange }: { id: string; value: string; o
 }
 
 /** Form submit that sends, then clears the free-text fields when the send succeeded. */
-function submitThenReset(send: () => Promise<boolean> | boolean, reset: () => void) {
+export function submitThenReset(send: () => Promise<boolean> | boolean, reset: () => void) {
   return async (e: React.FormEvent) => {
     e.preventDefault();
     if (await send()) reset();

@@ -44,6 +44,7 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
   switch (line.action) {
     case "request.create":
     case "request.create_past":
+    case "request.report":
     case "request.edit":
       if (d.department) parts.push(serviceName(text(d.department)));
       if (d.category) parts.push(problems.label({ category: text(d.category), other_problem: text(d.other_problem) || null }));

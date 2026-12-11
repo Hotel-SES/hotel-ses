@@ -124,6 +124,10 @@ A request counts as open until it is resolved. `ACKNOWLEDGED` exists in the sche
 
 **Reopening.** A request resolved less than 7 days ago whose problem came back is reopened (« Rouvrir », `reopenRequest`) instead of a new one being made: in the request detail for whoever may resolve requests (reception, direction, admin), and in the « Équipe » tab for the head of its service (resolved since yesterday). It goes back to « À prendre » with nobody on it, the service and whoever had it are alerted (« Demande rouverte »), and its timeline shows who reopened it (`reopened_at`, `reopened_by_staff_id`). The database refuses a reopen after 7 days (trigger `reclamation_reopen_window`).
 
+**Deadlines and escalation.** Each open request has a deadline set by the database from its priority (`request_resolve_within`, trigger `with_deadline`): Urgente 15 min, Haute 1 h, Normale 4 h, counted from creation, from a reopen, or again when the priority changes. Past it, lists, team pages and the dashboard show « En retard · 2 h » (`OverdueBadge`, `minutesLate`). Every minute `escalate_overdue_requests()` (pg_cron) alerts the head of the service (the direction when the service has none), then the direction one hour later: bell and phone (`request.overdue`, push_outbox), each level once (`escalation_level`, `escalated_at`).
+
+**« Défaut constaté ».** Whoever holds `requests.report` (housekeeping by default) reports a fault found in a room to the service technique: « Signaler un défaut » on the Gouvernance page, or the wrench on a room of its « Chambres » tab (`reportFault`). It is a new request « À prendre » there, in their name; they then see it to add photos, and nothing else of that service (rules `acct_insert_reclamations`, `platform_read_reclamations`).
+
 | Field | Values |
 | --- | --- |
 | Priority | Normale, Haute, Urgente (`STANDARD`, `HIGH`, `EMERGENCY`) |
@@ -381,6 +385,8 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 72 | `supabase/migrations/20261210220000_drop_first_available_staff.sql` | Applied 2026-12-10. Drops `first_available_staff` (automatic assignment) |
 | 73 | `supabase/migrations/20261210230000_reopen_requests.sql` | Applied 2026-12-10. `reclamations.reopened_at`, `reopened_by_staff_id`; trigger `reclamation_reopen_window` (no reopen after 7 days) |
 | 74 | `supabase/migrations/20261210231000_team_roles_reopen.sql` | Applied 2026-12-10. A team role may set the reopen columns (`team_roles_request_changes`) |
+| 75 | `supabase/migrations/20261211090000_overdue_requests.sql` | Applied 2026-12-11. Deadline by priority, `escalation_level`/`escalated_at`, `escalate_overdue_requests()` every minute; overdue alerts to the phone |
+| 76 | `supabase/migrations/20261211100000_report_fault.sql` | Applied 2026-12-11. Right `requests.report` (housekeeping): a fault to the service technique; the reporter sees their report |
 | 46 | `supabase/migrations/20261208120000_seen_required.sql` | Applied 2026-12-08. Drops `planning_paint()` without `p_seen` and `set_role_rights(role, caps)`; `calendar_event_save()` refuses an edit without `p_seen` instead of saving it unchecked |
 
 ### Accounts
@@ -442,7 +448,7 @@ To release: add the version's section to `CHANGELOG.md` (what is new, by area; t
 | Layout scale | One place, `app/globals.css`: page margins, gaps and card padding (`px-page`, `gap-section`, `p-card`, `gap-tile`) change at md and lg; on a phone `text-sm` / `text-xs` are one step larger (15 / 13px) |
 | Icons | lucide, mapped per service and issue type in `lib/icons.tsx` |
 | Lists | One `DataTable` everywhere: columns where they fit, a list (name, details, actions) where they don't. Decided by CSS container queries, so the server's HTML is already right and nothing switches after loading |
-| Navigation | Sidebar on desktop with an « Administration » group, and messages, calendar and bell in the top bar. On phones: tabs at the bottom (Accueil, Messages, Calendrier, Notifications) and « Menu » top right with the role's pages |
+| Navigation | Sidebar on desktop in sections (`navSections`: the role's daily work, then « Équipe », « Pilotage », « Administration »; one list under 5 pages), and messages, calendar and bell in the top bar. On phones: tabs at the bottom (Accueil, Messages, Calendrier, Notifications) and « Menu » top right with the role's pages |
 | Language | French with French typography (’ and a narrow no-break space before `: ; ! ?`) |
 | Accessibility | WCAG AA contrast in both themes, skip link, reduced motion respected |
 

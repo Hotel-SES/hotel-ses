@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useNow } from "@/hooks/useNow";
 import { CalendarClock, CalendarX2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JOIN_LOOK } from "@/components/features/meetings/CallParts";
@@ -35,16 +35,6 @@ export function planEvent(plan: PlanInfo, conversationId: number, byName: string
     departments: [],
     rappels: plan.rappels,
   };
-}
-
-/** Ticks every 30 s, so « Rejoindre » shows when the meeting opens. */
-function useNow() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 }
 
 /**

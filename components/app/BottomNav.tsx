@@ -103,15 +103,15 @@ export function BottomNav({
  * the button when one of the pages has something to do.
  */
 export function MenuButton({
-  menu: items,
+  menu,
   user,
   who,
   onSignOut,
   settingsActive,
   className,
 }: {
-  /** The role's pages (messages and the calendar are tabs, not listed here). */
-  menu: NavTabItem[];
+  /** The role's pages in their sections (messages and the calendar are tabs, not listed here). */
+  menu: { title?: string; items: NavTabItem[] }[];
   user: { name: string; avatar: string | null };
   /** Name and role, at the top of the menu. */
   who: ReactNode;
@@ -121,7 +121,7 @@ export function MenuButton({
 }) {
   const router = useRouter();
   // a dot, not a total: rooms and requests counted together would mean nothing
-  const needsAttention = items.some((i) => i.badgeTone === "alert" && !!i.badge);
+  const needsAttention = menu.flatMap((s) => s.items).some((i) => i.badgeTone === "alert" && !!i.badge);
 
   return (
     <OriginDropdown
@@ -163,13 +163,12 @@ export function MenuButton({
               {who}
             </button>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-              <MenuList items={items.filter((i) => !i.group)} onPick={go} />
-              {items.some((i) => i.group === "admin") && (
-                <>
-                  <p className="px-3 pb-1 pt-3 text-xs font-medium text-fg-muted">Administration</p>
-                  <MenuList items={items.filter((i) => i.group === "admin")} onPick={go} />
-                </>
-              )}
+              {menu.map((section) => (
+                <section key={section.title ?? ""} aria-label={section.title}>
+                  {section.title && <p className="px-3 pb-1 pt-3 text-xs font-medium text-fg-muted">{section.title}</p>}
+                  <MenuList items={section.items} onPick={go} />
+                </section>
+              ))}
             </div>
             <div className="flex shrink-0 flex-col gap-1 border-t border-border p-2">
               <MenuRow icon={<Settings aria-hidden />} label="Paramètres" active={!!settingsActive} onClick={() => go(() => router.push("/settings"))} />
