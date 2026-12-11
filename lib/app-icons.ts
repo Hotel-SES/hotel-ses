@@ -50,20 +50,13 @@ export function parseAppImageFile(file: string): AppImage | null {
   return null;
 }
 
-/** A short, stable fingerprint of a text (FNV-1a, 32 bits, hex). */
-function fingerprint(text: string): string {
-  let hash = 0x811c9dc5;
-  for (const char of text) hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193);
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
+/** Bump when the launch screens are drawn differently: phones keep each address for a year. */
+const SPLASH_DRAWING = "logo-only";
 
-/**
- * Changes with every new logo (its file name is new each time) or, without one, with the initial.
- * Launch screens also write the hotel's name, so theirs changes with the name too.
- */
+/** Changes with every new logo (its file name is new each time) or, without one, with the initial; launch screens also with their drawing. */
 export function appImageVersion(hotel: Pick<HotelIdentity, "name" | "logo_path">, image?: AppImage): string {
   const logo = hotel.logo_path ? hotel.logo_path.slice(hotel.logo_path.lastIndexOf("/") + 1).replace(/\.\w+$/, "") : `initial-${encodeURIComponent(hotelInitial(hotel.name))}`;
-  return image?.kind === "splash" ? `${logo}-${fingerprint(hotel.name)}` : logo;
+  return image?.kind === "splash" ? `${logo}-${SPLASH_DRAWING}` : logo;
 }
 
 /** The image's address; the version makes caches drop the old image as soon as what it shows changes. */

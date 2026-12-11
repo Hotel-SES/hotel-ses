@@ -20,12 +20,9 @@ describe("app images", () => {
     expect(appImageUrl({ name: "X", logo_path: "1/logo-ab.png" }, { kind: "icon", size: 32 })).toBe("/brand/icon-32.png?v=logo-ab");
   });
 
-  it("gives launch screens a new address when the hotel's name changes, icons only with the logo", () => {
-    const splash = { kind: "splash", width: 750, height: 1334 } as const;
-    const before = { name: "Hôtel Méditerranée", logo_path: "1/logo-ab.png" };
-    const after = { ...before, name: "Hôtel Méditerranée Thalasso" };
-    expect(appImageVersion(before, splash)).toMatch(/^logo-ab-[0-9a-f]{8}$/);
-    expect(appImageVersion(after, splash)).not.toBe(appImageVersion(before, splash));
-    expect(appImageVersion(after, { kind: "icon", size: 192 })).toBe(appImageVersion(before, { kind: "icon", size: 192 }));
+  it("gives launch screens their own address, apart from the icons'", () => {
+    const hotel = { name: "Hôtel Méditerranée", logo_path: "1/logo-ab.png" };
+    expect(appImageVersion(hotel, { kind: "splash", width: 750, height: 1334 })).toBe("logo-ab-logo-only");
+    expect(appImageVersion(hotel, { kind: "icon", size: 192 })).toBe("logo-ab");
   });
 });

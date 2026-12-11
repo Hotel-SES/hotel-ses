@@ -1,6 +1,5 @@
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
-import { APP_NAME } from "@/lib/brand";
 import { appImageVersion, parseAppImageFile, type AppImage } from "@/lib/app-icons";
 import { hotelInitial, hotelLogoUrl, type HotelIdentity } from "@/lib/hotel";
 import { loadHotelIdentity } from "@/lib/server/hotel";
@@ -10,7 +9,6 @@ export const dynamic = "force-dynamic";
 
 const SCREEN = "#111113"; // the app's dark surface, as the manifest's background_color
 const INK = "#fafafa";
-const MUTED = "#8b8b91"; // --text-muted on the dark surface
 const TILE = "#26262b"; // the initial's tile, set off from the launch screen behind it
 
 export async function GET(request: Request, { params }: { params: Promise<{ file: string }> }) {
@@ -62,7 +60,7 @@ async function fromLogo(image: Exclude<AppImage, { kind: "splash" }>, logo: Buff
     .toBuffer();
 }
 
-/** What needs text: launch screens (logo, the hotel's name, « Propulsé par MAHO ») and any icon without a logo (the hotel's initial). */
+/** Drawn rather than cut from the logo: launch screens (the logo alone, centred) and any icon without a logo (the hotel's initial). */
 async function drawn(image: AppImage, hotel: HotelIdentity, logo: Buffer | null, cacheControl: string) {
   const [width, height] = image.kind === "splash" ? [image.width, image.height] : [image.size, image.size];
   const mark = image.kind === "splash" ? Math.round(Math.min(width, height) * 0.36) : image.kind === "icon" ? width : Math.round(width * 0.8);
@@ -80,13 +78,7 @@ async function drawn(image: AppImage, hotel: HotelIdentity, logo: Buffer | null,
 
   const body =
     image.kind === "splash" ? (
-      <div style={{ width: "100%", height: "100%", background: SCREEN, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: Math.round(mark * 0.18) }}>
-        {tile}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: Math.round(mark * 0.05) }}>
-          <div style={{ color: INK, fontSize: Math.round(mark * 0.16), fontWeight: 600 }}>{hotel.name}</div>
-          <div style={{ color: MUTED, fontSize: Math.round(mark * 0.075) }}>{`Propulsé par ${APP_NAME.toUpperCase()}`}</div>
-        </div>
-      </div>
+      <div style={{ width: "100%", height: "100%", background: SCREEN, display: "flex", alignItems: "center", justifyContent: "center" }}>{tile}</div>
     ) : (
       <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: radius ? "transparent" : SCREEN }}>{tile}</div>
     );
