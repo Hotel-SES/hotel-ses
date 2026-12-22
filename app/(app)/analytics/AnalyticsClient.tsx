@@ -16,6 +16,9 @@ import { Kpi, KpiGrid } from "@/components/features/Kpi";
 import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
 import { AnalyticsReport } from "@/components/features/AnalyticsReport";
 import { ExportPdfButton, usePrintReport } from "@/components/features/PrintReport";
+import { ExportExcelButton } from "@/components/features/ExportExcelButton";
+import { useProblems } from "@/components/app/HotelLists";
+import { requestsWorkbook } from "@/lib/requests-workbook";
 import {
   PERIOD_OPTIONS,
   byDepartment,
@@ -52,7 +55,8 @@ const count = (n: number) => String(n);
  * for everyone who has the page; occupancy
  * and room trends for management; the current headcount for HR. Right now is the
  * dashboard. The period is in the address, so a view can be shared. « Exporter en PDF »
- * prints the period's official report instead of the screen (components/features/AnalyticsReport.tsx).
+ * prints the period's official report instead of the screen (components/features/AnalyticsReport.tsx);
+ * « Exporter en Excel » gives its requests as a workbook (lib/requests-workbook.ts).
  */
 export function AnalyticsClient({
   exportedBy,
@@ -73,6 +77,7 @@ export function AnalyticsClient({
   stays: StayFacts[];
 }) {
   const rights = useRights();
+  const problems = useProblems();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -142,7 +147,15 @@ export function AnalyticsClient({
         title={`Du ${formatDay(period.from)} au ${formatDay(period.to)}`}
         description={`Comparé aux ${versus} (du ${formatDay(period.prevFrom)} au ${formatDay(period.prevTo)}).`}
         icon={<ChartColumn />}
-        actions={<ExportPdfButton />}
+        actions={
+          <>
+            <ExportExcelButton
+              fileName={`Demandes ${APP_NAME} ${period.from} au ${period.to}`}
+              sheets={() => requestsWorkbook({ tickets: periodTickets, departments: departmentsRows, departmentName: deptName, problemLabel: problems.label })}
+            />
+            <ExportPdfButton />
+          </>
+        }
       >
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-full sm:w-auto sm:min-w-96">

@@ -29,7 +29,8 @@
     "react-dom": "^19.3.0",
     "server-only": "^0.0.1",
     "sharp": "^0.35.5",
-    "web-push": "^4.0.0"
+    "web-push": "^4.0.0",
+    "write-excel-file": "4.1.17"
   },
   "devDependencies": {
     "@serwist/turbopack": "9.6.0",

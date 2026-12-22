@@ -10,7 +10,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Marketing
 - **Tripadvisor et HolidayCheck dans le menu** du marketing : chaque lien ouvre la page de l’hôtel sur le site, dans un nouvel onglet, pour lire les avis.
 
+### Analyses
+- **« Exporter en Excel »** : les demandes de la période dans un classeur, avec une feuille pour la maintenance (délais en heures), une pour les problèmes et une pour les services.
+
 ### Demandes
+- **Flexibles** : « Flexible de douche » et « Flexible de toilette » s’ajoutent aux problèmes du service technique.
 - **Plus d’attribution automatique** : une nouvelle demande n’est confiée à personne d’office. Un membre du service la prend (« Prendre en charge ») ou un chef de service la confie (« Confier à… »). En Gouvernance et au Service technique, les personnes en poste et le chef de service reçoivent « Nouvelle demande à prendre ». Avant, elle partait toujours à la même personne.
 - Un employé déclaré absent ne garde pas ses demandes ouvertes : elles reviennent « À prendre » dans son service, qui est prévenu. « Annuler » les lui rend, sauf celles prises entre-temps.
 - **Demandes en retard** : chaque demande a un délai selon sa priorité (Urgente 15 min, Haute 1 h, Normale 4 h). Avant ce délai, elle affiche le temps qui lui reste (« Reste 3 h », en orange vers la fin) ; passé ce délai, « En retard · 2 h », dans les listes, les pages d’équipe et le tableau de bord. La page de la demande indique l’heure limite. Le chef du service est prévenu (la direction s’il n’y en a pas), puis la direction une heure plus tard, sur la cloche et sur le téléphone.
