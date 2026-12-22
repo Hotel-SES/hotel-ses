@@ -74,15 +74,16 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const searchPages = useMemo(() => [...items, ...barItems], [items, barItems]);
 
   // Latest items behind a ref so the sidebar callback never changes identity.
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
+  const entries = navSections.flatMap((s) => s.items);
+  const itemsRef = useRef(entries);
+  itemsRef.current = entries;
   const activeId = items.find((i) => i.isActive)?.id ?? "";
   const onActiveChange = useCallback((id: string) => {
     itemsRef.current.find((i) => i.id === id)?.onClick();
   }, []);
 
   // Rebuild sidebar data only when what it displays changes (lib/routes.ts navSections).
-  const navKey = items.map((i) => `${i.id}:${i.label}:${i.badge ?? ""}`).join("|");
+  const navKey = entries.map((i) => `${i.id}:${i.label}:${i.badge ?? ""}`).join("|");
   const sectionsRef = useRef(navSections);
   sectionsRef.current = navSections;
   const sections = useMemo<SidebarSection[]>(

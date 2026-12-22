@@ -116,6 +116,15 @@ export function navSections<T extends { group?: NavGroup }>(menu: readonly T[]):
     .filter((section) => section.items.length > 0);
 }
 
+/** The review sites' owner portals: marketing reads and answers the reviews there (neither site can be embedded). */
+const REVIEW_LINKS = [
+  { href: "https://www.tripadvisor.com/Owners", label: "Tripadvisor" },
+  { href: "https://www.holidaycheck.de/partner/", label: "HolidayCheck" },
+] as const;
+
+/** Other sites in a role's menu, opened in a new tab. */
+export const linksFor = (rights: Rights) => (rights.role === "marketing" ? REVIEW_LINKS : []);
+
 /** The pages of a role shown in the top bar, beside the bell (messages, the calendar). */
 export function barFor(rights: Rights): AppRoute[] {
   return ROUTES.filter((r) => r.nav?.bar && can(rights, r.capability));

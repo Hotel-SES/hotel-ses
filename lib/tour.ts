@@ -38,7 +38,7 @@ const ROLE_INTRO: Record<Role, string> = {
   housekeeping: "Les chambres à nettoyer et les demandes de votre service.",
   staff: "Vos horaires, vos rappels et vos messages.",
   it: "Les comptes, les accès et les droits de chacun.",
-  marketing: "Le calendrier marketing, ses événements et vos messages.",
+  marketing: "Le calendrier marketing, les sites d’avis et vos messages.",
   admin: "Tout l’hôtel : les comptes, la configuration et le journal d’activité.",
 };
 

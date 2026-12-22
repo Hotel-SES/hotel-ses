@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { REQUIRES, SECTIONS, accessLevel, capabilityLabel, isEditableCapability, withRight, withoutRight } from "./access";
 import { ADMIN_ONLY, CAPABILITIES, can, defaultCapabilities, defaultRights, type Capability } from "./permissions";
 import { ROLES, type Role } from "./roles";
-import { ROUTES, afterSignIn, barFor, canOpenPath, homeFor, navFor, navSections } from "./routes";
+import { ROUTES, afterSignIn, barFor, canOpenPath, homeFor, linksFor, navFor, navSections } from "./routes";
 import { WORKSPACES, isTeamMember, workspaceForDepartment } from "./workspaces";
 
 const section = (id: string) => SECTIONS.find((s) => s.id === id)!;
@@ -144,6 +144,11 @@ describe("routes", () => {
     // nobody lands on the planning; only the roles with no working page (basic, marketing) on their calendar
     for (const role of ROLES) expect(homeFor(defaultRights(role))).not.toBe("/planning");
     for (const role of ROLES) expect(homeFor(defaultRights(role)) === "/calendar").toBe(role === "staff" || role === "marketing");
+  });
+
+  it("links marketing, and no other role, to the review sites", () => {
+    expect(ROLES.filter((role) => linksFor(defaultRights(role)).length > 0)).toEqual(["marketing"]);
+    expect(linksFor(defaultRights("marketing")).map((l) => l.label)).toEqual(["Tripadvisor", "HolidayCheck"]);
   });
 
   it("gives everyone messaging, and the groups of every service to direction, HR and the admin", () => {
