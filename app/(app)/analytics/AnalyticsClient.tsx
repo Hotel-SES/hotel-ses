@@ -11,6 +11,7 @@ import { SelectField } from "@/components/features/Filters";
 import { AnalyticsView } from "@/components/features/gm/AnalyticsView";
 import { ProblemsReport } from "@/components/features/ProblemsReport";
 import { headcountByDepartment } from "@/components/features/hr/staff";
+import { ServiceTeams } from "@/components/features/hr/ServiceTeams";
 import { Field, Segmented, TextInput } from "@/components/features/Forms";
 import { Kpi, KpiGrid } from "@/components/features/Kpi";
 import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
@@ -151,7 +152,7 @@ export function AnalyticsClient({
           <>
             <ExportExcelButton
               fileName={`Demandes ${APP_NAME} ${period.from} au ${period.to}`}
-              sheets={() => requestsWorkbook({ tickets: periodTickets, departments: departmentsRows, departmentName: deptName, problemLabel: problems.label })}
+              sheets={() => requestsWorkbook({ tickets: periodTickets, departments: departmentsRows, departmentName: deptName, problemLabel: problems.label, staff: can(rights, "analytics.staff") ? staff : undefined })}
             />
             <ExportPdfButton />
           </>
@@ -329,6 +330,7 @@ function Headcount({ staff, departments }: { staff: Staff[]; departments: Depart
           <EmptyState icon={<Users />} title="Aucun employé pour l’instant" description="L’effectif s’affichera dès que des employés auront été ajoutés." />
         )}
       </Panel>
+      <ServiceTeams staff={staff} />
     </>
   );
 }

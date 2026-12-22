@@ -7,7 +7,7 @@ import { can, type Capability, type Rights } from "./permissions";
  * account (lib/permissions.ts Rights), read per request.
  */
 
-export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "calendar" | "messages" | "planning" | "lists";
+export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists";
 
 /** Menu sections, in order; a route without one is daily work (« Exploitation »). */
 export type NavGroup = "work" | "team" | "insight" | "admin";
@@ -33,6 +33,8 @@ export interface AppRoute {
   nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability };
   /** Also open to a chef de service (staff.is_supervisor), whatever their role: the page shows their own service. */
   orChef?: true;
+  /** The page of one's own service: not for the admin, who has every request in /requests. */
+  ownService?: true;
 }
 
 export const ROUTES: AppRoute[] = [
@@ -41,6 +43,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/requests", capability: "requests.view", nav: { label: "Demandes", icon: "requests", badge: "open" } },
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
+  { path: "/service", capability: "service.work", ownService: true, nav: { label: "Mon service", icon: "service" } },
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff", group: "team" } },
   { path: "/planning", capability: "planning.view", home: false, orChef: true, nav: { label: "Emploi du temps", icon: "planning", group: "team" } },
   { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages", bar: true } },
@@ -69,7 +72,8 @@ export function routeFor(pathname: string): AppRoute | undefined {
 }
 
 /** Whether these rights open a route; `chef`: the person is a chef de service (staff.is_supervisor). */
-const opens = (rights: Rights, route: AppRoute, chef: boolean) => can(rights, route.capability) || (route.orChef === true && chef);
+const opens = (rights: Rights, route: AppRoute, chef: boolean) =>
+  !(route.ownService && rights.role === "admin") && (can(rights, route.capability) || (route.orChef === true && chef));
 
 /**
  * Whether a signed-in account may open a path; unknown paths are left to Next (404).

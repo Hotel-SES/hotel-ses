@@ -9,7 +9,7 @@ import { DataTable, DataTableActions, ROW_BUTTON, ROW_ICON_BUTTON, type DataTabl
 import { EmptyState, Panel } from "@/components/features/Panel";
 import { Kpi, KpiGrid } from "@/components/features/Kpi";
 import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
-import { ToneBadge } from "@/components/features/StatusBadges";
+import { ChefBadge, ToneBadge } from "@/components/features/StatusBadges";
 import { departmentIcon } from "@/lib/icons";
 import { avatarSrc } from "@/lib/avatar";
 import { plural } from "@/lib/format";
@@ -68,7 +68,10 @@ export const DirectoryView = memo(function DirectoryView({
         cell: (s) => (
           <span className="flex min-w-0 items-center gap-2.5">
             <Avatar src={avatarSrc({ username: s.username, staffId: s.id })} name={s.full_name} />
-            <span className="min-w-0 truncate font-medium text-fg">{s.full_name}</span>
+            <span className="flex min-w-0 flex-col items-start gap-0.5">
+              <span className="max-w-full truncate font-medium text-fg">{s.full_name}</span>
+              {s.is_supervisor && <ChefBadge />}
+            </span>
           </span>
         ),
       },

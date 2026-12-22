@@ -12,6 +12,8 @@ let claims: Record<string, unknown> | null = null;
 let account: Record<string, unknown> | null = null;
 /** role_capabilities: the defaults unless a test changes them. */
 let stored: Record<string, string[]> = {};
+/** app_work_department: the service whose requests the account works on. */
+let workDepartment: string | null = null;
 
 vi.mock("server-only", () => ({}));
 vi.mock("react", async (original) => ({ ...(await original<typeof import("react")>()), cache: <T>(fn: T) => fn }));
@@ -24,7 +26,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/utils/supabase/server", () => ({
   createClient: () => ({
     auth: { getClaims: async () => ({ data: claims ? { claims } : null, error: null }) },
-    rpc: async () => ({ data: account ? [account] : [], error: null }),
+    rpc: async (name: string) => (name === "app_work_department" ? { data: workDepartment, error: null } : { data: account ? [account] : [], error: null }),
     from: () => ({ select: () => ({ eq: async (_column: string, role: string) => ({ data: (stored[role] ?? []).map((capability) => ({ capability })), error: null }) }) }),
   }),
 }));
@@ -57,6 +59,7 @@ const landing = async (guard: () => Promise<unknown>) => {
 beforeEach(() => {
   claims = null;
   account = null;
+  workDepartment = null;
   stored = Object.fromEntries(ROLES.map((role) => [role, defaultCapabilities(role)]));
 });
 
@@ -85,6 +88,13 @@ describe("page guards", () => {
     expect(await landing(requireSession)).toBe("opens");
     expect(await landing(() => requireRoute("/housekeeping"))).toBe("opens");
     expect(await landing(() => requireRoute("/admin/accounts"))).toBe("/housekeeping");
+  });
+
+  it("open the service page only in a service that receives requests", async () => {
+    signedIn("staff");
+    expect(await landing(() => requireRoute("/service"))).toBe("/calendar");
+    workDepartment = "SECURITY";
+    expect(await landing(() => requireRoute("/service"))).toBe("opens");
   });
 
   it("follow the rights the admin set, not the role's defaults", async () => {

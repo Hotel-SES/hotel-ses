@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, Clock, Copy, Moon, Save, UserX } from "lucide-react";
 import type { Staff } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
+import { ChefBadge } from "@/components/features/StatusBadges";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -120,7 +121,10 @@ export const HoursView = memo(function HoursView({
             <Avatar src={avatarSrc({ username: m.username, staffId: m.id })} name={m.full_name} />
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg">{m.full_name}</span>
-              <span className="block truncate text-xs font-normal text-fg-muted">{jobs.label(m.role)}</span>
+              <span className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-fg-muted">
+                {m.is_supervisor && <ChefBadge />}
+                <span className="truncate">{jobs.label(m.role)}</span>
+              </span>
             </span>
           </span>
         ),

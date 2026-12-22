@@ -1,3 +1,4 @@
+import { Crown } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import type { Reclamation } from "@/utils/roomsData";
 import type { Tone } from "@/lib/rooms";
@@ -17,6 +18,16 @@ export function ToneBadge({ tone, children, dot = true }: { tone: Tone; children
     <Badge tone={TO_BADGE[tone]} dot={dot} className="whitespace-nowrap">
       {children}
     </Badge>
+  );
+}
+
+/** Marks the chef de service, wherever people are listed. */
+export function ChefBadge() {
+  return (
+    <span title="Chef de service" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-subtle px-2 text-xs font-medium leading-5 text-brand">
+      <Crown className="size-3" aria-hidden />
+      Chef
+    </span>
   );
 }
 

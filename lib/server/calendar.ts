@@ -12,6 +12,7 @@ export interface CalendarPerson {
   role: string;
   department: string;
   username: string | null;
+  is_supervisor: boolean;
 }
 
 /** Whose planning an account sees: every service, or a chef's own service. */
@@ -37,7 +38,7 @@ export async function loadCalendar(session: Session, from: string, to: string) {
   const me = await getOwnStaff();
   const scope: CalendarScope = can(session.rights, "planning.view") ? "hotel" : "service";
 
-  let people = supabase.from("staff").select("id, full_name, role, department, username").order("full_name");
+  let people = supabase.from("staff").select("id, full_name, role, department, username, is_supervisor").order("full_name");
   if (scope === "service") people = people.eq("department", me?.department ?? "");
 
   const [staff, usual, entries, absences] = await Promise.all([

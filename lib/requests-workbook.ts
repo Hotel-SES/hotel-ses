@@ -1,5 +1,6 @@
 import type { SheetData, Value } from "write-excel-file/browser";
-import type { Reclamation } from "@/utils/roomsData";
+import type { Reclamation, Staff } from "@/utils/roomsData";
+import { chefOf, headcountByDepartment } from "@/components/features/hr/staff";
 import type { DepartmentRow } from "@/lib/analytics";
 import { hotelParts } from "@/lib/datetime";
 import { TICKET_PRIORITY, TICKET_STATUS, resolutionMs } from "@/lib/tickets";
@@ -67,12 +68,15 @@ export function requestsWorkbook({
   departments,
   departmentName,
   problemLabel,
+  staff,
 }: {
   /** The requests received over the period. */
   tickets: readonly Reclamation[];
   departments: readonly DepartmentRow[];
   departmentName: (code: string) => string;
   problemLabel: (subject: ProblemSubject) => string;
+  /** Given to those who may see the headcount: adds the « Équipes » sheet. */
+  staff?: readonly Staff[];
 }): WorkbookSheet[] {
   const requestColumns: Column<Reclamation>[] = [
     { header: "N°", width: 8, value: (t) => t.id },
@@ -111,5 +115,19 @@ export function requestsWorkbook({
       { header: "Résolues", width: 11, value: (d) => d.resolved },
       { header: "Délai moyen de résolution (h)", width: 30, value: (d) => (d.avgResolutionMinutes === null ? null : hours(d.avgResolutionMinutes * 60_000)), format: HOURS_FORMAT },
     ]),
+    ...(staff
+      ? [
+          sheet(
+            "Équipes",
+            headcountByDepartment(staff, (code) => code).map(({ label: code, values }) => ({ code, chef: chefOf(staff, code)?.full_name, total: values.onShift + values.offShift })),
+            [
+              { header: "Service", width: 28, value: (t) => departmentName(t.code) },
+              { header: "Chef de service", width: 28, value: (t) => t.chef },
+              { header: "Employés (hors chef)", width: 22, value: (t) => t.total - (t.chef ? 1 : 0) },
+              { header: "Effectif total", width: 16, value: (t) => t.total },
+            ]
+          ),
+        ]
+      : []),
   ];
 }

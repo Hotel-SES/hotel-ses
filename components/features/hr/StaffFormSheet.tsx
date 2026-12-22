@@ -9,7 +9,7 @@ import type { Staff } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { Field, Select, TextInput } from "@/components/features/Forms";
-import { staffDepartment, type NewStaffInput } from "./staff";
+import { chefOf, staffDepartment, type NewStaffInput } from "./staff";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 
 /**
@@ -26,6 +26,7 @@ export function StaffFormSheet({
   onOpenChange,
   member,
   isAdmin,
+  staff,
   takenUsernames = [],
   pending,
   onSubmit,
@@ -37,6 +38,8 @@ export function StaffFormSheet({
   member?: Staff | null;
   /** The person filling the form is an administrator: they may give the « Administrateur » fonction. */
   isAdmin: boolean;
+  /** Everyone, to say whom a new chef replaces. */
+  staff: readonly Staff[];
   /** Usernames in use, to preview the one a new person gets (the server decides). */
   takenUsernames?: readonly string[];
   pending: boolean;
@@ -61,6 +64,13 @@ export function StaffFormSheet({
   const accessText = member && role === member.role ? (member.app_role && member.app_role in ROLE_LABEL ? ROLE_LABEL[member.app_role as keyof typeof ROLE_LABEL] : "inchangé") : access ? ROLE_LABEL[access] : "—";
   const [phone, setPhone] = useState(member?.phone_number ?? "");
   const [chef, setChef] = useState(member?.is_supervisor === true);
+  const currentChef = chefOf(staff, department);
+  const replaced = chef && currentChef && currentChef.id !== member?.id ? currentChef : undefined;
+  // chef of one service only: another service starts unticked
+  const changeDepartment = (code: string) => {
+    setDepartment(code);
+    setChef(Boolean(member?.is_supervisor && staffDepartment(member) === code));
+  };
   const username = editing ? "" : proposeUsername(fullName, takenUsernames);
 
   return (
@@ -107,7 +117,7 @@ export function StaffFormSheet({
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Service" htmlFor={`${id}-dept`}>
-            <Select id={`${id}-dept`} value={department} options={serviceOptions} onChange={setDepartment} />
+            <Select id={`${id}-dept`} value={department} options={serviceOptions} onChange={changeDepartment} />
           </Field>
           <Field label="Fonction" htmlFor={`${id}-role`} hint={jobOptions.length ? undefined : "Aucune fonction dans ce service : ajoutez-en une dans Configuration."}>
             <Select id={`${id}-role`} value={role} options={jobOptions} onChange={setRole} disabled={!jobOptions.length} />
@@ -131,8 +141,13 @@ export function StaffFormSheet({
           <span className="min-w-0">
             <span className="block text-sm font-medium text-fg">Chef de service</span>
             <span className="block text-sm text-fg-muted">
-              Fait l’emploi du temps de son service : horaires et absences. Au service technique et à la gouvernance, voit aussi toutes les demandes du service et peut agir pour un collègue.
+              Un seul par service. Fait l’emploi du temps, voit toutes les demandes du service et les confie à l’équipe.
             </span>
+            {replaced && (
+              <span role="status" className="mt-1 block text-sm font-medium text-warning">
+                Remplace {replaced.full_name}, qui ne sera plus chef.
+              </span>
+            )}
           </span>
         </label>
         {!editing && (

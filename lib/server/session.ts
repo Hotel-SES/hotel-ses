@@ -63,7 +63,12 @@ async function readRights(supabase: ReturnType<typeof createClient>, role: Role)
   if (role === "admin") return { role, capabilities: CAPABILITIES };
   const { data, error } = await supabase.from("role_capabilities").select("capability").eq("role", role);
   if (error) console.error("Failed to read the role's rights:", error);
-  return { role, capabilities: (data ?? []).map((row) => row.capability).filter(isCapability) };
+  const capabilities = (data ?? []).map((row) => row.capability).filter(isCapability);
+  if (!capabilities.includes("service.work")) return { role, capabilities };
+  // only in a service that receives requests and has no page of its own: the database decides
+  const { data: service, error: serviceError } = await supabase.rpc("app_work_department");
+  if (serviceError) console.error("Failed to read the service whose requests the account works on:", serviceError);
+  return { role, capabilities: service ? capabilities : capabilities.filter((c) => c !== "service.work") };
 }
 
 export interface OwnStaff {

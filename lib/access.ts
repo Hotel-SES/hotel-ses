@@ -32,6 +32,7 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
 
   "maintenance.work": { label: "Prendre en charge et résoudre les demandes du service technique" },
   "housekeeping.work": { label: "Prendre en charge et résoudre les demandes de la gouvernance" },
+  "service.work": { label: "Prendre en charge et résoudre les demandes de son service, s’il en reçoit (restauration, sécurité…)" },
 
   "calendar.view": { label: "Son agenda : réunions et rappels, les siens ou laissés par un collègue" },
   "reminders.assign": { label: "Laisser un rappel dans l’agenda d’un collègue" },
@@ -70,7 +71,7 @@ export const SECTIONS: readonly AccessSection[] = [
     label: "Demandes",
     capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.report", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete"],
   },
-  { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work"] },
+  { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work", "service.work"] },
   { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign", "events.manage", "marketing.view"] },
   { id: "planning", label: "Emploi du temps", capabilities: ["planning.view", "planning.edit"] },
   { id: "messages", label: "Messages", capabilities: ["messages.use", "groups.manage", "messages.history"] },

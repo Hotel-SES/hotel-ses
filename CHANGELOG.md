@@ -7,6 +7,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ## Non publié
 
+### Chefs de service
+- **Un seul chef par service** : en nommer un nouveau remplace l’ancien, et la fiche annonce qui est remplacé. Un chef qui change de service n’est plus chef.
+- **Le chef est visible** : badge « Chef » dans Personnel, l’emploi du temps, les horaires et la page du service ; Analyses montre le chef et le nombre d’employés de chaque service, repris dans la feuille « Équipes » du fichier Excel (RH et administrateur).
+- **« Mon service »** : la restauration, la sécurité et tout autre service qui reçoit des demandes ont leur page, comme la maintenance. Les employés prennent et résolvent les demandes, le chef voit l’équipe et les confie.
+
 ### Marketing
 - **Tripadvisor et HolidayCheck dans le menu** du marketing : chaque lien ouvre la page de l’hôtel sur le site, dans un nouvel onglet, pour lire les avis.
 

@@ -19,6 +19,7 @@ Everyone signs in with a personal account (username + password). Every employee 
 | `/requests/[id]` | One request: edit, or read-only without the right | reception, rh, gm, admin |
 | `/maintenance` | Technical team's workspace: its requests, to take in charge and resolve | maintenance, admin |
 | `/housekeeping` | Housekeeping's workspace: its requests, and the rooms to clean | housekeeping, admin |
+| `/service` (« Mon service ») | The same for any other service that receives requests (Restauration, Sécurité…) | staff, in such a service |
 | `/staff` | Staff directory | rh, admin |
 | `/staff/shifts` | Usual week: exact hours per employee and weekday | rh, admin |
 | `/messages`, `/messages/[id]` | Messaging: direct messages and groups | all |
@@ -68,7 +69,9 @@ Each access role has a set of capabilities, stored in the database (`role_capabi
 | « Configuration »: services, fonctions, problems (blocks and rooms: admin) | IT manager and admin only | | |
 | Hotel identity (Paramètres › Hôtel) | admin only | | |
 
-**Team workspaces** (`lib/workspaces.ts`, `app/work-actions.ts`). The `maintenance` role works on the requests of the service `TECHNICAL`, the `housekeeping` role on those of `HOUSEKEEPING` and on the rooms' cleaning state. A member sees « Mes demandes » and « À prendre », takes a request in charge and resolves it, from a phone. Its chef de service (`staff.is_supervisor`, set by HR in Personnel) also sees « Équipe » and can do either for a colleague: the request keeps who clicked and who it was done for, and the activity log says « pour le compte de ». The database enforces the pairing of role and service, and lets these roles change nothing else about a request or a room.
+**Team workspaces** (`lib/workspaces.ts`, `app/work-actions.ts`). The `maintenance` role works on the requests of the service `TECHNICAL`, the `housekeeping` role on those of `HOUSEKEEPING` and on the rooms' cleaning state. A member sees « Mes demandes » and « À prendre », takes a request in charge and resolves it, from a phone. Its chef de service (`staff.is_supervisor`, set by HR in Personnel) also sees « Équipe » and can do either for a colleague: the request keeps who clicked and who it was done for, and the activity log says « pour le compte de ». Any other service that receives requests (Restauration, Sécurité…) has the same page at `/service` (« Mon service »), through the capability `service.work` of the `staff` role: `app_work_department()` gives the service, and nothing in one that receives none. The database enforces the pairing of role and service, and lets these roles change nothing else about a request or a room.
+
+**One chef per service.** The index `staff_one_chef_per_service` allows one `staff.is_supervisor` per service; the trigger `staff_one_chef` makes a new chef replace the previous one, and a chef who changes service stops being chef.
 
 **One account per person** (`lib/server/people.ts`). Adding an employee, from Personnel (HR) or from Comptes (IT manager), creates the record and the account together. The form shows the username and access the person will get before saving; afterwards a temporary password is shown once, to copy or print as a slip for the person. The form asks for the service first, then one of that service's fonctions; the access comes from the fonction (`list_items.access_role`, set in « Configuration ») and is shown read-only. Only an administrator may give the « Administrateur » fonction, the only one with the `admin` access. Changing someone's fonction in Personnel gives them the new fonction's access (the last active admin cannot lose it); the IT manager can still change one person's access in Comptes. A person leaves from Personnel: the account goes with the record. Comptes can disable an account, not delete one.
 
@@ -393,6 +396,8 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 76 | `supabase/migrations/20261211100000_report_fault.sql` | Applied 2026-12-11. Right `requests.report` (housekeeping): a fault to the service technique; the reporter sees their report |
 | 77 | `supabase/migrations/20261222100000_guest_reviews.sql` | Applied 2026-12-22. A reviews table and its rights, dropped by 78 |
 | 78 | `supabase/migrations/20261222140000_drop_guest_reviews.sql` | Applied 2026-12-22. Drops everything 77 added |
+| 79 | `supabase/migrations/20261222190000_hose_problems.sql` | Applied 2026-12-22. The two hose problems of the service technique |
+| 80 | `supabase/migrations/20261222210000_one_chef_service_work.sql` | Applied 2026-12-22. One chef per service (index and trigger `staff_one_chef`), capability `service.work`, `app_work_department()`, overdue alerts link to `/service` |
 | 46 | `supabase/migrations/20261208120000_seen_required.sql` | Applied 2026-12-08. Drops `planning_paint()` without `p_seen` and `set_role_rights(role, caps)`; `calendar_event_save()` refuses an edit without `p_seen` instead of saving it unchecked |
 
 ### Accounts

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardList, DoorOpen, ExternalLink, LayoutDashboard, ListChecks, MessageSquareText, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
+import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardList, DoorOpen, ExternalLink, LayoutDashboard, ListChecks, ListTodo, MessageSquareText, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
 import { barFor, linksFor, navFor, navSections, routeFor, type AppRoute, type NavGroup, type NavIcon } from "@/lib/routes";
 import type { Rights } from "@/lib/permissions";
 
@@ -36,6 +36,7 @@ const ICONS: Record<NavIcon, ReactNode> = {
   lists: <ListChecks aria-hidden />,
   maintenance: <Wrench aria-hidden />,
   housekeeping: <BrushCleaning aria-hidden />,
+  service: <ListTodo aria-hidden />,
   calendar: <CalendarDays aria-hidden />,
   planning: <CalendarRange aria-hidden />,
   messages: <MessageSquareText aria-hidden />,

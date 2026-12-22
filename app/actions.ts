@@ -551,6 +551,14 @@ export async function undoStaffAbsence(staffId: number, previous: { shift: strin
   return ok({ returned });
 }
 
+/** The chef of a service other than `except`: whom a new one replaces (database trigger staff_one_chef). */
+async function chefName(admin: Db, department: string, except?: number): Promise<string | null> {
+  let chef = admin.from("staff").select("full_name").eq("department", department).eq("is_supervisor", true);
+  if (except !== undefined) chef = chef.neq("id", except);
+  const { data } = await chef.maybeSingle();
+  return data?.full_name ?? null;
+}
+
 export async function createStaffMember(data: {
   full_name: string;
   role: string;
@@ -569,6 +577,7 @@ export async function createStaffMember(data: {
   // (« Configuration »). Only an administrator makes an administrator.
   const role = job.access;
   if (role === "admin" && (await getSession())?.role !== "admin") return refuse(ADMIN_ONLY);
+  const replacedChef = data.is_supervisor ? await chefName(createAdminClient(), data.department) : null;
   const created = await createPerson(createAdminClient(), {
     fullName: data.full_name,
     department: data.department,
@@ -582,7 +591,7 @@ export async function createStaffMember(data: {
   if (!created.ok) return created.message ? failed("create staff member", { message: created.message }) : refuse(created.error);
 
   await notify(await staffWithRole("it"), { kind: "account.created", title: "Nouvelle personne ajoutée", body: `${created.row.full_name} (${created.row.username})`, link: "/admin/accounts" });
-  await record("staff.create", created.row.id, { full_name: created.row.full_name, department: data.department, role: data.role, username: created.row.username, access_role: role, ...(data.is_supervisor ? { chef: true } : {}) });
+  await record("staff.create", created.row.id, { full_name: created.row.full_name, department: data.department, role: data.role, username: created.row.username, access_role: role, ...(data.is_supervisor ? { chef: true } : {}), ...(replacedChef ? { replaced_chef: replacedChef } : {}) });
   revalidateApp();
   return ok({ id: created.row.id, fullName: created.row.full_name, username: created.row.username, temporaryPassword: created.temporaryPassword, expiresAt: created.expiresAt });
 }
@@ -686,8 +695,12 @@ export async function updateStaffMember(
   // chef de service decides what the person may do, like the sign-in fields: only the
   // server writes it (the column is not granted to signed-in roles)
   let chefChanged = false;
-  if (data.is_supervisor !== undefined && data.is_supervisor !== seen.is_supervisor) {
-    const { error: chefError } = await admin.from("staff").update({ is_supervisor: data.is_supervisor }).eq("id", staffId).eq("is_supervisor", seen.is_supervisor);
+  let replacedChef: string | null = null;
+  // moved to another service: the database already ended the role in the old one
+  const wasChef = seen.is_supervisor && department === seen.department;
+  if (data.is_supervisor !== undefined && data.is_supervisor !== wasChef) {
+    if (data.is_supervisor) replacedChef = await chefName(admin, department, staffId);
+    const { error: chefError } = await admin.from("staff").update({ is_supervisor: data.is_supervisor }).eq("id", staffId).eq("is_supervisor", wasChef);
     if (chefError) return failed("set chef de service", chefError);
     chefChanged = true;
   }
@@ -700,7 +713,7 @@ export async function updateStaffMember(
       if (nameError) console.error("Failed to update the account's display name:", nameError);
     }
   }
-  await record("staff.edit", staffId, { fields: Object.keys(updatePayload), ...(chefChanged ? { chef: data.is_supervisor } : {}), ...(accessChanged ? { access_role: access, previous_access_role: current.app_role } : {}) });
+  await record("staff.edit", staffId, { fields: Object.keys(updatePayload), ...(chefChanged || wasChef !== seen.is_supervisor ? { chef: data.is_supervisor ?? false } : {}), ...(replacedChef ? { replaced_chef: replacedChef } : {}), ...(accessChanged ? { access_role: access, previous_access_role: current.app_role } : {}) });
   revalidateApp();
   return ok();
 }

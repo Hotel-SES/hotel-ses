@@ -40,6 +40,7 @@ const RULES = {
   // team workspaces: the requests of one's own service, to take in charge and resolve
   "maintenance.work": ["maintenance"],
   "housekeeping.work": ["housekeeping"],
+  "service.work": ["staff"], // any other service that receives requests (lib/server/session.ts drops it elsewhere)
 
   // calendar: everyone's agenda (meetings, reminders, their own or left by a colleague)
   "calendar.view": ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it", "marketing"],

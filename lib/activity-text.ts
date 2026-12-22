@@ -97,10 +97,12 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
     case "staff.edit":
       if (Array.isArray(d.fields) && d.fields.length) parts.push((d.fields as unknown[]).map((f) => FIELDS[text(f)] ?? text(f)).join(", "));
       if (typeof d.chef === "boolean") parts.push(d.chef ? "devient chef de service" : "n’est plus chef de service");
+      if (d.replaced_chef) parts.push(`remplace ${text(d.replaced_chef)}`);
       break;
     case "staff.create":
       if (d.department) parts.push(serviceName(text(d.department)));
       if (d.chef === true) parts.push("chef de service");
+      if (d.replaced_chef) parts.push(`remplace ${text(d.replaced_chef)}`);
       break;
     case "account.create":
       parts.push(roleText(d.role));

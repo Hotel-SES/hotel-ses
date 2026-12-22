@@ -3,7 +3,7 @@ import writeExcelFile from "write-excel-file/node";
 import { byDepartment } from "./analytics";
 import { problemCatalog } from "./problems";
 import { requestsWorkbook } from "./requests-workbook";
-import type { Reclamation } from "@/utils/roomsData";
+import type { Reclamation, Staff } from "@/utils/roomsData";
 
 const catalog = problemCatalog([{ id: 1, department: "TECHNICAL", code: "ShowerHose", label: "Flexible de douche", position: 22, archived_at: null }]);
 const base = { room_id: 1, description: "=1+1", priority: "HIGH", room: { room_number: "101" } } as const;
@@ -32,6 +32,13 @@ describe("requestsWorkbook", () => {
     expect(cell("Demandes", 1, "Délai de résolution (h)")).toBe(1.5);
     expect(cell("Demandes", 1, "Prise en charge → résolution (h)")).toBe(1);
     expect(cell("Demandes", 2, "Délai de résolution (h)")).toBeNull();
+  });
+
+  it("counts the chef apart from the employees, only when given the staff", () => {
+    const person = (id: number, full_name: string, is_supervisor: boolean) => ({ id, full_name, department: "SECURITY", is_supervisor, shift_status: "ON_SHIFT" }) as Staff;
+    const teams = requestsWorkbook({ tickets, departments: [], departmentName: (c) => c, problemLabel: catalog.label, staff: [person(1, "A", false), person(2, "B", true), person(3, "C", false)] }).at(-1)!;
+    expect(teams.sheet).toBe("Équipes");
+    expect(teams.data[1].map((c) => (c as { value: unknown }).value)).toEqual(["SECURITY", "B", 2, 3]);
   });
 
   it("writes an Excel file", async () => {

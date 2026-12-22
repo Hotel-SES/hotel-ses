@@ -13,6 +13,9 @@ export type NewStaffInput = { full_name: string; role: string; department: strin
 /** A staff member's department code (records without one count as Reception). */
 export const staffDepartment = (s: Pick<Staff, "department">) => s.department || "RECEPTION";
 
+/** The chef of a service: one at most (index staff_one_chef_per_service). */
+export const chefOf = (staff: readonly Staff[], department: string) => staff.find((s) => s.is_supervisor && staffDepartment(s) === department);
+
 /** Staff on and off shift per department, largest department first. */
 export function headcountByDepartment(staff: readonly Staff[], label: (code: string) => string) {
   const counts = new Map<string, { onShift: number; offShift: number }>();

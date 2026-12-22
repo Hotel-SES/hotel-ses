@@ -156,7 +156,13 @@ export function useStaffDirectory(
       if (member) {
         const res = await updateStaffMember(member.id, { ...input, phone_number: input.phone_number ?? "" }, staffSeen(member));
         if (res.success) {
-          setStaff((prev) => prev.map((s) => (s.id === member.id ? { ...s, ...input, phone_number: input.phone_number ?? "" } : s)));
+          setStaff((prev) => prev.map((s) =>
+              s.id === member.id
+                ? { ...s, ...input, phone_number: input.phone_number ?? "" }
+                : input.is_supervisor && s.department === input.department
+                  ? { ...s, is_supervisor: false }
+                  : s
+            ));
           setFormOpen(false);
           flash("success", `La fiche de ${input.full_name} a été mise à jour.`);
         } else {
@@ -183,6 +189,7 @@ export function useStaffDirectory(
         onOpenChange={setFormOpen}
         member={form.member}
         isAdmin={isAdmin}
+        staff={staff}
         takenUsernames={takenUsernames}
         pending={isPending}
         onSubmit={save}

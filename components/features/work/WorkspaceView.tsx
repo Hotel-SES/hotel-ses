@@ -13,7 +13,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
-import { PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/features/StatusBadges";
+import { ChefBadge, PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/features/StatusBadges";
 import { DeadlineBadge } from "@/components/features/DeadlineBadge";
 import { useNow } from "@/hooks/useNow";
 import { useActions, useSyncedState } from "@/hooks/useActions";
@@ -89,6 +89,7 @@ export function WorkspaceView({
   const resolved = useMemo(() => tickets.filter((t) => t.status === "RESOLVED").sort((a, b) => Date.parse(b.resolved_at ?? "") - Date.parse(a.resolved_at ?? "")), [tickets]);
   /** The resolved request whose « Rouvrir » asks for a second click. */
   const [reopening, setReopening] = useState<number | null>(null);
+  const chef = team.find((m) => m.is_supervisor);
   const teamById = useMemo(() => new Map(team.map((m) => [m.id, m])), [team]);
 
   const act = (ticket: Reclamation, step: Step, forMember?: TeamMember) =>
@@ -286,6 +287,20 @@ export function WorkspaceView({
           )
         }
       >
+        <p className="mb-4 flex min-w-0 items-center gap-2 text-sm">
+          {chef ? (
+            <>
+              <Avatar src={avatarSrc({ username: chef.username, staffId: chef.id })} name={chef.full_name} className="size-6 text-xs" />
+              <span className="truncate font-medium text-fg">
+                {chef.full_name}
+                {chef.id === me.staffId && " (vous)"}
+              </span>
+              <ChefBadge />
+            </>
+          ) : (
+            <span className="text-fg-muted">Aucun chef de service</span>
+          )}
+        </p>
         {/* Equal columns, icon over label: up to four tabs fit a phone without scrolling sideways. */}
         <div role="tablist" aria-label={title} className="mb-4 grid gap-1 rounded-xl bg-surface-hover p-1" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map((t) => (
@@ -423,9 +438,12 @@ export function WorkspaceView({
               >
                 <Avatar src={avatarSrc({ username: member.username, staffId: member.id })} name={member.full_name} size="md" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-fg">
-                    {member.full_name}
-                    {member.id === me.staffId && " (vous)"}
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-fg">
+                    <span className="truncate">
+                      {member.full_name}
+                      {member.id === me.staffId && " (vous)"}
+                    </span>
+                    {member.is_supervisor && <ChefBadge />}
                   </span>
                   <span className="block truncate text-xs text-fg-muted">
                     {jobs.label(member.role)} · {member.is_present ? "présent" : "absent"}
