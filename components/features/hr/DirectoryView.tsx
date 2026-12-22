@@ -10,7 +10,6 @@ import { EmptyState, Panel } from "@/components/features/Panel";
 import { Kpi, KpiGrid } from "@/components/features/Kpi";
 import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
 import { ChefBadge, ToneBadge } from "@/components/features/StatusBadges";
-import { departmentIcon } from "@/lib/icons";
 import { avatarSrc } from "@/lib/avatar";
 import { plural } from "@/lib/format";
 import { SHIFT_STATUS, staffDepartment } from "./staff";
@@ -90,15 +89,7 @@ export const DirectoryView = memo(function DirectoryView({
         grow: 1.3,
         priority: 2,
         accessor: (s) => departmentName(staffDepartment(s)),
-        cell: (s) => {
-          const Icon = departmentIcon(staffDepartment(s));
-          return (
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-fg-secondary">
-              <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
-              <span className="min-w-0 truncate">{departmentName(staffDepartment(s))}</span>
-            </span>
-          );
-        },
+        cell: (s) => <span className="block min-w-0 truncate text-fg-secondary">{departmentName(staffDepartment(s))}</span>,
       },
       {
         key: "phone_number",
