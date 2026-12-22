@@ -1,41 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Download, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { dismissedRecently, InstallCard, isStandaloneApp, rememberDismissal } from "@/components/app/InstallCard";
+import { installApp, useInstallState } from "@/components/app/install";
+import { dismissedRecently, InstallCard, rememberDismissal } from "@/components/app/InstallCard";
 
 const KEY = "hotel-pwa-dismissed";
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
 /** `appName`: the hotel's, as the installed app is named. */
 export default function InstallBannerAndroid({ appName }: { appName: string }) {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const state = useInstallState();
+  const [closed, setClosed] = useState(false);
 
-  useEffect(() => {
-    if (isStandaloneApp() || dismissedRecently(KEY)) return;
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
-
-  if (!deferredPrompt) return null;
+  if (state !== "prompt" || closed || dismissedRecently(KEY)) return null;
 
   const dismiss = () => {
     rememberDismissal(KEY);
-    setDeferredPrompt(null);
+    setClosed(true);
   };
   const install = async () => {
-    await deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    setDeferredPrompt(null);
+    try {
+      if (!(await installApp())) dismiss();
+    } catch (err) {
+      console.error("Failed to install the app:", err);
+      dismiss();
+    }
   };
 
   return (
@@ -54,7 +44,7 @@ export default function InstallBannerAndroid({ appName }: { appName: string }) {
         </>
       }
     >
-      Ouvrez-la depuis votre écran d’accueil, en plein écran et plus rapidement.
+      Ouvrez-la depuis votre écran d’accueil, en plein écran et plus rapidement. Aussi dans Paramètres.
     </InstallCard>
   );
 }

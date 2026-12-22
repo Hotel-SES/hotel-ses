@@ -10,6 +10,8 @@ import { Panel } from "@/components/features/Panel";
 import { Segmented } from "@/components/features/Forms";
 import { PushToggle } from "./PushToggle";
 import { HotelSettings } from "./HotelSettings";
+import { InstallSettings } from "./InstallSettings";
+import { SettingRow } from "./SettingRow";
 import type { HotelIdentity } from "@/lib/hotel";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
 import { signOutToLogin } from "@/lib/session";
@@ -66,6 +68,8 @@ export function SettingsView({
           </SettingRow>
         </Panel>
 
+        <InstallSettings />
+
         <Panel title="Notifications" description="Ce qui vous concerne : une demande qu’on vous confie, un changement de vos horaires, un message." icon={<BellRing />}>
           <SettingRow label="Alertes sur cet appareil" description="Recevez une alerte même quand l’application est fermée. Vos notifications restent de toute façon sous la cloche.">
             <PushToggle />
@@ -111,20 +115,6 @@ export function SettingsView({
           </SettingRow>
         </Panel>
       </main>
-    </div>
-  );
-}
-
-/** One setting: label and help text on the left, its control on the right (stacked on phones). */
-function SettingRow({ label, description, children }: { label: string; description?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-      <div className="min-w-0 sm:flex-1">
-        <p className="text-sm font-medium text-fg">{label}</p>
-        {description && <p className="mt-0.5 text-sm text-fg-muted">{description}</p>}
-      </div>
-      {/* a control, or a sentence explaining why there is none: either way it keeps to its side */}
-      <div className="sm:w-72 sm:shrink-0">{children}</div>
     </div>
   );
 }

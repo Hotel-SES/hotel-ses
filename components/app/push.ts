@@ -1,6 +1,6 @@
 "use client";
 
-import { isStandaloneApp } from "@/components/app/InstallCard";
+import { isIOS, isStandaloneApp } from "@/components/app/install";
 import { removePushSubscription, savePushSubscription } from "@/app/notification-actions";
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
@@ -62,8 +62,7 @@ export type PushState =
 /** Where alerts stand on this device. */
 export async function pushState(): Promise<PushState> {
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (!supported) return ios && !isStandaloneApp() ? "install-first" : "unsupported";
+  if (!supported) return isIOS() && !isStandaloneApp() ? "install-first" : "unsupported";
   if (!PUBLIC_KEY) return "not-configured";
   if (Notification.permission === "denied") return "blocked";
   const registration = await navigator.serviceWorker.getRegistration();

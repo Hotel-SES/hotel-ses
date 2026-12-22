@@ -23,6 +23,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Un nouveau mot de passe temporaire déconnecte les appareils de la personne.
 
 ### Affichage
+- **Installer l’application depuis Paramètres** : la section « Application » reste disponible après avoir fermé l’invitation. Elle disparaît une fois l’application installée.
 - **Le nom de l’hôtel d’abord** : la page de connexion affiche le nom de l’hôtel, avec « Propulsé par MAHO » dessous, comme le menu. L’onglet du navigateur porte aussi le nom de l’hôtel (« Chambres · Hôtel Méditerranée »), comme l’application installée : « Méditerranée » sous l’icône de l’écran d’accueil, le nom de l’hôtel dans les invitations à installer, et le logo seul sur l’écran de lancement de l’iPhone. Une application déjà installée sur iPhone garde l’ancien nom : la retirer de l’écran d’accueil puis l’ajouter à nouveau.
 - **Menu en sections** : le travail du jour en premier, puis « Équipe », « Pilotage » et « Administration ». Un menu court reste une seule liste.
 - **Une seule échelle de texte** (12, 14, 16, 20 et 24 px, rien sous 12 px) sur tous les écrans. Sur téléphone, les lignes secondaires des listes passent à 12 px et les messages à 14 px.

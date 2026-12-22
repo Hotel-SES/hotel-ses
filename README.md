@@ -160,6 +160,8 @@ A request counts as open until it is resolved. `ACKNOWLEDGED` exists in the sche
 
 **Guided tour** (`lib/tour.ts`, `components/app/ProductTour.tsx`). Off unless the server setting `PRODUCT_TOUR` is `on`. When on: on a person's first visit on a device, a short tour of the shell: what their access is for, then the menu, search, messages, calendar, notifications and the + button, each lit in turn; a part not on screen is skipped. Seen once per person and device (browser storage); « Visite guidée » in the search shows it again.
 
+**Installing the app** (`components/app/install.ts`). The browser's install offer is kept from the page load on, so the banner can be closed (7 days) and Paramètres › « Application » still installs. iPhone and iPad have no prompt: both show the steps. The section is hidden in the installed app and in a browser that offers nothing; an iPhone cannot tell, from Safari, that the app is already on the Home Screen.
+
 **Pull to refresh** (`components/app/PullToRefresh.tsx`). In the installed app on a touch screen only (a browser has its own): pulling down from the top of a page reloads its data. Tested by emulating the installed app and touch in a browser (the arrow turns past 72 px, letting go reloads; a short pull or a sideways swipe does nothing); not yet on a real phone's home-screen app.
 
 ## Services (departments)
