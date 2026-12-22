@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Smartphone } from "lucide-react";
 import { useInstallState } from "@/components/app/install";
-import { InstallSteps } from "@/components/app/InstallSteps";
+import { InstallHint } from "@/components/app/InstallHint";
 import { dismissedRecently, InstallCard, rememberDismissal } from "@/components/app/InstallCard";
 
 const KEY = "hotel-ios-pwa-dismissed";
@@ -31,8 +31,7 @@ export default function InstallBannerIOS({ appName }: { appName: string }) {
         setVisible(false);
       }}
     >
-      <InstallSteps />
-      <p className="mt-2">Ces étapes restent dans Paramètres.</p>
+      <InstallHint />
     </InstallCard>
   );
 }

@@ -81,7 +81,7 @@ export function PushToggle() {
     );
   return (
     <p className="text-sm text-fg-muted">
-      {state === "install-first" && "Sur iPhone et iPad, les alertes fonctionnent une fois l’application ajoutée à l’écran d’accueil (iOS 16.4 ou plus récent) : Partager, puis « Sur l’écran d’accueil »."}
+      {state === "install-first" && "Installez d’abord l’application (iOS 16.4 ou plus récent)."}
       {state === "unsupported" && "Ce navigateur ne permet pas les alertes. Les notifications restent visibles dans l’application, sous la cloche."}
       {state === "not-configured" && "Les alertes ne sont pas encore configurées sur ce serveur. Les notifications restent visibles dans l’application, sous la cloche."}
       {state === "blocked" && "Les alertes sont bloquées pour ce site dans les réglages du navigateur. Autorisez-les là, puis revenez ici."}

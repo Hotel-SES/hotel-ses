@@ -44,7 +44,7 @@ export default function InstallBannerAndroid({ appName }: { appName: string }) {
         </>
       }
     >
-      Ouvrez-la depuis votre écran d’accueil, en plein écran et plus rapidement. Aussi dans Paramètres.
+      En plein écran, depuis son icône.
     </InstallCard>
   );
 }
