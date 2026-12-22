@@ -1,10 +1,12 @@
-import { Share } from "lucide-react";
+import { ArrowRight, Share, SquarePlus } from "lucide-react";
 
-/** Installing on an iPhone or iPad: Safari's share icon, then this entry (a page cannot open an install prompt there). */
+/** Installing on an iPhone or iPad, where a page cannot open an install prompt: the two icons to tap in Safari. */
 export function InstallHint() {
   return (
-    <p className="text-sm text-fg-muted">
-      <Share className="inline size-4 align-text-bottom text-fg" role="img" aria-label="Partager" /> puis « Sur l’écran d’accueil »
-    </p>
+    <span role="img" aria-label="Partager, puis Sur l’écran d’accueil" className="flex items-center gap-2 text-fg [&>svg]:size-5">
+      <Share aria-hidden />
+      <ArrowRight className="text-fg-muted" aria-hidden />
+      <SquarePlus aria-hidden />
+    </span>
   );
 }
