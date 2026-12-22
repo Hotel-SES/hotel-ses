@@ -26,7 +26,6 @@ import {
 } from "@/app/list-actions";
 import { useActions } from "@/hooks/useActions";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import { departmentIcon } from "@/lib/icons";
 import { plural } from "@/lib/format";
 import type { BlockItem, ChannelItem, JobItem, Service } from "@/lib/lists";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
@@ -140,24 +139,20 @@ export function ConfigClient({
         >
           {/* one card per line, at a width where name, access and actions fit on one line; two side by side only on a very wide screen */}
           <div className="grid max-w-3xl grid-cols-1 items-start gap-4 2xl:max-w-none 2xl:grid-cols-2">
-            {open.map((service) => {
-              const Icon = departmentIcon(service.code);
-              return (
-                <ItemList
-                  key={service.code}
-                  title={service.name}
-                  icon={<Icon className="size-4" aria-hidden />}
-                  items={jobs.filter((j) => j.department === service.code)}
-                  noun={["fonction", "Nouvelle fonction"]}
-                  add={(label, access) => addJob(label, service.code, access ?? "staff")}
-                  withAccess
-                  aside={(item) => <JobAccess job={item as JobItem} pending={pending} change={change} />}
-                  moveTo={{ label: "Service", options: open.map((s) => ({ value: s.code, label: s.name })), send: moveJobToService }}
-                  pending={pending}
-                  change={change}
-                />
-              );
-            })}
+            {open.map((service) => (
+              <ItemList
+                key={service.code}
+                title={service.name}
+                items={jobs.filter((j) => j.department === service.code)}
+                noun={["fonction", "Nouvelle fonction"]}
+                add={(label, access) => addJob(label, service.code, access ?? "staff")}
+                withAccess
+                aside={(item) => <JobAccess job={item as JobItem} pending={pending} change={change} />}
+                moveTo={{ label: "Service", options: open.map((s) => ({ value: s.code, label: s.name })), send: moveJobToService }}
+                pending={pending}
+                change={change}
+              />
+            ))}
           </div>
         </Panel>
       ) : (
@@ -183,22 +178,18 @@ export function ConfigClient({
           >
             {receiving.length ? (
               <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-                {receiving.map((service) => {
-                  const Icon = departmentIcon(service.code);
-                  return (
-                    <ItemList
-                      key={service.code}
-                      title={service.name}
-                      icon={<Icon className="size-4" aria-hidden />}
-                      items={problems.filter((i) => i.department === service.code)}
-                      noun={["problème", "Nouveau problème"]}
-                      withOther
-                      add={(label) => addProblem(service.code, label)}
-                      pending={pending}
-                      change={change}
-                    />
-                  );
-                })}
+                {receiving.map((service) => (
+                  <ItemList
+                    key={service.code}
+                    title={service.name}
+                    items={problems.filter((i) => i.department === service.code)}
+                    noun={["problème", "Nouveau problème"]}
+                    withOther
+                    add={(label) => addProblem(service.code, label)}
+                    pending={pending}
+                    change={change}
+                  />
+                ))}
               </div>
             ) : (
               <p className="text-sm text-fg-secondary">Aucun service ne reçoit de demandes : activez-en un dans l’onglet Services.</p>
@@ -270,20 +261,16 @@ function ServicesPanel({ services, jobs, pending, change }: { services: Service[
 
 function ServiceRow({ service, fonctions, pending, change }: { service: Service; fonctions: number; pending: boolean; change: Change }) {
   const id = useId();
-  const Icon = departmentIcon(service.code);
   // the draft name, and the name the row showed when the field opened: what the save says it saw
   // (a live update may change `service.name` while the field is open)
   const [editing, setEditing] = useState<{ text: string; seen: string } | null>(null);
   return (
     // phone: name and actions on line 1, the switch on line 2 under the name; from sm: one row.
     // Every column is the same width on every row, so the rows line up.
-    <li className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-border-subtle px-4 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
-      <span className="col-start-1 row-start-1 grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">
-        <Icon className="size-4" aria-hidden />
-      </span>
+    <li className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-border-subtle px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
       {editing !== null ? (
         <form
-          className="col-span-2 col-start-2 row-start-1 flex min-w-0 items-center gap-1.5 sm:col-span-1"
+          className="col-span-2 col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 sm:col-span-1"
           onSubmit={(e) => {
             e.preventDefault();
             change(() => renameService(service.code, editing.text, editing.seen), "Nom modifié.", () => setEditing(null));
@@ -310,7 +297,7 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
           </Button>
         </form>
       ) : (
-        <span className="col-start-2 row-start-1 flex min-w-0 flex-col">
+        <span className="col-start-1 row-start-1 flex min-w-0 flex-col">
           <span id={id} className="truncate text-sm font-medium">
             {service.name}
           </span>
@@ -330,7 +317,7 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
           </span>
         </span>
       )}
-      <label className="col-span-2 col-start-2 row-start-2 flex items-center justify-between gap-3 text-sm text-fg-secondary sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:justify-end">
+      <label className="col-span-2 col-start-1 row-start-2 flex items-center justify-between gap-3 text-sm text-fg-secondary sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-end">
         <span>Reçoit les demandes</span>
         <Switch
           checked={service.receives_requests}
@@ -341,7 +328,7 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
         />
       </label>
       {editing === null && (
-      <span className="col-start-3 row-start-1 flex shrink-0 items-center sm:col-start-4">
+      <span className="col-start-2 row-start-1 flex shrink-0 items-center sm:col-start-3">
         <Button size="icon-sm" variant="ghost" disabled={pending} onClick={() => setEditing({ text: service.name, seen: service.name })} aria-label={`Renommer « ${service.name} »`} title="Renommer">
           <Pencil className="size-4" aria-hidden />
         </Button>
@@ -464,7 +451,7 @@ function ItemList({
   change,
 }: {
   title: string;
-  icon: ReactNode;
+  icon?: ReactNode;
   items: ProblemItem[];
   /** [what one item is, the placeholder of the add field] */
   /** Singular, placeholder, and the plural when it is not the singular + s. */
@@ -512,7 +499,7 @@ function ItemList({
   return (
     <section className="@container flex flex-col rounded-xl border border-border bg-surface-raised" aria-labelledby={`${id}-title`}>
       <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">{icon}</span>
+        {icon && <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">{icon}</span>}
         <h3 id={`${id}-title`} className="min-w-0 flex-1 truncate font-semibold">
           {title}
         </h3>

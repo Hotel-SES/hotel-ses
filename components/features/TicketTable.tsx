@@ -6,7 +6,7 @@ import { ClipboardList, Pencil } from "lucide-react";
 import { DataTable, DataTableActions, ROW_ICON_BUTTON, type DataTableColumn } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
 import type { Reclamation } from "@/utils/roomsData";
-import { categoryIcon, departmentIcon } from "@/lib/icons";
+import { categoryIcon } from "@/lib/icons";
 import { formatIncidentDate } from "@/lib/format";
 import { useProblems, useServices } from "@/components/app/HotelLists";
 import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
@@ -85,15 +85,7 @@ export const TicketTable = memo(function TicketTable({
         grow: 1.1,
         priority: 3,
         accessor: (t) => serviceName(t.department),
-        cell: (t) => {
-          const Icon = departmentIcon(t.department);
-          return (
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-fg-secondary">
-              <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden />
-              <span className="min-w-0 truncate">{serviceName(t.department)}</span>
-            </span>
-          );
-        },
+        cell: (t) => <span className="block min-w-0 truncate text-fg-secondary">{serviceName(t.department)}</span>,
       },
       {
         key: "priority",

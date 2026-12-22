@@ -173,13 +173,13 @@ The hotel's services are the table `departments`, managed by the IT manager and 
 
 | Code | Service | Covers | Employees | Requests go to it | Problems in its list |
 | --- | --- | --- | ---: | :---: | ---: |
-| `RECEPTION` | Réception | Arrivals and departures, switchboard, information, welcome | 5 | | |
+| `RECEPTION` | Réception | Arrivals and departures, switchboard, information, welcome | 5 | yes | 5 |
 | `HOUSEKEEPING` | Gouvernance | Room cleaning, linen, guest amenities, floor checks | 10 | yes | 5 |
 | `TECHNICAL` | Service technique | Plumbing, electricity, air conditioning, preventive maintenance | 5 | yes | 5 |
 | `FOOD_AND_BEVERAGE` | Restauration | Kitchen, restaurants, banquets, room service, bars | 5 | yes | 5 |
 | `MANAGEMENT` | Direction | Running the hotel, strategy, VIP relations | 4 | | |
 | `SECURITY` | Sécurité | Surveillance, access control, key cards, guest safety | 3 | yes | 5 |
-| `CONCIERGE` | Conciergerie | Valet, luggage, excursions, transfers, VIP welcome | 4 | yes | 3 |
+| `CONCIERGE` | Conciergerie | Valet, luggage, excursions, transfers, VIP welcome | 4 | | |
 | `SPA_AND_WELLNESS` | Spa & thalasso | Treatments, thalassotherapy, hammam, sauna, gym | 2 | | |
 | `SALES_AND_MARKETING` | Commercial & marketing | Groups, seminars, weddings, digital marketing, press | 1 | | |
 | `FINANCE_AND_ACCOUNTING` | Finance & comptabilité | Night audit, billing, purchasing, payroll, revenue management | 1 | | |
@@ -457,7 +457,7 @@ To release: add the version's section to `CHANGELOG.md` (what is new, by area; t
 | Components | easyui.site (copied into `components/ui`), shared views in `components/features` |
 | Theme | easyui monochrome tokens, dark and light, defined once in `app/globals.css` |
 | Layout scale | One place, `app/globals.css`: page margins, gaps and card padding (`px-page`, `gap-section`, `p-card`, `gap-tile`) change at md and lg; on a phone `text-sm` / `text-xs` are one step larger (15 / 13px) |
-| Icons | lucide, mapped per service and issue type in `lib/icons.tsx` |
+| Icons | lucide, mapped per issue type in `lib/icons.tsx`; a service is shown by name alone |
 | Lists | One `DataTable` everywhere: columns where they fit, a list (name, details, actions) where they don't. Decided by CSS container queries, so the server's HTML is already right and nothing switches after loading |
 | Navigation | Sidebar on desktop in sections (`navSections`: the role's daily work, then « Équipe », « Pilotage », « Administration »; one list under 5 pages), and messages, calendar and bell in the top bar. On phones: tabs at the bottom (Accueil, Messages, Calendrier, Notifications) and « Menu » top right with the role's pages |
 | Language | French with French typography (’ and a narrow no-break space before `: ; ! ?`) |

@@ -11,7 +11,7 @@ import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import { computeRoomAnalytics } from "@/utils/roomAnalytics";
 import { isOpenTicket } from "@/lib/tickets";
 import { CLEANING_LABEL, CLEANING_TONE, isTicketForRoom, roomHeadline, roomLocation, ticketStatsByRoom } from "@/lib/rooms";
-import { categoryIcon, departmentIcon } from "@/lib/icons";
+import { categoryIcon } from "@/lib/icons";
 import { formatIncidentDate, formatMinutes, plural } from "@/lib/format";
 import { useBlocks, useProblems, useServices } from "@/components/app/HotelLists";
 import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
@@ -274,7 +274,6 @@ export function TicketCard({ ticket, actions, onEdit }: { ticket: Reclamation; a
   const catalog = useProblems();
   const serviceName = useServices().name;
   const Icon = categoryIcon(ticket.category);
-  const DeptIcon = departmentIcon(ticket.department);
   const d = formatIncidentDate(ticket.created_at);
   return (
     <li className="rounded-lg border border-border bg-surface-raised p-3.5">
@@ -296,9 +295,7 @@ export function TicketCard({ ticket, actions, onEdit }: { ticket: Reclamation; a
           </div>
           {ticket.description && <p className="mt-1 text-sm text-fg-secondary">{ticket.description}</p>}
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
-            <span className="inline-flex items-center gap-1">
-              <DeptIcon className="size-3.5" aria-hidden /> {serviceName(ticket.department)}
-            </span>
+            <span>{serviceName(ticket.department)}</span>
             <span title={d.full}>{d.relative}</span>
             <span>{ticket.assigned_to?.full_name ?? "Non assignée"}</span>
           </p>
