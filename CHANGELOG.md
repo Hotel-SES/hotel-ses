@@ -8,7 +8,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ## Non publié
 
 ### Marketing
-- **Tripadvisor et HolidayCheck dans le menu** du marketing : chaque lien ouvre l’espace propriétaire du site dans un nouvel onglet, pour lire les avis et y répondre.
+- **Tripadvisor et HolidayCheck dans le menu** du marketing : chaque lien ouvre la page de l’hôtel sur le site, dans un nouvel onglet, pour lire les avis.
 
 ### Demandes
 - **Plus d’attribution automatique** : une nouvelle demande n’est confiée à personne d’office. Un membre du service la prend (« Prendre en charge ») ou un chef de service la confie (« Confier à… »). En Gouvernance et au Service technique, les personnes en poste et le chef de service reçoivent « Nouvelle demande à prendre ». Avant, elle partait toujours à la même personne.

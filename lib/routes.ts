@@ -116,10 +116,10 @@ export function navSections<T extends { group?: NavGroup }>(menu: readonly T[]):
     .filter((section) => section.items.length > 0);
 }
 
-/** The review sites' owner portals: marketing reads and answers the reviews there (neither site can be embedded). */
+/** The hotel's own page on each review site (Méditerranée Thalasso Golf, Hammamet); neither site can be embedded. */
 const REVIEW_LINKS = [
-  { href: "https://www.tripadvisor.com/Owners", label: "Tripadvisor" },
-  { href: "https://www.holidaycheck.de/partner/", label: "HolidayCheck" },
+  { href: "https://www.tripadvisor.com/Hotel_Review-g297943-d316540-Reviews-Mediterranee_Thalasso_Golf-Hammamet_Nabeul_Governorate.html", label: "Tripadvisor" },
+  { href: "https://www.holidaycheck.de/hr/bewertungen-hotel-mediterranee-thalasso-golf/0bdd03d0-c6dc-33de-b322-c91c4ebe6a74", label: "HolidayCheck" },
 ] as const;
 
 /** Other sites in a role's menu, opened in a new tab. */
