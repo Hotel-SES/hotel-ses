@@ -210,6 +210,7 @@ async function save(target: Target | null, input: EventInput, seen: EventSeen | 
     ...(scope === "one" ? { scope, series: target?.id } : {}),
   });
   revalidatePath("/calendar");
+  revalidatePath("/marketing/calendar");
   return ok({ id: data.event_id });
 }
 
@@ -252,5 +253,6 @@ export async function deleteEvent(target: Target, seen: EventSeen) {
   if (!deleted) return eventClash(supabase, target.id, occurrence);
   await record("event.delete", target.id, { title: before.title, layer: before.layer, department: before.department, ...(occurrence === null ? {} : { scope: "one", day: occurrence.slice(0, 10) }) });
   revalidatePath("/calendar");
+  revalidatePath("/marketing/calendar");
   return ok();
 }

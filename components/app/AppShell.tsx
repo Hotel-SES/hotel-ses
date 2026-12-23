@@ -74,7 +74,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const searchPages = useMemo(() => [...items, ...barItems], [items, barItems]);
 
   // Latest items behind a ref so the sidebar callback never changes identity.
-  const entries = navSections.flatMap((s) => s.items);
+  const entries = navSections.flatMap((s) => s.items.flatMap((i) => [i, ...(i.children ?? [])]));
   const itemsRef = useRef(entries);
   itemsRef.current = entries;
   const activeId = items.find((i) => i.isActive)?.id ?? "";
@@ -88,7 +88,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   sectionsRef.current = navSections;
   const sections = useMemo<SidebarSection[]>(
     () => {
-      const toItem = (i: NavTabItem): SidebarItem => ({ id: i.id, label: i.label, icon: i.icon, badge: i.badge ? i.badge : undefined, badgeTone: i.badgeTone });
+      const toItem = (i: NavTabItem): SidebarItem => ({ id: i.id, label: i.label, icon: i.icon, badge: i.badge ? i.badge : undefined, badgeTone: i.badgeTone, children: i.children?.map((c) => ({ id: c.id, label: c.label, icon: c.icon })), defaultOpen: true });
       return sectionsRef.current.map((s) => ({ title: s.title, items: s.items.map(toItem) }));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

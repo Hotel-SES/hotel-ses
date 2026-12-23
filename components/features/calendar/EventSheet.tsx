@@ -92,6 +92,8 @@ export interface EventSheetProps {
   /** Channels of marketing events (archived ones included: an event may still name one). */
   channels: ChannelItem[];
   me: number | null;
+  /** On the editorial calendar: always a marketing event, called a publication. */
+  publication?: boolean;
   pending: boolean;
   onClose: () => void;
   onSave: (input: EventInput, scope: EventScope) => void;
@@ -120,9 +122,9 @@ export function EventSheet(props: EventSheetProps) {
 type SharedEvent = CalendarEvent & { layer: EventLayer };
 const isShared = (event: CalendarEvent): event is SharedEvent => event.layer !== "meeting";
 
-const channelName = (channels: readonly ChannelItem[]) => (code: string) => channels.find((c) => c.code === code)?.label ?? code;
+export const channelName = (channels: readonly ChannelItem[]) => (code: string) => channels.find((c) => c.code === code)?.label ?? code;
 
-function EventForm({ event, day, rights, people, channels, me, pending, onClose, onSave, onDelete, onRemindMe }: EventSheetProps & { event: SharedEvent | null }) {
+function EventForm({ event, day, rights, people, channels, me, publication = false, pending, onClose, onSave, onDelete, onRemindMe }: EventSheetProps & { event: SharedEvent | null }) {
   const id = useId();
   const services = useServices();
   const serviceOptions = useMemo(
@@ -138,7 +140,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
 
   const [title, setTitle] = useState(event?.title ?? "");
   const [note, setNote] = useState(event?.note ?? "");
-  const [layer, setLayer] = useState<EventLayer>(event?.layer ?? layerOptions[0]?.value ?? "service");
+  const [layer, setLayer] = useState<EventLayer>(event?.layer ?? (publication ? "marketing" : undefined) ?? layerOptions[0]?.value ?? "service");
   const [department, setDepartment] = useState(event?.department ?? serviceOptions[0]?.value ?? "");
   const [allDay, setAllDay] = useState(event?.all_day ?? false);
   const [start, setStart] = useState(initial.start);
@@ -219,7 +221,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
     <ResponsiveSheet
       open
       onOpenChange={(o) => !o && onClose()}
-      title={event ? "Modifier l’événement" : "Nouvel événement"}
+      title={publication ? (event ? "Modifier la publication" : "Nouvelle publication") : event ? "Modifier l’événement" : "Nouvel événement"}
       description={
         series ? (seriesLabel(event!) ?? undefined) : detached ? "Une occurrence modifiée d’un événement qui se répète." : "Les personnes et services concernés sont prévenus maintenant, puis à chaque rappel."
       }
@@ -270,7 +272,7 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
             }
           >
             <Button type="submit" form={`${id}-form`} variant="primary" isLoading={pending} loadingText="Enregistrement" disabled={!valid} className="justify-center">
-              {event ? "Enregistrer" : "Ajouter l’événement"}
+              {event ? "Enregistrer" : publication ? "Ajouter la publication" : "Ajouter l’événement"}
             </Button>
           </SheetActions>
         )
@@ -294,10 +296,10 @@ function EventForm({ event, day, rights, people, channels, me, pending, onClose,
           </Button>
         )}
         <Field label="Titre" htmlFor={`${id}-title`}>
-          <TextInput id={`${id}-title`} required autoFocus maxLength={EVENT_TITLE_MAX} placeholder="ex. Arrivée du groupe Lufthansa" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <TextInput id={`${id}-title`} required autoFocus maxLength={EVENT_TITLE_MAX} placeholder={publication ? "ex. Vidéo du spa" : "ex. Arrivée du groupe Lufthansa"} value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
 
-        {layerOptions.length > 1 && <Segmented label="Pour" value={layer} onChange={setLayer} options={layerOptions} />}
+        {!publication && layerOptions.length > 1 && <Segmented label="Pour" value={layer} onChange={setLayer} options={layerOptions} />}
         {layer === "service" && (
           <Field label="Service" htmlFor={`${id}-service`}>
             <Select id={`${id}-service`} value={department} options={serviceOptions} onChange={setDepartment} />

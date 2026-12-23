@@ -35,7 +35,8 @@ const spring = { type: "spring", stiffness: 420, damping: 36, mass: 0.8 } as con
 const EXPANDED = 248;
 const COLLAPSED = 56;
 
-export type SidebarChild = { id: string; label: string; badge?: string | number };
+/** Maho: `icon` follows the label (a link to another site). */
+export type SidebarChild = { id: string; label: string; badge?: string | number; icon?: React.ReactNode };
 export type SidebarItem = {
   id: string;
   label: string;
@@ -44,6 +45,8 @@ export type SidebarItem = {
   /** Maho: "alert" renders the badge in the danger colour (actionable counts). */
   badgeTone?: "neutral" | "alert";
   children?: SidebarChild[];
+  /** Maho: its children show from the start. */
+  defaultOpen?: boolean;
 };
 export type SidebarSection = { title?: string; items: SidebarItem[] };
 
@@ -209,7 +212,7 @@ function Panel({
       new Set(
         sections
           .flatMap((s) => s.items)
-          .filter((i) => i.children?.some((c) => c.id === activeId))
+          .filter((i) => i.children?.length && (i.defaultOpen || i.children.some((c) => c.id === activeId)))
           .map((i) => i.id)
       )
   );
@@ -352,6 +355,7 @@ function Panel({
                         />
                       )}
                       <span className="flex-1 truncate text-left">{c.label}</span>
+                      {c.icon && <span className="shrink-0 text-fg-subtle [&>svg]:size-3.5">{c.icon}</span>}
                       {c.badge !== undefined && (
                         <span className="text-xs tabular-nums text-fg-muted">{c.badge}</span>
                       )}

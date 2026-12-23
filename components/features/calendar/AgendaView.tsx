@@ -3,7 +3,7 @@
 import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, Briefcase, CalendarDays, ChevronLeft, ChevronRight, Coffee, Pencil, Plane, Plus, Repeat, Trash2, Video } from "lucide-react";
+import { Bell, Briefcase, CalendarDays, ChevronLeft, ChevronRight, Coffee, Megaphone, Pencil, Plane, Plus, Repeat, Trash2, Video } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/features/DateTimeField";
@@ -21,7 +21,7 @@ import { addEvent, deleteEvent, updateEvent, type EventSeen } from "@/app/event-
 import { useServices } from "@/components/app/HotelLists";
 import { CALENDAR_LAYER_LABEL, EVENT_STATUS_LABEL, canCreateEvents, eventDays, eventShown, occurrenceKey, rappelAt, visibleLayers, type CalendarEvent, type CalendarLayer, type EventRights } from "@/lib/events";
 import type { ChannelItem } from "@/lib/lists";
-import { EventSheet } from "./EventSheet";
+import { EventSheet, channelName } from "./EventSheet";
 
 export type AgendaViewId = "week" | "month";
 
@@ -89,6 +89,7 @@ export function AgendaView({
   layers,
   rights,
   openEvent,
+  editorial = false,
 }: {
   view: AgendaViewId;
   date: string;
@@ -106,6 +107,8 @@ export function AgendaView({
   rights: EventRights;
   /** An event to open (from a notification's link). */
   openEvent: number | null;
+  /** The editorial calendar: marketing events only, called publications; no reminders, no layers. */
+  editorial?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -140,7 +143,7 @@ export function AgendaView({
   }, [agenda.reminders]);
 
   const go = (change: { view?: AgendaViewId; date?: string; layers?: string }) => {
-    if (change.view) document.cookie = `${AGENDA_VIEW_COOKIE}=${change.view}; path=/; max-age=31536000; samesite=lax`;
+    if (change.view && !editorial) document.cookie = `${AGENDA_VIEW_COOKIE}=${change.view}; path=/; max-age=31536000; samesite=lax`;
     const next = new URLSearchParams(searchParams);
     next.delete("event");
     for (const [key, value] of Object.entries(change)) {
@@ -205,7 +208,7 @@ export function AgendaView({
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
           {events.map((e) => (
-            <EventLine key={occurrenceKey(e)} event={e} day={day} serviceName={serviceName} onOpen={() => setEventForm({ event: e, day })} />
+            <EventLine key={occurrenceKey(e)} event={e} day={day} serviceName={serviceName} channelName={editorial ? channelName(channels) : undefined} onOpen={() => setEventForm({ event: e, day })} />
           ))}
           {mine && agenda.work[day] && <WorkLine plan={agenda.work[day]} />}
           {reminders.map((r) => (
@@ -221,14 +224,18 @@ export function AgendaView({
               onDelete={() => save(() => deleteReminder(r.id), "Rappel supprimé.")}
             />
           ))}
-          <button
-            type="button"
-            onClick={() => setForm({ reminder: null, at: newAt(day) })}
-            className="focus-ring flex h-8 w-fit items-center gap-1.5 rounded-md px-2 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
-          >
-            <Plus className="size-3.5" aria-hidden />
-            {reminders.length || events.length ? "Ajouter un rappel" : "Rien de prévu · ajouter un rappel"}
-          </button>
+          {editorial && !rights.manage ? (
+            !events.length && <p className="px-2 text-xs text-fg-muted">Rien de prévu</p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => (editorial ? setEventForm({ event: null, day }) : setForm({ reminder: null, at: newAt(day) }))}
+              className="focus-ring flex h-8 w-fit items-center gap-1.5 rounded-md px-2 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            >
+              <Plus className="size-3.5" aria-hidden />
+              {editorial ? "Ajouter une publication" : reminders.length || events.length ? "Ajouter un rappel" : "Rien de prévu · ajouter un rappel"}
+            </button>
+          )}
         </div>
       </li>
     );
@@ -241,11 +248,11 @@ export function AgendaView({
         description={
           <>
             {/* on a phone the title says enough: the sentence would take two lines */}
-            <span className="hidden sm:inline">Vos horaires et vos rappels, les événements de votre service et ceux de l’hôtel.</span>
+            <span className="hidden sm:inline">{editorial ? "Ce qui paraît, quand et sur quel canal." : "Vos horaires et vos rappels, les événements de votre service et ceux de l’hôtel."}</span>
             <HotelTimeNote inline />
           </>
         }
-        icon={<CalendarDays />}
+        icon={editorial ? <Megaphone /> : <CalendarDays />}
         actionsClassName="w-full sm:w-auto"
         actions={
           // two groups: moving through time, then creating. On a phone both share one row
@@ -268,19 +275,21 @@ export function AgendaView({
             <div className="flex items-center gap-1">
               {/* the event is the main thing (a reminder can hang on it); whoever cannot create
                   events has only « Rappel », which is then the main button */}
-              <Button
-                variant={canCreateEvents(rights) ? "secondary" : "primary"}
-                size="touch"
-                onClick={() => setForm({ reminder: null, at: newAt(dates.includes(today) ? today : dates[0]) })}
-                aria-label="Nouveau rappel"
-                title="Nouveau rappel"
-                leftIcon={canCreateEvents(rights) ? <Bell className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
-                className={cn("justify-center", canCreateEvents(rights) && "gap-0 px-2.5 sm:gap-1.5 sm:px-3")}
-              >
-                {/* beside « Événement » a phone shows only the bell (no gap for the hidden word) */}
-                <span aria-hidden className={cn(canCreateEvents(rights) && "hidden sm:inline")}>Rappel</span>
-              </Button>
-              {canCreateEvents(rights) && (
+              {!editorial && (
+                <Button
+                  variant={canCreateEvents(rights) ? "secondary" : "primary"}
+                  size="touch"
+                  onClick={() => setForm({ reminder: null, at: newAt(dates.includes(today) ? today : dates[0]) })}
+                  aria-label="Nouveau rappel"
+                  title="Nouveau rappel"
+                  leftIcon={canCreateEvents(rights) ? <Bell className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+                  className={cn("justify-center", canCreateEvents(rights) && "gap-0 px-2.5 sm:gap-1.5 sm:px-3")}
+                >
+                  {/* beside « Événement » a phone shows only the bell (no gap for the hidden word) */}
+                  <span aria-hidden className={cn(canCreateEvents(rights) && "hidden sm:inline")}>Rappel</span>
+                </Button>
+              )}
+              {(editorial ? rights.manage : canCreateEvents(rights)) && (
                 <Button
                   variant="primary"
                   size="touch"
@@ -288,7 +297,7 @@ export function AgendaView({
                   leftIcon={<Plus className="size-4" aria-hidden />}
                   className="justify-center"
                 >
-                  Événement
+                  {editorial ? "Publication" : "Événement"}
                 </Button>
               )}
             </div>
@@ -300,7 +309,7 @@ export function AgendaView({
             <Segmented label="Vue" hideLabel value={view} onChange={(v) => go({ view: v })} options={VIEW_OPTIONS} />
           </div>
           {/* on a phone the four layers fit one row (375px screen) */}
-          <div role="group" aria-label="Afficher" className="flex flex-wrap gap-1 sm:gap-1.5">
+          {!editorial && <div role="group" aria-label="Afficher" className="flex flex-wrap gap-1 sm:gap-1.5">
             {shownLayers.map((layer) => {
               const on = layers.includes(layer);
               return (
@@ -320,7 +329,7 @@ export function AgendaView({
                 </button>
               );
             })}
-          </div>
+          </div>}
         </div>
 
         {/* another period or view on its way: a bar along the top, the current one dims */}
@@ -362,6 +371,7 @@ export function AgendaView({
         <EventSheet
           key={eventForm.event ? occurrenceKey(eventForm.event) : "new"}
           event={eventForm.event}
+          publication={editorial}
           day={eventForm.day}
           rights={rights}
           people={colleagues}
@@ -372,13 +382,13 @@ export function AgendaView({
           onRemindMe={remindMe}
           onDelete={(scope) => {
             const gone = eventForm.event;
-            if (gone) save(() => deleteEvent({ id: gone.id, scope, occurrence: gone.starts_at }, eventSeen(gone)), scope === "one" ? "Occurrence supprimée." : "Événement supprimé.");
+            if (gone) save(() => deleteEvent({ id: gone.id, scope, occurrence: gone.starts_at }, eventSeen(gone)), scope === "one" ? "Occurrence supprimée." : editorial ? "Publication supprimée." : "Événement supprimé.");
           }}
           onSave={(input, scope) => {
             const opened = eventForm.event;
             save(
               () => (opened ? updateEvent({ id: opened.id, scope, occurrence: opened.starts_at }, input, eventSeen(opened)) : addEvent(input)),
-              opened ? (scope === "one" ? "Cette occurrence est modifiée." : "Événement modifié.") : input.people.length || input.departments.length ? "Événement ajouté : les personnes concernées sont prévenues." : "Événement ajouté."
+              editorial && scope !== "one" ? (opened ? "Publication modifiée." : "Publication ajoutée.") : opened ? (scope === "one" ? "Cette occurrence est modifiée." : "Événement modifié.") : input.people.length || input.departments.length ? "Événement ajouté : les personnes concernées sont prévenues." : "Événement ajouté."
             );
           }}
         />
@@ -432,7 +442,20 @@ function WorkLine({ plan }: { plan: DayPlan }) {
 }
 
 /** A shared event on one of its days: its time (or « Toute la journée »), its title, its layer. */
-function EventLine({ event: e, day, serviceName, onOpen }: { event: CalendarEvent; day: string; serviceName: (code: string) => string; onOpen: () => void }) {
+function EventLine({
+  event: e,
+  day,
+  serviceName,
+  channelName,
+  onOpen,
+}: {
+  event: CalendarEvent;
+  day: string;
+  serviceName: (code: string) => string;
+  /** The editorial calendar: the channel, in place of the layer all its events share. */
+  channelName?: (code: string) => string;
+  onOpen: () => void;
+}) {
   const first = eventDays(e)[0] === day;
   const when = e.all_day ? "Toute la journée" : first ? `${formatTime(e.starts_at)} – ${formatTime(e.ends_at)}` : `jusqu’à ${formatTime(e.ends_at)}`;
   return (
@@ -451,7 +474,7 @@ function EventLine({ event: e, day, serviceName, onOpen }: { event: CalendarEven
             : e.layer === "service" && e.department
               ? serviceName(e.department)
               : e.layer === "marketing"
-                ? `Marketing${e.status ? ` · ${EVENT_STATUS_LABEL[e.status]}` : ""}`
+                ? [channelName ? e.channel && channelName(e.channel) : "Marketing", e.status && EVENT_STATUS_LABEL[e.status]].filter(Boolean).join(" · ")
                 : "Tout l’hôtel"}
           {e.departments.length > 0 && ` · ${e.departments.map(serviceName).join(", ")}`}
         </span>

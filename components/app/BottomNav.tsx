@@ -187,7 +187,19 @@ function MenuList({ items, onPick }: { items: NavTabItem[]; onPick: (onClick: ()
     <ul className="flex flex-col gap-1">
       {items.map((item) => (
         <li key={item.id}>
-          <MenuRow icon={item.icon} label={item.label} active={item.isActive} badge={item.badgeTone === "alert" ? item.badge : undefined} onClick={() => onPick(item.onClick)} />
+          {item.children ? (
+            <>
+              <p className="flex min-h-10 items-center gap-3 px-3 text-sm font-medium text-fg [&_svg]:size-5">
+                {item.icon}
+                {item.label}
+              </p>
+              <div className="ml-[22px] border-l border-border pl-2">
+                <MenuList items={item.children} onPick={onPick} />
+              </div>
+            </>
+          ) : (
+            <MenuRow icon={item.icon} label={item.label} active={item.isActive} badge={item.badgeTone === "alert" ? item.badge : undefined} onClick={() => onPick(item.onClick)} />
+          )}
         </li>
       ))}
     </ul>

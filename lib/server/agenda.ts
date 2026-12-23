@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { addDays, dayPlan, indexCalendar, type Absence, type DayEntry, type DayPlan, type UsualDay } from "@/lib/calendar";
 import { hotelWallTimeToISO } from "@/lib/datetime";
-import { expandOccurrences, type CalendarEvent, type Recurrence } from "@/lib/events";
+import { EVENT_LAYERS, expandOccurrences, type CalendarEvent, type Recurrence } from "@/lib/events";
 import type { Reminder } from "@/lib/reminders";
 import { getOwnStaff } from "./session";
 
@@ -51,7 +51,7 @@ async function loadOwnWork(staffId: number, from: string, to: string): Promise<R
  * (lib/events.ts, as the database's calendar_occurrences). The row rules keep the
  * events the person may not see.
  */
-async function loadEvents(from: string, to: string): Promise<CalendarEvent[]> {
+async function loadEvents(from: string, to: string, layers: readonly CalendarEvent["layer"][] = [...EVENT_LAYERS, "meeting"]): Promise<CalendarEvent[]> {
   const supabase = createClient(await cookies());
   const start = hotelWallTimeToISO(`${from}T00:00`);
   const end = hotelWallTimeToISO(`${addDays(to, 1)}T00:00`);
@@ -60,6 +60,7 @@ async function loadEvents(from: string, to: string): Promise<CalendarEvent[]> {
     .select(
       "id, layer, conversation_id, department, title, note, starts_at, ends_at, all_day, recurrence, series_id, original_start, status, channel, created_by_staff_id, author:staff!calendar_events_author_fkey(full_name), people:calendar_event_people(staff(id, full_name, username)), departments:calendar_event_departments(department), rappels:calendar_event_rappels(minutes_before), exceptions:calendar_event_exceptions(occurrence_start)"
     )
+    .in("layer", layers)
     .lt("starts_at", end)
     .or(`recurrence.not.is.null,ends_at.gt."${start}"`)
     .order("starts_at");
@@ -78,6 +79,12 @@ async function loadEvents(from: string, to: string): Promise<CalendarEvent[]> {
       return expandOccurrences(e, exceptions.map((x) => x.occurrence_start), start, end).map((o) => ({ ...shared, starts_at: o.start, ends_at: o.end }));
     })
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+}
+
+/** The marketing events between two hotel days (both included), for the editorial calendar. */
+export async function loadMarketingAgenda(from: string, to: string): Promise<Agenda> {
+  const [me, events] = await Promise.all([getOwnStaff(), loadEvents(from, to, ["marketing"])]);
+  return { staffId: me?.id ?? null, reminders: [], events, work: {} };
 }
 
 /**

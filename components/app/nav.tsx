@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardList, DoorOpen, ExternalLink, LayoutDashboard, ListChecks, ListTodo, MessageSquareText, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
+import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardList, DoorOpen, ExternalLink, LayoutDashboard, ListChecks, ListTodo, Megaphone, MessageSquareText, ScrollText, ShieldCheck, Star, Users, UsersRound, Wrench } from "lucide-react";
 import { barFor, linksFor, navFor, navSections, routeFor, type AppRoute, type NavGroup, type NavIcon } from "@/lib/routes";
 import type { Rights } from "@/lib/permissions";
 
@@ -21,6 +21,8 @@ export interface NavTabItem {
   group?: NavGroup;
   onClick: () => void;
   isActive: boolean;
+  /** Entries under this one, which then opens nothing itself. */
+  children?: NavTabItem[];
 }
 
 const ICONS: Record<NavIcon, ReactNode> = {
@@ -40,6 +42,7 @@ const ICONS: Record<NavIcon, ReactNode> = {
   calendar: <CalendarDays aria-hidden />,
   planning: <CalendarRange aria-hidden />,
   messages: <MessageSquareText aria-hidden />,
+  editorial: <Megaphone aria-hidden />,
 };
 
 export type NavBadges = { attention: number; open: number; messages: number; calendar: number };
@@ -79,8 +82,11 @@ export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
   // not in `items`: those are the app's pages, which the search opens too
   const sections = useMemo(() => {
     const links = linksFor(rights).map((l): NavTabItem => ({ id: l.href, label: l.label, icon: <ExternalLink aria-hidden />, isActive: false, onClick: () => window.open(l.href, "_blank", "noopener,noreferrer") }));
-    return [...navSections(items), ...(links.length ? [{ title: "Avis des clients", items: links }] : [])];
+    const marketing = items.filter((i) => i.group === "marketing");
+    if (links.length) marketing.unshift({ id: "reviews", label: "Avis clients", icon: <Star aria-hidden />, isActive: false, onClick: () => {}, children: links });
+    // Marketing always has its title, however short the menu
+    return [...(marketing.length ? [{ title: "Marketing", items: marketing }] : []), ...navSections(items.filter((i) => i.group !== "marketing"))];
   }, [items, rights]);
 
-  return { items, sections, barItems, title: [...menu, ...bar].find((r) => r.path === active)?.nav?.label ?? "" };
+  return { items, sections, barItems, title: routeFor(pathname)?.nav?.label ?? "" };
 }

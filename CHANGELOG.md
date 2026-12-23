@@ -13,7 +13,9 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **« Mon service »** : la restauration, la sécurité et tout autre service qui reçoit des demandes ont leur page, comme la maintenance. Les employés prennent et résolvent les demandes, le chef voit l’équipe et les confie.
 
 ### Marketing
-- **Tripadvisor et HolidayCheck dans le menu** du marketing : chaque lien ouvre la page de l’hôtel sur le site, dans un nouvel onglet, pour lire les avis.
+- **Section « Marketing » du menu**, pour l’accès marketing : « Avis clients » et « Calendrier éditorial ».
+- **Avis clients** : Tripadvisor et HolidayCheck ouvrent la page de l’hôtel sur le site, dans un nouvel onglet, pour lire les avis.
+- **Calendrier éditorial** : les publications par mois ou par semaine, chacune avec son canal et son statut (Idée, En préparation, Prêt, Publié). Ce sont les événements « Marketing » du calendrier, sur leur propre page.
 
 ### Analyses
 - **« Exporter en Excel »** : les demandes de la période dans un classeur, avec une feuille pour la maintenance (délais en heures), une pour les problèmes et une pour les services.

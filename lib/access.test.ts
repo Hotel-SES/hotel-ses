@@ -149,9 +149,15 @@ describe("routes", () => {
     expect(ROLES.filter((role) => can(defaultRights(role), "reminders.assign"))).toEqual(direction);
     expect(ROLES.filter((role) => can(defaultRights(role), "events.manage"))).toEqual(direction);
     expect(ROLES.filter((role) => can(defaultRights(role), "marketing.view"))).toEqual(direction);
-    // nobody lands on the planning; only the marketing, with no working page, on their calendar
+    // nobody lands on the planning, nor on the calendar everyone has
     for (const role of ROLES) expect(homeFor(defaultRights(role))).not.toBe("/planning");
-    for (const role of ROLES) expect(homeFor(defaultRights(role)) === "/calendar").toBe(role === "marketing");
+    for (const role of ROLES) expect(homeFor(defaultRights(role))).not.toBe("/calendar");
+  });
+
+  it("lists the editorial calendar for marketing alone, its home; direction may open it", () => {
+    expect(homeFor(defaultRights("marketing"))).toBe("/marketing/calendar");
+    expect(ROLES.filter((role) => navFor(defaultRights(role)).some((r) => r.path === "/marketing/calendar"))).toEqual(["marketing"]);
+    expect(ROLES.filter((role) => canOpenPath(defaultRights(role), "/marketing/calendar")).sort()).toEqual(["admin", "gm", "it", "marketing"]);
   });
 
   it("links marketing, and no other role, to the review sites", () => {

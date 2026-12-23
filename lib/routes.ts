@@ -1,4 +1,5 @@
 import { can, type Capability, type Rights } from "./permissions";
+import type { Role } from "./roles";
 
 /**
  * The app's pages, one table: who may open each one (by capability) and how it
@@ -7,11 +8,12 @@ import { can, type Capability, type Rights } from "./permissions";
  * account (lib/permissions.ts Rights), read per request.
  */
 
-export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists";
+export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists" | "editorial";
 
 /** Menu sections, in order; a route without one is daily work (« Exploitation »). */
-export type NavGroup = "work" | "team" | "insight" | "admin";
+export type NavGroup = "marketing" | "work" | "team" | "insight" | "admin";
 const NAV_GROUPS: readonly { id: NavGroup; title: string }[] = [
+  { id: "marketing", title: "Marketing" },
   { id: "work", title: "Exploitation" },
   { id: "team", title: "Équipe" },
   { id: "insight", title: "Pilotage" },
@@ -28,9 +30,9 @@ export interface AppRoute {
   /**
    * In the menu when set. `group` is its section (NAV_GROUPS; none: « Exploitation »). `bar: true` puts it in the top bar instead, as an icon beside the bell,
    * on every screen size: pages everyone has, reached from anywhere. `listedFor` lists
-   * it only for the roles that have that capability too (others reach it by a link).
+   * it only for the roles that have that capability too, `role` for that role alone (others reach it by a link).
    */
-  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability };
+  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability; role?: Role };
   /** Also open to a chef de service (staff.is_supervisor), whatever their role: the page shows their own service. */
   orChef?: true;
   /** The page of one's own service: not for the admin, who has every request in /requests. */
@@ -55,6 +57,8 @@ export const ROUTES: AppRoute[] = [
   // rooms and blocks (rooms.inventory: the admin) are tabs of it; the admin has lists.manage too
   { path: "/admin/config", capability: "lists.manage", nav: { label: "Configuration", shortLabel: "Config.", icon: "lists", group: "admin" } },
   { path: "/admin/access", capability: "access.view", nav: { label: "Droits d’accès", shortLabel: "Droits", icon: "access", group: "admin" } },
+  // direction has the same events on the Marketing layer of its calendar
+  { path: "/marketing/calendar", capability: "marketing.view", nav: { label: "Calendrier éditorial", shortLabel: "Éditorial", icon: "editorial", group: "marketing", role: "marketing" } },
   { path: "/admin/activity", capability: "audit.view", nav: { label: "Journal d’activité", shortLabel: "Journal", icon: "activity", group: "admin" } },
 ];
 
@@ -102,7 +106,7 @@ export function homeFor(rights: Rights): string {
  */
 export function navFor(rights: Rights, chef = false): AppRoute[] {
   const home = homeFor(rights);
-  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && opens(rights, r, chef) && (!r.nav.listedFor || can(rights, r.nav.listedFor)));
+  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && opens(rights, r, chef) && (!r.nav.listedFor || can(rights, r.nav.listedFor)) && (!r.nav.role || r.nav.role === rights.role));
   return [...routes.filter((r) => r.path === home), ...routes.filter((r) => r.path !== home)];
 }
 

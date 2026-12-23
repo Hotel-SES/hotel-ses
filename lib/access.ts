@@ -37,7 +37,7 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "calendar.view": { label: "Son agenda : réunions et rappels, les siens ou laissés par un collègue" },
   "reminders.assign": { label: "Laisser un rappel dans l’agenda d’un collègue" },
   "events.manage": { label: "Créer et modifier tous les événements (un chef de service : créer pour le sien, modifier les siens)" },
-  "marketing.view": { label: "Voir la couche Marketing du calendrier", read: true },
+  "marketing.view": { label: "Voir les événements marketing et le calendrier éditorial", read: true },
 
   "planning.view": { label: "Voir l’emploi du temps de tous les services (un chef de service : le sien)", read: true },
   "planning.edit": { label: "Planifier tous les services : horaires et absences (un chef de service : le sien)" },
