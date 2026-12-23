@@ -14,7 +14,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ### Marketing
 - **Section « Marketing » du menu**, pour l’accès marketing : « Avis clients » et « Calendrier éditorial ».
-- **Avis clients** : Tripadvisor et HolidayCheck ouvrent la page de l’hôtel sur le site, dans un nouvel onglet, pour lire les avis.
+- **Avis clients** : Tripadvisor et HolidayCheck ouvrent l’espace hôtelier du site, dans un nouvel onglet, pour lire les avis et y répondre. La connexion se fait sur chaque site.
 - **Calendrier éditorial** : les publications par mois ou par semaine, chacune avec son canal et son statut (Idée, En préparation, Prêt, Publié). Ce sont les événements « Marketing » du calendrier, sur leur propre page.
 
 ### Analyses
