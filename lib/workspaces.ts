@@ -1,5 +1,6 @@
 import { departmentLabel } from "./format";
 import type { Capability } from "./permissions";
+import type { Role } from "./roles";
 
 /**
  * The team workspaces: where the people who do the work see the requests of their
@@ -38,3 +39,20 @@ export function workspaceForDepartment(department: string): Workspace | undefine
 
 /** The people a request can be done by, or for: the members of its service. */
 export const isTeamMember = (person: { department: string }, workspace: Workspace) => person.department === workspace.department;
+
+/**
+ * Services whose chef manages the team's accounts (add a person, renew a password), and the
+ * ordinary access of that team: the only one a chef gives or touches. Add a service here to
+ * open it to its chef. Elsewhere HR and IT do it.
+ */
+const CHEF_ACCOUNTS: Partial<Record<string, Role>> = { TECHNICAL: "maintenance" };
+
+/** The access this person may give in a service, or null when they do not manage its accounts. */
+export function teamAccountRole(department: string, role: Role, me: { department: string; isSupervisor: boolean } | null): Role | null {
+  const given = Object.hasOwn(CHEF_ACCOUNTS, department) ? CHEF_ACCOUNTS[department]! : null;
+  return role === "admin" || (me?.isSupervisor === true && me.department === department) ? given : null;
+}
+
+/** Whether a member's password may be renewed from the team page: not one's own, not the chef's, not a wider access. */
+export const mayRenewPassword = (member: { id: number; app_role: string | null; is_supervisor: boolean }, by: { role: Role; staffId: number | null }) =>
+  member.id !== by.staffId && !member.is_supervisor && member.app_role === by.role;

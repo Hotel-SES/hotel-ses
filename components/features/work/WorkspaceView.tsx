@@ -2,10 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { BedDouble, CalendarRange, CheckCircle2, ClipboardList, Hand, Inbox, RotateCcw, UserRoundCheck, UsersRound, Wrench } from "lucide-react";
+import { BedDouble, CalendarRange, CheckCircle2, ClipboardList, Hand, Inbox, KeyRound, RotateCcw, UserRoundCheck, UsersRound, Wrench } from "lucide-react";
+import { TeamAccountsSheet } from "@/components/features/work/TeamAccountsSheet";
 import { ReportFaultSheet } from "@/components/features/work/ReportFault";
 import { useRights } from "@/components/app/RightsProvider";
 import { can } from "@/lib/permissions";
+import type { Role } from "@/lib/roles";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import type { TeamMember } from "@/lib/server/workspace";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
@@ -48,6 +50,7 @@ export function WorkspaceView({
   rooms: serverRooms,
   team,
   me,
+  accounts = null,
   withRooms,
 }: {
   title: string;
@@ -55,6 +58,8 @@ export function WorkspaceView({
   rooms: HotelRoom[];
   team: TeamMember[];
   me: { staffId: number | null; lead: boolean };
+  /** The service whose accounts they manage, and the access they may give; null: none. */
+  accounts?: { department: string; role: Role } | null;
   withRooms: boolean;
 }) {
   const router = useRouter();
@@ -62,6 +67,7 @@ export function WorkspaceView({
   const canReport = can(useRights(), "requests.report");
   /** « Signaler un défaut » is open: for this room number, or "" to type it. */
   const [reporting, setReporting] = useState<string | null>(null);
+  const [managing, setManaging] = useState(false);
   const catalog = useProblems();
   const jobs = useJobs();
   const blocks = useBlocks();
@@ -283,6 +289,11 @@ export function WorkspaceView({
                   Emploi du temps de l’équipe
                 </ButtonLink>
               )}
+              {accounts && (
+                <Button variant="outline" size="touch" onClick={() => setManaging(true)} leftIcon={<KeyRound className="size-4" aria-hidden />}>
+                  Comptes de l’équipe
+                </Button>
+              )}
             </>
           )
         }
@@ -454,6 +465,7 @@ export function WorkspaceView({
           ))}
         </ul>
       </ResponsiveSheet>
+      {accounts && <TeamAccountsSheet open={managing} onOpenChange={setManaging} department={accounts.department} role={accounts.role} team={team} staffId={me.staffId} />}
     </PageStack>
   );
 }

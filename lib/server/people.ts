@@ -110,6 +110,25 @@ export async function setAppMetadata(admin: Admin, id: string, patch: Record<str
   return updateError;
 }
 
+/**
+ * A new temporary password (shown once, valid TEMPORARY_PASSWORD_DAYS), to change at the next
+ * sign-in; whoever is signed in with the old one is signed out.
+ */
+export async function renewPassword(admin: Admin, userId: string): Promise<{ password: string; expiresAt: string } | { error: { message: string } }> {
+  const password = temporaryPassword();
+  const expiresAt = temporaryPasswordExpiry();
+  const { error } = await admin.auth.admin.updateUserById(userId, { password });
+  if (error) return { error };
+  const metaError = await setAppMetadata(admin, userId, { must_change_password: true, temporary_password_expires_at: expiresAt });
+  if (metaError) return { error: metaError };
+  const { error: flagError } = await admin.from("staff").update({ must_change_password: true }).eq("user_id", userId);
+  if (flagError) return { error: flagError };
+  const endError = await endSessions(admin, userId);
+  if (endError) return { error: endError };
+  await leaveLiveMeetings(admin, userId);
+  return { password, expiresAt };
+}
+
 /** Active admins other than the account `exceptUserId`: an admin must always remain. */
 export async function otherActiveAdmins(admin: Admin, exceptUserId: string | null) {
   let query = admin.from("staff").select("id", { count: "exact", head: true }).eq("app_role", "admin").eq("is_active", true).not("user_id", "is", null);

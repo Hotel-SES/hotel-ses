@@ -80,7 +80,7 @@ export function TemporaryPasswordSheet({ credentials, onClose }: { credentials: 
               <dt className="text-fg-muted">Valable jusqu’au</dt>
               <dd>{deadline(credentials.expiresAt)}</dd>
             </dl>
-            <Alert tone="warning">Il ne sera plus affiché. Passé ce délai ou en cas de perte, réinitialisez-le depuis Comptes.</Alert>
+            <Alert tone="warning">Il ne sera plus affiché. Passé ce délai ou en cas de perte, générez-en un nouveau.</Alert>
           </div>
         )}
       </ResponsiveSheet>
@@ -108,7 +108,7 @@ function Slip({ credentials, address }: { credentials: HandOver; address: string
       <ol>
         <li>Ouvrez l’adresse ci-dessus sur votre téléphone, saisissez votre identifiant et ce mot de passe.</li>
         <li>Choisissez votre propre mot de passe : celui-ci ne servira plus.</li>
-        <li>Connectez-vous avant le {deadline(credentials.expiresAt)}. Après, demandez-en un nouveau au responsable informatique.</li>
+        <li>Connectez-vous avant le {deadline(credentials.expiresAt)}. Après, demandez-en un nouveau à votre chef de service ou au responsable informatique.</li>
       </ol>
       <p className="print-slip__note">Ne le communiquez à personne. Jetez cette feuille une fois connecté.</p>
     </div>

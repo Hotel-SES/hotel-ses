@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { authEmail, isValidUsername, normalizeUsername, temporaryPasswordExpiry } from "@/lib/accounts";
+import { authEmail, isValidUsername, normalizeUsername } from "@/lib/accounts";
 import { isRole, type Role } from "@/lib/roles";
 import { blockRefusal, db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
 import { floorProblem, rangeNumbers, roomNumberProblem, type RoomRange } from "@/lib/rooms";
@@ -9,7 +9,7 @@ import { stale, stillAs } from "@/lib/server/clash";
 import { loadHotel } from "@/lib/server/hotel";
 import { deny, getSession } from "@/lib/server/session";
 import { ACCOUNT_COLUMNS, toAccount, type AccountRow } from "@/lib/server/accounts";
-import { endSessions, leaveLiveMeetings, otherActiveAdmins, setAppMetadata, temporaryPassword } from "@/lib/server/people";
+import { leaveLiveMeetings, otherActiveAdmins, renewPassword, setAppMetadata } from "@/lib/server/people";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { notifyRequestsReleased } from "@/lib/server/notify";
 
@@ -128,19 +128,10 @@ export async function resetAccountPassword(id: string) {
   const current = await accountRow(admin, id);
   if (!current) return refuse("Compte introuvable.");
   if (current.app_role === "admin" && session?.role !== "admin") return refuse(ADMIN_ONLY);
-  const password = temporaryPassword();
-  const expiresAt = temporaryPasswordExpiry();
-  const { error } = await admin.auth.admin.updateUserById(id, { password });
-  if (error) return failed("reset password", error);
-  const metaError = await setAppMetadata(admin, id, { must_change_password: true, temporary_password_expires_at: expiresAt });
-  if (metaError) return failed("flag password change", metaError);
-  await admin.from("staff").update({ must_change_password: true }).eq("user_id", id);
-  // whoever is signed in with the old password is signed out
-  const endError = await endSessions(admin, id);
-  if (endError) return failed("end sessions", endError);
-  await leaveLiveMeetings(admin, id);
+  const renewed = await renewPassword(admin, id);
+  if ("error" in renewed) return failed("reset password", renewed.error);
   await record("account.reset_password", current.id, { username: current.username });
-  return ok({ temporaryPassword: password, expiresAt });
+  return ok({ temporaryPassword: renewed.password, expiresAt: renewed.expiresAt });
 }
 
 /** Disables (sign-in refused) or re-enables an account. Never yourself, never the last admin. */

@@ -12,6 +12,9 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Le chef est visible** : badge « Chef » dans Personnel, l’emploi du temps, les horaires et la page du service ; Analyses montre le chef et le nombre d’employés de chaque service, repris dans la feuille « Équipes » du fichier Excel (RH et administrateur).
 - **« Mon service »** : la restauration, la sécurité et tout autre service qui reçoit des demandes ont leur page, comme la maintenance. Les employés prennent et résolvent les demandes, le chef voit l’équipe et les confie.
 
+### Comptes de l’équipe
+- **La maintenance gère ses comptes** : le chef du service technique (ou l’administrateur) ajoute un employé et redonne un mot de passe depuis la page Maintenance, « Comptes de l’équipe », pour son service seulement. Les RH et l’informatique sont prévenus d’un ajout. Nommer un chef, retirer ou déplacer une personne reste aux RH.
+
 ### Marketing
 - **Section « Marketing » du menu**, pour l’accès marketing : « Avis clients » et « Calendrier éditorial ».
 - **Avis clients** : Tripadvisor et HolidayCheck ouvrent l’espace hôtelier du site, dans un nouvel onglet, pour lire les avis et y répondre. La connexion se fait sur chaque site.

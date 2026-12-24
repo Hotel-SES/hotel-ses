@@ -3,7 +3,7 @@
 import { INPUT_ICON } from "@/lib/styles";
 import { useId, useState } from "react";
 import { proposeUsername } from "@/lib/accounts";
-import { ROLE_LABEL } from "@/lib/roles";
+import { ROLE_LABEL, type Role } from "@/lib/roles";
 import { EyeOff, KeyRound, Phone, Save, ShieldCheck, UserPlus } from "lucide-react";
 import type { Staff } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
@@ -27,7 +27,8 @@ export function StaffFormSheet({
   member,
   isAdmin,
   staff,
-  takenUsernames = [],
+  takenUsernames,
+  team,
   pending,
   onSubmit,
   onAnonymize,
@@ -42,6 +43,8 @@ export function StaffFormSheet({
   staff: readonly Staff[];
   /** Usernames in use, to preview the one a new person gets (the server decides). */
   takenUsernames?: readonly string[];
+  /** Filled by a chef for their own service: the service is set, only fonctions with this access, no chef. */
+  team?: { department: string; role: Role };
   pending: boolean;
   onSubmit: (input: NewStaffInput) => Promise<boolean>;
   /** Edit mode: anonymise the record (asks for confirmation). */
@@ -53,11 +56,11 @@ export function StaffFormSheet({
   const jobs = useJobs();
   const services = useServices();
   const serviceOptions = services.staffOptions(member ? staffDepartment(member) : undefined);
-  const [department, setDepartment] = useState(member ? staffDepartment(member) : (serviceOptions[0]?.value ?? ""));
+  const [department, setDepartment] = useState(team?.department ?? (member ? staffDepartment(member) : (serviceOptions[0]?.value ?? "")));
   // the service's fonctions; « Administrateur » for an administrator only; an employee
   // keeps their own (archived, or of another service) while it stays chosen
   const keep = member && staffDepartment(member) === department ? member.role : undefined;
-  const jobOptions = jobs.of(department, keep).filter((o) => isAdmin || o.value === keep || jobs.access(o.value) !== "admin");
+  const jobOptions = jobs.of(department, keep).filter((o) => isAdmin || o.value === keep || jobs.access(o.value) !== "admin").filter((o) => !team || jobs.access(o.value) === team.role);
   const [chosenRole, setRole] = useState(member?.role ?? "");
   const role = jobOptions.some((o) => o.value === chosenRole) ? chosenRole : (jobOptions[0]?.value ?? "");
   const access = jobs.access(role);
@@ -71,7 +74,7 @@ export function StaffFormSheet({
     setDepartment(code);
     setChef(Boolean(member?.is_supervisor && staffDepartment(member) === code));
   };
-  const username = editing ? "" : proposeUsername(fullName, takenUsernames);
+  const username = editing || !takenUsernames ? "" : proposeUsername(fullName, takenUsernames);
 
   return (
     <ResponsiveSheet
@@ -115,10 +118,12 @@ export function StaffFormSheet({
         <Field label="Nom complet" htmlFor={`${id}-name`}>
           <TextInput id={`${id}-name`} required autoComplete="off" placeholder="ex. Sami Ben Ali" value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </Field>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Service" htmlFor={`${id}-dept`}>
-            <Select id={`${id}-dept`} value={department} options={serviceOptions} onChange={changeDepartment} />
-          </Field>
+        <div className={team ? "contents" : "grid grid-cols-1 gap-4 sm:grid-cols-2"}>
+          {!team && (
+            <Field label="Service" htmlFor={`${id}-dept`}>
+              <Select id={`${id}-dept`} value={department} options={serviceOptions} onChange={changeDepartment} />
+            </Field>
+          )}
           <Field label="Fonction" htmlFor={`${id}-role`} hint={jobOptions.length ? undefined : "Aucune fonction dans ce service : ajoutez-en une dans Configuration."}>
             <Select id={`${id}-role`} value={role} options={jobOptions} onChange={setRole} disabled={!jobOptions.length} />
           </Field>
@@ -136,20 +141,22 @@ export function StaffFormSheet({
             <TextInput id={`${id}-phone`} type="tel" placeholder="+216 20 123 456" value={phone} onChange={(e) => setPhone(e.target.value)} className="pl-9" />
           </div>
         </Field>
-        <label htmlFor={`${id}-chef`} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
-          <input id={`${id}-chef`} type="checkbox" checked={chef} onChange={(e) => setChef(e.target.checked)} className="focus-ring mt-0.5 size-5 shrink-0 rounded border-border-strong accent-brand" />
-          <span className="min-w-0">
-            <span className="block text-sm font-medium text-fg">Chef de service</span>
-            <span className="block text-sm text-fg-muted">
-              Un seul par service. Fait l’emploi du temps, voit toutes les demandes du service et les confie à l’équipe.
-            </span>
-            {replaced && (
-              <span role="status" className="mt-1 block text-sm font-medium text-warning">
-                Remplace {replaced.full_name}, qui ne sera plus chef.
+        {!team && (
+          <label htmlFor={`${id}-chef`} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
+            <input id={`${id}-chef`} type="checkbox" checked={chef} onChange={(e) => setChef(e.target.checked)} className="focus-ring mt-0.5 size-5 shrink-0 rounded border-border-strong accent-brand" />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-fg">Chef de service</span>
+              <span className="block text-sm text-fg-muted">
+                Un seul par service. Fait l’emploi du temps, voit toutes les demandes du service et les confie à l’équipe.
               </span>
-            )}
-          </span>
-        </label>
+              {replaced && (
+                <span role="status" className="mt-1 block text-sm font-medium text-warning">
+                  Remplace {replaced.full_name}, qui ne sera plus chef.
+                </span>
+              )}
+            </span>
+          </label>
+        )}
         {!editing && (
           <div className="flex gap-3 rounded-lg border border-border bg-surface-raised p-3.5" aria-live="polite">
             <KeyRound className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden />
