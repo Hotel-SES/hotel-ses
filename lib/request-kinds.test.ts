@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstServiceOf, kindWords, requestKind } from "./request-kinds";
+import { countOpenByKind, firstServiceOf, kindWords, requestKind } from "./request-kinds";
 
 const services = ["FOOD_AND_BEVERAGE", "HOUSEKEEPING", "RECEPTION", "TECHNICAL"].map((value) => ({ value }));
 
@@ -16,5 +16,10 @@ describe("request kinds", () => {
     expect(firstServiceOf("complaint", services.filter((s) => s.value !== "RECEPTION"))).toBe("FOOD_AND_BEVERAGE");
     expect(firstServiceOf("demand", services)).toBe("HOUSEKEEPING");
     expect(firstServiceOf("intervention", [{ value: "RECEPTION" }])).toBeUndefined();
+  });
+
+  it("counts the open ones per type", () => {
+    const t = (department: string, status: string) => ({ department, status });
+    expect(countOpenByKind([t("TECHNICAL", "OPEN"), t("TECHNICAL", "RESOLVED"), t("SECURITY", "IN_PROGRESS")])).toEqual({ complaint: 1, intervention: 1, demand: 0 });
   });
 });

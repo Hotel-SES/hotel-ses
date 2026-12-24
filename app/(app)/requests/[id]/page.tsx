@@ -6,7 +6,7 @@ import { loadRequestDetail } from "@/utils/loadHotelData";
 
 export async function generateMetadata({ params }: PageProps<"/requests/[id]">): Promise<Metadata> {
   const { id } = await params;
-  return { title: `Requête n° ${id}` };
+  return { title: `N° ${id}` };
 }
 
 /** A request as a full page (refresh, shared link); from inside the app it opens as a modal instead. */

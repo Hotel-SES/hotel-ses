@@ -41,7 +41,7 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
 
   const send = async (files: File[]) => {
     const chosen = files.filter((f) => f.type.startsWith("image/")).slice(0, Math.max(0, room));
-    if (files.length > chosen.length) flash("danger", room <= 0 ? `${PHOTOS_PER_REQUEST} photos au plus par requête.` : "Seules les photos sont acceptées, six au plus.");
+    if (files.length > chosen.length) flash("danger", room <= 0 ? `${PHOTOS_PER_REQUEST} photos au plus.` : "Seules les photos sont acceptées, six au plus.");
     await Promise.all(
       chosen.map(async (file) => {
         const item = { key: `${file.name}-${file.size}-${Math.random()}`, preview: URL.createObjectURL(file) };

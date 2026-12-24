@@ -9,7 +9,7 @@ import type { Reclamation } from "@/utils/roomsData";
 import { categoryIcon } from "@/lib/icons";
 import { formatIncidentDate } from "@/lib/format";
 import { useProblems, useServices } from "@/components/app/HotelLists";
-import { kindWords } from "@/lib/request-kinds";
+import { ALL_KINDS, kindWords } from "@/lib/request-kinds";
 import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
 import { EmptyState } from "./Panel";
 import { PriorityBadge, TicketStatusBadge } from "./StatusBadges";
@@ -27,9 +27,9 @@ export const TicketTable = memo(function TicketTable({
   onRowClick,
   onEdit,
   pageSize = 25,
-  emptyTitle = "Aucune requête",
-  emptyDescription = "Aucune requête ne correspond à ces filtres.",
-  ariaLabel = "Requêtes",
+  emptyTitle = "Rien à afficher",
+  emptyDescription = "Rien ne correspond à ces filtres.",
+  ariaLabel = ALL_KINDS,
   bulkActions,
 }: {
   tickets: readonly Reclamation[];
@@ -157,7 +157,7 @@ export const TicketTable = memo(function TicketTable({
             <DataTableActions>
               {node}
               {onEdit && (
-                <Button variant="ghost" size={ROW_ICON_BUTTON} className="flex-none" title="Modifier la requête" aria-label={`Modifier la requête ${t.id}`} onClick={() => onEdit(t)}>
+                <Button variant="ghost" size={ROW_ICON_BUTTON} className="flex-none" title="Modifier" aria-label={`Modifier ${kindWords(t.department).the} ${t.id}`} onClick={() => onEdit(t)}>
                   <Pencil className="size-3.5" aria-hidden />
                 </Button>
               )}
@@ -173,7 +173,7 @@ export const TicketTable = memo(function TicketTable({
     <DataTable<Reclamation>
       rows={tickets as Reclamation[]}
       columns={columns}
-      getRowLabel={(t) => `Requête ${t.id}, chambre ${t.room?.room_number ?? t.room_id}, ${problems.label(t)}`}
+      getRowLabel={(t) => `${kindWords(t.department).label} ${t.id}, chambre ${t.room?.room_number ?? t.room_id}, ${problems.label(t)}`}
       searchable={false}
       selectable={Boolean(bulkActions)}
       selected={selected}

@@ -30,7 +30,7 @@ export const RoomLogForms = memo(function RoomLogForms({
         value={mode}
         onChange={onModeChange}
         options={[
-          { value: "NEW", label: "Nouvelle requête" },
+          { value: "NEW", label: "Nouveau" },
           { value: "PAST", label: "Incident passé" },
         ]}
       />

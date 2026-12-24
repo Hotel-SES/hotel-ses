@@ -12,12 +12,13 @@ import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
 import { useRights } from "@/components/app/RightsProvider";
 import { departmentLabel } from "@/lib/format";
+import type { RequestKind } from "@/lib/request-kinds";
 import { ROLE_BADGE, type Role } from "@/lib/roles";
 
 const NO_ROOMS: never[] = [];
 
 /** The requests list; the role's buttons follow its permissions, a request opens at /requests/<id>. */
-export function RequestsClient({ role, tickets, departments }: { role: Role; tickets: Reclamation[]; departments: Department[] }) {
+export function RequestsClient({ role, kind, tickets, departments }: { role: Role; kind?: RequestKind; tickets: Reclamation[]; departments: Department[] }) {
   const rights = useRights();
   const router = useRouter();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: tickets });
@@ -64,6 +65,7 @@ export function RequestsClient({ role, tickets, departments }: { role: Role; tic
 
   return (
     <TicketsView
+      kind={kind}
       tickets={p.tickets}
       actions={actions}
       departments={codes}

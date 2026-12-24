@@ -1,4 +1,5 @@
 import { can, type Capability, type Rights } from "./permissions";
+import type { RequestKind } from "./request-kinds";
 import type { Role } from "./roles";
 
 /**
@@ -8,7 +9,7 @@ import type { Role } from "./roles";
  * account (lib/permissions.ts Rights), read per request.
  */
 
-export type NavIcon = "dashboard" | "rooms" | "requests" | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists" | "editorial";
+export type NavIcon = "dashboard" | "rooms" | RequestKind | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists" | "editorial";
 
 /** Menu sections, in order; a route without one is daily work (« Exploitation »). */
 export type NavGroup = "marketing" | "work" | "team" | "insight" | "admin";
@@ -32,7 +33,9 @@ export interface AppRoute {
    * on every screen size: pages everyone has, reached from anywhere. `listedFor` lists
    * it only for the roles that have that capability too, `role` for that role alone (others reach it by a link).
    */
-  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "open" | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability; role?: Role };
+  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | RequestKind | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability; role?: Role };
+  /** Its name in the top bar when it is not in the menu. */
+  title?: string;
   /** Also open to a chef de service (staff.is_supervisor), whatever their role: the page shows their own service. */
   orChef?: true;
   /** The page of one's own service: not for the admin, who has every request in /requests. */
@@ -42,7 +45,11 @@ export interface AppRoute {
 export const ROUTES: AppRoute[] = [
   { path: "/dashboard", capability: "dashboard.view", nav: { label: "Tableau de bord", shortLabel: "Accueil", icon: "dashboard" } },
   { path: "/rooms", capability: "rooms.view", nav: { label: "Chambres", icon: "rooms", badge: "attention" } },
-  { path: "/requests", capability: "requests.view", nav: { label: "Requêtes", icon: "requests", badge: "open" } },
+  { path: "/reclamations", capability: "requests.view", nav: { label: "Réclamations", icon: "complaint", badge: "complaint" } },
+  { path: "/interventions", capability: "requests.view", nav: { label: "Interventions", icon: "intervention", badge: "intervention" } },
+  { path: "/demandes", capability: "requests.view", nav: { label: "Demandes", icon: "demand", badge: "demand" } },
+  // one request, or the three types together: reached by a link, never from the menu
+  { path: "/requests", capability: "requests.view", title: "À suivre" },
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
   { path: "/service", capability: "service.work", ownService: true, nav: { label: "Mon service", icon: "service" } },

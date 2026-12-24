@@ -21,7 +21,7 @@ const DOT: Record<Tone, string> = {
 const LEGEND: { tone: Tone; label: string }[] = [
   { tone: "success", label: "Prête" },
   { tone: "info", label: "Occupée" },
-  { tone: "warning", label: "Requête ouverte / en nettoyage" },
+  { tone: "warning", label: "Problème ouvert / en nettoyage" },
   { tone: "danger", label: "Urgente / à nettoyer" },
 ];
 

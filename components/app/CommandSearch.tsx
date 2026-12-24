@@ -9,6 +9,7 @@ import { searchApp } from "@/app/search-actions";
 import { matchesWords, type SearchHits } from "@/lib/search";
 import { TOUR_EVENT } from "@/lib/tour";
 import { CLEANING_LABEL } from "@/lib/rooms";
+import { ALL_KINDS } from "@/lib/request-kinds";
 import { TICKET_STATUS } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
 import { useProblems, useServices } from "./HotelLists";
@@ -128,7 +129,7 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
       })),
       ...server.requests.map((t) => ({
         id: `request:${t.id}`,
-        group: "Requêtes",
+        group: ALL_KINDS,
         icon: <ClipboardList aria-hidden />,
         title: `Chambre ${t.room_number} · ${problems.label(t)}`,
         detail: `${TICKET_STATUS[t.status].label} · ${services.name(t.department)}${t.description ? ` · ${t.description}` : ""}`,
@@ -202,8 +203,8 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
           aria-controls={`${uid}-list`}
           aria-autocomplete="list"
           aria-activedescendant={hits.length ? optionId(current) : undefined}
-          aria-label="Rechercher une page, une chambre, une requête ou une personne"
-          placeholder="Page, chambre, requête, personne…"
+          aria-label="Rechercher une page, une chambre, un problème ou une personne"
+          placeholder="Page, chambre, problème, personne…"
           value={query}
           maxLength={60}
           enterKeyHint="go"

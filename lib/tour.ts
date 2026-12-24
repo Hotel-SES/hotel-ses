@@ -48,11 +48,11 @@ export function tourSteps(role: Role, name: string): TourStep[] {
   return [
     { target: null, title: `Bienvenue${first ? `, ${first}` : ""}`, body: `${ROLE_INTRO[role]} Voici l’essentiel en quelques étapes.` },
     { target: "menu", title: "Vos pages", body: "Tout ce que votre accès ouvre. Sur un téléphone, « Menu » en haut à droite." },
-    { target: "search", title: "Rechercher", body: "Une chambre, une requête, une page ou une personne : tapez quelques lettres. Sur un ordinateur, Ctrl K ou « / »." },
+    { target: "search", title: "Rechercher", body: "Une chambre, un problème, une page ou une personne : tapez quelques lettres. Sur un ordinateur, Ctrl K ou « / »." },
     { target: "messages", title: "Messages", body: "Écrivez à un collègue, à un groupe ou à votre service." },
     { target: "calendar", title: "Calendrier", body: "Vos horaires, vos rappels et les événements de l’hôtel." },
-    { target: "bell", title: "Notifications", body: "Une requête qu’on vous confie, un changement d’horaire, un rappel : tout arrive ici." },
-    { target: "fab", title: "Le bouton +", body: "Créez une requête en deux gestes, depuis n’importe quelle page." },
+    { target: "bell", title: "Notifications", body: "Un travail qu’on vous confie, un changement d’horaire, un rappel : tout arrive ici." },
+    { target: "fab", title: "Le bouton +", body: "Créez une réclamation, une intervention ou une demande en deux gestes, depuis n’importe quelle page." },
     { target: null, title: "C’est parti", body: "Revoir cette visite à tout moment : cherchez « Visite guidée »." },
   ];
 }

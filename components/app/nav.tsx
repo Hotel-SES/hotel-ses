@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardList, DoorOpen, ExternalLink, LayoutDashboard, ListChecks, ListTodo, Megaphone, MessageSquareText, ScrollText, ShieldCheck, Star, Users, UsersRound, Wrench } from "lucide-react";
+import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ConciergeBell, DoorOpen, ExternalLink, LayoutDashboard, ListChecks, ListTodo, Megaphone, MessageSquareText, MessageSquareWarning, ScrollText, ShieldCheck, Star, Users, UsersRound, Wrench } from "lucide-react";
 import { barFor, linksFor, navFor, navSections, routeFor, type AppRoute, type NavGroup, type NavIcon } from "@/lib/routes";
+import type { RequestKind } from "@/lib/request-kinds";
 import type { Rights } from "@/lib/permissions";
 
 export interface NavTabItem {
@@ -28,7 +29,9 @@ export interface NavTabItem {
 const ICONS: Record<NavIcon, ReactNode> = {
   dashboard: <LayoutDashboard aria-hidden />,
   rooms: <BedDouble aria-hidden />,
-  requests: <ClipboardList aria-hidden />,
+  complaint: <MessageSquareWarning aria-hidden />,
+  intervention: <Wrench aria-hidden />,
+  demand: <ConciergeBell aria-hidden />,
   staff: <Users aria-hidden />,
   analytics: <ChartColumn aria-hidden />,
   accounts: <UsersRound aria-hidden />,
@@ -45,7 +48,7 @@ const ICONS: Record<NavIcon, ReactNode> = {
   editorial: <Megaphone aria-hidden />,
 };
 
-export type NavBadges = { attention: number; open: number; messages: number; calendar: number };
+export type NavBadges = { attention: number; messages: number; calendar: number } & Record<RequestKind, number>;
 
 /**
  * The menu and the top-bar pages of an account (its rights), from the route table (lib/routes.ts):
@@ -88,5 +91,5 @@ export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
     return [...(marketing.length ? [{ title: "Marketing", items: marketing }] : []), ...navSections(items.filter((i) => i.group !== "marketing"))];
   }, [items, rights]);
 
-  return { items, sections, barItems, title: routeFor(pathname)?.nav?.label ?? "" };
+  return { items, sections, barItems, title: routeFor(pathname)?.nav?.label ?? routeFor(pathname)?.title ?? "" };
 }

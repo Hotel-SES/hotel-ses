@@ -21,7 +21,7 @@ const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
   "rooms.cleaning": { label: "Changer l’état de ménage" },
   "rooms.inventory": { label: "Ajouter, renuméroter ou supprimer une chambre ; les blocs ; régler le plan" },
 
-  "requests.view": { label: "Voir les requêtes (réclamations, interventions, demandes)", read: true },
+  "requests.view": { label: "Voir les réclamations, les interventions et les demandes", read: true },
   "requests.create": { label: "Créer une requête" },
   "requests.dispatch": { label: "Créer une requête depuis n’importe quelle page" },
   "requests.report": { label: "Envoyer une intervention à la maintenance (depuis la gouvernance)" },

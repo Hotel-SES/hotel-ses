@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { requireRoute } from "@/lib/server/session";
-import { loadHotelData } from "@/utils/loadHotelData";
-import { RequestsClient } from "./RequestsClient";
+import { RequestsPage } from "./RequestsPage";
+import { ALL_KINDS } from "@/lib/request-kinds";
 
-export const metadata: Metadata = { title: "Requêtes" };
+export const metadata: Metadata = { title: ALL_KINDS };
 
-export default async function RequestsPage() {
-  const session = await requireRoute("/requests");
-  const { reclamationsList, departmentsList } = await loadHotelData({ tickets: true, departments: true });
-  return <RequestsClient role={session.role} tickets={reclamationsList} departments={departmentsList} />;
+/** The three types together: where the dashboard and the analyses lead. */
+export default function Page() {
+  return <RequestsPage />;
 }

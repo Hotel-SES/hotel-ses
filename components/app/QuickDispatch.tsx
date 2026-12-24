@@ -6,6 +6,7 @@ import type { HotelRoom } from "@/utils/roomsData";
 import { Fab } from "@/components/app/Fab";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { NewTicketForm, PastIncidentForm, type NewTicketInput, type PastIncidentInput } from "@/components/features/Forms";
+import { KIND_ORDER, REQUEST_KINDS } from "@/lib/request-kinds";
 import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 
@@ -17,12 +18,12 @@ const NO_TICKETS: never[] = [];
 /** No-op outside the provider (roles without front-desk dispatch). */
 const QuickDispatchContext = createContext<QuickDispatch | null>(null);
 
-/** Open the front desk's « Nouvelle requête » / « Incident passé » forms, or null when the role has none. */
+/** Open the front desk's « Créer » / « Incident passé » forms, or null when the role has none. */
 export const useQuickDispatch = () => useContext(QuickDispatchContext);
 
 /**
  * The front desk's quick forms (room typed by hand), available on every page: a
- * floating « Nouvelle requête » button plus the two sheets. Mounted by the app layout
+ * floating « Créer » button plus the two sheets. Mounted by the app layout
  * only for roles with `requests.dispatch`.
  */
 export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[]; children: ReactNode }) {
@@ -63,20 +64,20 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
     <QuickDispatchContext.Provider value={value}>
       {children}
       {/* not over the message composer, whose send button sits in the same corner */}
-      {!pathname.startsWith("/messages") && <Fab label="Nouvelle requête" onClick={value.openDispatch} />}
+      {!pathname.startsWith("/messages") && <Fab label="Créer" onClick={value.openDispatch} />}
       <ResponsiveSheet
         open={sheet === "dispatch"}
         onOpenChange={(o) => !o && close()}
-        title="Nouvelle requête"
+        title="Créer"
         description="Une réclamation d’un client, une intervention pour la maintenance ou une demande pour la gouvernante."
       >
-        <NewTicketForm withRoom onSubmit={dispatch} pending={p.isPending} />
+        <NewTicketForm withRoom defaultKind={KIND_ORDER.find((k) => REQUEST_KINDS[k].path === pathname)} onSubmit={dispatch} pending={p.isPending} />
       </ResponsiveSheet>
       <ResponsiveSheet
         open={sheet === "backfill"}
         onOpenChange={(o) => !o && close()}
         title="Saisir un incident passé"
-        description="Ajoutez une requête antérieure à l’historique d’une chambre, avec sa date réelle."
+        description="Ajoutez un problème antérieur à l’historique d’une chambre, avec sa date réelle."
       >
         <PastIncidentForm withRoom onSubmit={backfill} pending={p.isPending} />
       </ResponsiveSheet>

@@ -285,7 +285,7 @@ describe("navSections", () => {
   const sections = (role: Role, chef = false) => navSections(navFor(defaultRights(role), chef).map((r) => ({ path: r.path, group: r.nav!.group }))).map((s) => [s.title ?? "", s.items.map((i) => i.path)]);
   it("titles the sections of a long menu, the home page's first and untitled", () => {
     expect(sections("admin")).toEqual([
-      ["", ["/dashboard", "/rooms", "/requests", "/maintenance", "/housekeeping"]],
+      ["", ["/dashboard", "/rooms", "/reclamations", "/interventions", "/demandes", "/maintenance", "/housekeeping"]],
       ["Équipe", ["/staff", "/planning"]],
       ["Pilotage", ["/analytics"]],
       ["Administration", ["/admin/accounts", "/admin/config", "/admin/access", "/admin/activity"]],

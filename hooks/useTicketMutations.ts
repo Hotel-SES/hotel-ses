@@ -48,7 +48,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
         if (!res.success) return refused(res, res.error || "Impossible d’annuler.");
         const old = new Map(rows.map((t) => [t.id, t]));
         setTickets((prev) => prev.map((t) => old.get(t.id) ?? t));
-        flash("success", rows.length > 1 ? `Annulé : les ${rows.length} requêtes sont revenues à leur état d’avant.` : "Annulé : la requête est revenue à son état d’avant.");
+        flash("success", rows.length > 1 ? `Annulé : les ${rows.length} sont revenues à leur état d’avant.` : "Annulé : tout est comme avant.");
       }),
     [run, refused, setTickets, flash]
   );
@@ -96,11 +96,11 @@ export function useTicketMutations(p: HotelState, actor: string) {
         const res = step === "acknowledge" ? await acknowledgeRequests(ids) : await resolveRequests(ids);
         if (!res.success) {
           setTickets((prev) => prev.map((t) => rows.get(t.id) ?? t));
-          return flash("danger", res.error || "Impossible de mettre à jour ces requêtes.");
+          return flash("danger", res.error || "Impossible de mettre à jour la sélection.");
         }
         const changed = res.data.before;
         const done = step === "acknowledge" ? "prise(s) en charge" : "résolue(s)";
-        flash("success", `${plural(changed.length, "requête")} ${done.replace("(s)", changed.length > 1 ? "s" : "")}.`, {
+        flash("success", `${changed.length} ${done.replace("(s)", changed.length > 1 ? "s" : "")}.`, {
           label: "Annuler",
           onClick: () => undoStatus(changed, changed.flatMap((c) => rows.get(c.id) ?? [])),
         });
@@ -111,7 +111,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
   const bulkResolve = useCallback((ids: number[]) => bulkStatus(ids, "resolve"), [bulkStatus]);
 
   const acknowledge = useCallback(
-    (id: number) => updateTicket(id, { status: "IN_PROGRESS" }, () => acknowledgeReclamation(id), "Requête passée en cours.", "Impossible de mettre à jour la requête."),
+    (id: number) => updateTicket(id, { status: "IN_PROGRESS" }, () => acknowledgeReclamation(id), "Passée en cours.", "Impossible de la mettre à jour."),
     [updateTicket]
   );
 
@@ -121,8 +121,8 @@ export function useTicketMutations(p: HotelState, actor: string) {
         id,
         { status: "RESOLVED", resolved_at: new Date().toISOString() },
         () => resolveReclamation(id),
-        "Requête résolue.",
-        "Impossible de résoudre la requête."
+        "Résolue.",
+        "Impossible de la marquer résolue."
       ),
     [updateTicket]
   );
@@ -134,8 +134,8 @@ export function useTicketMutations(p: HotelState, actor: string) {
         id,
         { status: "OPEN", assigned_staff_id: null, assigned_to: undefined, resolved_at: undefined, resolved_by_staff_id: null, resolved_by: null, reopened_at: new Date().toISOString() },
         () => reopenRequest(id),
-        "Requête rouverte : elle revient « À prendre » dans son service.",
-        "Impossible de rouvrir la requête."
+        "Rouverte : elle revient « À prendre » dans son service.",
+        "Impossible de la rouvrir."
       ),
     [updateTicket]
   );
@@ -155,8 +155,8 @@ export function useTicketMutations(p: HotelState, actor: string) {
           assigned_to: assignee ? { full_name: assignee.full_name, role: assignee.role } : undefined,
         },
         () => updateReclamation(ticket.id, { ...input, assignedStaffId: assignee?.id ?? null }, requestSeen(ticket)),
-        "Requête mise à jour.",
-        "Impossible de mettre à jour la requête."
+        "Modifications enregistrées.",
+        "Impossible de la mettre à jour."
       ),
     [updateTicket]
   );
@@ -173,10 +173,10 @@ export function useTicketMutations(p: HotelState, actor: string) {
           return prev.filter((t) => t.id !== id);
         });
         const res = await deleteReclamation(id, requestSeen(ticket));
-        if (res.success) return flash("success", "Requête supprimée.");
+        if (res.success) return flash("success", "Supprimée.");
         const back = removed;
         if (back) setTickets((prev) => [...prev.slice(0, back.index), back.ticket, ...prev.slice(back.index)]);
-        refused(res, "Impossible de supprimer la requête.");
+        refused(res, "Impossible de la supprimer.");
       }),
     [run, refused, setTickets, flash]
   );
@@ -200,7 +200,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
           isConfidential: false,
         });
         if (res.success && res.data) addTicket(room, res.data);
-        flash(res.success ? "success" : "danger", res.success ? `${kindWords(input.department).label} créée pour la chambre ${room.room_number}.` : res.error || "Impossible de créer la requête.");
+        flash(res.success ? "success" : "danger", res.success ? `${kindWords(input.department).label} créée pour la chambre ${room.room_number}.` : res.error || "Impossible de créer.");
         return Boolean(res.success);
       }),
     [runForResult, addTicket, flash, actor, problems]

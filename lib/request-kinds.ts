@@ -3,18 +3,20 @@ import { FAULT_SERVICE, WORKSPACES } from "./workspaces";
 /**
  * The three kinds of request, told apart by the service they go to: an intervention for
  * maintenance, a demande for the gouvernante, a réclamation (a client complains) for any other.
- * « Requête » names them all. Plain module: the server, the pages and the tests.
+ * Each has its page in the menu. Plain module: the server, the pages and the tests.
  */
 export type RequestKind = "complaint" | "intervention" | "demand";
 
 /** All three words are feminine, so the same sentences fit each; `the`: with its article. */
-export const REQUEST_KINDS: Record<RequestKind, { label: string; plural: string; one: string; many: string; the: string }> = {
-  complaint: { label: "Réclamation", plural: "Réclamations", one: "réclamation", many: "réclamations", the: "la réclamation" },
-  intervention: { label: "Intervention", plural: "Interventions", one: "intervention", many: "interventions", the: "l’intervention" },
-  demand: { label: "Demande", plural: "Demandes", one: "demande", many: "demandes", the: "la demande" },
+export const REQUEST_KINDS: Record<RequestKind, { label: string; plural: string; one: string; many: string; the: string; path: string }> = {
+  complaint: { label: "Réclamation", plural: "Réclamations", one: "réclamation", many: "réclamations", the: "la réclamation", path: "/reclamations" },
+  intervention: { label: "Intervention", plural: "Interventions", one: "intervention", many: "interventions", the: "l’intervention", path: "/interventions" },
+  demand: { label: "Demande", plural: "Demandes", one: "demande", many: "demandes", the: "la demande", path: "/demandes" },
 };
 
 export const KIND_ORDER: readonly RequestKind[] = ["complaint", "intervention", "demand"];
+
+export const ALL_KINDS = "Réclamations, interventions et demandes";
 
 export function requestKind(department: string): RequestKind {
   if (department === FAULT_SERVICE) return "intervention";
@@ -29,4 +31,11 @@ export const kindWords = (department: string) => REQUEST_KINDS[requestKind(depar
 export function firstServiceOf(kind: RequestKind, services: readonly { value: string }[]): string | undefined {
   const own = services.filter((s) => requestKind(s.value) === kind);
   return (own.find((s) => s.value === "RECEPTION") ?? own[0])?.value;
+}
+
+/** How many are not resolved yet, per type. */
+export function countOpenByKind(tickets: readonly { department: string; status: string }[]): Record<RequestKind, number> {
+  const counts = { complaint: 0, intervention: 0, demand: 0 };
+  for (const t of tickets) if (t.status !== "RESOLVED") counts[requestKind(t.department)]++;
+  return counts;
 }

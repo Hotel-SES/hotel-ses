@@ -70,7 +70,7 @@ export function SettingsView({
 
         <InstallSettings />
 
-        <Panel title="Notifications" description="Ce qui vous concerne : une requête qu’on vous confie, un changement de vos horaires, un message." icon={<BellRing />}>
+        <Panel title="Notifications" description="Ce qui vous concerne : un travail qu’on vous confie, un changement de vos horaires, un message." icon={<BellRing />}>
           <SettingRow label="Alertes sur cet appareil" description="Recevez une alerte même quand l’application est fermée. Vos notifications restent de toute façon sous la cloche.">
             <PushToggle />
           </SettingRow>

@@ -168,7 +168,7 @@ export function NotificationBell({ notifications, onSelect, onMarkAsRead, onMark
                 <div className="px-6 py-10 text-center">
                   <BellOff className="mx-auto mb-3 size-6 text-fg-subtle" aria-hidden />
                   <p className="text-sm font-medium">Aucune notification</p>
-                  <p className="mt-1 text-sm text-fg-muted">Une requête qu’on vous confie, un changement d’horaire, un message : tout arrive ici.</p>
+                  <p className="mt-1 text-sm text-fg-muted">Un travail qu’on vous confie, un changement d’horaire, un message : tout arrive ici.</p>
                 </div>
               ) : (
                 <ul className="divide-y divide-border">

@@ -204,7 +204,7 @@ export function DepartmentIssueFields({ id, subject, fixedService = false }: { i
         </Field>
       </div>
       {subject.isOther && (
-        <Field label="Précisez le problème" htmlFor={`${id}-other`} hint="Un nom court : il apparaît dans les requêtes, la chambre et les analyses.">
+        <Field label="Précisez le problème" htmlFor={`${id}-other`} hint="Un nom court : il apparaît dans les listes, la chambre et les analyses.">
           <TextInput
             id={`${id}-other`}
             required
@@ -243,16 +243,18 @@ export function NewTicketForm({
   onSubmit,
   pending,
   withRoom = false,
-  defaultDepartment,
+  defaultKind,
 }: {
   onSubmit: (input: NewTicketInput) => Promise<boolean> | boolean;
   pending?: boolean;
   /** Show a room number field (when not opened from a room). */
   withRoom?: boolean;
-  defaultDepartment?: string;
+  /** The type it starts on (the page it was opened from). */
+  defaultKind?: RequestKind;
 }) {
   const id = useId();
-  const subject = useTicketSubject(defaultDepartment);
+  const services = useServices();
+  const subject = useTicketSubject(defaultKind && firstServiceOf(defaultKind, services.options()));
   const [room, setRoom] = useState("");
   const [priority, setPriority] = useState<Priority>("STANDARD");
   const [description, setDescription] = useState("");

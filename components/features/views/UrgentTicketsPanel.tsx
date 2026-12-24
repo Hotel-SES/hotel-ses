@@ -37,7 +37,7 @@ export const UrgentTicketsPanel = memo(function UrgentTicketsPanel({
       }
     >
       {tickets.length === 0 ? (
-        <EmptyState icon={<CircleCheck />} title="Rien d’urgent" description="Aucune requête urgente ou de priorité haute n’est ouverte." />
+        <EmptyState icon={<CircleCheck />} title="Rien d’urgent" description="Rien d’ouvert en priorité urgente ou haute." />
       ) : (
         <ul className="flex flex-col gap-3">
           {tickets.map((t) => (

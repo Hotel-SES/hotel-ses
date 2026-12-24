@@ -14,7 +14,8 @@ export function TabBar<T extends string>({
   label: string;
   /** `badge`: how many wait there; none at 0. */
   tabs: readonly { id: T; label: string; icon: ReactNode; badge?: number }[];
-  value: T;
+  /** Undefined: none is open. */
+  value: T | undefined;
   onChange: (id: T) => void;
   className?: string;
 }) {

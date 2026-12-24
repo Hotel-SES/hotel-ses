@@ -18,7 +18,8 @@ import { NO_HOTEL } from "@/lib/hotel";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { can } from "@/lib/permissions";
-import { countOpenTickets, countRoomsNeedingAttention } from "@/lib/tickets";
+import { countOpenByKind } from "@/lib/request-kinds";
+import { countRoomsNeedingAttention } from "@/lib/tickets";
 import { loadHotelData } from "@/utils/loadHotelData";
 import { tourEnabled } from "@/lib/tour";
 import { CallProvider } from "@/components/features/meetings/CallProvider";
@@ -57,7 +58,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const staffId = me?.id ?? null;
   if (notifications.error) console.error("Failed to load notifications:", notifications.error);
   const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
-  const badges = { attention: countRoomsNeedingAttention(rooms, reclamationsList), open: countOpenTickets(reclamationsList) };
+  const badges = { attention: countRoomsNeedingAttention(rooms, reclamationsList), ...countOpenByKind(reclamationsList) };
 
   const page = (
     <NotificationsProvider staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]}>

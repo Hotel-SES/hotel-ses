@@ -74,23 +74,23 @@ export function RequestDetailView({ role, ticket, staff, frame }: { role: Role; 
  */
 export function RequestGone({ frame }: { frame: "sheet" | "page" }) {
   const close = useClose(frame);
-  const body = <EmptyState icon={<Trash2 />} title="Cette requête a été supprimée" description="Quelqu’un l’a supprimée. Rien d’autre n’a changé." />;
+  const body = <EmptyState icon={<Trash2 />} title="Supprimée entre-temps" description="Quelqu’un l’a supprimée. Rien d’autre n’a changé." />;
   const back = (
     <Button variant="secondary" size="touch" className="w-full sm:w-auto" leftIcon={<ArrowLeft className="size-4" aria-hidden />} onClick={close}>
-      Retour aux requêtes
+      Retour à la liste
     </Button>
   );
 
   if (frame === "page")
     return (
-      <section className="mx-auto flex w-full max-w-2xl flex-col items-center gap-2 rounded-xl border border-border bg-surface p-4 shadow-card md:p-6" aria-label="Requête supprimée">
+      <section className="mx-auto flex w-full max-w-2xl flex-col items-center gap-2 rounded-xl border border-border bg-surface p-4 shadow-card md:p-6" aria-label="Supprimée">
         {body}
         {back}
       </section>
     );
 
   return (
-    <ResponsiveSheet open onOpenChange={(open) => !open && close()} title="Requête supprimée" footer={back}>
+    <ResponsiveSheet open onOpenChange={(open) => !open && close()} title="Supprimée" footer={back}>
       {body}
     </ResponsiveSheet>
   );
