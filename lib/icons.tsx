@@ -47,6 +47,7 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   Electrical: Lightbulb,
   ScrewLamp: Lightbulb,
   SmallScrewLamp: Lightbulb,
+  BayonetLamp: Lightbulb,
   Spot: LampCeiling,
   "TV/Audio": Tv,
   Lock: KeyRound,
