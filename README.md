@@ -399,6 +399,7 @@ Files 1 to 6 were run by hand in the Supabase SQL editor, in this order, before 
 | 78 | `supabase/migrations/20261222140000_drop_guest_reviews.sql` | Applied 2026-12-22. Drops everything 77 added |
 | 79 | `supabase/migrations/20261222190000_hose_problems.sql` | Applied 2026-12-22. The two hose problems of the service technique |
 | 80 | `supabase/migrations/20261222210000_one_chef_service_work.sql` | Applied 2026-12-22. One chef per service (index and trigger `staff_one_chef`), capability `service.work`, `app_work_department()`, overdue alerts link to `/service` |
+| 81 | `supabase/migrations/20261224100000_lamp_problems.sql` | Applied 2026-12-24. The two lamp problems of the service technique (screw lamp, spot) |
 | 46 | `supabase/migrations/20261208120000_seen_required.sql` | Applied 2026-12-08. Drops `planning_paint()` without `p_seen` and `set_role_rights(role, caps)`; `calendar_event_save()` refuses an edit without `p_seen` instead of saving it unchecked |
 
 ### Accounts
