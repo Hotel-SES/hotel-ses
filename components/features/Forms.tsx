@@ -85,7 +85,7 @@ export function Segmented<V extends string>({
   return (
     <fieldset className="min-w-0">
       <legend className={hideLabel ? "sr-only" : "mb-1.5 text-sm font-medium text-fg-secondary"}>{label}</legend>
-      <div className="grid gap-1 rounded-lg border border-border bg-surface-raised p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      <div className="flex gap-1 rounded-lg border border-border bg-surface-raised p-1">
         {options.map((o) => {
           const active = o.value === value;
           return (
@@ -95,7 +95,7 @@ export function Segmented<V extends string>({
               aria-pressed={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                "focus-ring inline-flex min-h-10 items-center justify-center gap-1.5 truncate rounded-md px-2 text-sm font-medium transition-colors [&>svg]:size-4 [&>svg]:shrink-0",
+                "focus-ring inline-flex min-h-10 min-w-0 flex-auto items-center justify-center gap-1.5 rounded-md px-1 text-sm font-medium transition-colors [&>svg]:size-4 [&>svg]:shrink-0",
                 active
                   ? o.tone === "danger"
                     ? "bg-danger-subtle text-danger shadow-card"
@@ -106,7 +106,7 @@ export function Segmented<V extends string>({
               )}
             >
               {o.icon}
-              {o.label}
+              <span className="truncate">{o.label}</span>
             </button>
           );
         })}

@@ -277,7 +277,7 @@ export function WorkspaceView({
     items.length ? <ul className="flex flex-col gap-3">{items.map((t) => card(t, showAssignee))}</ul> : <EmptyState icon={<Inbox />} title={empty.title} description={empty.description} />;
 
   const tabs = [
-    ...(me.staffId !== null ? [{ id: "mine" as const, label: "Les miennes", icon: <ClipboardList aria-hidden />, badge: mine.length || undefined }] : []),
+    ...(me.staffId !== null ? [{ id: "mine" as const, label: `Mes ${words.many}`, icon: <ClipboardList aria-hidden />, badge: mine.length || undefined }] : []),
     { id: "open", label: "À prendre", icon: <Hand aria-hidden />, badge: unassigned.length || undefined },
     ...(me.lead ? [{ id: "team" as const, label: "Équipe", icon: <UsersRound aria-hidden />, badge: open.length || undefined }] : []),
   ] satisfies { id: ListId; label: string; icon: ReactNode; badge?: number }[];
@@ -335,9 +335,10 @@ export function WorkspaceView({
         {withRooms ? (
           <>
             <TabBar label={title} tabs={sections} value={section} onChange={setSection} className="mb-4" />
+            {/* the team's count is already on the section's own tab */}
             {section === "requests" && tabs.length > 1 && (
               <div className="mb-4">
-                <Segmented label={words.plural} hideLabel value={tab} onChange={setTab} options={tabs.map((t) => ({ value: t.id, label: t.badge ? `${t.label} (${t.badge})` : t.label }))} />
+                <Segmented label={words.plural} hideLabel value={tab} onChange={setTab} options={tabs.map((t) => ({ value: t.id, label: t.badge && t.id !== "team" ? `${t.label} (${t.badge})` : t.label }))} />
               </div>
             )}
           </>
