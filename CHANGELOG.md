@@ -25,6 +25,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ### Réclamations, interventions, demandes
 - **Trois types au lieu de « Demandes »** : une **réclamation** vient d’un client et la réception la suit, une **intervention** part à la maintenance, une **demande** part à la gouvernante. La réception choisit le type au moment de créer, et chacun a sa page dans le menu, avec le nombre d’ouvertes. Les anciennes sont classées selon leur service ; celles de la restauration et de la sécurité sont des réclamations, toujours visibles dans « Mon service ». Le fichier Excel a une colonne « Type ».
+- **« Créer une intervention »** sur une réclamation ouverte : la chambre, la priorité et les détails sont repris, et la maintenance est prévenue. La réclamation montre où en est l’intervention ; son auteur est prévenu quand elle est résolue.
 - **Dans chaque service**, l’onglet « Les miennes » dit de quoi il s’agit : « Mes interventions », « Mes demandes » ou « Mes réclamations ».
 - **Alertes de retard.** Elles nomment le type : « Intervention en retard », « Demande en retard », « Réclamation en retard ».
 - **Gouvernance** : onglets « Demandes » (reçues de la réception), « Interventions » (envoyées à la maintenance, avec leur avancement) et « Chambres ».

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { RotateCcw, Save, Trash2 } from "lucide-react";
 import type { Reclamation, Staff } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
@@ -34,6 +34,8 @@ export function TicketEditSheet({
   frame = "sheet",
   readOnly = false,
   onReopen,
+  links,
+  replaced,
 }: {
   ticket: Reclamation;
   open: boolean;
@@ -48,6 +50,10 @@ export function TicketEditSheet({
   readOnly?: boolean;
   /** « Rouvrir », for whoever may reopen it: shown while the request is reopenable. */
   onReopen?: () => void;
+  /** Shown above the form (outside it: it may hold a form's button). */
+  links?: ReactNode;
+  /** Another form in place of this one, in the same frame; this one keeps its draft. */
+  replaced?: { title: string; description: string; body: ReactNode; footer: ReactNode } | null;
 }) {
   const id = useId();
   const catalog = useProblems();
@@ -87,9 +93,11 @@ export function TicketEditSheet({
   const room = ticket.room?.room_number ?? ticket.room_id;
   const status = TICKET_STATUS[ticket.status]?.label ?? ticket.status;
 
-  const title = `${kindWords(ticket.department).label} n° ${ticket.id}`;
-  const description = `Chambre ${room} · ${catalog.label(ticket)} · ${status}`;
-  const footer = readOnly ? (
+  const title = replaced?.title ?? `${kindWords(ticket.department).label} n° ${ticket.id}`;
+  const description = replaced?.description ?? `Chambre ${room} · ${catalog.label(ticket)} · ${status}`;
+  const footer = replaced ? (
+    replaced.footer
+  ) : readOnly ? (
     <div className="flex w-full justify-end">
       <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full justify-center sm:w-auto">
         Fermer
@@ -142,42 +150,47 @@ export function TicketEditSheet({
       </Button>
     </div>
   );
-  const form = (
-    <form
-      id={`${id}-form`}
-      className="flex flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const assignee = staff.find((s) => String(s.id) === assigneeId) ?? null;
-        onSave(
-          {
-            ...subject.choice(),
-            priority,
-            description: details.trim(),
-          },
-          assignee && {
-            id: assignee.id,
-            full_name: assignee.full_name,
-            role: assignee.role,
-          },
-        );
-      }}
-    >
-      <DeadlineLine ticket={ticket} />
-      {reopen}
-      <fieldset disabled={readOnly} className="contents">
-        <DepartmentIssueFields id={id} subject={subject} />
-        <Segmented label="Priorité" value={priority} onChange={setPriority} options={PRIORITIES} />
-        <Field label="Assignée à" htmlFor={`${id}-assignee`}>
-          <Select id={`${id}-assignee`} value={assigneeId} options={assigneeOptions} onChange={setAssigneeId} />
-        </Field>
-        <Field label="Détails" htmlFor={`${id}-desc`}>
-          <TextArea id={`${id}-desc`} placeholder={"Qu’a signalé le client ?"} value={details} onChange={(e) => setDetails(e.target.value)} />
-        </Field>
-      </fieldset>
-      <RequestPhotos requestId={ticket.id} />
-      <TicketTrail ticket={ticket} />
-    </form>
+  const form = replaced ? (
+    replaced.body
+  ) : (
+    <div className="flex flex-col gap-4">
+      {links}
+      <form
+        id={`${id}-form`}
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const assignee = staff.find((s) => String(s.id) === assigneeId) ?? null;
+          onSave(
+            {
+              ...subject.choice(),
+              priority,
+              description: details.trim(),
+            },
+            assignee && {
+              id: assignee.id,
+              full_name: assignee.full_name,
+              role: assignee.role,
+            },
+          );
+        }}
+      >
+        <DeadlineLine ticket={ticket} />
+        {reopen}
+        <fieldset disabled={readOnly} className="contents">
+          <DepartmentIssueFields id={id} subject={subject} />
+          <Segmented label="Priorité" value={priority} onChange={setPriority} options={PRIORITIES} />
+          <Field label="Assignée à" htmlFor={`${id}-assignee`}>
+            <Select id={`${id}-assignee`} value={assigneeId} options={assigneeOptions} onChange={setAssigneeId} />
+          </Field>
+          <Field label="Détails" htmlFor={`${id}-desc`}>
+            <TextArea id={`${id}-desc`} placeholder={"Qu’a signalé le client ?"} value={details} onChange={(e) => setDetails(e.target.value)} />
+          </Field>
+        </fieldset>
+        <RequestPhotos requestId={ticket.id} />
+        <TicketTrail ticket={ticket} />
+      </form>
+    </div>
   );
 
   if (frame === "page")

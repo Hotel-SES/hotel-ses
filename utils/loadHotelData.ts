@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
-import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
+import type { Department, HotelRoom, LinkedRequest, Reclamation, Staff } from "@/utils/roomsData";
 import { can, type Rights } from "@/lib/permissions";
 
 /** Tickets with the relations every ticket list shows (room number, reporter, assignee, who took and who resolved it). */
@@ -91,8 +91,16 @@ export async function loadRequestDetail(rights: Rights, rawId: string) {
   const id = Number(rawId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   const [ticket, data] = await Promise.all([loadRequest(id), loadHotelData({ staff: can(rights, "requests.edit") })]);
-  if (ticket) return { ticket, staff: data.staffList };
+  if (ticket) return { ticket, staff: data.staffList, linked: await loadLinked(ticket) };
   return (await requestWasDeleted(id)) ? ({ gone: true } as const) : null;
+}
+
+/** The réclamation an intervention answers, or the interventions made from a réclamation. */
+async function loadLinked(ticket: Reclamation): Promise<LinkedRequest[]> {
+  const linked = createClient(await cookies()).from("reclamations").select("id, department, category, other_problem, status");
+  const { data, error } = await (ticket.complaint_id ? linked.eq("id", ticket.complaint_id) : linked.eq("complaint_id", ticket.id)).order("id");
+  if (error) throw new Error(`Could not load the requests linked to ${ticket.id}: ${error.message}`);
+  return data as LinkedRequest[];
 }
 
 /**

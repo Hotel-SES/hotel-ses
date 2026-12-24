@@ -15,5 +15,5 @@ export default async function RequestPage({ params }: PageProps<"/requests/[id]"
   const detail = await loadRequestDetail(session.rights, (await params).id);
   if (!detail) notFound();
   if ("gone" in detail) return <RequestGone frame="page" />;
-  return <RequestDetailView role={session.role} ticket={detail.ticket} staff={detail.staff} frame="page" />;
+  return <RequestDetailView role={session.role} ticket={detail.ticket} staff={detail.staff} linked={detail.linked} frame="page" />;
 }

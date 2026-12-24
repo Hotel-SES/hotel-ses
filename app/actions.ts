@@ -81,6 +81,8 @@ export async function createRapidReclamation(data: {
   isConfidential?: boolean;
   priority?: "EMERGENCY" | "HIGH" | "STANDARD";
   residentId?: number | null;
+  /** The réclamation this intervention answers: same room (trigger request_complaint_check). */
+  complaintId?: number;
 }) {
   const denied = await deny("requests.create");
   if (denied) return denied;
@@ -108,15 +110,17 @@ export async function createRapidReclamation(data: {
       priority: data.priority || "STANDARD",
       status: "OPEN",
       is_confidential: Boolean(data.isConfidential),
+      complaint_id: data.complaintId ?? null,
     },
   ]).select().single();
 
   if (error) {
+    if (data.complaintId && error.code === "23514") return refuse("Cette réclamation a changé entre-temps. Rouvrez-la.");
     return failed("create rapid reclamation", error);
   }
 
   await notifyRequestWaiting(inserted.id);
-  await record("request.create", inserted.id, { room_id: data.roomId, department: targetDepartment, category: problem.category, other_problem: problem.other_problem, priority: data.priority || "STANDARD" });
+  await record("request.create", inserted.id, { room_id: data.roomId, department: targetDepartment, category: problem.category, other_problem: problem.other_problem, priority: data.priority || "STANDARD", ...(data.complaintId && { complaint_id: data.complaintId }) });
   revalidateApp();
   return ok(inserted);
 }

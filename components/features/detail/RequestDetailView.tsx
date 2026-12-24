@@ -3,14 +3,20 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Trash2 } from "lucide-react";
-import type { Reclamation, Staff } from "@/utils/roomsData";
+import type { LinkedRequest, Reclamation, Staff } from "@/utils/roomsData";
 import { TicketEditSheet } from "@/components/features/TicketEditSheet";
+import { LinkedRequests } from "@/components/features/detail/LinkedRequests";
+import { InterventionForm } from "@/components/features/work/ReportFault";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { EmptyState } from "@/components/features/Panel";
 import { Button } from "@/components/ui/button";
+import { createRapidReclamation } from "@/app/actions";
+import { useActions } from "@/hooks/useActions";
 import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
+import { requestKind } from "@/lib/request-kinds";
+import { FAULT_SERVICE } from "@/lib/workspaces";
 import { useRights } from "@/components/app/RightsProvider";
 import { ROLE_BADGE, type Role } from "@/lib/roles";
 
@@ -28,7 +34,7 @@ function useClose(frame: "sheet" | "page") {
  * read-only otherwise. A save or delete applies only if the request is still as shown
  * (useTicketMutations, lib/server/clash.ts).
  */
-export function RequestDetailView({ role, ticket, staff, frame }: { role: Role; ticket: Reclamation; staff: Staff[]; frame: "sheet" | "page" }) {
+export function RequestDetailView({ role, ticket, staff, linked, frame }: { role: Role; ticket: Reclamation; staff: Staff[]; linked: LinkedRequest[]; frame: "sheet" | "page" }) {
   const rights = useRights();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: useMemo(() => [ticket], [ticket]) });
   const { editTicket, deleteTicket, reopen } = useTicketMutations(p, ROLE_BADGE[role].code);
@@ -37,6 +43,9 @@ export function RequestDetailView({ role, ticket, staff, frame }: { role: Role; 
   // updates refresh `ticket`, so this, not `ticket`, is what a save or delete says it saw.
   // A colleague's change meanwhile then refuses the save instead of being overwritten.
   const [opened] = useState(ticket);
+  const { flash } = useActions();
+  const [creating, setCreating] = useState(false);
+  const canCreate = can(rights, "requests.create") && requestKind(ticket.department) === "complaint" && ticket.status !== "RESOLVED";
 
   return (
     <TicketEditSheet
@@ -47,6 +56,33 @@ export function RequestDetailView({ role, ticket, staff, frame }: { role: Role; 
       onOpenChange={(open) => !open && close()}
       staff={staff}
       pending={p.isPending}
+      links={<LinkedRequests requests={linked} onCreate={canCreate ? () => setCreating(true) : undefined} />}
+      replaced={
+        creating
+          ? {
+              title: "Nouvelle intervention",
+              description: `Chambre ${ticket.room?.room_number ?? ticket.room_id} · réclamation n° ${ticket.id}`,
+              body: (
+                <InterventionForm
+                  from={ticket}
+                  send={async (input) => {
+                    const res = await createRapidReclamation({ roomId: ticket.room_id, department: FAULT_SERVICE, complaintId: ticket.id, ...input });
+                    if (res.success) {
+                      setCreating(false);
+                      flash("success", "Intervention envoyée à la maintenance.");
+                    }
+                    return res;
+                  }}
+                />
+              ),
+              footer: (
+                <Button variant="outline" size="touch" className="w-full justify-center sm:w-auto" onClick={() => setCreating(false)} leftIcon={<ArrowLeft className="size-4" aria-hidden />}>
+                  Retour à la réclamation
+                </Button>
+              ),
+            }
+          : null
+      }
       readOnly={!can(rights, "requests.edit")}
       onReopen={
         can(rights, "requests.resolve")

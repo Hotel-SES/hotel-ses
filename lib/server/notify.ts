@@ -102,10 +102,10 @@ export async function pushTo(recipients: readonly number[], notice: Omit<Notice,
   if (gone.length) await admin.from("push_subscriptions").delete().in("id", gone);
 }
 
-type RequestRow = { id: number; department: string; category: string; other_problem: string | null; created_by_staff_id: number | null; assigned_staff_id: number | null; room: { room_number: string } | null };
+type RequestRow = { id: number; department: string; category: string; other_problem: string | null; created_by_staff_id: number | null; assigned_staff_id: number | null; complaint: { id: number; created_by_staff_id: number | null } | null; room: { room_number: string } | null };
 
 async function requestRow(requestId: number): Promise<RequestRow | null> {
-  const { data, error } = await createAdminClient().from("reclamations").select("id, department, category, other_problem, created_by_staff_id, assigned_staff_id, room:rooms(room_number)").eq("id", requestId).maybeSingle();
+  const { data, error } = await createAdminClient().from("reclamations").select("id, department, category, other_problem, created_by_staff_id, assigned_staff_id, complaint:complaint_id(id, created_by_staff_id), room:rooms(room_number)").eq("id", requestId).maybeSingle();
   if (error) console.error(`Failed to read request ${requestId} for a notification:`, error);
   return (data as unknown as RequestRow | null) ?? null;
 }
@@ -162,11 +162,24 @@ export async function notifyRequestsReleased(department: string, count: number) 
   if (takers.length) await notify(takers, { kind: "request.waiting", title: count > 1 ? `${count} ${kindWords(department).many} à reprendre` : `Une ${kindWords(department).one} à reprendre`, body: "Un collègue de votre service est absent.", link: workspace.path });
 }
 
-/** Tells whoever created a request that it is resolved. */
+/**
+ * Who hears that a request is resolved: its author, and for an intervention made from a
+ * réclamation the author of that one too. Theirs opens the réclamation, which is what is left to close.
+ */
+function resolvedAudience(request: RequestRow): { staffId: number; link: string; what: string }[] {
+  const { complaint } = request;
+  const { one } = kindWords(request.department);
+  const author = { staffId: request.created_by_staff_id, link: `/requests/${complaint?.id ?? request.id}`, what: `Votre ${one}` };
+  const complainant = { staffId: complaint?.created_by_staff_id ?? null, link: author.link, what: `L’${one} de votre réclamation` };
+  return [author, ...(complainant.staffId !== author.staffId ? [complainant] : [])].filter((a): a is { staffId: number; link: string; what: string } => a.staffId !== null);
+}
+
+/** Tells them it is resolved. */
 export async function notifyRequestResolved(requestId: number) {
   const request = await requestRow(requestId);
-  if (!request?.created_by_staff_id) return;
-  await notify([request.created_by_staff_id], { kind: "request.resolved", title: `Votre ${kindWords(request.department).one} est résolue`, body: await requestText(request), link: `/requests/${request.id}`, tag: resolvedTag(request.id) });
+  if (!request) return;
+  const body = await requestText(request);
+  await Promise.all(resolvedAudience(request).map((a) => notify([a.staffId], { kind: "request.resolved", title: `${a.what} est résolue`, body, link: a.link, tag: resolvedTag(request.id) })));
 }
 
 /**
@@ -195,28 +208,33 @@ export async function notifyRequestReopened(requestId: number, previousAssignee:
 export async function withdrawRequestResolved(requestId: number) {
   try {
     const request = await requestRow(requestId);
-    if (!request?.created_by_staff_id || request.created_by_staff_id === (await getOwnStaffId())) return;
+    if (!request) return;
+    const actor = await getOwnStaffId();
+    const body = await requestText(request);
     const admin = createAdminClient();
     const since = new Date(Date.now() - UNDO_WINDOW_MS - 60_000).toISOString();
-    const { data: line, error: readError } = await admin
-      .from("notifications")
-      .select("id")
-      .eq("staff_id", request.created_by_staff_id)
-      .eq("kind", "request.resolved")
-      .eq("link", `/requests/${request.id}`)
-      .gte("created_at", since)
-      .order("id", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (readError) console.error(`Failed to find the resolved notification of request ${requestId}:`, readError);
-    if (line) {
-      const { error } = await admin.from("notifications").delete().eq("id", line.id);
-      if (error) console.error(`Failed to withdraw the resolved notification of request ${requestId}:`, error);
-    }
-    await notify(
-      [request.created_by_staff_id],
-      { kind: "request.reopened", title: `Votre ${kindWords(request.department).one} n’est plus résolue`, body: await requestText(request), link: `/requests/${request.id}`, tag: resolvedTag(request.id) },
-      { bell: false }
+    await Promise.all(
+      resolvedAudience(request)
+        .filter((a) => a.staffId !== actor)
+        .map(async (a) => {
+          const { data: line, error: readError } = await admin
+            .from("notifications")
+            .select("id")
+            .eq("staff_id", a.staffId)
+            .eq("kind", "request.resolved")
+            .eq("link", a.link)
+            .eq("title", `${a.what} est résolue`)
+            .gte("created_at", since)
+            .order("id", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (readError) console.error(`Failed to find the resolved notification of request ${requestId}:`, readError);
+          if (line) {
+            const { error } = await admin.from("notifications").delete().eq("id", line.id);
+            if (error) console.error(`Failed to withdraw the resolved notification of request ${requestId}:`, error);
+          }
+          await notify([a.staffId], { kind: "request.reopened", title: `${a.what} n’est plus résolue`, body, link: a.link, tag: resolvedTag(request.id) }, { bell: false });
+        })
     );
   } catch (err) {
     console.error(`Failed to withdraw the resolved notification of request ${requestId}:`, err);

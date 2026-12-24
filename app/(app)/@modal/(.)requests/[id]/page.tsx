@@ -9,5 +9,5 @@ export default async function RequestModal({ params }: PageProps<"/requests/[id]
   const detail = await loadRequestDetail(session.rights, (await params).id);
   if (!detail) notFound();
   if ("gone" in detail) return <RequestGone frame="sheet" />;
-  return <RequestDetailView role={session.role} ticket={detail.ticket} staff={detail.staff} frame="sheet" />;
+  return <RequestDetailView role={session.role} ticket={detail.ticket} staff={detail.staff} linked={detail.linked} frame="sheet" />;
 }

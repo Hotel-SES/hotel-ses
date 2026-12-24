@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { CircleCheck, Send } from "lucide-react";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
@@ -49,22 +49,44 @@ export function ReportFaultSheet({ open, onOpenChange, room }: { open: boolean; 
 
 function FaultForm({ room: initialRoom, onSent }: { room?: string; onSent: (sent: { id: number; roomNumber: string }) => void }) {
   const id = useId();
+  const [room, setRoom] = useState(initialRoom ?? "");
+  return (
+    <InterventionForm
+      send={async (input) => {
+        const res = await reportFault({ roomNumber: room, ...input });
+        if (res.success) onSent(res.data);
+        return res;
+      }}
+    >
+      <RoomNumberField id={id} value={room} onChange={setRoom} />
+    </InterventionForm>
+  );
+}
+
+type InterventionInput = { category: string; otherProblem: string | null; description: string; priority: Reclamation["priority"] };
+
+/** What to send to maintenance. `children`: fields above (the room, when it isn't known); `from`: what the réclamation already says. */
+export function InterventionForm({
+  send: submit,
+  from,
+  children,
+}: {
+  send: (input: InterventionInput) => Promise<{ success: boolean; error?: string; stale?: true }>;
+  from?: Pick<Reclamation, "description" | "priority">;
+  children?: ReactNode;
+}) {
+  const id = useId();
   const { runForResult, refused, isPending } = useActions();
   const subject = useTicketSubject(FAULT_SERVICE);
-  const [room, setRoom] = useState(initialRoom ?? "");
-  const [priority, setPriority] = useState<Reclamation["priority"]>("STANDARD");
-  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState<Reclamation["priority"]>(from?.priority ?? "STANDARD");
+  const [description, setDescription] = useState(from?.description ?? "");
 
   const send = () =>
     runForResult(async () => {
-      const choice = subject.choice();
-      const res = await reportFault({ roomNumber: room, category: choice.category, otherProblem: choice.otherProblem, description, priority });
-      if (!res.success) {
-        refused(res, res.error || "Impossible d’envoyer l’intervention.");
-        return false;
-      }
-      onSent(res.data);
-      return true;
+      const { category, otherProblem } = subject.choice();
+      const res = await submit({ category, otherProblem, description: description.trim(), priority });
+      if (!res.success) refused(res, res.error || "Impossible d’envoyer l’intervention.");
+      return res.success;
     });
 
   return (
@@ -75,7 +97,7 @@ function FaultForm({ room: initialRoom, onSent }: { room?: string; onSent: (sent
         subject.reset();
       })}
     >
-      <RoomNumberField id={id} value={room} onChange={setRoom} />
+      {children}
       <DepartmentIssueFields id={id} subject={subject} fixedService />
       <Segmented label="Priorité" value={priority} onChange={setPriority} options={PRIORITIES} />
       <Field label="Détails" htmlFor={`${id}-desc`}>

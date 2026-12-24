@@ -59,6 +59,9 @@ export interface Department {
   updated_at?: string;
 }
 
+/** What the page of a request shows of one linked to it. */
+export type LinkedRequest = Pick<Reclamation, "id" | "department" | "category" | "other_problem" | "status">;
+
 export interface Reclamation {
   id: number;
   room_id: number;
@@ -84,6 +87,8 @@ export interface Reclamation {
   /** The last time it was reopened (« Rouvrir »), and by whom. */
   reopened_at?: string | null;
   reopened_by_staff_id?: number | null;
+  /** The réclamation an intervention answers. */
+  complaint_id?: number | null;
   room?: { room_number: string };
   resident?: { first_name: string; last_name: string };
   created_by?: { full_name: string; role: string; username?: string | null };
