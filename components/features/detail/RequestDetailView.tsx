@@ -18,7 +18,6 @@ import { can } from "@/lib/permissions";
 import { requestKind } from "@/lib/request-kinds";
 import { FAULT_SERVICE } from "@/lib/workspaces";
 import { useRights } from "@/components/app/RightsProvider";
-import { ROLE_BADGE, type Role } from "@/lib/roles";
 
 const NO_ROOMS: never[] = [];
 
@@ -34,15 +33,21 @@ function useClose(frame: "sheet" | "page") {
  * read-only otherwise. A save or delete applies only if the request is still as shown
  * (useTicketMutations, lib/server/clash.ts).
  */
-export function RequestDetailView({ role, ticket, staff, linked, frame }: { role: Role; ticket: Reclamation; staff: Staff[]; linked: LinkedRequest[]; frame: "sheet" | "page" }) {
+export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Reclamation; staff: Staff[]; linked: LinkedRequest[]; frame: "sheet" | "page" }) {
   const rights = useRights();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: useMemo(() => [ticket], [ticket]) });
-  const { editTicket, deleteTicket, reopen } = useTicketMutations(p, ROLE_BADGE[role].code);
+  const { editTicket, deleteTicket, reopen, acknowledge, resolve } = useTicketMutations(p);
   const close = useClose(frame);
   // The request as the form showed it when it opened: its fields keep that draft while live
   // updates refresh `ticket`, so this, not `ticket`, is what a save or delete says it saw.
   // A colleague's change meanwhile then refuses the save instead of being overwritten.
   const [opened] = useState(ticket);
+  const mayTake = can(rights, "requests.acknowledge") && ticket.status === "OPEN";
+  const mayResolve = can(rights, "requests.resolve");
+  const andClose = (action: () => void) => {
+    action();
+    close();
+  };
   const { flash } = useActions();
   const [creating, setCreating] = useState(false);
   const canCreate = can(rights, "requests.create") && requestKind(ticket.department) === "complaint" && ticket.status !== "RESOLVED";
@@ -56,7 +61,25 @@ export function RequestDetailView({ role, ticket, staff, linked, frame }: { role
       onOpenChange={(open) => !open && close()}
       staff={staff}
       pending={p.isPending}
-      links={<LinkedRequests requests={linked} onCreate={canCreate ? () => setCreating(true) : undefined} />}
+      links={
+        <>
+          {ticket.status !== "RESOLVED" && (mayTake || mayResolve) && (
+            <div className="flex flex-col gap-2 sm:flex-row sm:[&>*]:flex-1">
+              {mayTake && (
+                <Button variant="secondary" size="lg" className="justify-center" disabled={p.isPending} onClick={() => andClose(() => acknowledge(ticket.id))}>
+                  Prendre en charge
+                </Button>
+              )}
+              {mayResolve && (
+                <Button variant="success" size="lg" className="justify-center" disabled={p.isPending} onClick={() => andClose(() => resolve(ticket.id))}>
+                  Marquer comme résolue
+                </Button>
+              )}
+            </div>
+          )}
+          <LinkedRequests requests={linked} onCreate={canCreate ? () => setCreating(true) : undefined} />
+        </>
+      }
       replaced={
         creating
           ? {

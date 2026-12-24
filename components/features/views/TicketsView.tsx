@@ -1,14 +1,15 @@
 "use client";
 
 import type { TicketActionsRender } from "@/components/features/TicketActions";
-import { memo, useMemo, type ReactNode } from "react";
-import { ClipboardList, ConciergeBell, MessageSquareWarning, Wrench, X } from "lucide-react";
+import { memo, useMemo, useState, type ReactNode } from "react";
+import { ClipboardList, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Reclamation } from "@/utils/roomsData";
-import { Panel } from "@/components/features/Panel";
-import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
+import { EmptyState, Panel } from "@/components/features/Panel";
+import { RequestLine } from "@/components/features/RequestLine";
+import { SearchAndFilters, SearchInput, SelectField } from "@/components/features/Filters";
 import { TicketTable } from "@/components/features/TicketTable";
-import { countOpenTickets, DATE_RANGES, inDateRange, matchesTicketQuery, TICKET_STATUS_OPTIONS, type DateRange, type TicketStatusFilter } from "@/lib/tickets";
+import { byUrgency, countOpenTickets, isOpenTicket, DATE_RANGES, inDateRange, matchesTicketQuery, TICKET_STATUS_OPTIONS, type DateRange, type TicketStatusFilter } from "@/lib/tickets";
 import { plural } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import { ALL_KINDS, countOpenByKind, KIND_ORDER, REQUEST_KINDS, requestKind, type RequestKind } from "@/lib/request-kinds";
@@ -21,8 +22,6 @@ import { countProblems, problemKey } from "@/lib/problems";
 
 // `problem` (a problemKey), `from` and `to` (hotel days) come from the links of /analytics.
 const REQUEST_FILTERS = { q: "", service: "ALL", status: "ALL", range: "ALL", problem: "", from: "", to: "" };
-
-const KIND_ICON: Record<RequestKind, ReactNode> = { complaint: <MessageSquareWarning aria-hidden />, intervention: <Wrench aria-hidden />, demand: <ConciergeBell aria-hidden /> };
 
 /**
  * The requests of one type, with a tab to each of the three pages; without `kind`, all of
@@ -76,7 +75,7 @@ export const TicketsView = memo(function TicketsView({
   const openCount = useMemo(() => countOpenTickets(ofKind), [ofKind]);
   const kindTabs = useMemo(() => {
     const counts = countOpenByKind(tickets);
-    return KIND_ORDER.map((k) => ({ id: k, label: REQUEST_KINDS[k].plural, icon: KIND_ICON[k], badge: counts[k] }));
+    return KIND_ORDER.map((k) => ({ id: k, label: REQUEST_KINDS[k].plural, badge: counts[k] }));
   }, [tickets]);
 
   const departmentOptions = useMemo(() => {
@@ -113,14 +112,17 @@ export const TicketsView = memo(function TicketsView({
   }, [tickets, problem, problems]);
 
   return (
-    <Panel title={kind ? REQUEST_KINDS[kind].plural : ALL_KINDS} description={`${kind ? plural(filtered.length, REQUEST_KINDS[kind].one) : `${filtered.length} au total`} · ${plural(openCount, "ouverte")}`} icon={<ClipboardList />}>
+    <Panel title={kind ? REQUEST_KINDS[kind].plural : ALL_KINDS} description={`${kind ? plural(filtered.length, REQUEST_KINDS[kind].one) : `${filtered.length} au total`} · ${plural(openCount, "ouverte")}`} icon={<ClipboardList />} className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none max-sm:[&>header]:hidden" bodyClassName="max-sm:p-0">
       <TabBar label={ALL_KINDS} tabs={kindTabs} value={kind} onChange={(k) => router.push(REQUEST_KINDS[k].path)} className="mb-4" />
-      <FilterBar className="mb-4">
-        <SearchInput label="Rechercher par chambre, problème ou personne assignée" placeholder="Chambre, problème, personne" value={query} onChange={setQuery} />
+      <SearchAndFilters
+        className="mb-4"
+        active={[department, status, range].filter((f) => f !== "ALL").length}
+        search={<SearchInput label="Rechercher par chambre, problème ou personne assignée" placeholder="Chambre, problème, personne" value={query} onChange={setQuery} />}
+      >
         {(!kind || kind === "complaint") && <SelectField label="Service" value={department} onChange={setDepartment} options={departmentOptions} />}
         <SelectField label="Statut" value={status} onChange={setStatus} options={TICKET_STATUS_OPTIONS} />
         <SelectField<DateRange> label="Période" value={range} onChange={setRange} options={DATE_RANGES} />
-      </FilterBar>
+      </SearchAndFilters>
       {narrowed && (
         <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm">
           <span className="min-w-0 flex-1">
@@ -137,10 +139,39 @@ export const TicketsView = memo(function TicketsView({
           </Button>
         </p>
       )}
-      <TicketTable tickets={filtered} actions={actions} onRowClick={onOpenTicket} onEdit={canEdit ? onOpenTicket : undefined} bulkActions={bulkActions} />
+      <div className="max-sm:hidden">
+        <TicketTable tickets={filtered} actions={actions} onRowClick={onOpenTicket} onEdit={canEdit ? onOpenTicket : undefined} bulkActions={bulkActions} />
+      </div>
+      {onOpenTicket && <PhoneList tickets={filtered} onOpen={onOpenTicket} showKind={!kind} />}
     </Panel>
   );
 });
+
+const PHONE_PAGE = 25;
+
+/** On a phone: what is open first, by urgency, then the last resolved. */
+function PhoneList({ tickets, onOpen, showKind }: { tickets: readonly Reclamation[]; onOpen: (ticket: Reclamation) => void; showKind: boolean }) {
+  const [shown, setShown] = useState(PHONE_PAGE);
+  const ordered = useMemo(
+    () => [...tickets.filter(isOpenTicket).sort(byUrgency), ...tickets.filter((t) => !isOpenTicket(t)).sort((a, b) => (b.resolved_at ?? "").localeCompare(a.resolved_at ?? ""))],
+    [tickets]
+  );
+  return (
+    <div className="sm:hidden">
+      {ordered.length === 0 && <EmptyState title="Rien à afficher" description="Rien ne correspond à ces filtres." />}
+      <ul className="divide-y divide-border">
+        {ordered.slice(0, shown).map((t) => (
+          <RequestLine key={t.id} ticket={t} onOpen={onOpen} showKind={showKind} />
+        ))}
+      </ul>
+      {ordered.length > shown && (
+        <Button variant="outline" size="lg" className="mt-4 w-full justify-center" onClick={() => setShown((n) => n + PHONE_PAGE)}>
+          Afficher plus
+        </Button>
+      )}
+    </div>
+  );
+}
 
 /** Received between two hotel days (either may be empty: open-ended). */
 function inDays(ticket: Pick<Reclamation, "created_at">, from: string, to: string): boolean {

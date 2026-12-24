@@ -52,7 +52,7 @@ export function tourSteps(role: Role, name: string): TourStep[] {
     { target: "messages", title: "Messages", body: "Écrivez à un collègue, à un groupe ou à votre service." },
     { target: "calendar", title: "Calendrier", body: "Vos horaires, vos rappels et les événements de l’hôtel." },
     { target: "bell", title: "Notifications", body: "Un travail qu’on vous confie, un changement d’horaire, un rappel : tout arrive ici." },
-    { target: "fab", title: "Le bouton +", body: "Créez une réclamation, une intervention ou une demande en deux gestes, depuis n’importe quelle page." },
+    { target: "fab", title: "Créer", body: "Une réclamation, une intervention ou une demande. Sur les autres pages, le bouton + fait la même chose." },
     { target: null, title: "C’est parti", body: "Revoir cette visite à tout moment : cherchez « Visite guidée »." },
   ];
 }

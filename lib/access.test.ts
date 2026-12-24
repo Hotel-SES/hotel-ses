@@ -108,7 +108,7 @@ describe("routes", () => {
     for (const role of ["maintenance", "housekeeping"] as const) {
       const workspace = role === "maintenance" ? "/maintenance" : "/housekeeping";
       expect(navFor(defaultRights(role)).map((r) => r.path)).toEqual([workspace]);
-      expect(navFor(defaultRights(role), true).map((r) => r.path)).toEqual([workspace, "/planning"]);
+      expect(navFor(defaultRights(role), true).map((r) => r.path)).toEqual(role === "maintenance" ? [workspace, "/maintenance/accounts", "/planning"] : [workspace, "/planning"]);
       for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics", "/admin/accounts", "/admin/activity"]) expect(canOpenPath(defaultRights(role), path)).toBe(false);
     }
     expect(homeFor(defaultRights("maintenance"))).toBe("/maintenance");

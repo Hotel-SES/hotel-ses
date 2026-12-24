@@ -6,11 +6,12 @@ import type { HotelRoom } from "@/utils/roomsData";
 import { Fab } from "@/components/app/Fab";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { NewTicketForm, PastIncidentForm, type NewTicketInput, type PastIncidentInput } from "@/components/features/Forms";
-import { KIND_ORDER, REQUEST_KINDS } from "@/lib/request-kinds";
+import { useRights } from "@/components/app/RightsProvider";
+import { KIND_ORDER, REQUEST_KINDS, type RequestKind } from "@/lib/request-kinds";
 import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 
-type QuickDispatch = { openDispatch: () => void; openBackfill: () => void };
+type QuickDispatch = { openDispatch: (kind?: RequestKind) => void; openBackfill: () => void };
 
 /** Stable empty list: the quick forms only add requests, they never list them. */
 const NO_TICKETS: never[] = [];
@@ -29,8 +30,10 @@ export const useQuickDispatch = () => useContext(QuickDispatchContext);
 export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[]; children: ReactNode }) {
   const router = useRouter();
   const p = useHotelState({ rooms, reclamations: NO_TICKETS });
-  const tickets = useTicketMutations(p, "Réception");
+  const tickets = useTicketMutations(p);
   const [sheet, setSheet] = useState<"dispatch" | "backfill" | null>(null);
+  /** The type of the form open, or undefined: it asks. */
+  const [kind, setKind] = useState<RequestKind | undefined>();
   const close = useCallback(() => setSheet(null), []);
 
   const findRoom = (number?: string) => {
@@ -58,20 +61,23 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
   };
 
   const pathname = usePathname();
-  const value = useMemo<QuickDispatch>(() => ({ openDispatch: () => setSheet("dispatch"), openBackfill: () => setSheet("backfill") }), []);
+  const pageKind = KIND_ORDER.find((k) => REQUEST_KINDS[k].path === pathname);
+  // the front desk's home has the three types as buttons
+  const hasTiles = useRights().role === "reception" && pathname === "/dashboard";
+  const value = useMemo<QuickDispatch>(() => ({ openDispatch: (k) => { setKind(k); setSheet("dispatch"); }, openBackfill: () => setSheet("backfill") }), []);
 
   return (
     <QuickDispatchContext.Provider value={value}>
       {children}
       {/* not over the message composer, whose send button sits in the same corner */}
-      {!pathname.startsWith("/messages") && <Fab label="Créer" onClick={value.openDispatch} />}
+      {!pathname.startsWith("/messages") && !hasTiles && <Fab label="Créer" onClick={() => value.openDispatch(pageKind)} />}
       <ResponsiveSheet
         open={sheet === "dispatch"}
         onOpenChange={(o) => !o && close()}
-        title="Créer"
-        description="Une réclamation d’un client, une intervention pour la maintenance ou une demande pour la gouvernante."
+        title={kind ? REQUEST_KINDS[kind].label : "Créer"}
+        description={kind ? REQUEST_KINDS[kind].hint : "Une réclamation d’un client, une intervention pour la maintenance ou une demande pour la gouvernante."}
       >
-        <NewTicketForm withRoom defaultKind={KIND_ORDER.find((k) => REQUEST_KINDS[k].path === pathname)} onSubmit={dispatch} pending={p.isPending} />
+        <NewTicketForm withRoom kind={kind} onSubmit={dispatch} pending={p.isPending} />
       </ResponsiveSheet>
       <ResponsiveSheet
         open={sheet === "backfill"}

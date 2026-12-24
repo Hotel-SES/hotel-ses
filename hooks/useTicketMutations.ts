@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import { useRouter } from "next/navigation";
 import type { HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
 import type { NewTicketInput, PastIncidentInput, ProblemChoice } from "@/components/features/Forms";
 import {
@@ -14,15 +15,13 @@ import {
 } from "@/app/actions";
 import { acknowledgeRequests, resolveRequests, undoRequestStatus } from "@/app/bulk-actions";
 import { requestSeen, type RequestStatusFields } from "@/lib/tickets";
-import { plural } from "@/lib/format";
 import { kindWords } from "@/lib/request-kinds";
 import type { HotelState } from "./useHotelState";
-import { useProblems } from "@/components/app/HotelLists";
 
 /**
  * Every ticket write a portal can make, implemented once (was copied in all three
  * portals, with drift: some new tickets lacked their room number, one resolve always
- * reported success). `actor` names the portal in the default description of new tickets.
+ * reported success).
  *
  * - acknowledge / resolve: optimistic, reverted (with a message) if the server refuses.
  * - createTicket / recordPast: for any room (quick-dispatch sheets) and, bound to the
@@ -33,9 +32,9 @@ import { useProblems } from "@/components/app/HotelLists";
 /** What the request editor can change (status has its own actions). */
 export type TicketEditInput = ProblemChoice & { priority: Reclamation["priority"]; description: string };
 
-export function useTicketMutations(p: HotelState, actor: string) {
+export function useTicketMutations(p: HotelState) {
   const { run, runForResult, refused, setTickets, flash, selectedRoom } = p;
-  const problems = useProblems();
+  const router = useRouter();
 
   /**
    * « Annuler » after a status change: the server puts the requests back as they were
@@ -195,15 +194,15 @@ export function useTicketMutations(p: HotelState, actor: string) {
           department: input.department,
           category: input.category,
           otherProblem: input.otherProblem,
-          description: input.description || `${problems.label({ category: input.category, other_problem: input.otherProblem })} (signalé par ${actor})`,
+          description: input.description,
           priority: input.priority,
           isConfidential: false,
         });
         if (res.success && res.data) addTicket(room, res.data);
-        flash(res.success ? "success" : "danger", res.success ? `${kindWords(input.department).label} créée pour la chambre ${room.room_number}.` : res.error || "Impossible de créer.");
+        flash(res.success ? "success" : "danger", res.success ? `${kindWords(input.department).label} créée pour la chambre ${room.room_number}.` : res.error || "Impossible de créer.", res.success ? { label: "Ajouter une photo", onClick: () => router.push(`/requests/${res.data.id}`) } : undefined);
         return Boolean(res.success);
       }),
-    [runForResult, addTicket, flash, actor, problems]
+    [runForResult, addTicket, flash, router]
   );
 
   const recordPast = useCallback(
@@ -214,7 +213,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
           department: input.department,
           category: input.category,
           otherProblem: input.otherProblem,
-          description: input.description || `Incident passé (${problems.label({ category: input.category, other_problem: input.otherProblem })}) enregistré par ${actor}`,
+          description: input.description,
           status: input.status,
           createdAt: input.createdAt,
           isConfidential: false,
@@ -223,7 +222,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
         flash(res.success ? "success" : "danger", res.success ? `Incident passé enregistré pour la chambre ${room.room_number}.` : res.error || "Impossible d’enregistrer l’incident.");
         return Boolean(res.success);
       }),
-    [runForResult, addTicket, flash, actor, problems]
+    [runForResult, addTicket, flash]
   );
 
   const createInSelectedRoom = useCallback(

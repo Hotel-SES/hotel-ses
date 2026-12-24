@@ -19,20 +19,19 @@ export interface TicketActionHandlers {
  *  Row-button format, the same in tables, the phone list and the room detail. */
 export function ticketActions(ticket: Reclamation, { pending, onAcknowledge, onResolve }: TicketActionHandlers): ReactNode {
   const size = ROW_BUTTON;
-  const icon = "size-3.5";
   if (!isOpenTicket(ticket)) return null;
   const acknowledge = onAcknowledge && ticket.status === "OPEN";
   if (!acknowledge && !onResolve) return null;
   return (
     <>
       {acknowledge && (
-        <Button size={size} variant="secondary" title="Prendre en charge" onClick={() => onAcknowledge(ticket.id)} disabled={pending} leftIcon={<Eye className={icon} aria-hidden />}>
+        <Button size={size} variant="secondary" onClick={() => onAcknowledge(ticket.id)} disabled={pending} leftIcon={<Eye className="size-3.5" aria-hidden />}>
           Prendre en charge
         </Button>
       )}
       {onResolve && (
-        <Button size={size} variant="success" title="Marquer comme résolue" onClick={() => onResolve(ticket.id)} disabled={pending} aria-label="Marquer comme résolue" leftIcon={<CircleCheck className={icon} aria-hidden />}>
-          Résolue
+        <Button size={size} variant="success" onClick={() => onResolve(ticket.id)} disabled={pending} leftIcon={<CircleCheck className="size-3.5" aria-hidden />}>
+          Marquer comme résolue
         </Button>
       )}
     </>

@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { SearchField } from "@/components/features/Forms";
+import { Button } from "@/components/ui/button";
 import { SpringSelect } from "@/components/ui/spring-select";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,22 @@ export function SelectField<V extends string | number>({
     <div className={SELECT_SIZE}>
       <SpringSelect aria-label={label} value={value} onChange={onChange} options={options} triggerClassName={CONTROL_H} />
     </div>
+  );
+}
+
+/** A search and its dropdowns: on a phone these wait behind « Filtrer », which counts the ones in use. */
+export function SearchAndFilters({ search, active, children, className }: { search: ReactNode; active: number; children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <FilterBar className={className}>
+      <div className="flex w-full gap-2 md:contents">
+        {search}
+        <Button type="button" variant="outline" size="touch" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="h-11 shrink-0 md:hidden">
+          {active ? `Filtrer (${active})` : "Filtrer"}
+        </Button>
+      </div>
+      <div className={cn("contents", !open && "max-md:hidden")}>{children}</div>
+    </FilterBar>
   );
 }
 

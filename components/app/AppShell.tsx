@@ -3,7 +3,7 @@
 import { memo, useCallback, useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Settings } from "lucide-react";
+import { History, LogOut, Settings } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Sidebar, useSidebar, type SidebarItem, type SidebarSection } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ import { ConnectionBanner } from "./ConnectionBanner";
 import { CallBanner } from "@/components/features/meetings/MiniCall";
 import { BottomNav, MenuButton } from "./BottomNav";
 import { useAppNav, type NavBadges, type NavTabItem } from "./nav";
+import { useQuickDispatch } from "./QuickDispatch";
 import { useLiveCounts } from "./LiveBadges";
 import { APP_NAME } from "@/lib/brand";
 
@@ -63,7 +64,11 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const live = useLiveCounts();
   const badges = useMemo<NavBadges>(() => ({ ...pageBadges, ...live }), [pageBadges, live]);
   const rights = useRights();
-  const { items, sections: navSections, barItems, title } = useAppNav(rights, chef, badges);
+  const { items, sections: pageSections, barItems, title } = useAppNav(rights, chef, badges);
+  const quick = useQuickDispatch();
+  const navSections: { title?: string; items: NavTabItem[] }[] = quick
+    ? pageSections.map((s, i) => (i === 0 ? { ...s, items: [...s.items, { id: "backfill", label: "Incident passé", icon: <History aria-hidden />, isActive: false, onClick: quick.openBackfill }] } : s))
+    : pageSections;
   const pathname = usePathname();
 
   // Phone: tabs for home, messages, the calendar and the bell; « Menu » (top right) has

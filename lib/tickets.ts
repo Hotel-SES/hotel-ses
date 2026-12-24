@@ -64,6 +64,10 @@ export function isUrgentOpenTicket(ticket: Pick<Reclamation, "status" | "priorit
   return isOpenTicket(ticket) && (ticket.priority === "EMERGENCY" || ticket.priority === "HIGH");
 }
 
+/** What to do first: the highest priority, then the oldest. */
+export const byUrgency = (a: Reclamation, b: Reclamation) =>
+  (TICKET_PRIORITY[a.priority]?.order ?? 9) - (TICKET_PRIORITY[b.priority]?.order ?? 9) || (a.created_at ?? "").localeCompare(b.created_at ?? "");
+
 export type DateRange = "ALL" | "TODAY" | "WEEK" | "MONTH" | "ARCHIVE";
 
 export const DATE_RANGES = [

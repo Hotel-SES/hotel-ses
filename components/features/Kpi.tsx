@@ -19,6 +19,7 @@ export function Kpi({
   icon,
   tone = "neutral",
   onClick,
+  className,
 }: {
   label: string;
   value: ReactNode;
@@ -26,6 +27,7 @@ export function Kpi({
   icon?: ReactNode;
   tone?: Tone;
   onClick?: () => void;
+  className?: string;
 }) {
   // Three rows (label, value, hint) on the KpiGrid's subgrid: every card in a grid
   // row shares them, so numbers line up however each label or hint wraps.
@@ -39,7 +41,7 @@ export function Kpi({
       <div className="pt-1.5 text-xs text-fg-muted">{hint}</div>
     </>
   );
-  const cls = "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0 rounded-xl border border-border bg-surface p-4 text-left shadow-card";
+  const cls = cn("row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0 rounded-xl border border-border bg-surface p-4 text-left shadow-card", className);
   return onClick ? (
     <button type="button" onClick={onClick} className={cn(cls, "focus-ring transition-colors hover:border-border-hover hover:bg-surface-hover")}>
       {body}

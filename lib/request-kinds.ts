@@ -8,10 +8,10 @@ import { FAULT_SERVICE, WORKSPACES } from "./workspaces";
 export type RequestKind = "complaint" | "intervention" | "demand";
 
 /** All three words are feminine, so the same sentences fit each; `the`: with its article. */
-export const REQUEST_KINDS: Record<RequestKind, { label: string; plural: string; one: string; many: string; the: string; path: string }> = {
-  complaint: { label: "Réclamation", plural: "Réclamations", one: "réclamation", many: "réclamations", the: "la réclamation", path: "/reclamations" },
-  intervention: { label: "Intervention", plural: "Interventions", one: "intervention", many: "interventions", the: "l’intervention", path: "/interventions" },
-  demand: { label: "Demande", plural: "Demandes", one: "demande", many: "demandes", the: "la demande", path: "/demandes" },
+export const REQUEST_KINDS: Record<RequestKind, { label: string; plural: string; one: string; many: string; the: string; hint: string; path: string }> = {
+  complaint: { label: "Réclamation", plural: "Réclamations", one: "réclamation", many: "réclamations", the: "la réclamation", hint: "Un client se plaint", path: "/reclamations" },
+  intervention: { label: "Intervention", plural: "Interventions", one: "intervention", many: "interventions", the: "l’intervention", hint: "Pour la maintenance", path: "/interventions" },
+  demand: { label: "Demande", plural: "Demandes", one: "demande", many: "demandes", the: "la demande", hint: "Pour la gouvernante", path: "/demandes" },
 };
 
 export const KIND_ORDER: readonly RequestKind[] = ["complaint", "intervention", "demand"];

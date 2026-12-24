@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { KeyRound, UserPlus } from "lucide-react";
 import { addTeamMember, renewTeamPassword } from "@/app/team-actions";
-import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { useJobs } from "@/components/app/HotelLists";
 import { TemporaryPasswordSheet, type HandOver } from "@/components/features/admin/TemporaryPasswordSheet";
 import { StaffFormSheet } from "@/components/features/hr/StaffFormSheet";
+import { Panel } from "@/components/features/Panel";
 import { ChefBadge } from "@/components/features/StatusBadges";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import type { TeamMember } from "@/lib/server/workspace";
 import { mayRenewPassword } from "@/lib/workspaces";
 
 /** The accounts of a service, for its chef: who is in it, a new password for one of them, a new person. */
-export function TeamAccountsSheet({ open, onOpenChange, department, role, team, staffId }: { open: boolean; onOpenChange: (open: boolean) => void; department: string; role: Role; team: TeamMember[]; staffId: number | null }) {
+export function TeamAccounts({ department, role, team, staffId }: { department: string; role: Role; team: TeamMember[]; staffId: number | null }) {
   const jobs = useJobs();
   const { runForResult, refused, isPending } = useActions();
   const [adding, setAdding] = useState(false);
@@ -25,10 +25,6 @@ export function TeamAccountsSheet({ open, onOpenChange, department, role, team, 
   const [confirming, setConfirming] = useState<number | null>(null);
   const [credentials, setCredentials] = useState<HandOver | null>(null);
 
-  const close = (isOpen: boolean) => {
-    setConfirming(null);
-    onOpenChange(isOpen);
-  };
   const handOver = (data: { fullName: string; username: string; temporaryPassword: string; expiresAt: string }) =>
     setCredentials({ fullName: data.fullName, username: data.username, password: data.temporaryPassword, expiresAt: data.expiresAt });
 
@@ -39,20 +35,20 @@ export function TeamAccountsSheet({ open, onOpenChange, department, role, team, 
         refused(res, res.error || "Impossible de changer le mot de passe.");
         return false;
       }
-      close(false);
+      setConfirming(null);
       handOver(res.data);
       return true;
     });
 
   return (
     <>
-      <ResponsiveSheet open={open} onOpenChange={close} title="Comptes de l’équipe" description="Les personnes du service. Pour un départ ou un changement de service, voyez les RH.">
+      <Panel className="w-full max-w-2xl" title="Comptes de l’équipe" description="Les personnes du service. Pour un départ ou un changement de service, voyez les RH.">
         <Button
           variant="primary"
           size="touch"
           className="mb-3 w-full justify-center"
           onClick={() => {
-            close(false);
+            setConfirming(null);
             setAdding(true);
           }}
           leftIcon={<UserPlus className="size-4" aria-hidden />}
@@ -88,7 +84,7 @@ export function TeamAccountsSheet({ open, onOpenChange, department, role, team, 
             </li>
           ))}
         </ul>
-      </ResponsiveSheet>
+      </Panel>
       <StaffFormSheet
         open={adding}
         onOpenChange={setAdding}

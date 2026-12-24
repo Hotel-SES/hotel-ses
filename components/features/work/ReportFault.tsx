@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { CircleCheck, Send } from "lucide-react";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
-import { DepartmentIssueFields, Field, PRIORITIES, RoomNumberField, Segmented, submitThenReset, TextArea, useTicketSubject } from "@/components/features/Forms";
+import { MoreFields, ProblemTiles, RoomNumberField, submitThenReset, useTicketSubject } from "@/components/features/Forms";
 import { RequestPhotos } from "@/components/features/RequestPhotos";
 import { useActions } from "@/hooks/useActions";
 import { reportFault } from "@/app/actions";
@@ -77,17 +77,21 @@ export function InterventionForm({
 }) {
   const id = useId();
   const { runForResult, refused, isPending } = useActions();
-  const subject = useTicketSubject(FAULT_SERVICE);
+  const subject = useTicketSubject(FAULT_SERVICE, undefined, { blank: true });
+  const [missing, setMissing] = useState(false);
   const [priority, setPriority] = useState<Reclamation["priority"]>(from?.priority ?? "STANDARD");
   const [description, setDescription] = useState(from?.description ?? "");
 
-  const send = () =>
-    runForResult(async () => {
+  const send = () => {
+    setMissing(!subject.category);
+    if (!subject.category) return false;
+    return runForResult(async () => {
       const { category, otherProblem } = subject.choice();
       const res = await submit({ category, otherProblem, description: description.trim(), priority });
       if (!res.success) refused(res, res.error || "Impossible d’envoyer l’intervention.");
       return res.success;
     });
+  };
 
   return (
     <form
@@ -98,11 +102,8 @@ export function InterventionForm({
       })}
     >
       {children}
-      <DepartmentIssueFields id={id} subject={subject} fixedService />
-      <Segmented label="Priorité" value={priority} onChange={setPriority} options={PRIORITIES} />
-      <Field label="Détails" htmlFor={`${id}-desc`}>
-        <TextArea id={`${id}-desc`} placeholder="ex. le robinet de la salle de bain fuit" value={description} onChange={(e) => setDescription(e.target.value)} />
-      </Field>
+      <ProblemTiles id={id} subject={subject} missing={missing} />
+      <MoreFields id={id} priority={priority} setPriority={setPriority} description={description} setDescription={setDescription} placeholder="ex. le robinet de la salle de bain fuit" />
       <Button type="submit" variant="primary" size="lg" isLoading={isPending} loadingText="Envoi" leftIcon={<Send className="size-4" aria-hidden />} className="w-full justify-center">
         Envoyer à la maintenance
       </Button>

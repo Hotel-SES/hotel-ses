@@ -6,7 +6,6 @@ import { ClipboardList, Pencil } from "lucide-react";
 import { DataTable, DataTableActions, ROW_ICON_BUTTON, type DataTableColumn } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
 import type { Reclamation } from "@/utils/roomsData";
-import { categoryIcon } from "@/lib/icons";
 import { formatIncidentDate } from "@/lib/format";
 import { useProblems, useServices } from "@/components/app/HotelLists";
 import { ALL_KINDS, kindWords } from "@/lib/request-kinds";
@@ -56,20 +55,12 @@ export const TicketTable = memo(function TicketTable({
         minWidth: 11,
         grow: 2.2,
         accessor: (t) => problems.label(t),
-        cell: (t) => {
-          const Icon = categoryIcon(t.category);
-          return (
-            <span className="flex min-w-0 items-start gap-2.5">
-              <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">
-                <Icon className="size-4" aria-hidden />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate font-medium text-fg">{problems.label(t)}</span>
-                {t.description && <span className="block truncate text-xs text-fg-muted">{t.description}</span>}
-              </span>
-            </span>
-          );
-        },
+        cell: (t) => (
+          <span className="block min-w-0">
+            <span className="block truncate font-medium text-fg">{problems.label(t)}</span>
+            {t.description && <span className="block truncate text-xs text-fg-muted">{t.description}</span>}
+          </span>
+        ),
       },
       {
         key: "room",
@@ -145,7 +136,7 @@ export const TicketTable = memo(function TicketTable({
         header: "Actions",
         sortable: false,
         align: "right",
-        minWidth: [0, 6, 13.5][buttons] + (onEdit ? 2.75 : 0) + 1.5,
+        minWidth: [0, 11, 20][buttons] + (onEdit ? 2.75 : 0) + 1.5,
         grow: buttons > 1 ? 1.4 : 0.8,
         fullWidthOnMobile: true,
         mobileLabel: "",

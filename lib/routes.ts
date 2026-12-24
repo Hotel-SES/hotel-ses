@@ -31,9 +31,9 @@ export interface AppRoute {
   /**
    * In the menu when set. `group` is its section (NAV_GROUPS; none: « Exploitation »). `bar: true` puts it in the top bar instead, as an icon beside the bell,
    * on every screen size: pages everyone has, reached from anywhere. `listedFor` lists
-   * it only for the roles that have that capability too, `role` for that role alone (others reach it by a link).
+   * it only for the roles that have that capability too, `role` for that role alone, `forChef` for a chef de service (others reach it by a link).
    */
-  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | RequestKind | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability; role?: Role };
+  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | RequestKind | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability; role?: Role; forChef?: true };
   /** Its name in the top bar when it is not in the menu. */
   title?: string;
   /** Also open to a chef de service (staff.is_supervisor), whatever their role: the page shows their own service. */
@@ -51,6 +51,8 @@ export const ROUTES: AppRoute[] = [
   // one request, or the three types together: reached by a link, never from the menu
   { path: "/requests", capability: "requests.view", title: "À suivre" },
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
+  // the administrator has every account in /admin/accounts
+  { path: "/maintenance/accounts", capability: "maintenance.work", home: false, nav: { label: "Comptes de l’équipe", icon: "accounts", group: "team", forChef: true } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
   { path: "/service", capability: "service.work", ownService: true, nav: { label: "Mon service", icon: "service" } },
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff", group: "team" } },
@@ -113,7 +115,7 @@ export function homeFor(rights: Rights): string {
  */
 export function navFor(rights: Rights, chef = false): AppRoute[] {
   const home = homeFor(rights);
-  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && opens(rights, r, chef) && (!r.nav.listedFor || can(rights, r.nav.listedFor)) && (!r.nav.role || r.nav.role === rights.role));
+  const routes = ROUTES.filter((r) => r.nav && !r.nav.bar && opens(rights, r, chef) && (!r.nav.listedFor || can(rights, r.nav.listedFor)) && (!r.nav.role || r.nav.role === rights.role) && (!r.nav.forChef || chef));
   return [...routes.filter((r) => r.path === home), ...routes.filter((r) => r.path !== home)];
 }
 

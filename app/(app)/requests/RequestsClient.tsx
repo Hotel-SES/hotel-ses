@@ -13,16 +13,15 @@ import { can } from "@/lib/permissions";
 import { useRights } from "@/components/app/RightsProvider";
 import { departmentLabel } from "@/lib/format";
 import type { RequestKind } from "@/lib/request-kinds";
-import { ROLE_BADGE, type Role } from "@/lib/roles";
 
 const NO_ROOMS: never[] = [];
 
 /** The requests list; the role's buttons follow its permissions, a request opens at /requests/<id>. */
-export function RequestsClient({ role, kind, tickets, departments }: { role: Role; kind?: RequestKind; tickets: Reclamation[]; departments: Department[] }) {
+export function RequestsClient({ kind, tickets, departments }: { kind?: RequestKind; tickets: Reclamation[]; departments: Department[] }) {
   const rights = useRights();
   const router = useRouter();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: tickets });
-  const mutations = useTicketMutations(p, ROLE_BADGE[role].code);
+  const mutations = useTicketMutations(p);
   const actions = useTicketActions({
     pending: p.isPending,
     onAcknowledge: can(rights, "requests.acknowledge") ? mutations.acknowledge : undefined,
@@ -55,7 +54,7 @@ export function RequestsClient({ role, kind, tickets, departments }: { role: Rol
               bulkResolve(ids);
               clear();
             }} leftIcon={<CircleCheck className="size-4" aria-hidden />}>
-            Résoudre
+            Marquer comme résolues
           </Button>
         )}
       </>

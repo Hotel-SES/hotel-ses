@@ -13,7 +13,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **« Mon service »** : la restauration, la sécurité et tout autre service qui reçoit des demandes ont leur page, comme la maintenance. Les employés prennent et résolvent les demandes, le chef voit l’équipe et les confie.
 
 ### Comptes de l’équipe
-- **La maintenance gère ses comptes** : le chef du service technique (ou l’administrateur) ajoute un employé et redonne un mot de passe depuis la page Maintenance, « Comptes de l’équipe », pour son service seulement. Les RH et l’informatique sont prévenus d’un ajout. Nommer un chef, retirer ou déplacer une personne reste aux RH.
+- **La maintenance gère ses comptes** : le chef du service technique (ou l’administrateur) ajoute un employé et redonne un mot de passe depuis « Comptes de l’équipe » dans le menu, pour son service seulement. Les RH et l’informatique sont prévenus d’un ajout. Nommer un chef, retirer ou déplacer une personne reste aux RH.
 
 ### Marketing
 - **Section « Marketing » du menu**, pour l’accès marketing : « Avis clients » et « Calendrier éditorial ».
@@ -22,6 +22,12 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ### Analyses
 - **« Exporter en Excel »** : les demandes de la période dans un classeur, avec une feuille pour la maintenance (délais en heures), une pour les problèmes et une pour les services.
+
+### Moins d’étapes sur téléphone
+- **Maintenance, Gouvernance et « Mon service »** : une seule liste, ses propres travaux puis « À prendre », et un seul grand bouton par carte. Toucher la carte ouvre les photos, « Confier à… » et « Résolue par… ». Le chef voit en dessous le reste de l’équipe.
+- **Accueil de la réception** : trois grands boutons (Réclamation, Intervention, Demande), puis ce qui est en retard. « Incident passé » est dans le menu.
+- **Créer** : la chambre, le problème en un geste, « Envoyer ». La priorité et les détails sont repliés ; une photo s’ajoute juste après l’envoi.
+- **Listes** : une ligne par élément, et les filtres derrière « Filtrer ».
 
 ### Réclamations, interventions, demandes
 - **Trois types au lieu de « Demandes »** : une **réclamation** vient d’un client et la réception la suit, une **intervention** part à la maintenance, une **demande** part à la gouvernante. La réception choisit le type au moment de créer, et chacun a sa page dans le menu, avec le nombre d’ouvertes. Les anciennes sont classées selon leur service ; celles de la restauration et de la sécurité sont des réclamations, toujours visibles dans « Mon service ». Le fichier Excel a une colonne « Type ».
@@ -34,7 +40,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Plus d’attribution automatique** : une nouvelle demande n’est confiée à personne d’office. Un membre du service la prend (« Prendre en charge ») ou un chef de service la confie (« Confier à… »). En Gouvernance et au Service technique, les personnes en poste et le chef de service reçoivent « Nouvelle demande à prendre ». Avant, elle partait toujours à la même personne.
 - Un employé déclaré absent ne garde pas ses demandes ouvertes : elles reviennent « À prendre » dans son service, qui est prévenu. « Annuler » les lui rend, sauf celles prises entre-temps.
 - **Demandes en retard** : chaque demande a un délai selon sa priorité (Urgente 15 min, Haute 1 h, Normale 4 h). Avant ce délai, elle affiche le temps qui lui reste (« Reste 3 h », en orange vers la fin) ; passé ce délai, « En retard · 2 h », dans les listes, les pages d’équipe et le tableau de bord. La page de la demande indique l’heure limite. Le chef du service est prévenu (la direction s’il n’y en a pas), puis la direction une heure plus tard, sur la cloche et sur le téléphone.
-- **« Nouvelle intervention »** : en Gouvernance, on signale ce qui est cassé dans une chambre au service technique (problème, détails, photos), depuis le haut de la page ou la clé sur une chambre. Elle arrive « À prendre » à la maintenance.
+- **« Nouvelle intervention »** : en Gouvernance, on signale ce qui est cassé dans une chambre au service technique (problème, détails, photos), depuis le bas de l’écran (en haut sur un ordinateur) ou « Intervention » sur une chambre. Elle arrive « À prendre » à la maintenance.
 - **« Rouvrir »** : une demande résolue depuis moins de 7 jours dont le problème revient est rouverte au lieu d’en créer une nouvelle. Elle revient « À prendre », le service et la personne qui l’avait sont prévenus, et son suivi garde qui l’a rouverte. Pour la réception, la direction et le chef du service (onglet « Équipe »).
 
 ### Accès

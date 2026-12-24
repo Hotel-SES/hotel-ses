@@ -11,18 +11,17 @@ import { useRoomControls } from "@/hooks/useRoomControls";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { can } from "@/lib/permissions";
 import { useRights } from "@/components/app/RightsProvider";
-import { ROLE_BADGE, type Role } from "@/lib/roles";
 
 /**
  * One room at /rooms/<number>: a modal over the current page (`frame="sheet"`, closed
  * with Back) or a full page after a refresh or from a link. Every control follows the
  * role's permissions.
  */
-export function RoomDetailView({ role, room, tickets, frame }: { role: Role; room: HotelRoom; tickets: Reclamation[]; frame: "sheet" | "page" }) {
+export function RoomDetailView({ room, tickets, frame }: { room: HotelRoom; tickets: Reclamation[]; frame: "sheet" | "page" }) {
   const rights = useRights();
   const router = useRouter();
   const p = useHotelState({ rooms: useMemo(() => [room], [room]), reclamations: tickets, selectedRoomId: room.id });
-  const mutations = useTicketMutations(p, ROLE_BADGE[role].code);
+  const mutations = useTicketMutations(p);
   const controls = useRoomControls(p, { stay: can(rights, "rooms.stay"), cleaning: can(rights, "rooms.cleaning") });
   const ticketActions = useTicketActions({
     pending: p.isPending,

@@ -1,7 +1,7 @@
 "use client";
 
 import type { TicketActionsRender } from "@/components/features/TicketActions";
-import { memo, type ReactNode } from "react";
+import { memo } from "react";
 import { CircleCheck, Siren } from "lucide-react";
 import type { Reclamation } from "@/utils/roomsData";
 import { Button } from "@/components/ui/button";
