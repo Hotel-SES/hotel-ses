@@ -15,6 +15,7 @@ export type NotificationKind =
   | "hours.changed" // your usual week, one of your days or an absence changed
   | "account.created" // (IT managers) a person was added, with their account
   | "message.new" // a message in one of your conversations
+  | "message.mention" // a message tags you, or everyone in the group
   | "conversation.added" // you were added to a conversation
   | "reminder.left" // a colleague left you a reminder
   | "reminder" // one of your reminders is due (written by the database)

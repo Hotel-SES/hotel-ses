@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -105,6 +105,8 @@ import { JOIN_LOOK } from "@/components/features/meetings/CallParts";
 import { meetingOpen, plannedWhen, type CalendarEvent } from "@/lib/events";
 import { StartMeetingButton } from "@/components/features/meetings/StartMeetingButton";
 import { MeetingLine } from "./MeetingLine";
+import { MentionList, type MentionChoice } from "./MentionList";
+import { EVERYONE, findMentions, mentionMatches, mentionQuery } from "@/lib/mentions";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
 import { ICON_BUTTON, Menu, MenuItem, OnlineDot } from "./parts";
 import { matchesWords } from "@/lib/search";
@@ -759,6 +761,12 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   // the admin reading a group they are not in: no writing, reacting or read marks
   const reading = !conversation.is_member;
   const [text, setText] = useState("");
+  const [caret, setCaret] = useState(0);
+  const mentionListId = useId();
+  /** The choice reached with the arrows; null: the first person, never « @tous » by default. */
+  const [mentionActive, setMentionActive] = useState<number | null>(null);
+  /** Where the @ whose list was closed (Escape) is. */
+  const [mentionClosed, setMentionClosed] = useState<number | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -917,16 +925,55 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     if (fileInput.current) fileInput.current.value = "";
   };
 
-  /** Puts an emoji where the cursor is. */
-  const insert = (emoji: string) => {
+  /** Writes something at the cursor, or over the text from `from` up to it. */
+  const insert = (added: string, from?: number) => {
     const el = input.current;
-    const start = el?.selectionStart ?? text.length;
+    const start = from ?? el?.selectionStart ?? text.length;
     const end = el?.selectionEnd ?? text.length;
-    setText((t) => (t.slice(0, start) + emoji + t.slice(end)).slice(0, MESSAGE_MAX_LENGTH));
+    setText((t) => (t.slice(0, start) + added + t.slice(end)).slice(0, MESSAGE_MAX_LENGTH));
+    setCaret(start + added.length);
     requestAnimationFrame(() => {
       el?.focus();
-      el?.setSelectionRange(start + emoji.length, start + emoji.length);
+      el?.setSelectionRange(start + added.length, start + added.length);
     });
+  };
+
+  // an @ being typed in a group: whom it may tag
+  const typed = isGroup && !reading ? mentionQuery(text, caret) : null;
+  const choices: MentionChoice[] =
+    typed && typed.start !== mentionClosed
+      ? [
+          ...(canManageGroup(groupRights, conversation.department) && mentionMatches(EVERYONE, typed.query) ? [{ key: "all", name: EVERYONE, detail: "Tout le groupe", person: null }] : []),
+          ...thread.members
+            .filter((m) => m.id !== me.staffId && mentionMatches(m.full_name, typed.query))
+            .sort((a, b) => a.full_name.localeCompare(b.full_name, "fr"))
+            .map((m) => ({ key: String(m.id), name: m.full_name, detail: `${jobs.label(m.role)} · ${services.name(m.department)}`, person: { id: m.id, username: m.username } })),
+        ]
+      : [];
+  const activeChoice = Math.min(mentionActive ?? Math.max(0, choices.findIndex((c) => c.person)), choices.length - 1);
+  const pickMention = (choice: MentionChoice) => {
+    insert(`@${choice.name} `, typed!.start);
+    setMentionActive(null);
+  };
+  const onMentionKey = (e: ReactKeyboardEvent) => {
+    if (!choices.length || e.nativeEvent.isComposing) return false;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") setMentionActive((activeChoice + (e.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length);
+    else if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") pickMention(choices[activeChoice]);
+    else if (e.key === "Escape") setMentionClosed(typed!.start);
+    else return false;
+    e.preventDefault();
+    return true;
+  };
+
+  /** The names a message tags, as written in it. */
+  const mentionNames = useMemo(() => {
+    const names = new Map([...people, ...thread.members].map((p) => [p.id, p.full_name]));
+    return (ids: readonly number[], everyone: boolean) => [...ids.flatMap((id) => names.get(id) ?? []), ...(everyone ? [EVERYONE] : [])];
+  }, [people, thread.members]);
+  const namesIn = (body: string) => {
+    if (!isGroup) return [];
+    const found = findMentions(body, thread.members.filter((m) => m.id !== me.staffId));
+    return mentionNames(found.ids, found.everyone && canManageGroup(groupRights, conversation.department));
   };
 
   const patchOutgoing = (key: string, change: (e: Outgoing) => Partial<Outgoing>) => setOutbox((o) => o.map((e) => (e.key === key ? { ...e, ...change(e) } : e)));
@@ -1225,6 +1272,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                 ) : (
                 <Bubble
                   message={message}
+                  mentions={edits.has(message.id) ? namesIn(message.body) : mentionNames(message.mentions, message.mentions_all)}
                   mine={message.sender_staff_id === me.staffId}
                   firstOfRun={firstOfRun}
                   showSender={isGroup}
@@ -1247,7 +1295,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             );
           })}
           {outbox.map((e) => (
-            <OutgoingBubble key={e.key} entry={e} quoted={e.replyToId ? byId.get(e.replyToId) : undefined} onRetry={() => void deliver(e.key)} onDiscard={() => discard(e.key)} />
+            <OutgoingBubble key={e.key} entry={e} mentions={namesIn(e.body)} quoted={e.replyToId ? byId.get(e.replyToId) : undefined} onRetry={() => void deliver(e.key)} onDiscard={() => discard(e.key)} />
           ))}
           <div ref={bottom} />
         </div>
@@ -1268,6 +1316,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           void submit();
         }}
       >
+        {choices.length > 0 && <MentionList id={mentionListId} choices={choices} active={activeChoice} onPick={pickMention} />}
         {(replyTo || editing || files.length > 0) && (
           <div className="mb-2 rounded-xl border border-border bg-surface-raised px-2 pb-1 pt-2">
             {(replyTo || editing) && (
@@ -1334,9 +1383,17 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
               maxLength={MESSAGE_MAX_LENGTH}
               onChange={(e) => {
                 setText(e.target.value);
+                setCaret(e.target.selectionStart);
+                setMentionActive(null);
+                if (!e.target.value.includes("@")) setMentionClosed(null);
                 if (e.target.value.trim() && !reading) older.sendTyping();
               }}
+              onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+              aria-autocomplete={isGroup ? "list" : undefined}
+              aria-controls={choices.length ? mentionListId : undefined}
+              aria-activedescendant={choices.length ? `${mentionListId}-${activeChoice}` : undefined}
               onKeyDown={(e) => {
+                if (onMentionKey(e)) return;
                 // Enter sends on a keyboard; Shift+Enter makes a new line. On a phone, Enter makes a new line.
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
                   e.preventDefault();
@@ -1689,7 +1746,7 @@ interface Outgoing {
 const FILE_STATE: Record<OutgoingFile["state"], string> = { waiting: "En attente", uploading: "Envoi…", sent: "Envoyé", failed: "Échec" };
 
 /** My message as it leaves: « Envoi… » with each file's progress, or the failure and a retry. */
-function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing; quoted?: Message; onRetry: () => void; onDiscard: () => void }) {
+function OutgoingBubble({ entry, mentions, quoted, onRetry, onDiscard }: { entry: Outgoing; mentions: string[]; quoted?: Message; onRetry: () => void; onDiscard: () => void }) {
   const failed = entry.state === "failed";
   return (
     <div className="mt-0.5 flex flex-col items-end" aria-live="polite">
@@ -1727,7 +1784,7 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
             ))}
           </ul>
         )}
-        {entry.body && <p className="whitespace-pre-wrap break-words"><LinkedText text={entry.body} /></p>}
+        {entry.body && <p className="whitespace-pre-wrap break-words"><LinkedText text={entry.body} mentions={mentions} /></p>}
         <p className={cn("mt-0.5 flex items-center justify-end gap-1 text-xs", failed ? "text-danger" : "text-[var(--chat-meta)]")}>
           {failed ? <CircleAlert className="size-3.5" aria-hidden /> : entry.sentId ? <Check className="size-3.5" aria-hidden /> : <Clock className="size-3.5" aria-hidden />}
           {failed ? "Non envoyé" : entry.sentId ? "Envoyé" : "Envoi…"}
@@ -1753,6 +1810,7 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
 
 function Bubble({
   message,
+  mentions,
   mine,
   firstOfRun,
   showSender,
@@ -1771,6 +1829,8 @@ function Bubble({
   canSeeHistory = false,
 }: {
   message: Message;
+  /** The names it tags. */
+  mentions: string[];
   mine: boolean;
   firstOfRun: boolean;
   /** Groups: the sender's name and face on the first message of their run. */
@@ -1955,7 +2015,7 @@ function Bubble({
               Message supprimé
             </>
           ) : (
-            <LinkedText text={message.body} />
+            <LinkedText text={message.body} mentions={mentions} />
           )}
           <span className="invisible inline-block select-none pl-3 text-xs" aria-hidden>
             {meta}

@@ -97,6 +97,9 @@ export interface Message {
   sender_staff_id: number | null;
   sender_name: string;
   body: string;
+  /** Members the text tags (lib/mentions.ts); `mentions_all`: « @tous ». */
+  mentions: number[];
+  mentions_all: boolean;
   reply_to_id: number | null;
   created_at: string;
   edited_at: string | null;

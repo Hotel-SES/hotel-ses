@@ -47,8 +47,9 @@ if (pushReady) setVapidDetails(subject!, publicKey!, privateKey!);
  * Notifies the given employees (numbers; empty values are skipped). The person doing
  * the action is left out: nobody needs to be told what they just did. `bell: false`
  * sends the phone alert only (messages: the conversation list already counts them).
+ * `bellText`: other words under the bell, where a line outlives what the alert quotes.
  */
-export async function notify(staffIds: readonly (number | null | undefined)[], notice: Notice, { bell = true }: { bell?: boolean } = {}): Promise<void> {
+export async function notify(staffIds: readonly (number | null | undefined)[], notice: Notice, { bell = true, bellText }: { bell?: boolean; bellText?: { title: string; body: string } } = {}): Promise<void> {
   try {
     const actor = await getOwnStaffId();
     const asked = [...new Set(staffIds.filter((id): id is number => typeof id === "number" && id !== actor))];
@@ -63,7 +64,7 @@ export async function notify(staffIds: readonly (number | null | undefined)[], n
     if (bell) {
       const { error } = await admin
         .from("notifications")
-        .insert(recipients.map((staff_id) => ({ staff_id, kind: notice.kind, title: notice.title, body: notice.body ?? null, link: notice.link ?? null })));
+        .insert(recipients.map((staff_id) => ({ staff_id, kind: notice.kind, title: bellText?.title ?? notice.title, body: bellText?.body ?? notice.body ?? null, link: notice.link ?? null })));
       if (error) {
         console.error(`Failed to write notification ${notice.kind}:`, error);
         return;

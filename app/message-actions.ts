@@ -7,6 +7,7 @@ import { isVoiceWaveform } from "@/lib/voice";
 import { MESSAGES_BUCKET, loadConversations, loadMessage, loadMessageHistory, loadMessagePage, loadMessagesAround, searchMessages } from "@/lib/server/messages";
 import { notify } from "@/lib/server/notify";
 import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, EDIT_WINDOW_MINUTES, IMAGE_LINKS_MAX, isVoice, MESSAGE_MAX_LENGTH, SEARCH_MIN_LENGTH, VOICE_MAX_SECONDS, isAllowedAttachment, isReactionEmoji, isViewableImage, safeFileName } from "@/lib/messages";
+import { findMentions } from "@/lib/mentions";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
@@ -61,6 +62,49 @@ const durationOk = (a: AttachmentInput) =>
   (a.durationMs === undefined || (isVoice(a.mimeType) && Number.isInteger(a.durationMs) && a.durationMs >= 0 && a.durationMs <= VOICE_MAX_SECONDS * 1000 + 5000)) &&
   (a.waveform === undefined || (isVoice(a.mimeType) && isVoiceWaveform(a.waveform)));
 
+/** The tags of a text, as asked of the database, which keeps those allowed (message_mentions_check). */
+async function mentionsIn(conversationId: number, body: string): Promise<{ mentions: number[]; mentions_all: boolean }> {
+  if (!body.includes("@")) return { mentions: [], mentions_all: false };
+  const supabase = await db();
+  const { data, error } = await supabase.from("conversation_members").select("person:staff(id, full_name)").eq("conversation_id", conversationId);
+  if (error) console.error("Could not read who a message may tag:", error);
+  const people = ((data ?? []) as unknown as { person: { id: number; full_name: string } | null }[]).flatMap((m) => m.person ?? []);
+  const { ids, everyone } = findMentions(body, people);
+  return { mentions: ids, mentions_all: everyone };
+}
+
+type Audience = { staffId: number; muted: boolean };
+
+/**
+ * Alerts the people a message tags, muted conversation or not: on their phone and under
+ * the bell. The bell names the group only: its line stays after the message is changed or deleted.
+ */
+async function notifyMentioned(to: readonly number[], message: { id: number; conversationId: number; everyone: boolean; body: string }, sender: string, group: string) {
+  const title = message.everyone ? `${sender} a mentionné tout le groupe` : `${sender} vous a mentionné`;
+  await notify(
+    to,
+    {
+      kind: "message.mention",
+      title: `${title} · ${group}`,
+      body: message.body.slice(0, 140),
+      link: `/messages/${message.conversationId}?m=${message.id}`,
+    },
+    { bellText: { title, body: group } }
+  );
+}
+
+/** The other members, without those who have the conversation open on screen right now (conversation_viewers). */
+async function awayMembers(conversationId: number, meId: number): Promise<Audience[]> {
+  const admin = createAdminClient();
+  const [{ data: others }, { data: viewing, error: viewingError }] = await Promise.all([
+    admin.from("conversation_members").select("staff_id, muted").eq("conversation_id", conversationId).neq("staff_id", meId),
+    admin.from("conversation_viewers").select("staff_id").eq("conversation_id", conversationId).gt("until", new Date().toISOString()),
+  ]);
+  if (viewingError) console.error("Could not read who has the conversation open:", viewingError);
+  const onScreen = new Set((viewing ?? []).map((v) => v.staff_id as number));
+  return (others ?? []).map((o) => ({ staffId: o.staff_id as number, muted: o.muted as boolean })).filter((o) => !onScreen.has(o.staffId));
+}
+
 /** Sends a message, with the files uploaded for it. */
 export async function sendMessage(conversationId: number, input: { body: string; replyToId?: number | null; attachments?: AttachmentInput[] }) {
   const denied = await deny("messages.use");
@@ -80,8 +124,8 @@ export async function sendMessage(conversationId: number, input: { body: string;
   // the database refuses this insert unless I am a member of the conversation
   const { data: message, error } = await supabase
     .from("messages")
-    .insert({ conversation_id: conversationId, body, reply_to_id: input.replyToId ?? null })
-    .select("id, created_at")
+    .insert({ conversation_id: conversationId, body, reply_to_id: input.replyToId ?? null, ...(await mentionsIn(conversationId, body)) })
+    .select("id, created_at, mentions, mentions_all")
     .single();
   if (error || !message) return failed("send message", error ?? { message: "Message not sent" });
 
@@ -94,18 +138,14 @@ export async function sendMessage(conversationId: number, input: { body: string;
   }
   await supabase.from("conversation_members").update({ last_read_at: message.created_at }).eq("conversation_id", conversationId).eq("staff_id", me.id);
 
-  // phones of the other members who did not mute the conversation and do not have it
-  // open on screen right now (conversation_viewers); nothing under the bell: the
-  // conversation list already counts what is unread
-  const [{ data: others }, { data: viewing, error: viewingError }] = await Promise.all([
-    admin.from("conversation_members").select("staff_id").eq("conversation_id", conversationId).eq("muted", false).neq("staff_id", me.id),
-    admin.from("conversation_viewers").select("staff_id").eq("conversation_id", conversationId).gt("until", new Date().toISOString()),
-  ]);
-  if (viewingError) console.error("Could not read who has the conversation open:", viewingError);
-  const onScreen = new Set((viewing ?? []).map((v) => v.staff_id as number));
-  const { data: conversation } = await admin.from("conversations").select("kind, name").eq("id", conversationId).maybeSingle();
+  // people tagged are alerted even in a conversation they muted; the others by a phone
+  // alert alone (the conversation list already counts what is unread)
+  const [away, { data: conversation }] = await Promise.all([awayMembers(conversationId, me.id), admin.from("conversations").select("kind, name").eq("id", conversationId).maybeSingle()]);
+  const tagged = (o: Audience) => message.mentions_all || (message.mentions as number[]).includes(o.staffId);
+  const everyone = message.mentions_all === true;
+  await notifyMentioned(away.filter(tagged).map((o) => o.staffId), { id: message.id, conversationId, everyone, body }, me.fullName, conversation?.name ?? "Conversation");
   await notify(
-    (others ?? []).map((o) => o.staff_id as number).filter((id) => !onScreen.has(id)),
+    away.filter((o) => !o.muted && !tagged(o)).map((o) => o.staffId),
     {
       kind: "message.new",
       title: conversation?.kind === "direct" ? me.fullName : `${me.fullName} · ${conversation?.name ?? "Conversation"}`,
@@ -191,10 +231,23 @@ export async function editMessage(messageId: number, body: string) {
   if (!text) return refuse("Le message est vide.");
   if (text.length > MESSAGE_MAX_LENGTH) return refuse(`Message trop long : ${MESSAGE_MAX_LENGTH} caractères au plus.`);
   const supabase = await db();
-  const { data, error } = await supabase.from("messages").update({ body: text }).eq("id", messageId).is("deleted_at", null).select("id");
+  const { data: before } = await supabase.from("messages").select("conversation_id, mentions, mentions_all, conversation:conversations(name)").eq("id", messageId).maybeSingle();
+  if (!before) return refuse("Ce message ne peut pas être modifié.");
+  const { data, error } = await supabase.from("messages").update({ body: text, ...(await mentionsIn(before.conversation_id, text)) }).eq("id", messageId).is("deleted_at", null).select("id, mentions, mentions_all");
   if (error?.message === "message_edit_window") return refuse(`Un message ne se modifie que dans les ${EDIT_WINDOW_MINUTES} minutes après son envoi.`);
   if (error) return failed("edit message", error);
   if (!data.length) return refuse("Ce message ne peut pas être modifié.");
+
+  // someone the change tags for the first time is alerted; nobody is told twice
+  const [after] = data;
+  const added = (after.mentions as number[]).filter((id) => !(before.mentions as number[]).includes(id));
+  const me = await getOwnStaff();
+  if (me && !before.mentions_all && (after.mentions_all || added.length)) {
+    const told = (id: number) => (after.mentions_all ? !(before.mentions as number[]).includes(id) : added.includes(id));
+    const to = (await awayMembers(before.conversation_id, me.id)).map((o) => o.staffId).filter(told);
+    const group = (before.conversation as unknown as { name: string | null } | null)?.name ?? "Conversation";
+    await notifyMentioned(to, { id: messageId, conversationId: before.conversation_id, everyone: after.mentions_all === true, body: text }, me.fullName, group);
+  }
   return ok();
 }
 
@@ -265,6 +318,9 @@ export async function markConversationRead(conversationId: number) {
   const supabase = await db();
   const { error } = await supabase.from("conversation_members").update({ last_read_at: new Date().toISOString() }).eq("conversation_id", conversationId).eq("staff_id", me.id);
   if (error) return failed("mark conversation read", error);
+  // what tagged me here has been seen
+  const { error: bellError } = await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("kind", "message.mention").like("link", `/messages/${Number(conversationId)}?m=%`).is("read_at", null);
+  if (bellError) console.error("Could not mark the mentions read:", bellError);
   return ok();
 }
 

@@ -99,7 +99,7 @@ export async function loadMessageHistory(messageId: number): Promise<MessageRevi
 }
 
 const MESSAGE_FIELDS =
-  "id, conversation_id, sender_staff_id, sender_name, body, reply_to_id, created_at, edited_at, deleted_at, kind, meeting:meetings(id, started_at, ended_at, people:meeting_people(staff_id)), plan:calendar_events(id, title, note, starts_at, ends_at, recurrence, created_by_staff_id, exceptions:calendar_event_exceptions(occurrence_start), rappels:calendar_event_rappels(minutes_before)), attachments:message_attachments(id, name, mime_type, size_bytes, duration_ms, waveform), reactions:message_reactions(staff_id, emoji)";
+  "id, conversation_id, sender_staff_id, sender_name, body, mentions, mentions_all, reply_to_id, created_at, edited_at, deleted_at, kind, meeting:meetings(id, started_at, ended_at, people:meeting_people(staff_id)), plan:calendar_events(id, title, note, starts_at, ends_at, recurrence, created_by_staff_id, exceptions:calendar_event_exceptions(occurrence_start), rappels:calendar_event_rappels(minutes_before)), attachments:message_attachments(id, name, mime_type, size_bytes, duration_ms, waveform), reactions:message_reactions(staff_id, emoji)";
 type MessageRow = Omit<Message, "attachments" | "reactions" | "meeting" | "plan"> & {
   attachments: Attachment[] | null;
   reactions: Reaction[] | null;
