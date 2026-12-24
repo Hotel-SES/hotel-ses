@@ -3,6 +3,7 @@ import type { Reclamation, Staff } from "@/utils/roomsData";
 import { chefOf, headcountByDepartment } from "@/components/features/hr/staff";
 import type { DepartmentRow } from "@/lib/analytics";
 import { hotelParts } from "@/lib/datetime";
+import { kindWords } from "@/lib/request-kinds";
 import { TICKET_PRIORITY, TICKET_STATUS, resolutionMs } from "@/lib/tickets";
 import { countProblems, type ProblemSubject } from "@/lib/problems";
 
@@ -81,6 +82,7 @@ export function requestsWorkbook({
   const requestColumns: Column<Reclamation>[] = [
     { header: "N°", width: 8, value: (t) => t.id },
     { header: "Chambre", width: 11, value: (t) => t.room?.room_number },
+    { header: "Type", width: 14, value: (t) => kindWords(t.department).label },
     { header: "Service", width: 22, value: (t) => departmentName(t.department) },
     { header: "Problème", width: 34, value: problemLabel },
     { header: "Détails", width: 44, value: (t) => t.description },
@@ -97,16 +99,16 @@ export function requestsWorkbook({
   ];
 
   return [
-    sheet("Demandes", tickets, requestColumns),
+    sheet("Requêtes", tickets, requestColumns),
     sheet(
       "Maintenance",
       tickets.filter((t) => t.department === TECHNICAL),
-      requestColumns.filter((c) => c.header !== "Service")
+      requestColumns.filter((c) => c.header !== "Service" && c.header !== "Type")
     ),
     sheet("Problèmes", countProblems(tickets), [
       { header: "Problème", width: 40, value: problemLabel },
       { header: "Services", width: 40, value: (p) => p.departments.map(departmentName).join(", ") },
-      { header: "Demandes", width: 12, value: (p) => p.count },
+      { header: "Requêtes", width: 12, value: (p) => p.count },
     ]),
     sheet("Services", departments, [
       { header: "Service", width: 28, value: (d) => departmentName(d.department) },

@@ -14,7 +14,7 @@ describe("activity vocabulary", () => {
   });
 
   it("shows an action it does not know as it was stored", () => {
-    expect(activityLabel("request.resolve")).toBe("Demande résolue");
+    expect(activityLabel("request.resolve")).toBe("Requête résolue");
     expect(activityLabel("message.send")).toBe("message.send");
   });
 });

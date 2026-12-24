@@ -104,7 +104,7 @@ export function RoomDetail({
   const showLog = logging && Boolean(logForm);
 
   const title = showLog ? `Signaler un problème · Chambre ${room.room_number}` : `Chambre ${room.room_number}`;
-  const description = showLog ? "Créez une demande maintenant ou saisissez un incident passé." : roomLocation(room, blocks.label);
+  const description = showLog ? "Créez une requête maintenant ou saisissez un incident passé." : roomLocation(room, blocks.label);
   const footer =
     logForm && !showLog ? (
       <Button ref={logButton} type="button" variant="primary" size="lg" onClick={() => setLogging(true)} leftIcon={<ClipboardPlus className="size-4" aria-hidden />} className="w-full justify-center">
@@ -141,7 +141,7 @@ export function RoomDetail({
           {tab === "overview" && (
             <div className="flex flex-col gap-5">
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Stat icon={<ListChecks />} label="Demandes" value={analytics?.totalTickets ?? 0} />
+                <Stat icon={<ListChecks />} label="Requêtes" value={analytics?.totalTickets ?? 0} />
                 <Stat icon={<Clock />} label="Ouvertes" value={analytics?.openTickets ?? 0} />
                 <Stat icon={<CircleCheck />} label="Résolues" value={analytics?.resolvedTickets ?? 0} />
                 <Stat icon={<Timer />} label="Délai moyen" value={formatMinutes(analytics?.avgResolutionMinutes)} />
@@ -157,7 +157,7 @@ export function RoomDetail({
 
           {tab === "open" &&
             (open.length === 0 ? (
-              <EmptyState icon={<CircleCheck />} title="Aucune demande ouverte" description="Toutes les demandes signalées pour cette chambre sont résolues." />
+              <EmptyState icon={<CircleCheck />} title="Aucune requête ouverte" description="Toutes les requêtes signalées pour cette chambre sont résolues." />
             ) : (
               <ul className="flex flex-col gap-3">
                 {open.map((t) => (
@@ -168,7 +168,7 @@ export function RoomDetail({
 
           {tab === "history" &&
             (roomTickets.length === 0 ? (
-              <EmptyState icon={<History />} title="Aucun historique" description="Les demandes enregistrées pour cette chambre apparaîtront ici." />
+              <EmptyState icon={<History />} title="Aucun historique" description="Les requêtes enregistrées pour cette chambre apparaîtront ici." />
             ) : (
               <ol className="relative flex flex-col gap-4 border-l border-border pl-5">
                 {roomTickets.map((t) => {
@@ -200,7 +200,7 @@ export function RoomDetail({
                   <>
                     <p className="mt-2 text-xl font-semibold tabular-nums">{analytics.rushHour.hourRange}</p>
                     <p className="mt-1 text-sm text-fg-muted">
-                      Pic de {plural(analytics.rushHour.count, "demande")} le {analytics.rushHour.date} ; {plural(analytics.rushHour.totalForHourOfDay, "demande")} sur ce créneau horaire au total.
+                      Pic de {plural(analytics.rushHour.count, "requête")} le {analytics.rushHour.date} ; {plural(analytics.rushHour.totalForHourOfDay, "requête")} sur ce créneau horaire au total.
                     </p>
                   </>
                 ) : (
@@ -288,7 +288,7 @@ export function TicketCard({ ticket, actions, onEdit }: { ticket: Reclamation; a
             <TicketStatusBadge status={ticket.status} />
             <DeadlineBadge ticket={ticket} />
             {onEdit && (
-              <Button variant="ghost" size="sm" className="ml-auto flex-none" title="Modifier la demande" aria-label="Modifier la demande" onClick={() => onEdit(ticket)}>
+              <Button variant="ghost" size="sm" className="ml-auto flex-none" title="Modifier la requête" aria-label="Modifier la requête" onClick={() => onEdit(ticket)}>
                 <Pencil className="size-3.5" aria-hidden />
               </Button>
             )}
@@ -348,7 +348,7 @@ export function ProblemBars({ problems, href }: { problems: readonly ProblemBar[
               <Link
                 href={href(p)}
                 className="block rounded-lg px-2 py-1.5 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label={`${label} : ${plural(p.count, "demande")}, voir les demandes`}
+                aria-label={`${label} : ${plural(p.count, "requête")}, voir les requêtes`}
               >
                 {body}
               </Link>

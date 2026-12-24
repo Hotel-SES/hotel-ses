@@ -16,5 +16,5 @@ export default async function ServicePage() {
   if (!workspace) notFound();
   const [data, services] = await Promise.all([loadWorkspace(workspace), loadServices()]);
   const title = services.find((s) => s.code === workspace.department)?.name ?? workspace.title;
-  return <WorkspaceView title={title} tickets={data.tickets} rooms={data.rooms} team={data.team} me={data.me} withRooms={workspace.rooms} />;
+  return <WorkspaceView title={title} department={workspace.department} tickets={data.tickets} rooms={data.rooms} team={data.team} me={data.me} withRooms={workspace.rooms} />;
 }

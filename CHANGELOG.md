@@ -23,13 +23,15 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Analyses
 - **« Exporter en Excel »** : les demandes de la période dans un classeur, avec une feuille pour la maintenance (délais en heures), une pour les problèmes et une pour les services.
 
-### Demandes
+### Requêtes
+- **Trois types au lieu de « Demandes »** : une **réclamation** vient d’un client et la réception la suit, une **intervention** part à la maintenance, une **demande** part à la gouvernante. La réception choisit le type en créant la requête, et la page « Requêtes » a un onglet pour chacun. Les anciennes sont classées selon leur service ; celles de la restauration et de la sécurité sont des réclamations, toujours visibles dans « Mon service ». Le fichier Excel a une colonne « Type ».
+- **Gouvernance** : onglets « Demandes » (reçues de la réception), « Interventions » (envoyées à la maintenance, avec leur avancement) et « Chambres ».
 - **Flexibles** : « Flexible de douche » et « Flexible de toilette » s’ajoutent aux problèmes du service technique.
 - **Lampes** : « Lampe filetage E27 », « Lampe filetage E14 (flamme) », « Lampe baïonnette B22 » et « Spot » s’ajoutent aux problèmes du service technique, qui sait quoi apporter.
 - **Plus d’attribution automatique** : une nouvelle demande n’est confiée à personne d’office. Un membre du service la prend (« Prendre en charge ») ou un chef de service la confie (« Confier à… »). En Gouvernance et au Service technique, les personnes en poste et le chef de service reçoivent « Nouvelle demande à prendre ». Avant, elle partait toujours à la même personne.
 - Un employé déclaré absent ne garde pas ses demandes ouvertes : elles reviennent « À prendre » dans son service, qui est prévenu. « Annuler » les lui rend, sauf celles prises entre-temps.
 - **Demandes en retard** : chaque demande a un délai selon sa priorité (Urgente 15 min, Haute 1 h, Normale 4 h). Avant ce délai, elle affiche le temps qui lui reste (« Reste 3 h », en orange vers la fin) ; passé ce délai, « En retard · 2 h », dans les listes, les pages d’équipe et le tableau de bord. La page de la demande indique l’heure limite. Le chef du service est prévenu (la direction s’il n’y en a pas), puis la direction une heure plus tard, sur la cloche et sur le téléphone.
-- **« Signaler un défaut »** : en Gouvernance, on signale ce qui est cassé dans une chambre au service technique (problème, détails, photos), depuis le haut de la page ou la clé sur une chambre. La demande arrive « À prendre » au service technique.
+- **« Nouvelle intervention »** : en Gouvernance, on signale ce qui est cassé dans une chambre au service technique (problème, détails, photos), depuis le haut de la page ou la clé sur une chambre. Elle arrive « À prendre » à la maintenance.
 - **« Rouvrir »** : une demande résolue depuis moins de 7 jours dont le problème revient est rouverte au lieu d’en créer une nouvelle. Elle revient « À prendre », le service et la personne qui l’avait sont prévenus, et son suivi garde qui l’a rouverte. Pour la réception, la direction et le chef du service (onglet « Équipe »).
 
 ### Accès

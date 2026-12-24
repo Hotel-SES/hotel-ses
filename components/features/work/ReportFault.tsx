@@ -12,7 +12,7 @@ import { FAULT_SERVICE } from "@/lib/workspaces";
 import type { Reclamation } from "@/utils/roomsData";
 
 /**
- * « Défaut constaté »: a fault found in a room goes to the service technique as a new
+ * « Nouvelle intervention »: a fault found in a room goes to the service technique as a new
  * request. Once sent, the same sheet offers to add photos of it.
  */
 export function ReportFaultSheet({ open, onOpenChange, room }: { open: boolean; onOpenChange: (open: boolean) => void; room?: string }) {
@@ -25,8 +25,8 @@ export function ReportFaultSheet({ open, onOpenChange, room }: { open: boolean; 
     <ResponsiveSheet
       open={open}
       onOpenChange={close}
-      title={sent ? "Défaut signalé" : "Signaler un défaut"}
-      description={sent ? `Chambre ${sent.roomNumber} : le service technique est prévenu.` : "Ce qui est cassé ou ne marche pas dans une chambre : le service technique le reçoit à prendre."}
+      title={sent ? "Intervention envoyée" : "Nouvelle intervention"}
+      description={sent ? `Chambre ${sent.roomNumber} : la maintenance est prévenue.` : "Ce qui est cassé ou ne marche pas dans une chambre : la maintenance s’en charge."}
     >
       {sent ? (
         <div className="flex flex-col gap-4">
@@ -60,7 +60,7 @@ function FaultForm({ room: initialRoom, onSent }: { room?: string; onSent: (sent
       const choice = subject.choice();
       const res = await reportFault({ roomNumber: room, category: choice.category, otherProblem: choice.otherProblem, description, priority });
       if (!res.success) {
-        refused(res, res.error || "Impossible de signaler le défaut.");
+        refused(res, res.error || "Impossible d’envoyer l’intervention.");
         return false;
       }
       onSent(res.data);
@@ -82,7 +82,7 @@ function FaultForm({ room: initialRoom, onSent }: { room?: string; onSent: (sent
         <TextArea id={`${id}-desc`} placeholder="ex. le robinet de la salle de bain fuit" value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
       <Button type="submit" variant="primary" size="lg" isLoading={isPending} loadingText="Envoi" leftIcon={<Send className="size-4" aria-hidden />} className="w-full justify-center">
-        Envoyer au service technique
+        Envoyer à la maintenance
       </Button>
     </form>
   );

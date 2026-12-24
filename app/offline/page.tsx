@@ -22,7 +22,7 @@ export default function OfflinePage() {
         </>
       }
     >
-      L’application a besoin d’une connexion pour synchroniser l’état des chambres et les demandes. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.
+      L’application a besoin d’une connexion pour synchroniser l’état des chambres et les requêtes. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.
     </StatusScreen>
   );
 }

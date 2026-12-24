@@ -306,7 +306,7 @@ export async function deleteRoom(id: number, seen: RoomSeen) {
   ]);
   if (requests || guests)
     return refuse(
-      `Cette chambre a ${[requests ? `${requests} demande${requests > 1 ? "s" : ""}` : "", guests ? `${guests} client${guests > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")} : suppression impossible.`
+      `Cette chambre a ${[requests ? `${requests} requête${requests > 1 ? "s" : ""}` : "", guests ? `${guests} client${guests > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")} : suppression impossible.`
     );
   const { data: deleted, error } = await stillAs(supabase.from("rooms").delete().eq("id", id), seen).select("id");
   if (error) return failed("delete room", error);

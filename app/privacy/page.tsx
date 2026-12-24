@@ -62,23 +62,23 @@ export default async function PrivacyPolicyPage() {
               <strong>Clients :</strong> nom, téléphone, chambre, dates d’arrivée et de départ, nombre d’adultes et d’enfants dans la chambre.
             </li>
             <li>
-              <strong>Demandes :</strong> chambre, service concerné, problème, détails saisis, priorité, statut, auteur, personne assignée, employé qui l’a prise en charge, employé qui l’a
+              <strong>Requêtes :</strong> chambre, service concerné, problème, détails saisis, priorité, statut, auteur, personne assignée, employé qui l’a prise en charge, employé qui l’a
               résolue, heures de création, de prise en charge et de résolution.
             </li>
             <li>
-              <strong>Photos des demandes :</strong> jusqu’à 6 photos par demande, réduites sur l’appareil avant l’envoi, avec l’employé qui les a ajoutées et l’heure. Elles sont gardées
-              dans un espace privé : seuls ceux qui peuvent lire la demande les voient, par des liens valables 10 minutes.
+              <strong>Photos des requêtes :</strong> jusqu’à 6 photos par requête, réduites sur l’appareil avant l’envoi, avec l’employé qui les a ajoutées et l’heure. Elles sont gardées
+              dans un espace privé : seuls ceux qui peuvent lire la requête les voient, par des liens valables 10 minutes.
             </li>
             <li>
               <strong>Journal d’activité :</strong> pour chaque action faite dans l’application, l’employé qui l’a faite, le collègue pour le compte duquel elle a été faite s’il y en a un, l’heure, l’action et ce
-              qu’elle concerne (une demande, une chambre, un employé, un service, un compte ou les droits d’un accès).
+              qu’elle concerne (une requête, une chambre, un employé, un service, un compte ou les droits d’un accès).
             </li>
             <li>
               <strong>Messages :</strong> les messages échangés entre membres du personnel et les fichiers joints, avec leur auteur et leur heure. Seuls les membres d’une conversation
               peuvent la lire : aucun rôle, administrateur et responsable informatique compris, n’a accès aux conversations des autres dans l’application.
             </li>
             <li>
-              <strong>Notifications :</strong> les messages que l’application adresse à un employé (une demande qui lui est confiée, un changement de ses horaires) et, s’il a activé les
+              <strong>Notifications :</strong> les messages que l’application adresse à un employé (une requête qui lui est confiée, un changement de ses horaires) et, s’il a activé les
               alertes sur un appareil, l’adresse technique que son navigateur fournit pour les recevoir. Il les désactive quand il veut dans Paramètres.
             </li>
             <li>
@@ -91,10 +91,10 @@ export default async function PrivacyPolicyPage() {
         <section>
           <h2>3. Finalités</h2>
           <ul>
-            <li>traiter les demandes des clients et les transmettre au bon service ;</li>
+            <li>traiter les requêtes des clients et les transmettre au bon service ;</li>
             <li>suivre l’occupation et l’entretien des chambres ;</li>
             <li>organiser le personnel (annuaire, horaires, services) ;</li>
-            <li>mesurer la qualité du service (délais de traitement, demandes par service et par chambre) ;</li>
+            <li>mesurer la qualité du service (délais de traitement, requêtes par service et par chambre) ;</li>
             <li>sécuriser l’accès à l’outil (comptes personnels, rôles).</li>
           </ul>
         </section>
@@ -169,7 +169,7 @@ export default async function PrivacyPolicyPage() {
               <strong>Personnel :</strong> jusqu’à la suppression de l’employé par les ressources humaines.
             </li>
             <li>
-              <strong>Clients et demandes :</strong> conservés pour l’historique des chambres et les analyses. {APP_NAME} ne les supprime pas automatiquement : une demande se supprime depuis
+              <strong>Clients et requêtes :</strong> conservés pour l’historique des chambres et les analyses. {APP_NAME} ne les supprime pas automatiquement : une requête se supprime depuis
               l’application, et toute autre suppression se demande au contact ci-dessus.
             </li>
           </ul>

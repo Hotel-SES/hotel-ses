@@ -10,6 +10,7 @@ import { useProblems, useServices } from "@/components/app/HotelLists";
 import { cn } from "@/lib/utils";
 import { INPUT_ICON } from "@/lib/styles";
 import { DAY_MS, toHotelDateTimeValue } from "@/lib/datetime";
+import { firstServiceOf, KIND_ORDER, REQUEST_KINDS, requestKind, type RequestKind } from "@/lib/request-kinds";
 import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
 import type { Reclamation } from "@/utils/roomsData";
 import { DateTimeField } from "./DateTimeField";
@@ -140,8 +141,8 @@ export const PRIORITIES = (["STANDARD", "HIGH", "EMERGENCY"] as const).map((valu
 /* ───────────── shared ticket-form parts ───────────── */
 
 /**
- * Service + problem state: changing the service resets the problem to its first
- * choice. The services offered are those that receive requests (« Configuration »); without
+ * Type + service + problem state: changing the type moves to its first service, changing
+ * the service resets the problem to its first choice. The services offered are those that receive requests (« Configuration »); without
  * `defaultDepartment` the form starts on the first of them. `initial` keeps an existing
  * request's problem (and its « Autre » words) when editing it.
  */
@@ -154,6 +155,13 @@ export function useTicketSubject(defaultDepartment?: string, initial?: { categor
   const changeDepartment = (dept: string) => {
     setDepartment(dept);
     setCategory(problems.first(dept));
+  };
+  // an edited request keeps its service, even one that no longer receives requests
+  const offered = services.options(defaultDepartment);
+  const kind = requestKind(department);
+  const changeKind = (next: RequestKind) => {
+    const first = next === kind ? undefined : firstServiceOf(next, offered);
+    if (first) changeDepartment(first);
   };
   const isOther = category === OTHER_PROBLEM;
   /** What the form sends. */
@@ -171,18 +179,23 @@ export function useTicketSubject(defaultDepartment?: string, initial?: { categor
     choice,
     reset,
     options: problems.options(department, initial?.category),
-    // an edited request keeps its service, even one that no longer receives requests
-    services: services.options(defaultDepartment),
+    kind,
+    changeKind,
+    kinds: KIND_ORDER.filter((k) => firstServiceOf(k, offered)).map((k) => ({ value: k, label: REQUEST_KINDS[k].label })),
+    /** The services of this type: a choice only for a réclamation. */
+    services: offered.filter((s) => requestKind(s.value) === kind),
   };
 }
 
-/** `fixedService`: the service is set by the form (« Défaut constaté »): only the problem is chosen. */
+/** `fixedService`: the service is set by the form (« Nouvelle intervention »): only the problem is chosen. */
 export function DepartmentIssueFields({ id, subject, fixedService = false }: { id: string; subject: ReturnType<typeof useTicketSubject>; fixedService?: boolean }) {
+  const pickService = !fixedService && subject.services.length > 1;
   return (
     <>
-      <div className={cn("grid grid-cols-1 gap-4", !fixedService && "sm:grid-cols-2")}>
-        {!fixedService && (
-          <Field label="Service" htmlFor={`${id}-dept`}>
+      {!fixedService && subject.kinds.length > 1 && <Segmented label="Type" value={subject.kind} onChange={subject.changeKind} options={subject.kinds} />}
+      <div className={cn("grid grid-cols-1 gap-4", pickService && "sm:grid-cols-2")}>
+        {pickService && (
+          <Field label="Service concerné" htmlFor={`${id}-dept`}>
             <Select id={`${id}-dept`} value={subject.department} options={subject.services} onChange={subject.changeDepartment} />
           </Field>
         )}
@@ -191,7 +204,7 @@ export function DepartmentIssueFields({ id, subject, fixedService = false }: { i
         </Field>
       </div>
       {subject.isOther && (
-        <Field label="Précisez le problème" htmlFor={`${id}-other`} hint="Un nom court : il apparaît dans les demandes, la chambre et les analyses.">
+        <Field label="Précisez le problème" htmlFor={`${id}-other`} hint="Un nom court : il apparaît dans les requêtes, la chambre et les analyses.">
           <TextInput
             id={`${id}-other`}
             required
@@ -263,7 +276,7 @@ export function NewTicketForm({
         <TextArea id={`${id}-desc`} placeholder={"Qu’a signalé le client ?"} value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
       <Button type="submit" variant="primary" size="lg" isLoading={pending} loadingText="Envoi" leftIcon={<Send className="size-4" aria-hidden />} className="w-full justify-center">
-        Créer la demande
+        Créer {REQUEST_KINDS[subject.kind].the}
       </Button>
     </form>
   );

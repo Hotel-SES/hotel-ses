@@ -172,8 +172,8 @@ export function ConfigClient({
           )}
 
           <Panel
-            title="Problèmes des demandes"
-            description={`Ce que la réception choisit en signalant un problème, dans cet ordre ; « ${OTHER_PROBLEM_LABEL} » vient toujours en dernier. Un problème archivé reste sur les anciennes demandes.`}
+            title="Problèmes des requêtes"
+            description={`Ce que la réception choisit en signalant un problème, dans cet ordre ; « ${OTHER_PROBLEM_LABEL} » vient toujours en dernier. Un problème archivé reste sur les anciennes requêtes.`}
             icon={<ListChecks />}
           >
             {receiving.length ? (
@@ -192,7 +192,7 @@ export function ConfigClient({
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-fg-secondary">Aucun service ne reçoit de demandes : activez-en un dans l’onglet Services.</p>
+              <p className="text-sm text-fg-secondary">Aucun service ne reçoit de requêtes : activez-en un dans l’onglet Services.</p>
             )}
           </Panel>
         </>
@@ -212,7 +212,7 @@ function ServicesPanel({ services, jobs, pending, change }: { services: Service[
   return (
     <Panel
       title="Services"
-      description="Chaque employé et chaque fonction appartiennent à un service. Ceux qui reçoivent les demandes sont proposés à la réception. Un service s’archive une fois vide ; ceux marqués d’un cadenas se renomment seulement."
+      description="Chaque employé et chaque fonction appartiennent à un service. Ceux qui reçoivent les requêtes sont proposés à la réception. Un service s’archive une fois vide ; ceux marqués d’un cadenas se renomment seulement."
       icon={<Users />}
     >
       <div className="flex max-w-3xl flex-col rounded-xl border border-border bg-surface-raised">
@@ -318,12 +318,12 @@ function ServiceRow({ service, fonctions, pending, change }: { service: Service;
         </span>
       )}
       <label className="col-span-2 col-start-1 row-start-2 flex items-center justify-between gap-3 text-sm text-fg-secondary sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-end">
-        <span>Reçoit les demandes</span>
+        <span>Reçoit les requêtes</span>
         <Switch
           checked={service.receives_requests}
           disabled={pending}
           onCheckedChange={(on) =>
-            change(() => setServiceReceivesRequests(service.code, on), on ? `${service.name} reçoit maintenant des demandes.` : `${service.name} ne reçoit plus de demandes.`)
+            change(() => setServiceReceivesRequests(service.code, on), on ? `${service.name} reçoit maintenant des requêtes.` : `${service.name} ne reçoit plus de requêtes.`)
           }
         />
       </label>
@@ -392,7 +392,7 @@ function SuggestionCard({ suggestion, services, days, pending, change }: { sugge
           () => adoptOtherProblem({ department, label, names: chosen, move }),
           (res) => {
             const moved = (res.data as { moved?: number } | undefined)?.moved ?? 0;
-            return moved ? `« ${label.trim()} » est dans la liste ; ${plural(moved, "demande déplacée", "demandes déplacées")}.` : `« ${label.trim()} » est dans la liste.`;
+            return moved ? `« ${label.trim()} » est dans la liste ; ${plural(moved, "requête déplacée", "requêtes déplacées")}.` : `« ${label.trim()} » est dans la liste.`;
           }
         );
       }}
@@ -417,7 +417,7 @@ function SuggestionCard({ suggestion, services, days, pending, change }: { sugge
           <label key={n.text} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
             <input type="checkbox" checked={chosen.includes(n.text)} onChange={() => toggle(n.text)} className="focus-ring size-5 shrink-0 rounded border-border-strong accent-brand" />
             <span className="min-w-0 flex-1">« {n.text} »</span>
-            <span className="shrink-0 tabular-nums text-fg-muted">{plural(n.count, "demande")}</span>
+            <span className="shrink-0 tabular-nums text-fg-muted">{plural(n.count, "requête")}</span>
           </label>
         ))}
       </fieldset>
@@ -425,7 +425,7 @@ function SuggestionCard({ suggestion, services, days, pending, change }: { sugge
       <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
         <input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} className="focus-ring mt-0.5 size-5 shrink-0 rounded border-border-strong accent-brand" />
         <span>
-          Déplacer les demandes cochées sur ce problème
+          Déplacer les requêtes cochées sur ce problème
           <span className="block text-xs text-fg-muted">Elles comptent alors avec lui dans les analyses ; les mots écrits restent dans le journal d’activité.</span>
         </span>
       </label>

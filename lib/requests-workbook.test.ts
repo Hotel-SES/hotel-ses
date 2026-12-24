@@ -21,17 +21,17 @@ const cell = (name: string, row: number, header: string) => {
 
 describe("requestsWorkbook", () => {
   it("lists every request, the technical ones again on their own sheet", () => {
-    expect(sheets.map((s) => [s.sheet, s.data.length - 1])).toEqual([["Demandes", 2], ["Maintenance", 1], ["Problèmes", 2], ["Services", 2]]);
+    expect(sheets.map((s) => [s.sheet, s.data.length - 1])).toEqual([["Requêtes", 2], ["Maintenance", 1], ["Problèmes", 2], ["Services", 2]]);
     expect(cell("Maintenance", 1, "Problème")).toBe("Flexible de douche");
-    expect(cell("Demandes", 2, "Problème")).toBe("Autre · Odeur");
+    expect(cell("Requêtes", 2, "Problème")).toBe("Autre · Odeur");
   });
 
   it("gives hotel times and durations in hours, empty while unresolved", () => {
     // 23:30 UTC is 00:30 the next day in Tunis
-    expect(cell("Demandes", 1, "Reçue le")).toEqual(new Date("2026-12-21T00:30:00Z"));
-    expect(cell("Demandes", 1, "Délai de résolution (h)")).toBe(1.5);
-    expect(cell("Demandes", 1, "Prise en charge → résolution (h)")).toBe(1);
-    expect(cell("Demandes", 2, "Délai de résolution (h)")).toBeNull();
+    expect(cell("Requêtes", 1, "Reçue le")).toEqual(new Date("2026-12-21T00:30:00Z"));
+    expect(cell("Requêtes", 1, "Délai de résolution (h)")).toBe(1.5);
+    expect(cell("Requêtes", 1, "Prise en charge → résolution (h)")).toBe(1);
+    expect(cell("Requêtes", 2, "Délai de résolution (h)")).toBeNull();
   });
 
   it("counts the chef apart from the employees, only when given the staff", () => {

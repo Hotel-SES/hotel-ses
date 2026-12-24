@@ -128,7 +128,7 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
       })),
       ...server.requests.map((t) => ({
         id: `request:${t.id}`,
-        group: "Demandes",
+        group: "Requêtes",
         icon: <ClipboardList aria-hidden />,
         title: `Chambre ${t.room_number} · ${problems.label(t)}`,
         detail: `${TICKET_STATUS[t.status].label} · ${services.name(t.department)}${t.description ? ` · ${t.description}` : ""}`,
@@ -202,8 +202,8 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
           aria-controls={`${uid}-list`}
           aria-autocomplete="list"
           aria-activedescendant={hits.length ? optionId(current) : undefined}
-          aria-label="Rechercher une page, une chambre, une demande ou une personne"
-          placeholder="Page, chambre, demande, personne…"
+          aria-label="Rechercher une page, une chambre, une requête ou une personne"
+          placeholder="Page, chambre, requête, personne…"
           value={query}
           maxLength={60}
           enterKeyHint="go"

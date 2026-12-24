@@ -120,7 +120,7 @@ export async function addProblem(department: string, label: string) {
   const problem = labelProblem(words);
   if (problem) return refuse(problem);
   const supabase = await db();
-  if (!(await receivesRequests(supabase, department))) return refuse("Ce service ne reçoit pas de demandes.");
+  if (!(await receivesRequests(supabase, department))) return refuse("Ce service ne reçoit pas de requêtes.");
 
   const added = await insertItem(supabase, "problem", department, words);
   if (!added.success) return added;
@@ -336,7 +336,7 @@ export async function setServiceReceivesRequests(code: string, receives: boolean
   const service = services?.find((s) => s.code === code);
   if (!service) return refuse("Service introuvable.");
   if (service.receives_requests === receives) return ok();
-  if (!receives && !services.some((s) => s.code !== code && s.receives_requests)) return refuse("Au moins un service doit recevoir les demandes.");
+  if (!receives && !services.some((s) => s.code !== code && s.receives_requests)) return refuse("Au moins un service doit recevoir les requêtes.");
 
   const { data: found, error } = await supabase.rpc("set_department_receives_requests", { p_code: code, p_receives: receives });
   if (error) return failed("switch a service's requests", error);
@@ -366,7 +366,7 @@ export async function adoptOtherProblem(input: { department: string; label: stri
   if (input.move && !names.length) return refuse("Choisissez au moins un nom à déplacer.");
 
   const supabase = await db();
-  if (!(await receivesRequests(supabase, input.department))) return refuse("Ce service ne reçoit pas de demandes.");
+  if (!(await receivesRequests(supabase, input.department))) return refuse("Ce service ne reçoit pas de requêtes.");
   const items = await itemsOf(supabase, "problem");
   if ("error" in items) return failed("read the list problem", items.error);
   const same = clash(items, "problem", input.department, words);
@@ -484,7 +484,7 @@ export async function setServiceArchived(code: string, archived: boolean) {
   if (Boolean(service.archived_at) === archived) return ok();
   if (archived) {
     if (service.system) return refuse(`${service.name} est utilisé par l’application : il ne peut pas être archivé.`);
-    if (service.receives_requests && !services.some((s) => s.code !== code && s.receives_requests)) return refuse("Au moins un service doit recevoir les demandes.");
+    if (service.receives_requests && !services.some((s) => s.code !== code && s.receives_requests)) return refuse("Au moins un service doit recevoir les requêtes.");
     // counted with the server's key: the IT manager does not read every employee
     const { count, error: countError } = await createAdminClient().from("staff").select("id", { count: "exact", head: true }).eq("department", code);
     if (countError) return failed("count a service's people", countError);

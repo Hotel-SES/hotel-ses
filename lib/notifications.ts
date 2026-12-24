@@ -39,7 +39,7 @@ export interface NotificationLine {
 export const NOTIFICATIONS_SHOWN = 30;
 
 /** "Chambre 1204 · Climatisation inefficace": how a request is named in a notification (`problem`: its label, lib/problems.ts). */
-export const requestLabel = (roomNumber: string | null | undefined, problem: string) => `${roomNumber ? `Chambre ${roomNumber}` : "Demande"} · ${problem}`;
+export const requestLabel = (roomNumber: string | null | undefined, problem: string) => `${roomNumber ? `Chambre ${roomNumber}` : "Requête"} · ${problem}`;
 
 /**
  * Where the person a request is given to opens it: their team's workspace when their

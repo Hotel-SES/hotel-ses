@@ -45,7 +45,7 @@ async function checkProblem(
   if (input.department !== keep?.department) {
     const { data, error } = await supabase.from("departments").select("code").eq("code", input.department).eq("receives_requests", true).maybeSingle();
     if (error) console.error("Failed to check the service:", error);
-    if (!data) return { ok: false, error: "Ce service ne reçoit pas de demandes." };
+    if (!data) return { ok: false, error: "Ce service ne reçoit pas de requêtes." };
   }
   if (input.category === OTHER_PROBLEM) {
     const words = tidyLabel(input.otherProblem ?? "");
@@ -318,7 +318,7 @@ export async function reopenRequest(reclamationId: number) {
   const headOfService = Boolean(me?.isSupervisor && me.department === ticket.department && workspace && can(session.rights, workspace.capability));
   if (!can(session.rights, "requests.resolve") && !headOfService) return NOT_ALLOWED;
   if (ticket.status !== "RESOLVED") return requestClash(supabase, reclamationId);
-  if (!reopenable(ticket)) return refuse(`Résolue il y a plus de ${REOPEN_DAYS} jours : créez une nouvelle demande.`);
+  if (!reopenable(ticket)) return refuse(`Résolue il y a plus de ${REOPEN_DAYS} jours : créez une nouvelle requête.`);
 
   const { data: reopened, error } = await supabase
     .from("reclamations")
@@ -358,7 +358,7 @@ export async function updateReclamation(
   if (denied) return denied;
   if (!data.department.trim() || !data.category.trim()) return { success: false as const, error: "Service et problème sont obligatoires." };
   if (!(PRIORITIES as readonly string[]).includes(data.priority)) return { success: false as const, error: "Priorité non valide." };
-  if (!isRequestSeen(seen)) return refuse("Demande non valide.");
+  if (!isRequestSeen(seen)) return refuse("Requête non valide.");
   const supabase = await db();
   const problem = await checkProblem(supabase, data, { department: seen.department, category: seen.category });
   if (!problem.ok) return refuse(problem.error);
@@ -390,7 +390,7 @@ export async function updateReclamation(
 export async function deleteReclamation(reclamationId: number, seen: RequestSeen) {
   const denied = await deny("requests.delete");
   if (denied) return denied;
-  if (!isRequestSeen(seen)) return refuse("Demande non valide.");
+  if (!isRequestSeen(seen)) return refuse("Requête non valide.");
   const supabase = await db();
   const { data, error } = await stillAs(supabase.from("reclamations").delete().eq("id", reclamationId), seen).select("id");
   if (error) return failed("delete reclamation", error);

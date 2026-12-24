@@ -22,7 +22,7 @@ export function TicketTrail({ ticket }: { ticket: Reclamation }) {
   if (steps.length === 0) return null;
 
   return (
-    <section aria-label="Suivi de la demande" className="rounded-lg border border-border bg-surface-hover/50 p-3">
+    <section aria-label="Suivi de la requête" className="rounded-lg border border-border bg-surface-hover/50 p-3">
       <h3 className="text-xs font-medium text-fg-muted">Suivi</h3>
       <ol className="mt-2 flex flex-col gap-2.5">
         {steps.map((step) => (

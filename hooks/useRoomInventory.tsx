@@ -78,7 +78,7 @@ export function useRoomInventory(p: PortalRunner, ask: (r: ConfirmRequest) => vo
     (room: HotelRoom) =>
       ask({
         title: "Supprimer la chambre",
-        description: `Supprimer la chambre ${room.room_number} du parc ? Refusé si elle a des demandes ou des clients. Cette action est irréversible.`,
+        description: `Supprimer la chambre ${room.room_number} du parc ? Refusé si elle a des requêtes ou des clients. Cette action est irréversible.`,
         confirmLabel: "Supprimer",
         pendingLabel: "Suppression",
         tone: "danger",

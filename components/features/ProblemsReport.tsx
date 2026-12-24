@@ -46,17 +46,17 @@ export const ProblemsReport = memo(function ProblemsReport({
     <div className="grid grid-cols-1 gap-section xl:grid-cols-2">
       <Panel
         title="Problèmes les plus signalés"
-        description={`Sur ${plural(tickets.length, "demande")} reçue${tickets.length > 1 ? "s" : ""}. Chaque « ${OTHER_PROBLEM_LABEL} » compte à part, sous son nom.`}
+        description={`Sur ${plural(tickets.length, "requête")} reçue${tickets.length > 1 ? "s" : ""}. Chaque « ${OTHER_PROBLEM_LABEL} » compte à part, sous son nom.`}
         icon={<Repeat />}
       >
-        {top.length ? <ProblemBars problems={top} href={(p) => requestsFor(p.key, period)} /> : <EmptyState icon={<Repeat />} title="Aucune demande sur cette période" />}
+        {top.length ? <ProblemBars problems={top} href={(p) => requestsFor(p.key, period)} /> : <EmptyState icon={<Repeat />} title="Aucune requête sur cette période" />}
       </Panel>
 
       <Panel
         title={`Problèmes hors liste (« ${OTHER_PROBLEM_LABEL} »)`}
         description={
           others.length
-            ? `${plural(others.length, "problème")} que la liste ne prévoit pas, sur ${plural(otherTotal, "demande")}. S’il revient souvent, il peut être ajouté à la liste.`
+            ? `${plural(others.length, "problème")} que la liste ne prévoit pas, sur ${plural(otherTotal, "requête")}. S’il revient souvent, il peut être ajouté à la liste.`
             : "Ce que la réception signale sous « Autre », avec ses mots."
         }
         icon={<CircleHelp />}

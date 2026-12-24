@@ -3,6 +3,7 @@ import { sendNotification, setVapidDetails } from "web-push";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requestLabel, requestLinkForAssignee, type NotificationKind } from "@/lib/notifications";
 import { problemCatalog } from "@/lib/problems";
+import { kindWords } from "@/lib/request-kinds";
 import { UNDO_WINDOW_MS } from "@/lib/tickets";
 import { workspaceForDepartment } from "@/lib/workspaces";
 import { orEmpty, readProblems } from "./lists";
@@ -117,11 +118,11 @@ async function requestText(request: RequestRow): Promise<string> {
 }
 
 /** Tells an employee a request is now theirs (nothing is sent to whoever did it themselves). */
-export async function notifyRequestAssigned(requestId: number, staffId: number | null | undefined, title = "Une demande vous est confiée") {
+export async function notifyRequestAssigned(requestId: number, staffId: number | null | undefined) {
   if (!staffId) return;
   const request = await requestRow(requestId);
   if (!request) return;
-  await notify([staffId], { kind: "request.assigned", title, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
+  await notify([staffId], { kind: "request.assigned", title: `Une ${kindWords(request.department).one} vous est confiée`, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
 }
 
 /** One tag per request's « résolue » alert, so a later alert about it replaces it on the phone. */
@@ -150,7 +151,7 @@ export async function notifyRequestWaiting(requestId: number) {
   const request = await requestRow(requestId);
   if (!request) return;
   const takers = await serviceTakers(request.department);
-  if (takers.length) await notify(takers, { kind: "request.waiting", title: "Nouvelle demande à prendre", body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
+  if (takers.length) await notify(takers, { kind: "request.waiting", title: `Nouvelle ${kindWords(request.department).one} à prendre`, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
 }
 
 /** Tells a service that an absent colleague's requests are back for someone to take. */
@@ -158,14 +159,14 @@ export async function notifyRequestsReleased(department: string, count: number) 
   const workspace = workspaceForDepartment(department);
   if (!workspace || count === 0) return;
   const takers = await serviceTakers(department);
-  if (takers.length) await notify(takers, { kind: "request.waiting", title: count > 1 ? `${count} demandes à reprendre` : "Une demande à reprendre", body: "Un collègue de votre service est absent.", link: workspace.path });
+  if (takers.length) await notify(takers, { kind: "request.waiting", title: count > 1 ? `${count} ${kindWords(department).many} à reprendre` : `Une ${kindWords(department).one} à reprendre`, body: "Un collègue de votre service est absent.", link: workspace.path });
 }
 
 /** Tells whoever created a request that it is resolved. */
 export async function notifyRequestResolved(requestId: number) {
   const request = await requestRow(requestId);
   if (!request?.created_by_staff_id) return;
-  await notify([request.created_by_staff_id], { kind: "request.resolved", title: "Votre demande est résolue", body: await requestText(request), link: `/requests/${request.id}`, tag: resolvedTag(request.id) });
+  await notify([request.created_by_staff_id], { kind: "request.resolved", title: `Votre ${kindWords(request.department).one} est résolue`, body: await requestText(request), link: `/requests/${request.id}`, tag: resolvedTag(request.id) });
 }
 
 /**
@@ -176,7 +177,7 @@ export async function notifyRequestReopened(requestId: number, previousAssignee:
   const request = await requestRow(requestId);
   if (!request) return;
   const people = [...new Set([...(await serviceTakers(request.department)), ...(previousAssignee ? [previousAssignee] : [])])];
-  if (people.length) await notify(people, { kind: "request.waiting", title: "Demande rouverte", body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
+  if (people.length) await notify(people, { kind: "request.waiting", title: `${kindWords(request.department).label} rouverte`, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
 }
 
 /**
@@ -214,7 +215,7 @@ export async function withdrawRequestResolved(requestId: number) {
     }
     await notify(
       [request.created_by_staff_id],
-      { kind: "request.reopened", title: "Votre demande n’est plus résolue", body: await requestText(request), link: `/requests/${request.id}`, tag: resolvedTag(request.id) },
+      { kind: "request.reopened", title: `Votre ${kindWords(request.department).one} n’est plus résolue`, body: await requestText(request), link: `/requests/${request.id}`, tag: resolvedTag(request.id) },
       { bell: false }
     );
   } catch (err) {

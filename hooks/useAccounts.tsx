@@ -83,7 +83,7 @@ export function useAccounts(
       if (!a.is_active) return run(apply);
       ask({
         title: "Désactiver le compte",
-        description: `${a.display_name} (${a.username}) est déconnecté(e) tout de suite, partout, et ne pourra plus se connecter tant que le compte n’est pas réactivé. Ses demandes ouvertes reviennent à son service.`,
+        description: `${a.display_name} (${a.username}) est déconnecté(e) tout de suite, partout, et ne pourra plus se connecter tant que le compte n’est pas réactivé. Ses requêtes ouvertes reviennent à son service.`,
         confirmLabel: "Désactiver",
         tone: "danger",
         action: apply,

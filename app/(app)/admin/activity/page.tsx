@@ -21,7 +21,7 @@ function subject(line: ActivityLine, roomNumbers: Map<string, string>, staffName
   const named = (value: unknown) => (typeof value === "string" && value ? value : "");
   switch (line.entity) {
     case "request":
-      return line.action === "request.delete" ? { text: `Demande n° ${id}` } : { text: `Demande n° ${id}`, href: `/requests/${id}` };
+      return line.action === "request.delete" ? { text: `Requête n° ${id}` } : { text: `Requête n° ${id}`, href: `/requests/${id}` };
     case "room": {
       const number = roomNumbers.get(id) ?? named(d.room_number);
       return number ? { text: `Chambre ${number}`, href: roomNumbers.has(id) ? `/rooms/${number}` : undefined } : { text: "Chambre supprimée" };

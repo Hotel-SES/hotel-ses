@@ -14,11 +14,12 @@ import type { TicketEditInput } from "@/hooks/useTicketMutations";
 import { useProblems, useServices } from "@/components/app/HotelLists";
 import { REOPEN_DAYS, reopenable, TICKET_STATUS } from "@/lib/tickets";
 import { formatIncidentDate } from "@/lib/format";
+import { kindWords } from "@/lib/request-kinds";
 
 type Assignee = Pick<Staff, "id" | "full_name" | "role">;
 
 /**
- * Edit one request: service, issue, priority, details and assignee; or delete it.
+ * Edit one request: type, service, issue, priority, details and assignee; or delete it.
  * Status changes stay with « Prendre en charge » / « Résolue ». Render with
  * `key={ticket.id}` so each request opens with its own values.
  */
@@ -86,7 +87,7 @@ export function TicketEditSheet({
   const room = ticket.room?.room_number ?? ticket.room_id;
   const status = TICKET_STATUS[ticket.status]?.label ?? ticket.status;
 
-  const title = `Demande n° ${ticket.id}`;
+  const title = `${kindWords(ticket.department).label} n° ${ticket.id}`;
   const description = `Chambre ${room} · ${catalog.label(ticket)} · ${status}`;
   const footer = readOnly ? (
     <div className="flex w-full justify-end">

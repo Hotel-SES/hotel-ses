@@ -5,15 +5,15 @@
  */
 
 export const ACTIVITY_LABEL = {
-  "request.create": "Demande créée",
+  "request.create": "Requête créée",
   "request.create_past": "Incident passé enregistré",
-  "request.acknowledge": "Demande prise en charge",
-  "request.resolve": "Demande résolue",
-  "request.edit": "Demande modifiée",
-  "request.delete": "Demande supprimée",
+  "request.acknowledge": "Requête prise en charge",
+  "request.resolve": "Requête résolue",
+  "request.edit": "Requête modifiée",
+  "request.delete": "Requête supprimée",
   "request.undo": "Changement de statut annulé",
-  "request.reopen": "Demande rouverte",
-  "request.report": "Défaut signalé",
+  "request.reopen": "Requête rouverte",
+  "request.report": "Intervention envoyée par la gouvernance",
 
   "room.stay": "Arrivée ou départ enregistré",
   "room.cleaning": "État de ménage changé",
@@ -41,7 +41,7 @@ export const ACTIVITY_LABEL = {
   "service.create": "Service créé",
   "service.edit": "Service modifié",
   "service.delete": "Service supprimé",
-  "service.requests": "Réception des demandes changée",
+  "service.requests": "Réception des requêtes changée",
   "service.archive": "Service archivé",
   "service.restore": "Service rétabli",
 
@@ -89,7 +89,7 @@ export type ActivityAction = keyof typeof ACTIVITY_LABEL;
 export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group" | "meeting";
 
 export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
-  request: "Demandes",
+  request: "Requêtes",
   room: "Chambres",
   staff: "Personnel",
   service: "Services",

@@ -20,8 +20,8 @@ const ANALYTICS_FILTERS = { q: "", floor: "ALL", block: "ALL", sort: "MOST_TICKE
 type AnalyticsSort = "MOST_TICKETS" | "OPEN_TICKETS" | "RUSH_HOUR" | "ROOM_NUMBER";
 
 const SORT_OPTIONS = [
-  { value: "MOST_TICKETS", label: "Plus de demandes" },
-  { value: "OPEN_TICKETS", label: "Plus de demandes ouvertes" },
+  { value: "MOST_TICKETS", label: "Plus de requêtes" },
+  { value: "OPEN_TICKETS", label: "Plus de requêtes ouvertes" },
   { value: "RUSH_HOUR", label: "Pic le plus élevé" },
   { value: "ROOM_NUMBER", label: "Numéro de chambre" },
 ] as const satisfies readonly { value: AnalyticsSort; label: string }[];
@@ -98,16 +98,16 @@ export const AnalyticsView = memo(function AnalyticsView({
   return (
     <>
       <KpiGrid>
-        <Kpi label="Chambres avec demandes" value={summary.withIssues} hint={`sur ${plural(rooms.length, "chambre")}`} icon={<BedDouble />} />
+        <Kpi label="Chambres avec requêtes" value={summary.withIssues} hint={`sur ${plural(rooms.length, "chambre")}`} icon={<BedDouble />} />
         <Kpi label="Heures de pointe détectées" value={summary.withRush} hint="Chambres avec une heure de pointe" icon={<Clock />} />
         <Kpi
           label="Chambre la plus signalée"
           value={summary.top ? summary.top.room : "–"}
-          hint={summary.top ? plural(summary.top.count, "demande") : "Aucune demande pour le moment"}
+          hint={summary.top ? plural(summary.top.count, "requête") : "Aucune requête pour le moment"}
           tone={summary.top ? "warning" : "neutral"}
           icon={<Repeat />}
         />
-        <Kpi label="Chambres à demandes répétées" value={summary.repeated} hint="2 demandes ou plus" icon={<RotateCcw />} />
+        <Kpi label="Chambres à requêtes répétées" value={summary.repeated} hint="2 requêtes ou plus" icon={<RotateCcw />} />
       </KpiGrid>
 
       <Panel title="Tendances par chambre" description="Heures de pointe des réclamations et problèmes récurrents par chambre" icon={<ChartColumn />}>
@@ -121,7 +121,7 @@ export const AnalyticsView = memo(function AnalyticsView({
         </div>
 
         {listed.length === 0 ? (
-          <EmptyState icon={<ChartColumn />} title="Aucune chambre avec des demandes" description="Les tendances apparaissent dès que des problèmes sont signalés dans les chambres." />
+          <EmptyState icon={<ChartColumn />} title="Aucune chambre avec des requêtes" description="Les tendances apparaissent dès que des problèmes sont signalés dans les chambres." />
         ) : (
           <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {listed.map((room) => (

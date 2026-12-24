@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { BedDouble, CalendarRange, CheckCircle2, ClipboardList, Hand, Inbox, KeyRound, RotateCcw, UserRoundCheck, UsersRound, Wrench } from "lucide-react";
 import { TeamAccountsSheet } from "@/components/features/work/TeamAccountsSheet";
+import { SentInterventions } from "@/components/features/work/SentInterventions";
 import { ReportFaultSheet } from "@/components/features/work/ReportFault";
 import { useRights } from "@/components/app/RightsProvider";
 import { can } from "@/lib/permissions";
@@ -24,15 +25,19 @@ import { formatIncidentDate, plural } from "@/lib/format";
 import { useBlocks, useJobs, useProblems } from "@/components/app/HotelLists";
 import { categoryIcon } from "@/lib/icons";
 import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, roomLocation, skippedRoomsNote } from "@/lib/rooms";
+import { kindWords } from "@/lib/request-kinds";
 import { minutesLate, TICKET_PRIORITY } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
 import { cycleRoomCleaning, reopenRequest } from "@/app/actions";
 import { resolveRequest, takeRequest } from "@/app/work-actions";
 import { setRoomsCleaning, undoRequestStatus, undoRoomsCleaning } from "@/app/bulk-actions";
+import { Segmented } from "@/components/features/Forms";
+import { TabBar } from "@/components/ui/tab-bar";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { RequestPhotosDisclosure } from "@/components/features/RequestPhotos";
 
-type TabId = "mine" | "open" | "team" | "rooms";
+type ListId = "mine" | "open" | "team";
+type SectionId = "requests" | "sent" | "rooms";
 type Step = "take" | "resolve";
 
 const byUrgency = (a: Reclamation, b: Reclamation) =>
@@ -42,11 +47,14 @@ const byUrgency = (a: Reclamation, b: Reclamation) =>
  * A team's workspace, made for a phone: « Mes demandes » (assigned to me), « À
  * prendre » (nobody has them yet), and for a team lead « Équipe » (everything open in
  * the service, with the choice of who it is done for). Housekeeping also gets the
- * rooms to clean. Each change shows at once and is confirmed by the server.
+ * interventions it sent to maintenance and the rooms to clean. Each change shows at once
+ * and is confirmed by the server.
  */
 export function WorkspaceView({
   title,
+  department,
   tickets: serverTickets,
+  sent = [],
   rooms: serverRooms,
   team,
   me,
@@ -54,7 +62,11 @@ export function WorkspaceView({
   withRooms,
 }: {
   title: string;
+  /** The service it works on: its requests are interventions, demandes or réclamations. */
+  department: string;
   tickets: Reclamation[];
+  /** The interventions this person sent to maintenance. */
+  sent?: Reclamation[];
   rooms: HotelRoom[];
   team: TeamMember[];
   me: { staffId: number | null; lead: boolean };
@@ -65,7 +77,7 @@ export function WorkspaceView({
   const router = useRouter();
   const { run, refused, flash, isPending } = useActions();
   const canReport = can(useRights(), "requests.report");
-  /** « Signaler un défaut » is open: for this room number, or "" to type it. */
+  /** « Nouvelle intervention » is open: for this room number, or "" to type it. */
   const [reporting, setReporting] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
   const catalog = useProblems();
@@ -81,7 +93,9 @@ export function WorkspaceView({
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const [tab, setTab] = useState<TabId>(me.staffId ? "mine" : "team");
+  const words = kindWords(department);
+  const [section, setSection] = useState<SectionId>("requests");
+  const [tab, setTab] = useState<ListId>(me.staffId ? "mine" : "team");
   /** The request a team lead is choosing a person for. */
   const [choosing, setChoosing] = useState<{ ticket: Reclamation; step: Step } | null>(null);
 
@@ -124,7 +138,7 @@ export function WorkspaceView({
             const undone = await undoRequestStatus([before]);
             if (!undone.success) return refused(undone, undone.error || "Impossible d’annuler.");
             setTickets((prev) => prev.map((t) => (t.id === ticket.id ? ticket : t)));
-            flash("success", `Annulé : chambre ${ticket.room?.room_number ?? ""}, la demande est revenue à son état d’avant.`);
+            flash("success", `Annulé : chambre ${ticket.room?.room_number ?? ""}, ${words.the} est revenue à son état d’avant.`);
           }),
       });
     });
@@ -133,7 +147,7 @@ export function WorkspaceView({
     run(async () => {
       setReopening(null);
       const res = await reopenRequest(ticket.id);
-      if (!res.success) return refused(res, res.error || "Impossible de rouvrir la demande.");
+      if (!res.success) return refused(res, res.error || `Impossible de rouvrir ${words.the}.`);
       setTickets((prev) =>
         prev.map((t) =>
           t.id === ticket.id
@@ -141,7 +155,7 @@ export function WorkspaceView({
             : t
         )
       );
-      flash("success", `Chambre ${ticket.room?.room_number ?? ""} : demande rouverte, elle revient « À prendre ».`);
+      flash("success", `Chambre ${ticket.room?.room_number ?? ""} : ${words.one} rouverte, elle revient « À prendre ».`);
     });
 
   const advanceRoom = (room: HotelRoom) =>
@@ -263,24 +277,30 @@ export function WorkspaceView({
     items.length ? <ul className="flex flex-col gap-3">{items.map((t) => card(t, showAssignee))}</ul> : <EmptyState icon={<Inbox />} title={empty.title} description={empty.description} />;
 
   const tabs = [
-    ...(me.staffId !== null ? [{ id: "mine", label: "Les miennes", icon: <ClipboardList aria-hidden />, badge: mine.length || undefined }] : []),
+    ...(me.staffId !== null ? [{ id: "mine" as const, label: "Les miennes", icon: <ClipboardList aria-hidden />, badge: mine.length || undefined }] : []),
     { id: "open", label: "À prendre", icon: <Hand aria-hidden />, badge: unassigned.length || undefined },
-    ...(me.lead ? [{ id: "team", label: "Équipe", icon: <UsersRound aria-hidden />, badge: open.length || undefined }] : []),
-    ...(withRooms ? [{ id: "rooms", label: "Chambres", icon: <BedDouble aria-hidden />, badge: rooms.length || undefined }] : []),
+    ...(me.lead ? [{ id: "team" as const, label: "Équipe", icon: <UsersRound aria-hidden />, badge: open.length || undefined }] : []),
+  ] satisfies { id: ListId; label: string; icon: ReactNode; badge?: number }[];
+  const sections: { id: SectionId; label: string; icon: ReactNode; badge?: number }[] = [
+    { id: "requests", label: words.plural, icon: <ClipboardList aria-hidden />, badge: open.length },
+    ...(canReport ? [{ id: "sent" as const, label: "Interventions", icon: <Wrench aria-hidden />, badge: sent.filter((t) => t.status !== "RESOLVED").length }] : []),
+    { id: "rooms", label: "Chambres", icon: <BedDouble aria-hidden />, badge: rooms.length },
   ];
+
+  const shown = section === "requests" ? tab : null;
 
   return (
     <PageStack>
       <Panel
         title={title}
-        description={`${plural(open.length, "demande ouverte", "demandes ouvertes")} dans le service${late ? ` · ${late} en retard` : ""} · ${plural(doneToday, "résolue", "résolues")} depuis hier`}
+        description={`${plural(open.length, `${words.one} ouverte`, `${words.many} ouvertes`)} dans le service${late ? ` · ${late} en retard` : ""} · ${plural(doneToday, "résolue", "résolues")} depuis hier`}
         icon={<ClipboardList />}
         actions={
           (canReport || me.lead) && (
             <>
               {canReport && (
                 <Button variant="outline" size="touch" onClick={() => setReporting("")} leftIcon={<Wrench className="size-4" aria-hidden />}>
-                  Signaler un défaut
+                  Nouvelle intervention
                 </Button>
               )}
               {/* a team lead: who works when in the service */}
@@ -312,34 +332,22 @@ export function WorkspaceView({
             <span className="text-fg-muted">Aucun chef de service</span>
           )}
         </p>
-        {/* Equal columns, icon over label: up to four tabs fit a phone without scrolling sideways. */}
-        <div role="tablist" aria-label={title} className="mb-4 grid gap-1 rounded-xl bg-surface-hover p-1" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id as TabId)}
-              className={cn(
-                "focus-ring relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs font-medium transition-colors [&>svg]:size-5",
-                tab === t.id ? "bg-surface text-fg shadow-card" : "text-fg-muted hover:text-fg"
-              )}
-            >
-              {t.icon}
-              <span className="max-w-full truncate">{t.label}</span>
-              {t.badge ? (
-                <span className="absolute right-1.5 top-1 grid min-w-5 place-items-center rounded-full bg-danger-solid px-1 text-xs font-semibold leading-5 text-white" aria-label={`${t.badge} à traiter`}>
-                  {t.badge}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-        {tab === "mine" && list(mine, false, { title: "Rien pour vous en ce moment", description: "Les demandes que vous prenez en charge, ou qu’on vous confie, apparaissent ici." })}
-        {tab === "open" && list(unassigned, false, { title: "Aucune demande à prendre", description: "Toutes les demandes du service ont quelqu’un." })}
-        {tab === "team" && list(open, true, { title: "Aucune demande ouverte", description: "Le service est à jour." })}
-        {tab === "team" && me.lead && resolved.length > 0 && (
+        {withRooms ? (
+          <>
+            <TabBar label={title} tabs={sections} value={section} onChange={setSection} className="mb-4" />
+            {section === "requests" && tabs.length > 1 && (
+              <div className="mb-4">
+                <Segmented label={words.plural} hideLabel value={tab} onChange={setTab} options={tabs.map((t) => ({ value: t.id, label: t.badge ? `${t.label} (${t.badge})` : t.label }))} />
+              </div>
+            )}
+          </>
+        ) : (
+          <TabBar label={title} tabs={tabs} value={tab} onChange={setTab} className="mb-4" />
+        )}
+        {shown === "mine" && list(mine, false, { title: "Rien pour vous en ce moment", description: "Les " + words.many + " que vous prenez en charge, ou qu’on vous confie, apparaissent ici." })}
+        {shown === "open" && list(unassigned, false, { title: `Aucune ${words.one} à prendre`, description: `Toutes les ${words.many} du service ont quelqu’un.` })}
+        {shown === "team" && list(open, true, { title: `Aucune ${words.one} ouverte`, description: "Le service est à jour." })}
+        {shown === "team" && me.lead && resolved.length > 0 && (
           <section aria-label="Résolues depuis hier" className="mt-5">
             <h3 className="mb-2 text-xs font-medium text-fg-muted">Résolues depuis hier · à rouvrir si le problème revient</h3>
             <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
@@ -371,7 +379,8 @@ export function WorkspaceView({
             </ul>
           </section>
         )}
-        {tab === "rooms" &&
+        {section === "sent" && <SentInterventions tickets={sent} />}
+        {section === "rooms" &&
           (rooms.length ? (
             <ul className="flex flex-col gap-3">
               {rooms.map((room) => {
@@ -395,7 +404,7 @@ export function WorkspaceView({
                         Passer à : {CLEANING_LABEL[next]}
                       </Button>
                       {canReport && (
-                        <Button variant="outline" size="touch" className="w-10 justify-center px-0" title="Signaler un défaut" aria-label={`Signaler un défaut, chambre ${room.room_number}`} onClick={() => setReporting(room.room_number)}>
+                        <Button variant="outline" size="touch" className="w-10 justify-center px-0" title="Nouvelle intervention" aria-label={`Nouvelle intervention, chambre ${room.room_number}`} onClick={() => setReporting(room.room_number)}>
                           <Wrench className="size-4" aria-hidden />
                         </Button>
                       )}
@@ -407,7 +416,7 @@ export function WorkspaceView({
           ) : (
             <EmptyState icon={<BedDouble />} title="Toutes les chambres sont propres" description="Une chambre apparaît ici dès qu’elle est à nettoyer." />
           ))}
-        {tab === "rooms" && (
+        {section === "rooms" && (
           <SelectionBar count={rooms.filter((r) => picked.has(r.id)).length} noun={["chambre", "chambres"]} onClear={() => setPicked(new Set())}>
             <Button size="sm" variant="secondary" disabled={isPending} onClick={() => setPickedRooms("CLEANING")}>
               {CLEANING_LABEL.CLEANING}
@@ -427,7 +436,7 @@ export function WorkspaceView({
       <ResponsiveSheet
         open={choosing !== null}
         onOpenChange={(isOpen) => !isOpen && setChoosing(null)}
-        title={choosing?.step === "take" ? "Confier la demande" : "Résolue par qui ?"}
+        title={choosing?.step === "take" ? `Confier ${words.the}` : "Résolue par qui ?"}
         description={
           choosing
             ? `Chambre ${choosing.ticket.room?.room_number ?? ""} · ${catalog.label(choosing.ticket)}. Votre nom reste enregistré comme la personne qui a fait l’action.`

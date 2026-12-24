@@ -31,11 +31,11 @@ export interface TourStep {
 }
 
 const ROLE_INTRO: Record<Role, string> = {
-  reception: "Les chambres, les demandes des clients, les arrivées et les départs.",
+  reception: "Les chambres, les réclamations, les interventions, les demandes, les arrivées et les départs.",
   rh: "Le personnel, l’emploi du temps et les absences de chaque service.",
   gm: "Le tableau de bord, les analyses, et tout l’hôtel en un coup d’œil.",
-  maintenance: "Les demandes de votre service : prenez-les en charge, résolvez-les, ajoutez des photos.",
-  housekeeping: "Les chambres à nettoyer et les demandes de votre service.",
+  maintenance: "Les interventions : prenez-les en charge, résolvez-les, ajoutez des photos.",
+  housekeeping: "Les chambres à nettoyer, les demandes de la réception et vos interventions à la maintenance.",
   staff: "Vos horaires, vos rappels et vos messages.",
   it: "Les comptes, les accès et les droits de chacun.",
   marketing: "Le calendrier marketing, les sites d’avis et vos messages.",
@@ -48,11 +48,11 @@ export function tourSteps(role: Role, name: string): TourStep[] {
   return [
     { target: null, title: `Bienvenue${first ? `, ${first}` : ""}`, body: `${ROLE_INTRO[role]} Voici l’essentiel en quelques étapes.` },
     { target: "menu", title: "Vos pages", body: "Tout ce que votre accès ouvre. Sur un téléphone, « Menu » en haut à droite." },
-    { target: "search", title: "Rechercher", body: "Une chambre, une demande, une page ou une personne : tapez quelques lettres. Sur un ordinateur, Ctrl K ou « / »." },
+    { target: "search", title: "Rechercher", body: "Une chambre, une requête, une page ou une personne : tapez quelques lettres. Sur un ordinateur, Ctrl K ou « / »." },
     { target: "messages", title: "Messages", body: "Écrivez à un collègue, à un groupe ou à votre service." },
     { target: "calendar", title: "Calendrier", body: "Vos horaires, vos rappels et les événements de l’hôtel." },
-    { target: "bell", title: "Notifications", body: "Une demande qu’on vous confie, un changement d’horaire, un rappel : tout arrive ici." },
-    { target: "fab", title: "Le bouton +", body: "Créez une demande en deux gestes, depuis n’importe quelle page." },
+    { target: "bell", title: "Notifications", body: "Une requête qu’on vous confie, un changement d’horaire, un rappel : tout arrive ici." },
+    { target: "fab", title: "Le bouton +", body: "Créez une requête en deux gestes, depuis n’importe quelle page." },
     { target: null, title: "C’est parti", body: "Revoir cette visite à tout moment : cherchez « Visite guidée »." },
   ];
 }

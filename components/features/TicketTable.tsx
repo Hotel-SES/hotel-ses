@@ -9,6 +9,7 @@ import type { Reclamation } from "@/utils/roomsData";
 import { categoryIcon } from "@/lib/icons";
 import { formatIncidentDate } from "@/lib/format";
 import { useProblems, useServices } from "@/components/app/HotelLists";
+import { kindWords } from "@/lib/request-kinds";
 import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
 import { EmptyState } from "./Panel";
 import { PriorityBadge, TicketStatusBadge } from "./StatusBadges";
@@ -26,9 +27,9 @@ export const TicketTable = memo(function TicketTable({
   onRowClick,
   onEdit,
   pageSize = 25,
-  emptyTitle = "Aucune demande",
-  emptyDescription = "Aucune demande ne correspond à ces filtres.",
-  ariaLabel = "Demandes",
+  emptyTitle = "Aucune requête",
+  emptyDescription = "Aucune requête ne correspond à ces filtres.",
+  ariaLabel = "Requêtes",
   bulkActions,
 }: {
   tickets: readonly Reclamation[];
@@ -80,12 +81,17 @@ export const TicketTable = memo(function TicketTable({
       },
       {
         key: "department",
-        header: "Service",
+        header: "Type",
         minWidth: 8,
         grow: 1.1,
         priority: 3,
-        accessor: (t) => serviceName(t.department),
-        cell: (t) => <span className="block min-w-0 truncate text-fg-secondary">{serviceName(t.department)}</span>,
+        accessor: (t) => `${kindWords(t.department).label} ${serviceName(t.department)}`,
+        cell: (t) => (
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-fg-secondary">{kindWords(t.department).label}</span>
+            <span className="truncate text-xs text-fg-muted">{serviceName(t.department)}</span>
+          </span>
+        ),
       },
       {
         key: "priority",
@@ -151,7 +157,7 @@ export const TicketTable = memo(function TicketTable({
             <DataTableActions>
               {node}
               {onEdit && (
-                <Button variant="ghost" size={ROW_ICON_BUTTON} className="flex-none" title="Modifier la demande" aria-label={`Modifier la demande ${t.id}`} onClick={() => onEdit(t)}>
+                <Button variant="ghost" size={ROW_ICON_BUTTON} className="flex-none" title="Modifier la requête" aria-label={`Modifier la requête ${t.id}`} onClick={() => onEdit(t)}>
                   <Pencil className="size-3.5" aria-hidden />
                 </Button>
               )}
@@ -167,7 +173,7 @@ export const TicketTable = memo(function TicketTable({
     <DataTable<Reclamation>
       rows={tickets as Reclamation[]}
       columns={columns}
-      getRowLabel={(t) => `Demande ${t.id}, chambre ${t.room?.room_number ?? t.room_id}, ${problems.label(t)}`}
+      getRowLabel={(t) => `Requête ${t.id}, chambre ${t.room?.room_number ?? t.room_id}, ${problems.label(t)}`}
       searchable={false}
       selectable={Boolean(bulkActions)}
       selected={selected}

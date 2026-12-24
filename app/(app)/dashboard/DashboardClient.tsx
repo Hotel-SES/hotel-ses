@@ -47,8 +47,8 @@ export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: H
 
   const urgentPanel = (
     <UrgentTicketsPanel
-      title="Demandes urgentes"
-      description={`${plural(urgent.length, "demande ouverte", "demandes ouvertes")} en priorité urgente ou haute`}
+      title="Requêtes urgentes"
+      description={`${plural(urgent.length, "requête ouverte", "requêtes ouvertes")} en priorité urgente ou haute`}
       tickets={urgent.slice(0, 5)}
       actions={actions}
       onViewAll={go("/requests")}
@@ -64,9 +64,9 @@ export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: H
       <KpiGrid>
         <Kpi label="Taux d’occupation" value={percent(counts.occupied, p.liveRooms.length)} hint={`${counts.occupied} sur ${plural(p.liveRooms.length, "chambre")}`} icon={<Hotel />} onClick={go("/rooms?status=OCCUPIED")} />
         <Kpi label="Prêtes à la vente" value={counts.vacantClean} hint="Libres et propres" tone="success" icon={<Sparkles />} onClick={go("/rooms?status=VACANT_CLEAN")} />
-        <Kpi label="À traiter" value={p.attentionCount} hint="À nettoyer ou demande ouverte" tone={p.attentionCount ? "warning" : "neutral"} icon={<TriangleAlert />} onClick={go("/rooms?status=ATTENTION")} />
+        <Kpi label="À traiter" value={p.attentionCount} hint="À nettoyer ou requête ouverte" tone={p.attentionCount ? "warning" : "neutral"} icon={<TriangleAlert />} onClick={go("/rooms?status=ATTENTION")} />
         <Kpi
-          label="Demandes ouvertes"
+          label="Requêtes ouvertes"
           value={p.openCount}
           hint={late ? `${late} en retard` : p.openCount ? "Aucune en retard" : "Tout est résolu"}
           tone={late ? "danger" : p.openCount ? "warning" : "neutral"}
@@ -77,10 +77,10 @@ export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: H
 
       <div className="grid grid-cols-1 gap-section lg:grid-cols-2">
         <RoomStatusPanel rooms={p.liveRooms} />
-        <Panel title="Résolution" description="Demandes clôturées et délai de résolution" icon={<Timer />}>
+        <Panel title="Résolution" description="Requêtes clôturées et délai de résolution" icon={<Timer />}>
           <KpiGrid columns={2}>
-            <Kpi label="Résolues" value={percent(p.tickets.length - p.openCount, p.tickets.length)} hint={plural(p.tickets.length, "demande")} tone="success" />
-            <Kpi label="Délai moyen de résolution" value={formatMinutes(mttr)} hint="Demandes résolues" />
+            <Kpi label="Résolues" value={percent(p.tickets.length - p.openCount, p.tickets.length)} hint={plural(p.tickets.length, "requête")} tone="success" />
+            <Kpi label="Délai moyen de résolution" value={formatMinutes(mttr)} hint="Requêtes résolues" />
           </KpiGrid>
           <div className="mt-5">
             <TicketsByDepartmentChart tickets={p.tickets} />
@@ -112,10 +112,10 @@ function FrontDesk({
   return (
     <>
       {quick && (
-        <Panel title="Réception" description="État des chambres en direct, demandes des clients et transmission aux services." icon={<ConciergeBell />}>
+        <Panel title="Réception" description="État des chambres en direct, requêtes des clients et transmission aux services." icon={<ConciergeBell />}>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button variant="primary" size="lg" onClick={quick.openDispatch} leftIcon={<Send className="size-4" aria-hidden />} className="justify-center">
-              Créer la demande
+              Nouvelle requête
             </Button>
             <Button variant="outline" size="lg" onClick={quick.openBackfill} leftIcon={<History className="size-4" aria-hidden />} className="justify-center">
               Incident passé
@@ -128,7 +128,7 @@ function FrontDesk({
         <Kpi label="Chambres occupées" value={counts.occupied} hint={`${percent(counts.occupied, p.liveRooms.length)} sur ${plural(p.liveRooms.length, "chambre")}`} icon={<Hotel />} onClick={go("/rooms?status=OCCUPIED")} />
         <Kpi label="Libres et propres" value={counts.vacantClean} hint="Prêtes pour l’arrivée" tone="success" icon={<Sparkles />} onClick={go("/rooms?status=VACANT_CLEAN")} />
         <Kpi label="Chambres à nettoyer" value={counts.dirty} hint="En attente de la gouvernance" tone={counts.dirty ? "danger" : "neutral"} icon={<TriangleAlert />} onClick={go("/rooms?status=DIRTY")} />
-        <Kpi label="Demandes ouvertes" value={p.openCount} hint={[plural(urgentCount, "urgente"), lateCount ? `${lateCount} en retard` : ""].filter(Boolean).join(" · ")} tone={lateCount ? "danger" : p.openCount ? "warning" : "neutral"} icon={<ClipboardList />} onClick={go("/requests")} />
+        <Kpi label="Requêtes ouvertes" value={p.openCount} hint={[plural(urgentCount, "urgente"), lateCount ? `${lateCount} en retard` : ""].filter(Boolean).join(" · ")} tone={lateCount ? "danger" : p.openCount ? "warning" : "neutral"} icon={<ClipboardList />} onClick={go("/requests")} />
       </KpiGrid>
 
       {urgentPanel}

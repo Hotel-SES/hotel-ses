@@ -147,7 +147,7 @@ export function StaffFormSheet({
             <span className="min-w-0">
               <span className="block text-sm font-medium text-fg">Chef de service</span>
               <span className="block text-sm text-fg-muted">
-                Un seul par service. Fait l’emploi du temps, voit toutes les demandes du service et les confie à l’équipe.
+                Un seul par service. Fait l’emploi du temps, voit toutes les requêtes du service et les confie à l’équipe.
               </span>
               {replaced && (
                 <span role="status" className="mt-1 block text-sm font-medium text-warning">

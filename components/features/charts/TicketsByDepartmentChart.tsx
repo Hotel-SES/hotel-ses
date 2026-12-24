@@ -20,6 +20,6 @@ export const TicketsByDepartmentChart = memo(function TicketsByDepartmentChart({
     () => ticketsByDepartment(tickets, Infinity, services.name).map((d) => ({ label: d.label, values: { open: d.open, resolved: d.resolved } })),
     [tickets, services]
   );
-  if (rows.length === 0) return <EmptyState icon={<ClipboardList />} title="Aucune demande pour le moment" />;
-  return <RankedBreakdown rows={rows} series={SERIES} label="Demandes par service" unit={["demande", "demandes"]} />;
+  if (rows.length === 0) return <EmptyState icon={<ClipboardList />} title="Aucune requête pour le moment" />;
+  return <RankedBreakdown rows={rows} series={SERIES} label="Requêtes par service" unit={["requête", "requêtes"]} />;
 });

@@ -91,8 +91,8 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       parts.push(d.from === d.to ? day(d.from) : `du ${day(d.from)} au ${day(d.to)}`);
       break;
     case "staff.absent":
-      if (Number(d.moved_requests) > 0) parts.push(`${d.moved_requests} demande(s) confiée(s) à un collègue`);
-      if (Number(d.left_assigned) > 0) parts.push(`${d.left_assigned} demande(s) restée(s) assignée(s)`);
+      if (Number(d.moved_requests) > 0) parts.push(`${d.moved_requests} requête(s) confiée(s) à un collègue`);
+      if (Number(d.left_assigned) > 0) parts.push(`${d.left_assigned} requête(s) restée(s) assignée(s)`);
       break;
     case "staff.edit":
       if (Array.isArray(d.fields) && d.fields.length) parts.push((d.fields as unknown[]).map((f) => FIELDS[text(f)] ?? text(f)).join(", "));
@@ -115,7 +115,7 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       parts.push(roleText(d.role));
       break;
     case "service.requests":
-      parts.push(d.receives_requests === true ? "reçoit des demandes" : "ne reçoit plus de demandes");
+      parts.push(d.receives_requests === true ? "reçoit des requêtes" : "ne reçoit plus de requêtes");
       break;
     case "service.edit":
       if (d.previous_name) parts.push(`avant : ${text(d.previous_name)}`);
@@ -167,7 +167,7 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       break;
     case "list.adopt":
       parts.push(listOf(d, serviceName));
-      if (typeof d.moved === "number") parts.push(d.moved > 0 ? `${d.moved} demande(s) déplacée(s)` : "demandes laissées en « Autre »");
+      if (typeof d.moved === "number") parts.push(d.moved > 0 ? `${d.moved} requête(s) déplacée(s)` : "requêtes laissées en « Autre »");
       if (Array.isArray(d.names) && d.names.length) parts.push(`noms : ${(d.names as unknown[]).map(text).join(" ; ")}`);
       break;
   }

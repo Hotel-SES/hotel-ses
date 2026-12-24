@@ -42,7 +42,7 @@ export interface AppRoute {
 export const ROUTES: AppRoute[] = [
   { path: "/dashboard", capability: "dashboard.view", nav: { label: "Tableau de bord", shortLabel: "Accueil", icon: "dashboard" } },
   { path: "/rooms", capability: "rooms.view", nav: { label: "Chambres", icon: "rooms", badge: "attention" } },
-  { path: "/requests", capability: "requests.view", nav: { label: "Demandes", icon: "requests", badge: "open" } },
+  { path: "/requests", capability: "requests.view", nav: { label: "Requêtes", icon: "requests", badge: "open" } },
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
   { path: "/service", capability: "service.work", ownService: true, nav: { label: "Mon service", icon: "service" } },

@@ -17,12 +17,12 @@ const NO_TICKETS: never[] = [];
 /** No-op outside the provider (roles without front-desk dispatch). */
 const QuickDispatchContext = createContext<QuickDispatch | null>(null);
 
-/** Open the front desk's « Créer la demande » / « Incident passé » forms, or null when the role has none. */
+/** Open the front desk's « Nouvelle requête » / « Incident passé » forms, or null when the role has none. */
 export const useQuickDispatch = () => useContext(QuickDispatchContext);
 
 /**
  * The front desk's quick forms (room typed by hand), available on every page: a
- * floating « Créer la demande » button plus the two sheets. Mounted by the app layout
+ * floating « Nouvelle requête » button plus the two sheets. Mounted by the app layout
  * only for roles with `requests.dispatch`.
  */
 export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[]; children: ReactNode }) {
@@ -63,12 +63,12 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
     <QuickDispatchContext.Provider value={value}>
       {children}
       {/* not over the message composer, whose send button sits in the same corner */}
-      {!pathname.startsWith("/messages") && <Fab label="Créer la demande" onClick={value.openDispatch} />}
+      {!pathname.startsWith("/messages") && <Fab label="Nouvelle requête" onClick={value.openDispatch} />}
       <ResponsiveSheet
         open={sheet === "dispatch"}
         onOpenChange={(o) => !o && close()}
-        title="Créer la demande"
-        description="Enregistrez la demande du client et transmettez-la au service concerné."
+        title="Nouvelle requête"
+        description="Une réclamation d’un client, une intervention pour la maintenance ou une demande pour la gouvernante."
       >
         <NewTicketForm withRoom onSubmit={dispatch} pending={p.isPending} />
       </ResponsiveSheet>
@@ -76,7 +76,7 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
         open={sheet === "backfill"}
         onOpenChange={(o) => !o && close()}
         title="Saisir un incident passé"
-        description="Ajoutez une demande antérieure à l’historique d’une chambre, avec sa date réelle."
+        description="Ajoutez une requête antérieure à l’historique d’une chambre, avec sa date réelle."
       >
         <PastIncidentForm withRoom onSubmit={backfill} pending={p.isPending} />
       </ResponsiveSheet>

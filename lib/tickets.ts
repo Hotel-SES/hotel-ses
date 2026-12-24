@@ -239,7 +239,7 @@ export const ROOMS_BULK_MAX = 500;
  * `me`) within the undo window; and `before` is an open state, earlier than now.
  */
 export function undoRefusal(before: RequestStatusFields, now: RequestStatusFields, me: number, at: number = Date.now()): string | null {
-  if (before.id !== now.id) return "Demande introuvable.";
+  if (before.id !== now.id) return "Requête introuvable.";
   if (before.status === "RESOLVED" || !(before.status in TICKET_STATUS)) return "État d’origine non valide.";
   const recent = (iso: string | null) => iso !== null && at - Date.parse(iso) <= UNDO_WINDOW_MS && Date.parse(iso) <= at;
   const mine =

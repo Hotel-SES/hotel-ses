@@ -26,11 +26,11 @@ export const RoomLogForms = memo(function RoomLogForms({
   return (
     <div className="flex flex-col gap-4">
       <Segmented
-        label="Type"
+        label="Saisie"
         value={mode}
         onChange={onModeChange}
         options={[
-          { value: "NEW", label: "Nouvelle demande" },
+          { value: "NEW", label: "Nouvelle requête" },
           { value: "PAST", label: "Incident passé" },
         ]}
       />

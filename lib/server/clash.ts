@@ -38,9 +38,9 @@ export async function clash(supabase: Db, table: string, match: Record<string, u
 /** Why a write to a request touched nothing: deleted, or changed (and how) since. */
 export async function requestClash(supabase: Db, id: number) {
   const { data } = await supabase.from("reclamations").select("status").eq("id", id).maybeSingle();
-  if (!data) return stale(`Cette demande a été supprimée entre-temps. ${SAVED_NOTHING}.`);
-  if (data.status === "RESOLVED") return stale(`Cette demande a été résolue entre-temps. ${SAVED_NOTHING} : voici sa version à jour.`);
-  return stale(`Cette demande a été modifiée entre-temps. ${SAVED_NOTHING} : voici sa version à jour.`);
+  if (!data) return stale(`Cette requête a été supprimée entre-temps. ${SAVED_NOTHING}.`);
+  if (data.status === "RESOLVED") return stale(`Cette requête a été résolue entre-temps. ${SAVED_NOTHING} : voici sa version à jour.`);
+  return stale(`Cette requête a été modifiée entre-temps. ${SAVED_NOTHING} : voici sa version à jour.`);
 }
 
 /** Why a write to a room touched nothing: deleted, or changed since. */

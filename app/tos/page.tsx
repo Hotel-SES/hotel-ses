@@ -21,7 +21,7 @@ export default async function TermsOfServicePage() {
         <p className="legal-eyebrow">Charte d’utilisation</p>
         <h1>Conditions d’utilisation de {APP_NAME}</h1>
         <p>
-          {APP_NAME} est l’outil interne de l’établissement {hotel.name} pour suivre l’état des chambres, traiter les demandes des clients et organiser le personnel. Ces conditions s’appliquent à
+          {APP_NAME} est l’outil interne de l’établissement {hotel.name} pour suivre l’état des chambres, traiter les requêtes des clients et organiser le personnel. Ces conditions s’appliquent à
           toute personne qui s’y connecte. Se connecter vaut acceptation.
         </p>
       </header>
@@ -55,19 +55,19 @@ export default async function TermsOfServicePage() {
           </p>
           <ul>
             <li>
-              <strong>Réception :</strong> tableau de bord de la réception, plan des chambres, arrivées, départs et nombre de clients, cycle de ménage, création des demandes et des incidents
-              passés, prise en charge, résolution, modification et suppression des demandes, analyses des chambres et des demandes.
+              <strong>Réception :</strong> tableau de bord de la réception, plan des chambres, arrivées, départs et nombre de clients, cycle de ménage, création des requêtes et des incidents
+              passés, prise en charge, résolution, modification et suppression des requêtes, analyses des chambres et des requêtes.
             </li>
             <li>
-              <strong>Ressources humaines :</strong> personnel (annuaire, horaires, services), consultation des chambres et des demandes, création de demandes, cycle de ménage, analyses des
+              <strong>Ressources humaines :</strong> personnel (annuaire, horaires, services), consultation des chambres et des requêtes, création de requêtes, cycle de ménage, analyses des
               effectifs.
             </li>
             <li>
-              <strong>Direction :</strong> tableau de bord de direction, chambres et cycle de ménage, création, résolution, modification et suppression des demandes, analyses, dont les
+              <strong>Direction :</strong> tableau de bord de direction, chambres et cycle de ménage, création, résolution, modification et suppression des requêtes, analyses, dont les
               tendances par chambre.
             </li>
             <li>
-              <strong>Service technique et gouvernance :</strong> chaque membre de l’équipe voit les demandes de son propre service, les prend en charge et les marque résolues. La
+              <strong>Service technique et gouvernance :</strong> chaque membre de l’équipe voit les requêtes de son propre service, les prend en charge et les marque résolues. La
               gouvernance fait aussi avancer l’état de ménage des chambres. Un responsable d’équipe peut le faire pour le compte d’un collègue : l’application enregistre alors les deux
               noms, celui qui a fait l’action et celui pour qui elle a été faite.
             </li>
@@ -76,7 +76,7 @@ export default async function TermsOfServicePage() {
             </li>
             <li>
               <strong>Responsable informatique :</strong> comptes (identifiant, accès, mot de passe, désactivation), droits d’accès et journal d’activité. Il n’a accès ni aux chambres, ni aux
-              demandes, ni aux clients, et ne gère pas le compte d’un administrateur.
+              requêtes, ni aux clients, et ne gère pas le compte d’un administrateur.
             </li>
             <li>
               <strong>Administrateur :</strong> l’ensemble des fonctions ci-dessus, plus le parc des chambres et les droits de chaque rôle, qu’il est seul à pouvoir modifier.
@@ -91,7 +91,7 @@ export default async function TermsOfServicePage() {
               <strong>Postes partagés :</strong> utilisez « Se déconnecter » avant de quitter un poste de la réception ou un appareil commun.
             </li>
             <li>
-              <strong>Exactitude :</strong> enregistrez les demandes, les arrivées, les départs et l’état des chambres au moment où ils ont lieu. Un incident découvert après coup s’enregistre
+              <strong>Exactitude :</strong> enregistrez les requêtes, les arrivées, les départs et l’état des chambres au moment où ils ont lieu. Un incident découvert après coup s’enregistre
               comme « Incident passé », avec sa date réelle.
             </li>
             <li>
@@ -104,13 +104,13 @@ export default async function TermsOfServicePage() {
         <section>
           <h2>4. Confidentialité des clients</h2>
           <p>
-            Les informations sur les clients (chambre, séjour, nombre de personnes, demandes et réclamations) relèvent du secret professionnel. Elles servent uniquement au service rendu aux
+            Les informations sur les clients (chambre, séjour, nombre de personnes, requêtes et réclamations) relèvent du secret professionnel. Elles servent uniquement au service rendu aux
             clients.
           </p>
           <ul>
             <li>Ne les copiez, photographiez ou transmettez pas en dehors de l’hôtel.</li>
             <li>La messagerie sert au travail. N’y écrivez sur un client que ce qui est nécessaire au service, et rien dans un canal qui ne concerne pas tous ses membres.</li>
-            <li>N’en parlez qu’aux collègues qui en ont besoin pour traiter la demande.</li>
+            <li>N’en parlez qu’aux collègues qui en ont besoin pour traiter la requête.</li>
           </ul>
         </section>
 
@@ -118,9 +118,9 @@ export default async function TermsOfServicePage() {
           <h2>5. Traçabilité</h2>
           <p>{APP_NAME} conserve, pour le suivi du service :</p>
           <ul>
-            <li>l’auteur de chaque demande, la personne assignée, qui l’a prise en charge et qui l’a résolue, avec les heures ;</li>
+            <li>l’auteur de chaque requête, la personne assignée, qui l’a prise en charge et qui l’a résolue, avec les heures ;</li>
             <li>
-              un journal d’activité : chaque action faite dans l’application (demandes, chambres, personnel, services, comptes), avec la personne qui l’a faite et l’heure. Une ligne du
+              un journal d’activité : chaque action faite dans l’application (requêtes, chambres, personnel, services, comptes), avec la personne qui l’a faite et l’heure. Une ligne du
               journal ne peut être ni modifiée ni supprimée. Le responsable informatique, la direction et l’administrateur peuvent le consulter ;
             </li>
             <li>la dernière connexion de chaque compte ;</li>

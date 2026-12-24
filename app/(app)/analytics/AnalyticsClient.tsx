@@ -151,7 +151,7 @@ export function AnalyticsClient({
         actions={
           <>
             <ExportExcelButton
-              fileName={`Demandes ${APP_NAME} ${period.from} au ${period.to}`}
+              fileName={`Requêtes ${APP_NAME} ${period.from} au ${period.to}`}
               sheets={() => requestsWorkbook({ tickets: periodTickets, departments: departmentsRows, departmentName: deptName, problemLabel: problems.label, staff: can(rights, "analytics.staff") ? staff : undefined })}
             />
             <ExportPdfButton />
@@ -177,8 +177,8 @@ export function AnalyticsClient({
 
       <div className={cn("flex flex-col gap-4 transition-opacity md:gap-6", loading && "pointer-events-none opacity-50")} aria-busy={loading}>
         <KpiGrid>
-          <Kpi label="Demandes reçues" value={now.received} hint={<Trend now={now.received} before={before.received} versus={versus} />} icon={<Inbox />} />
-          <Kpi label="Demandes résolues" value={now.resolved} hint={<Trend now={now.resolved} before={before.resolved} versus={versus} better="up" />} icon={<CheckCircle2 />} />
+          <Kpi label="Requêtes reçues" value={now.received} hint={<Trend now={now.received} before={before.received} versus={versus} />} icon={<Inbox />} />
+          <Kpi label="Requêtes résolues" value={now.resolved} hint={<Trend now={now.resolved} before={before.resolved} versus={versus} better="up" />} icon={<CheckCircle2 />} />
           <Kpi
             label="Délai moyen de résolution"
             value={formatDuration(now.avgResolutionMinutes)}
@@ -193,48 +193,48 @@ export function AnalyticsClient({
               icon={<BedDouble />}
             />
           ) : (
-            <Kpi label="Heure de pointe" value={peakHour === undefined ? "–" : `${peakHour} h`} hint="Où arrivent le plus de demandes" icon={<Clock />} />
+            <Kpi label="Heure de pointe" value={peakHour === undefined ? "–" : `${peakHour} h`} hint="Où arrivent le plus de requêtes" icon={<Clock />} />
           )}
         </KpiGrid>
 
         <div className="grid grid-cols-1 gap-section xl:grid-cols-2">
-          <Panel title="Demandes reçues par jour" description={plural(now.received, "demande") + " sur la période"} icon={<ClipboardList />}>
+          <Panel title="Requêtes reçues par jour" description={plural(now.received, "requête") + " sur la période"} icon={<ClipboardList />}>
             {now.received ? (
-              <ColumnChart values={perDay} labels={period.days.map(longDay)} ticks={dayTicks} format={count} label="Demandes reçues par jour" />
+              <ColumnChart values={perDay} labels={period.days.map(longDay)} ticks={dayTicks} format={count} label="Requêtes reçues par jour" />
             ) : (
-              <EmptyState icon={<Inbox />} title="Aucune demande sur cette période" />
+              <EmptyState icon={<Inbox />} title="Aucune requête sur cette période" />
             )}
           </Panel>
-          <Panel title="Demandes par heure de la journée" description={peakHour === undefined ? "Aucune demande sur la période" : `Le plus de demandes vers ${peakHour} h`} icon={<Clock />}>
+          <Panel title="Requêtes par heure de la journée" description={peakHour === undefined ? "Aucune requête sur la période" : `Le plus de requêtes vers ${peakHour} h`} icon={<Clock />}>
             {now.received ? (
               <ColumnChart
                 values={perHour}
                 labels={perHour.map((_, h) => `${h} h – ${h + 1} h`)}
                 ticks={perHour.map((_, h) => (h % 3 === 0 ? `${h} h` : ""))}
                 format={count}
-                label="Demandes reçues par heure de la journée"
+                label="Requêtes reçues par heure de la journée"
                 highlight={peakHour}
               />
             ) : (
-              <EmptyState icon={<Clock />} title="Aucune demande sur cette période" />
+              <EmptyState icon={<Clock />} title="Aucune requête sur cette période" />
             )}
           </Panel>
         </div>
 
         <Panel
-          title="Quand arrivent les demandes"
+          title="Quand arrivent les requêtes"
           description="Par jour de la semaine et par heure, sur la période : plus c’est foncé, plus il y en a. De quoi prévoir l’emploi du temps."
           icon={<CalendarClock />}
           actions={departmentsRows.length > 1 ? <SelectField label="Service" value={heatService} onChange={setHeatService} options={heatOptions} /> : undefined}
         >
           {now.received ? (
-            <HourHeatmap grid={heat} label="Demandes reçues par jour de la semaine et par heure" unit={["demande", "demandes"]} />
+            <HourHeatmap grid={heat} label="Requêtes reçues par jour de la semaine et par heure" unit={["requête", "requêtes"]} />
           ) : (
-            <EmptyState icon={<CalendarClock />} title="Aucune demande sur cette période" />
+            <EmptyState icon={<CalendarClock />} title="Aucune requête sur cette période" />
           )}
         </Panel>
 
-        <Panel title="Par service" description="Demandes reçues et résolues sur la période, et délai de résolution" icon={<Building2 />}>
+        <Panel title="Par service" description="Requêtes reçues et résolues sur la période, et délai de résolution" icon={<Building2 />}>
           {departmentsRows.length ? (
             <div className="-mx-1 overflow-x-auto">
               <table className="w-full min-w-[34rem] text-sm">
@@ -263,7 +263,7 @@ export function AnalyticsClient({
               </table>
             </div>
           ) : (
-            <EmptyState icon={<Building2 />} title="Aucune demande sur cette période" />
+            <EmptyState icon={<Building2 />} title="Aucune requête sur cette période" />
           )}
         </Panel>
 
