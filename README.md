@@ -451,6 +451,8 @@ There are no demo accounts: to sign in as someone for a demonstration, reset tha
 | `npm run seed` | Add any missing rooms of the hotel plan (`scripts/room_layout.js`) |
 | `npm run seed:demo` | Demo staff and their usual week, guests and ~90 days of requests (additive; `--reset` to start over). Needs the secret key |
 | `node scripts/refresh_demo_data.mjs` | Demo data only. Makes it coherent and current: every request with its author, its service's employee, who took it and who resolved it, times in order and its guest; stays that follow one another; guests "staying" who have not already left; every employee with an account, phone, skills and hours; every service with a head who works in it (a service with no job in Configuration stays empty); in Gouvernance and the Service technique, 3 requests from the last few hours that nobody has taken yet (« À prendre »); each person's 2 newest requests in hand brought to today, older ones left open resolved; a few absences, worked hours and groups to look at. Demo data ages, so run it before a demonstration; a second run changes nothing |
+| `node scripts/hotel_defaults.mjs save` | Write the hotel's setup to `supabase/defaults.sql`: services, problems, jobs, blocks, channels, rights, rooms, groups. Run it after changing Configuration |
+| `node scripts/hotel_defaults.mjs reset --keep=<username,…>` | Rehearse the reset before production; add `--confirm="<hotel name>"` to do it (below) |
 | `node scripts/seed_roster.mjs` | Give every employee with no working hours on file the starting week (never overwrites) |
 | `node scripts/migrate_roster_to_schedule.mjs` | One-off, done 2026-11-30: moved the roster once saved in Storage into `work_schedule` |
 | `npm run account:create` | Add one person with their account (the first administrator) |
@@ -458,6 +460,12 @@ There are no demo accounts: to sign in as someone for a demonstration, reset tha
 | `node scripts/sync_account_names.mjs` | Makes every sign-in show its employee's name |
 | `node scripts/tunisian_names.mjs` | Rename existing staff, guests and heads of service with Tunisian names, in place |
 | `node scripts/test_compliance_endpoints.js [url]` | Security headers, legal pages and sign-in redirects of a running instance; exits 1 on failure |
+
+### Going to production: removing the demo data
+
+`node scripts/hotel_defaults.mjs reset` empties what people did (requests, guests, messages, meetings, events, schedules, alerts, activity log, files) and removes every account not named in `--keep`, which must include an active administrator. It keeps the setup: the hotel, services, lists, rights, rooms (all free and clean) and the automatic groups, which fill up again as accounts are created. Request states and room states are part of the schema. If the setup would change, the whole reset is undone.
+
+Without `--confirm` it only shows what would be left. There is no undo: save the setup and take a dump first (`supabase db dump`). A new database gets the setup from its migrations, then `supabase/defaults.sql`; the logo is uploaded again from Configuration. Planned meetings, such as the chefs' morning briefing, are planned again.
 
 ### Continuous integration
 
