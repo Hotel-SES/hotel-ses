@@ -30,6 +30,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Un groupe par service**, créé par Maho dès que le service compte deux personnes. Il suit Personnel : une personne embauchée, déplacée ou partie y entre ou en sort toute seule.
 - **« Annonces »** réunit tout le personnel. La direction, les RH et les chefs de service y écrivent ; les autres lisent et réagissent.
 - **« Chefs de service »** réunit les chefs, les RH et la direction.
+- **« Chambres »** réunit la réception, la gouvernance et le service technique.
 - Ces groupes ne se suppriment pas, ne se renomment pas et ne se quittent pas ; on peut les mettre en sourdine. Le chef peut y ajouter un invité d’un autre service.
 
 ### Chefs de service

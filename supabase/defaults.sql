@@ -509,7 +509,8 @@ on conflict do nothing;
 
 insert into public.conversations (hotel_id, kind, name, automatic) values
   ((select min(id) from public.hotels), 'group', 'Annonces', 'everyone'),
-  ((select min(id) from public.hotels), 'group', 'Chefs de service', 'chefs')
+  ((select min(id) from public.hotels), 'group', 'Chefs de service', 'chefs'),
+  ((select min(id) from public.hotels), 'group', 'Chambres', 'rooms')
 on conflict do nothing;
 
 commit;

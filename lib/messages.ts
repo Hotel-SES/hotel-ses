@@ -39,8 +39,8 @@ export interface ConversationSummary {
   member_count: number;
   /** False only for the admin, on a group they are not in: they read it, they don't write in it. */
   is_member: boolean;
-  /** Kept by the database: a service's people, all staff (« Annonces »), or the chefs, HR and the direction. Null: a group made by hand. */
-  automatic: "service" | "everyone" | "chefs" | null;
+  /** Kept by the database: a service's people, all staff (« Annonces »), the chefs with HR and the direction, or the three services of the rooms. Null: a group made by hand. */
+  automatic: "service" | "everyone" | "chefs" | "rooms" | null;
   /** False in « Annonces », for whoever only reads it. */
   can_write: boolean;
   /** False in the automatic groups one belongs to. */
