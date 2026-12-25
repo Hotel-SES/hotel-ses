@@ -37,7 +37,12 @@ export interface NewPerson {
   phone?: string | null;
   skillTags?: string[];
   onShift?: boolean;
+  /** Added by a chef: the account stays closed until HR approves it (approvePerson). */
+  awaitsApproval?: boolean;
 }
+
+/** ~100 years: Supabase refuses sign-in for a banned user; "none" lifts it. */
+export const CLOSED = "876000h";
 
 export type CreatedPerson = { ok: true; row: AccountRow; temporaryPassword: string; expiresAt: string } | { ok: false; error: string; message?: string };
 
@@ -82,6 +87,7 @@ export async function createPerson(admin: Admin, person: NewPerson): Promise<Cre
     email_confirm: true,
     app_metadata: { role: person.role, username, must_change_password: true, temporary_password_expires_at: expiresAt },
     user_metadata: { display_name: fullName },
+    ...(person.awaitsApproval && { ban_duration: CLOSED }),
   });
   if (userError || !created.user) {
     await admin.from("staff").delete().eq("id", staff.id);
@@ -90,7 +96,7 @@ export async function createPerson(admin: Admin, person: NewPerson): Promise<Cre
 
   const { data: row, error: linkError } = await admin
     .from("staff")
-    .update({ user_id: created.user.id, username, app_role: person.role, is_active: true, must_change_password: true, is_supervisor: person.isSupervisor === true })
+    .update({ user_id: created.user.id, username, app_role: person.role, is_active: !person.awaitsApproval, approval_requested_at: person.awaitsApproval ? new Date().toISOString() : null, must_change_password: true, is_supervisor: person.isSupervisor === true })
     .eq("id", staff.id)
     .select(ACCOUNT_COLUMNS)
     .single();
@@ -100,6 +106,32 @@ export async function createPerson(admin: Admin, person: NewPerson): Promise<Cre
     return { ok: false, error: "Impossible de créer le compte.", message: linkError?.message };
   }
   return { ok: true, row: row as AccountRow, temporaryPassword: password, expiresAt };
+}
+
+/** Opens an account a chef added: its temporary password counts from now, and the person starts on shift. Null when it no longer waits. */
+export async function approvePerson(admin: Admin, staffId: number): Promise<{ row: AccountRow | null } | { error: { message: string } }> {
+  const { data: waiting, error: readError } = await admin.from("staff").select(ACCOUNT_COLUMNS).eq("id", staffId).not("approval_requested_at", "is", null).maybeSingle();
+  if (readError) return { error: readError };
+  const row = waiting as AccountRow | null;
+  if (!row) return { row: null };
+  const { data: opened, error } = await admin
+    .from("staff")
+    .update({ approval_requested_at: null, is_active: true, shift_status: "ON_SHIFT", is_present: true, last_clock_in: new Date().toISOString() })
+    .eq("id", staffId)
+    .not("approval_requested_at", "is", null)
+    .select("id");
+  if (error) return { error };
+  if (!opened.length) return { row: null };
+  const { data: account, error: accountError } = await admin.auth.admin.getUserById(row.user_id);
+  const { error: openError } = account.user
+    ? await admin.auth.admin.updateUserById(row.user_id, { ban_duration: "none", app_metadata: { ...account.user.app_metadata, temporary_password_expires_at: temporaryPasswordExpiry() } })
+    : { error: accountError ?? { message: "Compte introuvable" } };
+  if (openError) {
+    const { error: undoError } = await admin.from("staff").update({ approval_requested_at: row.approval_requested_at, is_active: false, shift_status: "OFF_SHIFT", is_present: false }).eq("id", staffId);
+    if (undoError) console.error("Failed to put the account back to waiting:", undoError);
+    return { error: openError };
+  }
+  return { row };
 }
 
 /** Merges into an account's signed session data (role, username…): read by the proxy and the pages. */

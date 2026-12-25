@@ -13,10 +13,13 @@ export const ACTIVITY_PHRASE = {
   "request.delete": "a supprimé la requête %s",
   "request.undo": "a annulé un changement de statut de la requête %s",
   "request.reopen": "a rouvert la requête %s",
+  "request.review": "a créé depuis un avis client la requête %s",
   "request.report": "a envoyé à la maintenance la requête %s",
 
   "room.stay": "a enregistré une arrivée ou un départ, chambre %s",
   "room.cleaning": "a changé l’état de ménage de la chambre %s",
+  "room.out": "a mis hors service la chambre %s",
+  "room.back": "a remis en service la chambre %s",
   "room.headcount": "a modifié le nombre d’occupants de la chambre %s",
   "room.create": "a ajouté la chambre %s",
   "room.edit": "a modifié la chambre %s",
@@ -25,6 +28,8 @@ export const ACTIVITY_PHRASE = {
   "room.layout": "a changé le plan des chambres",
 
   "staff.create": "a ajouté %s au personnel",
+  "staff.approve": "a validé le compte de %s",
+  "staff.refuse": "a refusé le compte de %s",
   "staff.edit": "a modifié la fiche de %s",
   "staff.delete": "a retiré %s du personnel",
   "staff.anonymize": "a anonymisé une fiche du personnel",

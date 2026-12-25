@@ -15,6 +15,7 @@ export interface RoomTicketStats {
 export function ticketStatsByRoom(tickets: readonly Reclamation[]): Map<number, RoomTicketStats> {
   const map = new Map<number, RoomTicketStats>();
   for (const t of tickets) {
+    if (t.room_id === null) continue;
     let s = map.get(t.room_id);
     if (!s) map.set(t.room_id, (s = { total: 0, open: 0, urgent: false }));
     s.total++;
@@ -40,8 +41,12 @@ export const CLEANING_TONE: Record<HotelRoom["cleaning_status"], Tone> = {
   INSPECTING: "info",
 };
 
+/** A room that takes no client for now. */
+export const isOutOfService = (room: Pick<HotelRoom, "out_of_service_at">) => Boolean(room.out_of_service_at);
+
 /** The one status a room tile shows first: what needs action wins. */
 export function roomHeadline(room: HotelRoom, stats?: RoomTicketStats): { label: string; tone: Tone } {
+  if (isOutOfService(room)) return { label: "Hors service", tone: "special" };
   if (stats?.urgent) return { label: "Urgence", tone: "danger" };
   if (stats && stats.open > 0) return { label: plural(stats.open, "problème ouvert", "problèmes ouverts"), tone: "warning" };
   if (room.cleaning_status !== "CLEAN") return { label: CLEANING_LABEL[room.cleaning_status], tone: CLEANING_TONE[room.cleaning_status] };
@@ -77,16 +82,23 @@ export interface RoomStatusCounts {
   dirty: number;
   /** Vacant and being cleaned or inspected. */
   inCleaning: number;
+  /** Vacant and out of service: in none of the other vacant counts. */
+  outOfService: number;
 }
 
-/** One pass over the rooms. occupied + vacantClean + vacantDirty + inCleaning is an exact partition. */
-export function roomStatusCounts(rooms: readonly Pick<HotelRoom, "is_occupied" | "cleaning_status">[]): RoomStatusCounts {
+/** One pass over the rooms. occupied + vacantClean + vacantDirty + inCleaning + outOfService is an exact partition. */
+export function roomStatusCounts(rooms: readonly Pick<HotelRoom, "is_occupied" | "cleaning_status" | "out_of_service_at">[]): RoomStatusCounts {
   let occupied = 0;
   let vacant = 0;
   let vacantClean = 0;
   let vacantDirty = 0;
   let dirty = 0;
+  let outOfService = 0;
   for (const r of rooms) {
+    if (!r.is_occupied && isOutOfService(r)) {
+      outOfService++;
+      continue;
+    }
     if (r.is_occupied) occupied++;
     else {
       vacant++;
@@ -95,26 +107,29 @@ export function roomStatusCounts(rooms: readonly Pick<HotelRoom, "is_occupied" |
     }
     if (r.cleaning_status === "DIRTY") dirty++;
   }
-  return { occupied, vacant, vacantClean, vacantDirty, dirty, inCleaning: vacant - vacantClean - vacantDirty };
+  return { occupied, vacant, vacantClean, vacantDirty, dirty, inCleaning: vacant - vacantClean - vacantDirty, outOfService };
 }
 
 /** Room status filters shared by every Rooms view (and the dashboard deep links). */
-export type RoomFilter = "ALL" | "ATTENTION" | "OCCUPIED" | "VACANT" | "VACANT_CLEAN" | "IN_CLEANING" | "DIRTY";
+export type RoomFilter = "ALL" | "ATTENTION" | "OCCUPIED" | "VACANT" | "VACANT_CLEAN" | "IN_CLEANING" | "DIRTY" | "OUT_OF_SERVICE";
 
 export function matchesRoomFilter(room: HotelRoom, filter: RoomFilter, stats?: RoomTicketStats): boolean {
+  const out = isOutOfService(room);
   switch (filter) {
+    case "OUT_OF_SERVICE":
+      return out;
     case "ATTENTION":
-      return room.cleaning_status === "DIRTY" || (stats?.open ?? 0) > 0;
+      return out || room.cleaning_status === "DIRTY" || (stats?.open ?? 0) > 0;
     case "OCCUPIED":
       return Boolean(room.is_occupied);
     case "VACANT":
-      return !room.is_occupied;
+      return !room.is_occupied && !out;
     case "VACANT_CLEAN":
-      return !room.is_occupied && room.cleaning_status === "CLEAN";
+      return !room.is_occupied && !out && room.cleaning_status === "CLEAN";
     case "IN_CLEANING":
-      return !room.is_occupied && (room.cleaning_status === "CLEANING" || room.cleaning_status === "INSPECTING");
+      return !room.is_occupied && !out && (room.cleaning_status === "CLEANING" || room.cleaning_status === "INSPECTING");
     case "DIRTY":
-      return room.cleaning_status === "DIRTY";
+      return room.cleaning_status === "DIRTY" && (Boolean(room.is_occupied) || !out);
     default:
       return true;
   }

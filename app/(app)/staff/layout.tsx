@@ -11,9 +11,9 @@ import { StaffProvider } from "./StaffProvider";
  */
 export default async function StaffLayout({ children }: { children: ReactNode }) {
   const session = await requireRoute("/staff");
-  const [{ staffList }, usual] = await Promise.all([loadHotelData({ staff: true }), loadUsualWeek()]);
+  const [{ staffList, awaitingStaff }, usual] = await Promise.all([loadHotelData({ staff: true }), loadUsualWeek()]);
   return (
-    <StaffProvider staff={staffList} usual={usual} isAdmin={session.role === "admin"}>
+    <StaffProvider staff={staffList} awaiting={awaitingStaff} usual={usual} isAdmin={session.role === "admin"}>
       {children}
     </StaffProvider>
   );

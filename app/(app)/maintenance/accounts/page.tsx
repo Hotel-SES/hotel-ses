@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Comptes de l’équipe" };
 /** The service technique's accounts, for its chef (and the administrator). */
 export default async function TeamAccountsPage() {
   const workspace = WORKSPACES.maintenance;
-  const { accounts, team, me } = await loadWorkspace(workspace);
+  const { accounts, team, awaiting, me } = await loadWorkspace(workspace);
   if (!accounts) redirect(workspace.path);
-  return <TeamAccounts department={accounts.department} role={accounts.role} team={team} staffId={me.staffId} />;
+  return <TeamAccounts department={accounts.department} role={accounts.role} team={team} awaiting={awaiting} staffId={me.staffId} />;
 }

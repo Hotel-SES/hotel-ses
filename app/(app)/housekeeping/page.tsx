@@ -9,5 +9,5 @@ export const metadata: Metadata = { title: "Gouvernance" };
 export default async function HousekeepingPage() {
   const workspace = WORKSPACES.housekeeping;
   const data = await loadWorkspace(workspace);
-  return <WorkspaceView title={workspace.title} department={workspace.department} tickets={data.tickets} sent={data.sent} rooms={data.rooms} team={data.team} me={data.me} withRooms={workspace.rooms} />;
+  return <WorkspaceView title={workspace.title} department={workspace.department} tickets={data.tickets} sent={data.sent} rooms={data.rooms} underRepair={data.underRepair} team={data.team} me={data.me} withRooms={workspace.rooms} />;
 }

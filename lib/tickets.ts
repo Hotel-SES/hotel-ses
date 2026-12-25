@@ -12,14 +12,20 @@ export function countOpenTickets(tickets: readonly Pick<Reclamation, "status">[]
   return tickets.filter(isOpenTicket).length;
 }
 
-/** Rooms that need someone: dirty, or with at least one open ticket. */
+/** Rooms that need someone: dirty, out of service, or with at least one open ticket. */
 export function countRoomsNeedingAttention(
-  rooms: readonly Pick<HotelRoom, "id" | "cleaning_status">[],
+  rooms: readonly Pick<HotelRoom, "id" | "cleaning_status" | "out_of_service_at">[],
   tickets: readonly Pick<Reclamation, "room_id" | "status">[]
 ): number {
   const withOpenTicket = new Set(tickets.filter(isOpenTicket).map((t) => t.room_id));
-  return rooms.filter((r) => r.cleaning_status === "DIRTY" || withOpenTicket.has(r.id)).length;
+  return rooms.filter((r) => r.cleaning_status === "DIRTY" || Boolean(r.out_of_service_at) || withOpenTicket.has(r.id)).length;
 }
+
+type Located = Pick<Reclamation, "source"> & { room?: { room_number?: string | null } | null };
+/** What stands for the room, in large: its number, or « Avis » for a guest review that does not say. */
+export const roomNumberOf = (t: Located) => t.room?.room_number ?? (t.source === "review" ? "Avis" : "?");
+/** The same in a sentence: « Chambre 1204 », « Avis client ». */
+export const roomNameOf = (t: Located) => (t.room?.room_number ? `Chambre ${t.room.room_number}` : t.source === "review" ? "Avis client" : "Chambre ?");
 
 export type DeadlineState = { kind: "ok" | "soon"; minutesLeft: number } | { kind: "late"; minutesLate: number };
 

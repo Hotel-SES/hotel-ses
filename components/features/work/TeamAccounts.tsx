@@ -7,7 +7,7 @@ import { useJobs } from "@/components/app/HotelLists";
 import { TemporaryPasswordSheet, type HandOver } from "@/components/features/admin/TemporaryPasswordSheet";
 import { StaffFormSheet } from "@/components/features/hr/StaffFormSheet";
 import { Panel } from "@/components/features/Panel";
-import { ChefBadge } from "@/components/features/StatusBadges";
+import { ChefBadge, ToneBadge } from "@/components/features/StatusBadges";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useActions } from "@/hooks/useActions";
@@ -17,7 +17,7 @@ import type { TeamMember } from "@/lib/server/workspace";
 import { mayRenewPassword } from "@/lib/workspaces";
 
 /** The accounts of a service, for its chef: who is in it, a new password for one of them, a new person. */
-export function TeamAccounts({ department, role, team, staffId }: { department: string; role: Role; team: TeamMember[]; staffId: number | null }) {
+export function TeamAccounts({ department, role, team, awaiting, staffId }: { department: string; role: Role; team: TeamMember[]; /** Added, not approved by HR yet. */ awaiting: TeamMember[]; staffId: number | null }) {
   const jobs = useJobs();
   const { runForResult, refused, isPending } = useActions();
   const [adding, setAdding] = useState(false);
@@ -25,8 +25,8 @@ export function TeamAccounts({ department, role, team, staffId }: { department: 
   const [confirming, setConfirming] = useState<number | null>(null);
   const [credentials, setCredentials] = useState<HandOver | null>(null);
 
-  const handOver = (data: { fullName: string; username: string; temporaryPassword: string; expiresAt: string }) =>
-    setCredentials({ fullName: data.fullName, username: data.username, password: data.temporaryPassword, expiresAt: data.expiresAt });
+  const handOver = (data: { fullName: string; username: string; temporaryPassword: string; expiresAt: string; awaitsApproval?: boolean }) =>
+    setCredentials({ fullName: data.fullName, username: data.username, password: data.temporaryPassword, expiresAt: data.expiresAt, awaitsApproval: data.awaitsApproval });
 
   const renew = (member: TeamMember) =>
     runForResult(async () => {
@@ -56,6 +56,18 @@ export function TeamAccounts({ department, role, team, staffId }: { department: 
           Ajouter un employé
         </Button>
         <ul className="flex flex-col divide-y divide-border">
+          {awaiting.map((member) => (
+            <li key={member.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+              <Avatar src={avatarSrc({ username: member.username, staffId: member.id })} name={member.full_name} size="md" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-fg">{member.full_name}</span>
+                <span className="block truncate text-xs text-fg-muted">
+                  <span className="font-mono">{member.username}</span> · {jobs.label(member.role)}
+                </span>
+              </span>
+              <ToneBadge tone="warning">En attente des RH</ToneBadge>
+            </li>
+          ))}
           {team.map((member) => (
             <li key={member.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
               <Avatar src={avatarSrc({ username: member.username, staffId: member.id })} name={member.full_name} size="md" />

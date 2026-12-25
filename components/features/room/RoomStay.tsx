@@ -4,10 +4,11 @@ import { useState } from "react";
 import { LogIn, LogOut, Minus, Plus } from "lucide-react";
 import type { HotelRoom } from "@/utils/roomsData";
 import { Line, Lines, Section } from "@/components/features/PageParts";
+import { ToneBadge } from "@/components/features/StatusBadges";
 import { Button } from "@/components/ui/button";
 import type { RoomControls } from "@/hooks/useRoomControls";
 import { plural } from "@/lib/format";
-import { CLEANING_LABEL, NEXT_CLEANING, nextStay } from "@/lib/rooms";
+import { CLEANING_LABEL, NEXT_CLEANING, isOutOfService, nextStay } from "@/lib/rooms";
 
 /** Button label per target cleaning status. */
 const CLEANING_ACTION: Record<HotelRoom["cleaning_status"], string> = {
@@ -17,9 +18,10 @@ const CLEANING_ACTION: Record<HotelRoom["cleaning_status"], string> = {
   CLEAN: "Marquer propre",
 };
 
-/** « Séjour »: occupied or free, and how clean the room is, each with its next step for whoever may do it. */
-export function RoomStay({ room, controls }: { room: HotelRoom; controls: RoomControls }) {
-  const { pending, onStay, onHeadcount, onClean } = controls;
+/** « Séjour »: occupied or free, how clean the room is, whether it is out of service (`onTakeOut` opens the form), each with its next step for whoever may do it. */
+export function RoomStay({ room, controls, onTakeOut }: { room: HotelRoom; controls: RoomControls; onTakeOut?: () => void }) {
+  const { pending, onStay, onHeadcount, onClean, onReturn } = controls;
+  const out = isOutOfService(room);
   const [counting, setCounting] = useState(false);
   const adults = room.adult_count ?? 0;
   const children = room.child_count ?? 0;
@@ -28,13 +30,27 @@ export function RoomStay({ room, controls }: { room: HotelRoom; controls: RoomCo
   return (
     <Section title="Séjour">
       <Lines>
+        {out && (
+          <Line
+            title={<ToneBadge tone="danger">Hors service</ToneBadge>}
+            detail={room.out_of_service_reason}
+            action={
+              onReturn && (
+                <Button variant="outline" size="touch" disabled={pending} onClick={() => onReturn(room)}>
+                  Remettre en service
+                </Button>
+              )
+            }
+          />
+        )}
         <Line
           title={room.is_occupied ? "Occupée" : "Libre"}
           detail={room.is_occupied ? `${plural(adults, "adulte")}, ${plural(children, "enfant")}` : "Aucun client"}
           onClick={editable ? () => setCounting((open) => !open) : undefined}
           expanded={editable ? counting : undefined}
           action={
-            onStay && (
+            onStay &&
+            (room.is_occupied || !out) && (
               <Button
                 variant="outline"
                 size="touch"
@@ -65,6 +81,17 @@ export function RoomStay({ room, controls }: { room: HotelRoom; controls: RoomCo
             )
           }
         />
+        {!out && onTakeOut && (
+          <Line
+            title="En service"
+            detail="Peut recevoir un client"
+            action={
+              <Button variant="outline" size="touch" disabled={pending} onClick={onTakeOut}>
+                Mettre hors service
+              </Button>
+            }
+          />
+        )}
       </Lines>
     </Section>
   );

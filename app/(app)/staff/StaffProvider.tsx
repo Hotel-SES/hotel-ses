@@ -16,6 +16,8 @@ export type StaffServices = {
 
 type StaffSection = {
   people: ReturnType<typeof useStaffDirectory>;
+  /** Added by a chef, to approve or refuse. */
+  awaiting: Staff[];
   services: StaffServices;
   pending: boolean;
   /** Everyone's usual week (work_schedule). */
@@ -31,7 +33,7 @@ export function useStaffSection(): StaffSection {
 }
 
 /** Staff and the usual working week, shared by the two staff pages. */
-export function StaffProvider({ staff, usual, isAdmin, children }: { staff: Staff[]; usual: UsualDay[]; isAdmin: boolean; children: ReactNode }) {
+export function StaffProvider({ staff, awaiting, usual, isAdmin, children }: { staff: Staff[]; awaiting: Staff[]; usual: UsualDay[]; isAdmin: boolean; children: ReactNode }) {
   const actions = useActions();
   const confirm = useConfirm(actions);
   const catalog = useServices();
@@ -45,7 +47,7 @@ export function StaffProvider({ staff, usual, isAdmin, children }: { staff: Staf
   const people = useStaffDirectory(actions, staff, confirm.ask, isAdmin);
 
   return (
-    <StaffContext.Provider value={{ people, services, pending: actions.isPending, usual }}>
+    <StaffContext.Provider value={{ people, awaiting, services, pending: actions.isPending, usual }}>
       {children}
       {people.formElement}
       {confirm.element}

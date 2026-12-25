@@ -6,6 +6,9 @@ import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { MoreFields, ProblemTiles, RoomNumberField, submitThenReset, useTicketSubject } from "@/components/features/Forms";
 import { RequestPhotos } from "@/components/features/RequestPhotos";
+import { useRights } from "@/components/app/RightsProvider";
+import { Switch } from "@/components/ui/switch";
+import { can } from "@/lib/permissions";
 import { useActions } from "@/hooks/useActions";
 import { reportFault } from "@/app/actions";
 import { FAULT_SERVICE } from "@/lib/workspaces";
@@ -16,7 +19,7 @@ import type { Reclamation } from "@/utils/roomsData";
  * request. Once sent, the same sheet offers to add photos of it.
  */
 export function ReportFaultSheet({ open, onOpenChange, room }: { open: boolean; onOpenChange: (open: boolean) => void; room?: string }) {
-  const [sent, setSent] = useState<{ id: number; roomNumber: string } | null>(null);
+  const [sent, setSent] = useState<{ id: number; roomNumber: string; outOfService: boolean } | null>(null);
   const close = (isOpen: boolean) => {
     if (!isOpen) setSent(null);
     onOpenChange(isOpen);
@@ -26,7 +29,7 @@ export function ReportFaultSheet({ open, onOpenChange, room }: { open: boolean; 
       open={open}
       onOpenChange={close}
       title={sent ? "Intervention envoyée" : "Nouvelle intervention"}
-      description={sent ? `Chambre ${sent.roomNumber} : la maintenance est prévenue.` : "Ce qui est cassé ou ne marche pas dans une chambre : la maintenance s’en charge."}
+      description={sent ? `Chambre ${sent.roomNumber}${sent.outOfService ? " hors service : la maintenance et la réception sont prévenues." : " : la maintenance est prévenue."}` : "Ce qui est cassé ou ne marche pas dans une chambre : la maintenance s’en charge."}
     >
       {sent ? (
         <div className="flex flex-col gap-4">
@@ -47,11 +50,13 @@ export function ReportFaultSheet({ open, onOpenChange, room }: { open: boolean; 
   );
 }
 
-function FaultForm({ room: initialRoom, onSent }: { room?: string; onSent: (sent: { id: number; roomNumber: string }) => void }) {
+function FaultForm({ room: initialRoom, onSent }: { room?: string; onSent: (sent: { id: number; roomNumber: string; outOfService: boolean }) => void }) {
   const id = useId();
   const [room, setRoom] = useState(initialRoom ?? "");
+  const mayTakeOut = can(useRights(), "rooms.service");
   return (
     <InterventionForm
+      outOfService={mayTakeOut ? "ask" : undefined}
       send={async (input) => {
         const res = await reportFault({ roomNumber: room, ...input });
         if (res.success) onSent(res.data);
@@ -63,19 +68,22 @@ function FaultForm({ room: initialRoom, onSent }: { room?: string; onSent: (sent
   );
 }
 
-type InterventionInput = { category: string; otherProblem: string | null; description: string; priority: Reclamation["priority"] };
+type InterventionInput = { category: string; otherProblem: string | null; description: string; priority: Reclamation["priority"]; outOfService: boolean };
 
-/** What to send to maintenance. `children`: fields above (the room, when it isn't known); `from`: what the réclamation already says. */
+/** What to send to maintenance. `children`: fields above (the room, when it isn't known); `from`: what the réclamation already says; `outOfService`: a switch to stop giving the room to clients, or always. */
 export function InterventionForm({
   send: submit,
   from,
+  outOfService,
   children,
 }: {
   send: (input: InterventionInput) => Promise<{ success: boolean; error?: string; stale?: true }>;
   from?: Pick<Reclamation, "description" | "priority">;
+  outOfService?: "ask" | "always";
   children?: ReactNode;
 }) {
   const id = useId();
+  const [takeOut, setTakeOut] = useState(outOfService === "always");
   const { runForResult, refused, isPending } = useActions();
   const subject = useTicketSubject(FAULT_SERVICE, undefined, { blank: true });
   const [missing, setMissing] = useState(false);
@@ -87,7 +95,7 @@ export function InterventionForm({
     if (!subject.category) return false;
     return runForResult(async () => {
       const { category, otherProblem } = subject.choice();
-      const res = await submit({ category, otherProblem, description: description.trim(), priority });
+      const res = await submit({ category, otherProblem, description: description.trim(), priority, outOfService: takeOut });
       if (!res.success) refused(res, res.error || "Impossible d’envoyer l’intervention.");
       return res.success;
     });
@@ -103,9 +111,18 @@ export function InterventionForm({
     >
       {children}
       <ProblemTiles id={id} subject={subject} missing={missing} />
+      {outOfService === "ask" && (
+        <div className="flex items-center gap-3 rounded-xl border border-border px-3.5 py-2">
+          <span id={`${id}-out`} className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">Mettre la chambre hors service</span>
+            <span className="block text-sm text-fg-muted">Aucun client jusqu’à sa remise en service.</span>
+          </span>
+          <Switch checked={takeOut} onCheckedChange={setTakeOut} aria-labelledby={`${id}-out`} />
+        </div>
+      )}
       <MoreFields id={id} priority={priority} setPriority={setPriority} description={description} setDescription={setDescription} placeholder="ex. le robinet de la salle de bain fuit" />
       <Button type="submit" variant="primary" size="lg" isLoading={isPending} loadingText="Envoi" leftIcon={<Send className="size-4" aria-hidden />} className="w-full justify-center">
-        Envoyer à la maintenance
+        {outOfService === "always" ? "Mettre hors service" : "Envoyer à la maintenance"}
       </Button>
     </form>
   );

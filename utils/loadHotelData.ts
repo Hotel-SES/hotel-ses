@@ -58,7 +58,9 @@ export async function loadHotelData({
     isLiveSupabase: Boolean(rooms?.length),
     reclamationsList: tickets ?? [],
     departmentsList: departmentRows ?? [],
-    staffList: staffRows ?? [],
+    staffList: (staffRows ?? []).filter((s) => !s.approval_requested_at),
+    /** Added by a chef, to approve: not staff yet. */
+    awaitingStaff: (staffRows ?? []).filter((s) => s.approval_requested_at),
   };
 }
 
@@ -71,6 +73,14 @@ export async function loadRoomDetail(number: string) {
   const tickets = await rows<Reclamation>("room tickets", supabase.from("reclamations").select(TICKET_SELECT).eq("room_id", room.id).order("id", { ascending: true }) as unknown as Result<Reclamation>);
   if (tickets === null) throw new Error(`Could not load the requests of room ${number}.`);
   return { room: room as HotelRoom, tickets };
+}
+
+/** The réclamations noted from guest reviews, newest first. */
+export async function loadReviewRequests() {
+  const supabase = createClient(await cookies());
+  const { data, error } = await supabase.from("reclamations").select(TICKET_SELECT).eq("source", "review").order("created_at", { ascending: false }).limit(200);
+  if (error) throw new Error(`Could not load the review requests: ${error.message}`);
+  return data as unknown as Reclamation[];
 }
 
 /** One request (with its relations), for the request detail. Null when no such request. */

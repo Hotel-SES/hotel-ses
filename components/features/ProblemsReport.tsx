@@ -2,6 +2,7 @@
 
 import { memo, useMemo } from "react";
 import type { Reclamation } from "@/utils/roomsData";
+import { useProblems } from "@/components/app/HotelLists";
 import { Line, Lines, Section } from "@/components/features/PageParts";
 import { ProblemBars, type ProblemBar } from "@/components/features/ProblemBars";
 import { hotelDay } from "@/lib/analytics";
@@ -31,12 +32,16 @@ export const ProblemsReport = memo(function ProblemsReport({
   period: { from: string; to: string };
   departmentName: (code: string) => string;
 }) {
+  const problems = useProblems();
   const counts = useMemo(() => countProblems(tickets), [tickets]);
   const top: ProblemBar[] = useMemo(
     () => counts.slice(0, TOP).map((c) => ({ ...c, percentage: tickets.length ? (c.count / tickets.length) * 100 : 0 })),
     [counts, tickets.length]
   );
   const others = useMemo(() => counts.filter((c) => c.category === OTHER_PROBLEM), [counts]);
+
+  const reviews = useMemo(() => tickets.filter((t) => t.source === "review"), [tickets]);
+  const fromReviews = useMemo(() => countProblems(reviews), [reviews]);
 
   return (
     <div className="grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-2">
@@ -62,6 +67,16 @@ export const ProblemsReport = memo(function ProblemsReport({
           <p className="text-sm text-fg-muted">Tout ce qui a été signalé figurait dans la liste.</p>
         )}
       </Section>
+
+      {fromReviews.length > 0 && (
+        <Section title="Dans les avis clients" count={reviews.length}>
+          <Lines>
+            {fromReviews.map((c) => (
+              <Line key={c.key} href={requestsFor(c.key, period)} title={problems.label(c)} detail={c.departments.map(departmentName).join(", ")} trailing={<span className="shrink-0 text-sm tabular-nums text-fg-secondary">{c.count}×</span>} chevron />
+            ))}
+          </Lines>
+        </Section>
+      )}
     </div>
   );
 });

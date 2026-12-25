@@ -18,6 +18,7 @@ const CAPABILITY_LABEL: Record<Capability, string> = {
   "rooms.stay": "Enregistrer une arrivée ou un départ",
   "rooms.headcount": "Modifier le nombre d’occupants",
   "rooms.cleaning": "Changer l’état de ménage",
+  "rooms.service": "Mettre une chambre hors service, puis la remettre en service",
   "rooms.inventory": "Ajouter, renuméroter ou supprimer une chambre ; les blocs ; régler le plan",
 
   "requests.view": "Voir les réclamations, les interventions et les demandes",
@@ -28,6 +29,8 @@ const CAPABILITY_LABEL: Record<Capability, string> = {
   "requests.resolve": "Marquer une requête résolue",
   "requests.edit": "Modifier une requête",
   "requests.delete": "Supprimer une requête",
+
+  "reviews.report": "Créer une réclamation depuis un avis client, et suivre ces réclamations",
 
   "maintenance.work": "Prendre en charge et résoudre les interventions du service technique",
   "housekeeping.work": "Prendre en charge et résoudre les demandes de la gouvernance",
@@ -64,11 +67,11 @@ export interface AccessSection {
 /** Every capability belongs to exactly one section (checked by lib/access.test.ts). */
 export const SECTIONS: readonly AccessSection[] = [
   { id: "dashboard", label: "Tableau de bord", capabilities: ["dashboard.view"] },
-  { id: "rooms", label: "Chambres", capabilities: ["rooms.view", "rooms.stay", "rooms.headcount", "rooms.cleaning", "rooms.inventory"] },
+  { id: "rooms", label: "Chambres", capabilities: ["rooms.view", "rooms.stay", "rooms.headcount", "rooms.cleaning", "rooms.service", "rooms.inventory"] },
   {
     id: "requests",
     label: "Requêtes",
-    capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.report", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete"],
+    capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.report", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete", "reviews.report"],
   },
   { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work", "service.work"] },
   { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign", "events.manage", "marketing.view"] },

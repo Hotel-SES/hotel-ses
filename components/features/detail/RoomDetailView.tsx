@@ -11,6 +11,9 @@ import { ProblemBars } from "@/components/features/ProblemBars";
 import { TicketStatusBadge } from "@/components/features/StatusBadges";
 import { RoomLogForms } from "@/components/features/room/RoomLogForms";
 import { RoomStay } from "@/components/features/room/RoomStay";
+import { InterventionForm } from "@/components/features/work/ReportFault";
+import { createRapidReclamation } from "@/app/actions";
+import { FAULT_SERVICE } from "@/lib/workspaces";
 import { useBlocks, useProblems, useServices } from "@/components/app/HotelLists";
 import { useRights } from "@/components/app/RightsProvider";
 import { Button } from "@/components/ui/button";
@@ -40,7 +43,9 @@ export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRo
   const p = useHotelState({ rooms: useMemo(() => [loaded], [loaded]), reclamations: tickets, selectedRoomId: loaded.id });
   const room = p.selectedRoom ?? loaded;
   const mutations = useTicketMutations(p);
-  const controls = useRoomControls(p, { stay: can(rights, "rooms.stay"), cleaning: can(rights, "rooms.cleaning") });
+  const controls = useRoomControls(p, { stay: can(rights, "rooms.stay"), cleaning: can(rights, "rooms.cleaning"), service: can(rights, "rooms.service") });
+  const [takingOut, setTakingOut] = useState(false);
+  const mayTakeOut = can(rights, "rooms.service") && can(rights, "requests.create");
   const [logging, setLogging] = useState(false);
   const close = () => (frame === "sheet" ? router.back() : router.push("/rooms"));
 
@@ -63,6 +68,34 @@ export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRo
         }
       >
         <RoomLogForms mode={p.logMode} onModeChange={p.setLogMode} onCreate={mutations.createInSelectedRoom} onRecordPast={mutations.recordInSelectedRoom} pending={p.isPending} />
+      </DetailFrame>
+    );
+
+  if (takingOut)
+    return (
+      <DetailFrame
+        frame={frame}
+        view="out"
+        title="Mettre hors service"
+        description={`Chambre ${room.room_number} · la maintenance et la réception sont prévenues`}
+        onClose={close}
+        footer={
+          <Button variant="outline" size="touch" onClick={() => setTakingOut(false)} leftIcon={<ArrowLeft className="size-4" aria-hidden />}>
+            Retour à la chambre
+          </Button>
+        }
+      >
+        <InterventionForm
+          outOfService="always"
+          send={async (input) => {
+            const res = await createRapidReclamation({ roomId: room.id, department: FAULT_SERVICE, ...input });
+            if (res.success) {
+              setTakingOut(false);
+              p.flash("success", `Chambre ${room.room_number} hors service.`);
+            }
+            return res;
+          }}
+        />
       </DetailFrame>
     );
 
@@ -102,7 +135,7 @@ export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRo
           )}
         </Section>
         <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-          <RoomStay room={room} controls={controls} />
+          <RoomStay room={room} controls={controls} onTakeOut={mayTakeOut ? () => setTakingOut(true) : undefined} />
           <RoomHistory room={room} tickets={own} linked={mayOpen} />
         </div>
       </div>

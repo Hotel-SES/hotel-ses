@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Check, Hand, Wrench } from "lucide-react";
 import { SentInterventions } from "@/components/features/work/SentInterventions";
+import { OutOfServiceRooms } from "@/components/features/work/OutOfServiceRooms";
 import { ReportFaultSheet } from "@/components/features/work/ReportFault";
 import { useQuickDispatch } from "@/components/app/QuickDispatch";
 import { useRights } from "@/components/app/RightsProvider";
@@ -23,11 +24,11 @@ import { useActions, useSyncedState } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 import { formatIncidentDate, plural } from "@/lib/format";
 import { useBlocks, useJobs, useProblems } from "@/components/app/HotelLists";
-import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, roomLocation, skippedRoomsNote } from "@/lib/rooms";
+import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, isOutOfService, roomLocation, skippedRoomsNote } from "@/lib/rooms";
 import { kindWords } from "@/lib/request-kinds";
-import { byUrgency, minutesLate } from "@/lib/tickets";
+import { byUrgency, minutesLate, roomNameOf, roomNumberOf } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
-import { cycleRoomCleaning, reopenRequest } from "@/app/actions";
+import { cycleRoomCleaning, reopenRequest, returnRoomToService } from "@/app/actions";
 import { resolveRequest, takeRequest } from "@/app/work-actions";
 import { setRoomsCleaning, undoRequestStatus, undoRoomsCleaning } from "@/app/bulk-actions";
 import { TabBar } from "@/components/ui/tab-bar";
@@ -36,6 +37,7 @@ import { RequestPhotos } from "@/components/features/RequestPhotos";
 
 type SectionId = "requests" | "sent" | "rooms";
 type Step = "take" | "resolve";
+const NO_ROOMS: readonly number[] = [];
 
 /**
  * A team's workspace, made for a phone: one list, « Mes demandes » (assigned to me) then
@@ -50,6 +52,7 @@ export function WorkspaceView({
   tickets: serverTickets,
   sent = [],
   rooms: serverRooms,
+  underRepair = NO_ROOMS,
   team,
   me,
   withRooms,
@@ -60,14 +63,18 @@ export function WorkspaceView({
   tickets: Reclamation[];
   /** The interventions this person sent to maintenance. */
   sent?: Reclamation[];
+  /** Not clean, or out of service. */
   rooms: HotelRoom[];
+  /** The rooms with an intervention still open. */
+  underRepair?: readonly number[];
   team: TeamMember[];
   me: { staffId: number | null; lead: boolean };
   withRooms: boolean;
 }) {
   const router = useRouter();
   const { run, refused, flash, isPending } = useActions();
-  const canReport = can(useRights(), "requests.report");
+  const rights = useRights();
+  const canReport = can(rights, "requests.report");
   /** The + button is there already (the administrator): no second one in the same place. */
   const hasFab = useQuickDispatch() !== null;
   /** « Nouvelle intervention » is open: for this room number, or "" to type it. */
@@ -76,7 +83,10 @@ export function WorkspaceView({
   const jobs = useJobs();
   const blocks = useBlocks();
   const [tickets, setTickets] = useSyncedState(serverTickets);
-  const [rooms, setRooms] = useSyncedState(serverRooms);
+  const [allRooms, setRooms] = useSyncedState(serverRooms);
+  const rooms = useMemo(() => allRooms.filter((r) => !isOutOfService(r)), [allRooms]);
+  const outOfService = useMemo(() => allRooms.filter(isOutOfService), [allRooms]);
+  const repairing = useMemo(() => new Set(underRepair), [underRepair]);
   /** Rooms ticked for one change at once. */
   const [picked, setPicked] = useState<Set<number>>(() => new Set());
   const togglePick = (id: number) =>
@@ -124,14 +134,14 @@ export function WorkspaceView({
       );
       const who = forMember ? ` pour ${forMember.full_name}` : "";
       const before = res.data.before;
-      flash("success", step === "take" ? `Chambre ${ticket.room?.room_number ?? ""} : prise en charge${who}.` : `Chambre ${ticket.room?.room_number ?? ""} : résolue${who}.`, {
+      flash("success", step === "take" ? `${roomNameOf(ticket)} : prise en charge${who}.` : `${roomNameOf(ticket)} : résolue${who}.`, {
         label: "Annuler",
         onClick: () =>
           run(async () => {
             const undone = await undoRequestStatus([before]);
             if (!undone.success) return refused(undone, undone.error || "Impossible d’annuler.");
             setTickets((prev) => prev.map((t) => (t.id === ticket.id ? ticket : t)));
-            flash("success", `Annulé : chambre ${ticket.room?.room_number ?? ""}, ${words.the} est revenue à son état d’avant.`);
+            flash("success", `Annulé : ${words.the} est revenue à son état d’avant.`);
           }),
       });
     });
@@ -148,7 +158,7 @@ export function WorkspaceView({
             : t
         )
       );
-      flash("success", `Chambre ${ticket.room?.room_number ?? ""} : ${words.one} rouverte, elle revient « À prendre ».`);
+      flash("success", `${roomNameOf(ticket)} : ${words.one} rouverte, elle revient « À prendre ».`);
     });
 
   const advanceRoom = (room: HotelRoom) =>
@@ -168,6 +178,14 @@ export function WorkspaceView({
             flash("success", `Annulé : chambre ${room.room_number}, ${CLEANING_LABEL[room.cleaning_status].toLowerCase()}.`);
           }),
       });
+    });
+
+  const returnToService = (room: HotelRoom) =>
+    run(async () => {
+      const res = await returnRoomToService(room.id, room.out_of_service_at ?? "");
+      if (!res.success) return refused(res, res.error || "Impossible de remettre la chambre en service.");
+      setRooms((prev) => prev.filter((r) => r.id !== room.id || r.cleaning_status !== "CLEAN").map((r) => (r.id === room.id ? { ...r, out_of_service_at: null, out_of_service_reason: null } : r)));
+      flash("success", `Chambre ${room.room_number} de nouveau en service. La réception est prévenue.`);
     });
 
   /** Rooms back in the list as they were (an undo), in room order. */
@@ -252,7 +270,7 @@ export function WorkspaceView({
   const sections: { id: SectionId; label: string; badge?: number }[] = [
     { id: "requests", label: words.plural, badge: open.length },
     ...(canReport ? [{ id: "sent" as const, label: "Interventions", badge: sent.filter((t) => t.status !== "RESOLVED").length }] : []),
-    { id: "rooms", label: "Chambres", badge: rooms.length },
+    { id: "rooms", label: "Chambres", badge: allRooms.length },
   ];
   const detail = tickets.find((t) => t.id === detailId);
 
@@ -287,7 +305,7 @@ export function WorkspaceView({
                     return (
                       <Line
                         key={ticket.id}
-                        title={`${ticket.room?.room_number ?? "?"} · ${catalog.label(ticket)}`}
+                        title={`${roomNumberOf(ticket)} · ${catalog.label(ticket)}`}
                         detail={`${at.relative}, ${at.time}${ticket.resolved_by?.full_name ? ` par ${ticket.resolved_by.full_name}` : ""}`}
                         trailing={
                           <Button variant={reopening === ticket.id ? "primary" : "outline"} size="touch" disabled={isPending} onClick={() => (reopening === ticket.id ? reopen(ticket) : setReopening(ticket.id))}>
@@ -303,6 +321,11 @@ export function WorkspaceView({
           </div>
         )}
         {section === "sent" && <SentInterventions tickets={sent} />}
+        {section === "rooms" && can(rights, "rooms.service") && outOfService.length > 0 && (
+          <div className="mb-6">
+            <OutOfServiceRooms rooms={outOfService} underRepair={repairing} pending={isPending} onReturn={returnToService} />
+          </div>
+        )}
         {section === "rooms" &&
           (rooms.length ? (
             <ul className="flex flex-col gap-3">
@@ -363,7 +386,7 @@ export function WorkspaceView({
         </div>
       )}
 
-      <ResponsiveSheet open={detail !== undefined} onOpenChange={(isOpen) => !isOpen && setDetailId(null)} title={`Chambre ${detail?.room?.room_number ?? ""}`} description={detail && catalog.label(detail)}>
+      <ResponsiveSheet open={detail !== undefined} onOpenChange={(isOpen) => !isOpen && setDetailId(null)} title={detail ? roomNameOf(detail) : ""} description={detail && catalog.label(detail)}>
         {detail && (
           <div className="flex flex-col gap-4">
             <p className="flex flex-wrap items-center gap-2">
@@ -408,7 +431,7 @@ export function WorkspaceView({
         title={choosing?.step === "take" ? `Confier ${words.the}` : "Résolue par qui ?"}
         description={
           choosing
-            ? `Chambre ${choosing.ticket.room?.room_number ?? ""} · ${catalog.label(choosing.ticket)}. Votre nom reste enregistré comme la personne qui a fait l’action.`
+            ? `${roomNameOf(choosing.ticket)} · ${catalog.label(choosing.ticket)}. Votre nom reste enregistré comme la personne qui a fait l’action.`
             : undefined
         }
       >

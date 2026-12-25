@@ -27,7 +27,7 @@ export async function searchApp(query: string): Promise<SearchHits> {
 
   const rooms = async () => {
     if (!can(rights, "rooms.view")) return [];
-    const { data, error } = await supabase.from("rooms").select("id, room_number, floor, is_occupied, cleaning_status").ilike("room_number", starts).order("room_number").limit(ROOMS_SHOWN);
+    const { data, error } = await supabase.from("rooms").select("id, room_number, floor, is_occupied, cleaning_status, out_of_service_at").ilike("room_number", starts).order("room_number").limit(ROOMS_SHOWN);
     if (error) console.error("Search rooms failed:", error);
     return data ?? [];
   };
@@ -64,7 +64,7 @@ export async function searchApp(query: string): Promise<SearchHits> {
     // HR opens the directory, IT the accounts; nobody else has a list of people to open
     const directory = can(rights, "staff.manage") ? "staff" : can(rights, "accounts.manage") ? "accounts" : null;
     if (!directory) return [];
-    const { data, error } = await supabase.from("staff").select("id, full_name, role, department, username").ilike("full_name", contains).order("full_name").limit(PEOPLE_SHOWN);
+    const { data, error } = await supabase.from("staff").select("id, full_name, role, department, username").is("approval_requested_at", null).ilike("full_name", contains).order("full_name").limit(PEOPLE_SHOWN);
     if (error) console.error("Search people failed:", error);
     return (data ?? []).map((p) => ({ ...p, directory }) as SearchHits["people"][number]);
   };

@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import type { HotelRoom } from "@/utils/roomsData";
-import { updateRoomHeadcount, updateRoomStayState } from "@/app/actions";
+import { returnRoomToService, updateRoomHeadcount, updateRoomStayState } from "@/app/actions";
 import { STAY_MESSAGE, STAY_RESULT, type StayState } from "@/lib/rooms";
 import { useCleaningCycle } from "./useCleaningCycle";
 import type { HotelState } from "./useHotelState";
@@ -13,10 +13,11 @@ export interface RoomControls {
   onStay?: (room: HotelRoom, state: StayState) => void;
   onHeadcount?: (room: HotelRoom, adults: number, children: number) => void;
   onClean?: (room: HotelRoom) => void;
+  onReturn?: (room: HotelRoom) => void;
 }
 
-/** The room detail's actions, as the caller's permissions allow: arrival or departure and guest count (`stay`), next cleaning step (`cleaning`). */
-export function useRoomControls(p: HotelState, options: { stay: boolean; cleaning: boolean }): RoomControls {
+/** The room detail's actions, as the caller's permissions allow: arrival or departure and guest count (`stay`), next cleaning step (`cleaning`), back in service (`service`). */
+export function useRoomControls(p: HotelState, options: { stay: boolean; cleaning: boolean; service: boolean }): RoomControls {
   const { run, refused, patchRoom, flash, isPending } = p;
   const cycleCleaning = useCleaningCycle(p);
 
@@ -28,7 +29,7 @@ export function useRoomControls(p: HotelState, options: { stay: boolean; cleanin
         if (res.success) {
           patchRoom(room.id, STAY_RESULT[state]);
           flash("success", `Chambre ${room.room_number} : ${STAY_MESSAGE[state]}.`);
-        } else refused(res, "Impossible de mettre à jour le statut du séjour.");
+        } else refused(res, res.error || "Impossible de mettre à jour le statut du séjour.");
       }),
     [run, refused, patchRoom, flash]
   );
@@ -48,10 +49,22 @@ export function useRoomControls(p: HotelState, options: { stay: boolean; cleanin
     [run, refused, patchRoom, flash]
   );
 
+  const returnToService = useCallback(
+    (room: HotelRoom) =>
+      run(async () => {
+        const res = await returnRoomToService(room.id, room.out_of_service_at ?? "");
+        if (!res.success) return refused(res, res.error || "Impossible de remettre la chambre en service.");
+        patchRoom(room.id, { out_of_service_at: null, out_of_service_reason: null });
+        flash("success", `Chambre ${room.room_number} de nouveau en service.`);
+      }),
+    [run, refused, patchRoom, flash]
+  );
+
   return {
     pending: isPending,
     onStay: options.stay ? setStayState : undefined,
     onHeadcount: options.stay ? setHeadcount : undefined,
     onClean: options.cleaning ? cycleCleaning : undefined,
+    onReturn: options.service ? returnToService : undefined,
   };
 }

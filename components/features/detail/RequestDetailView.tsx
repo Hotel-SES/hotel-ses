@@ -26,7 +26,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { formatIncidentDate } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { kindWords, requestKind } from "@/lib/request-kinds";
-import { REOPEN_DAYS, TICKET_PRIORITY, TICKET_STATUS, deadlineBy, deadlineState, reopenable } from "@/lib/tickets";
+import { REOPEN_DAYS, TICKET_PRIORITY, TICKET_STATUS, deadlineBy, deadlineState, reopenable, roomNameOf, roomNumberOf } from "@/lib/tickets";
 import { FAULT_SERVICE } from "@/lib/workspaces";
 
 const NO_ROOMS: never[] = [];
@@ -66,9 +66,10 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
   const isComplaint = requestKind(ticket.department) === "complaint";
   const words = kindWords(ticket.department);
   const name = `${words.label} n° ${ticket.id}`;
-  const room = ticket.room?.room_number ?? ticket.room_id;
+  const room = roomNumberOf(ticket);
+  const roomId = ticket.room_id;
 
-  if (creating)
+  if (creating && roomId !== null)
     return (
       <DetailFrame
         frame={frame}
@@ -85,7 +86,7 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
         <InterventionForm
           from={ticket}
           send={async (input) => {
-            const res = await createRapidReclamation({ roomId: ticket.room_id, department: FAULT_SERVICE, complaintId: ticket.id, ...input });
+            const res = await createRapidReclamation({ roomId, department: FAULT_SERVICE, complaintId: ticket.id, ...input });
             if (res.success) {
               setCreating(false);
               p.flash("success", "Intervention envoyée à la maintenance.");
@@ -102,7 +103,7 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
         frame={frame}
         view="form"
         title={`Modifier ${words.the}`}
-        description={`N° ${ticket.id} · chambre ${room}`}
+        description={`N° ${ticket.id} · ${roomNameOf(ticket).toLowerCase()}`}
         onClose={close}
         footer={
           <>
@@ -138,7 +139,7 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
         Prendre en charge
       </Button>
     ),
-    isOpen && isComplaint && can(rights, "requests.create") && (
+    isOpen && isComplaint && roomId !== null && can(rights, "requests.create") && (
       <Button key="intervention" variant="outline" size="lg" onClick={() => setCreating(true)} leftIcon={<Wrench className="size-4" aria-hidden />}>
         Créer une intervention
       </Button>
@@ -192,12 +193,12 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
 }
 
 /** The room, how long is left, the problem and what was said about it. */
-function RequestHead({ ticket, room }: { ticket: Reclamation; room: string | number }) {
+function RequestHead({ ticket, room }: { ticket: Reclamation; room: string }) {
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
         <p className="text-4xl font-semibold leading-none tabular-nums tracking-tight">
-          <span className="sr-only">Chambre </span>
+          {ticket.room && <span className="sr-only">Chambre </span>}
           {room}
         </p>
         <span className="flex flex-wrap justify-end gap-1.5">
@@ -228,6 +229,7 @@ function RequestFacts({ ticket, staff }: { ticket: Reclamation; staff: readonly 
         )}
         <Line title={services.name(ticket.department)} detail="Service" />
         <Line title={TICKET_PRIORITY[ticket.priority]?.label ?? ticket.priority} detail={`Priorité${deadline}`} />
+        {ticket.source === "review" && <Line title="Avis client" detail="Source" />}
         <li className="px-1 py-2.5">
           <RequestPhotos requestId={ticket.id} />
         </li>

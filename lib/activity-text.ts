@@ -45,6 +45,7 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
     case "request.create":
     case "request.create_past":
     case "request.report":
+    case "request.review":
     case "request.edit":
       if (d.department) parts.push(serviceName(text(d.department)));
       if (d.category) parts.push(problems.label({ category: text(d.category), other_problem: text(d.other_problem) || null }));
@@ -55,6 +56,9 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       break;
     case "room.cleaning":
       parts.push(CLEANING_LABEL[d.status as keyof typeof CLEANING_LABEL] ?? text(d.status));
+      break;
+    case "room.out":
+      parts.push(text(d.reason));
       break;
     case "room.headcount":
       parts.push(`${text(d.adults) || 0} adulte(s), ${text(d.children) || 0} enfant(s)`);
@@ -99,6 +103,8 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       if (typeof d.chef === "boolean") parts.push(d.chef ? "devient chef de service" : "n’est plus chef de service");
       if (d.replaced_chef) parts.push(`remplace ${text(d.replaced_chef)}`);
       break;
+    case "staff.approve":
+    case "staff.refuse":
     case "staff.create":
       if (d.department) parts.push(serviceName(text(d.department)));
       if (d.chef === true) parts.push("chef de service");

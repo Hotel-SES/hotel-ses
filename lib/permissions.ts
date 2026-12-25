@@ -22,6 +22,7 @@ const RULES = {
   "rooms.stay": ["reception"], // check-in / check-out
   "rooms.headcount": ["reception"],
   "rooms.cleaning": ["reception", "rh", "gm", "housekeeping"],
+  "rooms.service": ["housekeeping", "gm"], // out of service (with an intervention), and back
   "rooms.inventory": [], // add / renumber / delete rooms; how the plan draws corridors
 
   // the hotel's identity: name, description, city, country, logo (Paramètres › Hôtel)
@@ -36,6 +37,9 @@ const RULES = {
   "requests.resolve": ["reception", "gm"],
   "requests.edit": ["reception", "gm"],
   "requests.delete": ["reception", "gm"],
+
+  // a problem read in a guest review, noted as a réclamation; follows those (/marketing/reviews)
+  "reviews.report": ["marketing"],
 
   // team workspaces: the requests of one's own service, to take in charge and resolve
   "maintenance.work": ["maintenance"],

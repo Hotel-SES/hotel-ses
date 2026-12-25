@@ -23,6 +23,7 @@ const LEGEND: { tone: Tone; label: string }[] = [
   { tone: "info", label: "Occupée" },
   { tone: "warning", label: "Problème ouvert / en nettoyage" },
   { tone: "danger", label: "Urgente / à nettoyer" },
+  { tone: "special", label: "Hors service" },
 ];
 
 /**
@@ -95,7 +96,7 @@ const BlockCard = memo(function BlockCard({
 }) {
   const attention = block.rooms.filter((r) => {
     const tone = roomHeadline(r, stats.get(r.id)).tone;
-    return tone === "danger" || tone === "warning";
+    return tone === "danger" || tone === "warning" || tone === "special";
   }).length;
   return (
     <div className="min-w-0 rounded-xl border border-border bg-surface-raised p-3 md:p-4" aria-label={block.label} role="group">

@@ -9,7 +9,7 @@ import { stale, stillAs } from "@/lib/server/clash";
 import { loadHotel } from "@/lib/server/hotel";
 import { deny, getSession } from "@/lib/server/session";
 import { ACCOUNT_COLUMNS, toAccount, type AccountRow } from "@/lib/server/accounts";
-import { leaveLiveMeetings, otherActiveAdmins, renewPassword, setAppMetadata } from "@/lib/server/people";
+import { CLOSED, leaveLiveMeetings, otherActiveAdmins, renewPassword, setAppMetadata } from "@/lib/server/people";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { notifyRequestsReleased } from "@/lib/server/notify";
 
@@ -143,12 +143,12 @@ export async function setAccountActive(id: string, active: boolean) {
   const current = await accountRow(admin, id);
   if (!current) return refuse("Compte introuvable.");
   if (current.app_role === "admin" && session?.role !== "admin") return refuse(ADMIN_ONLY);
+  if (current.approval_requested_at) return refuse("Ce compte attend la validation des RH.");
   if (!active) {
     if (id === session?.userId) return refuse("Vous ne pouvez pas désactiver votre propre compte.");
     if (current.app_role === "admin" && (await otherActiveAdmins(admin, id)) === 0) return refuse("Il doit toujours rester au moins un administrateur actif.");
   }
-  // ~100 years: Supabase refuses sign-in for a banned user; "none" lifts it
-  const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h" });
+  const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : CLOSED });
   if (error) return failed("change account status", error);
   // its open requests, which the database gives back to the service (trigger on staff)
   const { count: released } = active

@@ -6,7 +6,7 @@ import { TicketStatusBadge } from "@/components/features/StatusBadges";
 import { useProblems } from "@/components/app/HotelLists";
 import { formatIncidentDate } from "@/lib/format";
 import { kindWords } from "@/lib/request-kinds";
-import { isOpenTicket, isUrgentOpenTicket, TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
+import { isOpenTicket, isUrgentOpenTicket, roomNumberOf, TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
 
 /** One request on one line, for a phone: the room, the problem, where it stands. A tap opens it. */
 export function RequestLine({ ticket, onOpen, showKind = false }: { ticket: Reclamation; onOpen: (ticket: Reclamation) => void; showKind?: boolean }) {
@@ -19,7 +19,7 @@ export function RequestLine({ ticket, onOpen, showKind = false }: { ticket: Recl
   return (
     <li>
       <button type="button" onClick={() => onOpen(ticket)} className="focus-ring flex min-h-14 w-full items-center gap-3 rounded-lg py-2.5 text-left transition-colors hover:bg-surface-hover">
-        <span className="w-14 shrink-0 text-xl font-semibold tabular-nums tracking-tight">{ticket.room?.room_number ?? ticket.room_id}</span>
+        <span className="w-14 shrink-0 text-xl font-semibold tabular-nums tracking-tight">{roomNumberOf(ticket)}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{catalog.label(ticket)}</span>
           <span className="block truncate text-xs text-fg-muted">

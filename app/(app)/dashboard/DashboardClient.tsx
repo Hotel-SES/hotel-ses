@@ -82,6 +82,7 @@ export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: H
           <Figure value={counts.inCleaning} label="En nettoyage" tone={counts.inCleaning ? "warning" : "neutral"} href="/rooms?status=IN_CLEANING" />
           <Figure value={counts.dirty} label="À nettoyer" tone={counts.dirty ? "danger" : "neutral"} href="/rooms?status=DIRTY" />
         </Figures>
+        <OutOfServiceLine count={counts.outOfService} />
       </Section>
 
       {services.length > 0 && (
@@ -94,6 +95,15 @@ export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: H
         </Section>
       )}
     </>
+  );
+}
+
+function OutOfServiceLine({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <Lines>
+      <Line title={`${plural(count, "chambre")} hors service`} detail="À ne pas donner à un client" href="/rooms?status=OUT_OF_SERVICE" chevron />
+    </Lines>
   );
 }
 
@@ -167,6 +177,7 @@ function FrontDesk({
         )}
       </section>
 
+      <OutOfServiceLine count={counts.outOfService} />
       <KpiGrid>
         <Kpi label="Libres et propres" value={counts.vacantClean} hint="Prêtes pour l’arrivée" tone="success" onClick={go("/rooms?status=VACANT_CLEAN")} />
         <Kpi label="À nettoyer" value={counts.dirty} hint="En attente de la gouvernance" tone={counts.dirty ? "danger" : "neutral"} onClick={go("/rooms?status=DIRTY")} />

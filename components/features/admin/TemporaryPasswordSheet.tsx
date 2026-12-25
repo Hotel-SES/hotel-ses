@@ -17,6 +17,8 @@ export interface HandOver {
   password: string;
   /** Deadline of the temporary password. */
   expiresAt: string;
+  /** The account opens once HR approves it; the deadline then counts from there. */
+  awaitsApproval?: boolean;
 }
 
 const deadline = (iso: string) => `${formatDate(iso)} à ${formatTime(iso)}`;
@@ -34,7 +36,7 @@ export function TemporaryPasswordSheet({ credentials, onClose }: { credentials: 
     if (!credentials) return;
     try {
       await navigator.clipboard.writeText(
-        `Adresse : ${address}\nIdentifiant : ${credentials.username}\nMot de passe temporaire : ${credentials.password}\nÀ utiliser avant le ${deadline(credentials.expiresAt)}`
+        `Adresse : ${address}\nIdentifiant : ${credentials.username}\nMot de passe temporaire : ${credentials.password}\n${credentials.awaitsApproval ? "À utiliser dès l’accord des RH" : `À utiliser avant le ${deadline(credentials.expiresAt)}`}`
       );
       setCopied(true);
     } catch {
@@ -53,7 +55,7 @@ export function TemporaryPasswordSheet({ credentials, onClose }: { credentials: 
           }
         }}
         title="Mot de passe temporaire"
-        description="Remettez-le à la personne : elle choisira le sien à sa première connexion."
+        description={credentials?.awaitsApproval ? "Le compte s’ouvre dès que les RH l’acceptent : vous serez prévenu." : "Remettez-le à la personne : elle choisira le sien à sa première connexion."}
         footer={
           <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="outline" onClick={copy} leftIcon={copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} className="justify-center">
@@ -77,10 +79,14 @@ export function TemporaryPasswordSheet({ credentials, onClose }: { credentials: 
               <dd className="font-mono font-medium">{credentials.username}</dd>
               <dt className="text-fg-muted">Mot de passe</dt>
               <dd className="select-all font-mono text-base font-semibold tracking-wide">{credentials.password}</dd>
-              <dt className="text-fg-muted">Valable jusqu’au</dt>
-              <dd>{deadline(credentials.expiresAt)}</dd>
+              {!credentials.awaitsApproval && (
+                <>
+                  <dt className="text-fg-muted">Valable jusqu’au</dt>
+                  <dd>{deadline(credentials.expiresAt)}</dd>
+                </>
+              )}
             </dl>
-            <Alert tone="warning">Il ne sera plus affiché. Passé ce délai ou en cas de perte, générez-en un nouveau.</Alert>
+            <Alert tone="warning">{credentials.awaitsApproval ? "Notez-le : il ne sera plus affiché." : "Il ne sera plus affiché. Passé ce délai ou en cas de perte, générez-en un nouveau."}</Alert>
           </div>
         )}
       </ResponsiveSheet>
@@ -108,7 +114,7 @@ function Slip({ credentials, address }: { credentials: HandOver; address: string
       <ol>
         <li>Ouvrez l’adresse ci-dessus sur votre téléphone, saisissez votre identifiant et ce mot de passe.</li>
         <li>Choisissez votre propre mot de passe : celui-ci ne servira plus.</li>
-        <li>Connectez-vous avant le {deadline(credentials.expiresAt)}. Après, demandez-en un nouveau à votre chef de service ou au responsable informatique.</li>
+        <li>{credentials.awaitsApproval ? "Votre compte s’ouvre dès l’accord des RH : votre chef vous le dira. " : `Connectez-vous avant le ${deadline(credentials.expiresAt)}. Après, demandez-en un nouveau à votre chef de service ou au responsable informatique.`}</li>
       </ol>
       <p className="print-slip__note">Ne le communiquez à personne. Jetez cette feuille une fois connecté.</p>
     </div>

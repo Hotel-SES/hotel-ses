@@ -83,6 +83,7 @@ export function requestsWorkbook({
     { header: "N°", width: 8, value: (t) => t.id },
     { header: "Chambre", width: 11, value: (t) => t.room?.room_number },
     { header: "Type", width: 14, value: (t) => kindWords(t.department).label },
+    { header: "Source", width: 13, value: (t) => (t.source === "review" ? "Avis client" : null) },
     { header: "Service", width: 22, value: (t) => departmentName(t.department) },
     { header: "Problème", width: 34, value: problemLabel },
     { header: "Détails", width: 44, value: (t) => t.description },

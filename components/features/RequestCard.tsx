@@ -5,14 +5,15 @@ import { Card } from "@/components/features/PageParts";
 import { DeadlineBadge } from "@/components/features/DeadlineBadge";
 import { PriorityBadge } from "@/components/features/StatusBadges";
 import { useProblems } from "@/components/app/HotelLists";
+import { roomNameOf, roomNumberOf } from "@/lib/tickets";
 import type { Reclamation } from "@/utils/roomsData";
 
 /** An open request as a card: the room, how long is left, the problem, the note, who has it. */
-export function RequestCard({ ticket, onOpen, person, pressed, footer }: { ticket: Reclamation; onOpen: (ticket: Reclamation) => void; /** Under the note: who has it. */ person?: string; /** Ticked or not, while selecting. */ pressed?: boolean; footer?: ReactNode }) {
+export function RequestCard({ ticket, onOpen, person, pressed, footer }: { ticket: Reclamation; onOpen?: (ticket: Reclamation) => void; /** Under the note: who has it. */ person?: string; /** Ticked or not, while selecting. */ pressed?: boolean; footer?: ReactNode }) {
   const problem = useProblems().label(ticket);
-  const room = ticket.room?.room_number ?? "?";
+  const room = roomNumberOf(ticket);
   return (
-    <Card label={`Chambre ${room}, ${problem}${pressed === undefined ? " : détails" : ""}`} onClick={() => onOpen(ticket)} pressed={pressed} footer={footer}>
+    <Card label={`${roomNameOf(ticket)}, ${problem}${pressed === undefined ? " : détails" : ""}`} onClick={onOpen && (() => onOpen(ticket))} pressed={pressed} footer={footer}>
       <span className="flex items-center justify-between gap-2">
         <span className="text-3xl font-semibold leading-none tabular-nums tracking-tight">{room}</span>
         <span className="flex flex-wrap justify-end gap-1.5">

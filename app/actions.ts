@@ -7,13 +7,15 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { FAULT_SERVICE, workspaceForDepartment } from "@/lib/workspaces";
 import { isRequestSeen, REOPEN_DAYS, REQUEST_STATUS_COLUMNS, reopenable, type RequestSeen, type RequestStatusFields } from "@/lib/tickets";
 import { can } from "@/lib/permissions";
-import { clash, requestClash, roomClash, stillAs } from "@/lib/server/clash";
+import { requestKind } from "@/lib/request-kinds";
+import { clash, requestClash, roomClash, stale, stillAs } from "@/lib/server/clash";
 import type { HotelRoom } from "@/utils/roomsData";
 import { nextStay } from "@/lib/rooms";
-import { createPerson, otherActiveAdmins, removalProblem, removeSignIn, setAppMetadata } from "@/lib/server/people";
-import { notify, notifyRequestAssigned, notifyRequestReopened, notifyRequestResolved, notifyRequestsReleased, notifyRequestWaiting, staffWithRole } from "@/lib/server/notify";
+import { approvePerson, createPerson, otherActiveAdmins, removalProblem, removeSignIn, setAppMetadata } from "@/lib/server/people";
+import { notify, notifyRequestAssigned, notifyRequestReopened, notifyRequestResolved, notifyRequestsReleased, notifyRequestWaiting, notifyRoomService, staffWithRole } from "@/lib/server/notify";
 import { OTHER_PROBLEM, labelProblem, tidyLabel } from "@/lib/problems";
 import type { Role } from "@/lib/roles";
+import { loadProblemCatalog } from "@/lib/server/lists";
 
 /** Only an administrator makes someone an administrator, or changes an administrator. */
 const ADMIN_ONLY = "Seul un administrateur peut gérer la fiche d’un administrateur.";
@@ -67,6 +69,26 @@ async function checkProblem(
   return { ok: true, category: input.category, other_problem: null };
 }
 
+/** Puts a room out of service, unless it already is. `undo`: back as it was, when what follows fails. */
+async function takeRoomOut(supabase: Db, roomId: number, problem: { category: string; other_problem: string | null }) {
+  const reason = problem.other_problem ?? (await loadProblemCatalog()).codeLabel(problem.category);
+  const { data, error } = await supabase.from("rooms").update({ out_of_service_at: new Date().toISOString(), out_of_service_reason: reason }).eq("id", roomId).is("out_of_service_at", null).select("id");
+  const changed = Boolean(data?.length);
+  return {
+    error,
+    undo: async () => {
+      if (!changed) return;
+      const { error: undoError } = await supabase.from("rooms").update({ out_of_service_at: null, out_of_service_reason: null }).eq("id", roomId);
+      if (undoError) console.error(`Failed to put room ${roomId} back in service:`, undoError);
+    },
+    announce: async () => {
+      if (!changed) return;
+      await notifyRoomService(roomId, reason);
+      await record("room.out", roomId, { reason });
+    },
+  };
+}
+
 // =====================================================================
 // RECEPTION ACTIONS
 // =====================================================================
@@ -83,8 +105,10 @@ export async function createRapidReclamation(data: {
   residentId?: number | null;
   /** The réclamation this intervention answers: same room (trigger request_complaint_check). */
   complaintId?: number;
+  /** The room takes no client until it is put back in service (rooms.service). */
+  outOfService?: boolean;
 }) {
-  const denied = await deny("requests.create");
+  const denied = (await deny("requests.create")) ?? (data.outOfService ? await deny("rooms.service") : null);
   if (denied) return denied;
   const supabase = await db();
   // tickets keep the department code the form sends (the same codes as departments and staff)
@@ -96,6 +120,8 @@ export async function createRapidReclamation(data: {
   // has no linked employee). Nobody is given it: someone of the service takes it, or a
   // team lead hands it out.
   const reporterId = await getOwnStaffId();
+  const out = data.outOfService ? await takeRoomOut(supabase, data.roomId, problem) : null;
+  if (out?.error) return failed("put room out of service", out.error);
 
   const { data: inserted, error } = await supabase.from("reclamations").insert([
     {
@@ -115,12 +141,14 @@ export async function createRapidReclamation(data: {
   ]).select().single();
 
   if (error) {
+    await out?.undo();
     if (data.complaintId && error.code === "23514") return refuse("Cette réclamation a changé entre-temps. Rouvrez-la.");
     return failed("create rapid reclamation", error);
   }
 
   await notifyRequestWaiting(inserted.id);
   await record("request.create", inserted.id, { room_id: data.roomId, department: targetDepartment, category: problem.category, other_problem: problem.other_problem, priority: data.priority || "STANDARD", ...(data.complaintId && { complaint_id: data.complaintId }) });
+  await out?.announce();
   revalidateApp();
   return ok(inserted);
 }
@@ -130,8 +158,8 @@ export async function createRapidReclamation(data: {
  * a room to the service technique, in their own name. It waits « À prendre » there, like
  * any new request. The database allows nothing else with this right.
  */
-export async function reportFault(data: { roomNumber: string; category: string; otherProblem?: string | null; description: string; priority: string }) {
-  const denied = await deny("requests.report");
+export async function reportFault(data: { roomNumber: string; category: string; otherProblem?: string | null; description: string; priority: string; outOfService?: boolean }) {
+  const denied = (await deny("requests.report")) ?? (data.outOfService ? await deny("rooms.service") : null);
   if (denied) return denied;
   const reporterId = await getOwnStaffId();
   if (reporterId === null) return NOT_ALLOWED;
@@ -144,6 +172,8 @@ export async function reportFault(data: { roomNumber: string; category: string; 
   if (!room) return refuse(`Aucune chambre n° ${number}.`);
   const problem = await checkProblem(supabase, { department: FAULT_SERVICE, category: data.category, otherProblem: data.otherProblem });
   if (!problem.ok) return refuse(problem.error);
+  const out = data.outOfService ? await takeRoomOut(supabase, room.id, problem) : null;
+  if (out?.error) return failed("put room out of service", out.error);
 
   const { data: inserted, error } = await supabase
     .from("reclamations")
@@ -160,12 +190,54 @@ export async function reportFault(data: { roomNumber: string; category: string; 
     })
     .select("id")
     .single();
-  if (error) return failed("report fault", error);
+  if (error) {
+    await out?.undo();
+    return failed("report fault", error);
+  }
 
   await notifyRequestWaiting(inserted.id);
   await record("request.report", inserted.id, { room_id: room.id, department: FAULT_SERVICE, category: problem.category, other_problem: problem.other_problem, priority: data.priority });
+  await out?.announce();
   revalidateApp();
-  return ok({ id: inserted.id as number, roomNumber: room.room_number as string });
+  return ok({ id: inserted.id as number, roomNumber: room.room_number as string, outOfService: data.outOfService === true });
+}
+
+/** A réclamation noted from a guest review (reviews.report). The room only when the review says it. */
+export async function createReviewRequest(data: { roomNumber: string; department: string; category: string; otherProblem?: string | null; description: string }) {
+  const denied = await deny("reviews.report");
+  if (denied) return denied;
+  const reporterId = await getOwnStaffId();
+  if (reporterId === null) return NOT_ALLOWED;
+  if (requestKind(data.department) !== "complaint") return refuse("Choisissez le service qui suit la réclamation.");
+  const supabase = await db();
+  const number = data.roomNumber.trim();
+  const { data: room, error: roomError } = number ? await supabase.from("rooms").select("id").eq("room_number", number).maybeSingle() : { data: null, error: null };
+  if (roomError) return failed("find room", roomError);
+  if (number && !room) return refuse(`Aucune chambre n° ${number}.`);
+  const problem = await checkProblem(supabase, data);
+  if (!problem.ok) return refuse(problem.error);
+
+  const { data: inserted, error } = await supabase
+    .from("reclamations")
+    .insert({
+      room_id: room?.id ?? null,
+      source: "review",
+      created_by_staff_id: reporterId,
+      department: data.department,
+      category: problem.category,
+      other_problem: problem.other_problem,
+      description: data.description.trim(),
+      priority: "STANDARD",
+      status: "OPEN",
+    })
+    .select("id")
+    .single();
+  if (error) return failed("create review request", error);
+
+  await notifyRequestWaiting(inserted.id);
+  await record("request.review", inserted.id, { room_id: room?.id ?? null, department: data.department, category: problem.category, other_problem: problem.other_problem, priority: "STANDARD" });
+  revalidateApp();
+  return ok();
 }
 
 /**
@@ -235,10 +307,27 @@ export async function updateRoomStayState(roomId: number, stayState: "OCCUPIED" 
   // a departure leaves the room to clean
   const updateData = stayState === "OCCUPIED" ? { is_occupied: true } : { is_occupied: false, cleaning_status: "DIRTY" as const };
   const { data, error } = await stillAs(supabase.from("rooms").update(updateData).eq("id", roomId), { is_occupied: seen.is_occupied, cleaning_status: seen.cleaning_status } satisfies RoomSeen).select("id");
+  if (error?.code === "23514") return refuse("Cette chambre est hors service : elle ne reçoit pas de client.");
   if (error) return failed("update stay state", error);
   if (!data?.length) return roomClash(supabase, roomId);
 
   await record("room.stay", roomId, { state: stayState });
+  revalidateApp();
+  return ok();
+}
+
+/** « Remettre en service »: the room can be given to a client again. `since`: when it went out, as shown. */
+export async function returnRoomToService(roomId: number, since: string) {
+  const denied = await deny("rooms.service");
+  if (denied) return denied;
+  if (typeof since !== "string" || Number.isNaN(Date.parse(since))) return refuse("Chambre non valide.");
+  const supabase = await db();
+  const { data, error } = await stillAs(supabase.from("rooms").update({ out_of_service_at: null, out_of_service_reason: null }).eq("id", roomId), { out_of_service_at: since }).select("id");
+  if (error) return failed("return room to service", error);
+  if (!data?.length) return roomClash(supabase, roomId);
+
+  await notifyRoomService(roomId, null);
+  await record("room.back", roomId);
   revalidateApp();
   return ok();
 }
@@ -754,6 +843,47 @@ export async function deleteStaffMember(staffId: number, seen: StaffSeen) {
 
 
   await record("staff.delete", staffId, { full_name: leaving.full_name, department: leaving.department, username: leaving.username });
+  revalidateApp();
+  return ok();
+}
+
+/** The chef(s) of a service, told what HR decided about someone they added. */
+async function tellChef(department: string, title: string, body: string) {
+  const { data, error } = await createAdminClient().from("staff").select("id").eq("department", department).eq("is_supervisor", true).eq("is_active", true);
+  if (error) console.error("Failed to read the chef of the service:", error);
+  await notify((data ?? []).map((s) => s.id as number), { kind: "account.decided", title, body, link: `${workspaceForDepartment(department)?.path ?? ""}/accounts` });
+}
+
+const ALREADY_DECIDED = "Cette demande a déjà été traitée.";
+
+/** « Accepter »: opens the account of a person added by their chef. */
+export async function approveStaffMember(staffId: number) {
+  const denied = await deny("staff.manage");
+  if (denied) return denied;
+  const approved = await approvePerson(createAdminClient(), staffId);
+  if ("error" in approved) return failed("approve staff member", approved.error);
+  const { row } = approved;
+  if (!row) return stale(ALREADY_DECIDED);
+  await tellChef(row.department, "Compte validé par les RH", `${row.full_name} peut se connecter.`);
+  await notify(await staffWithRole("it"), { kind: "account.created", title: "Nouvelle personne ajoutée", body: `${row.full_name} (${row.username})`, link: "/admin/accounts" });
+  await record("staff.approve", row.id, { full_name: row.full_name, department: row.department, role: row.role, username: row.username });
+  revalidateApp();
+  return ok();
+}
+
+/** « Refuser »: the person and their account, never opened, are removed. */
+export async function refuseStaffMember(staffId: number) {
+  const denied = await deny("staff.manage");
+  if (denied) return denied;
+  const admin = createAdminClient();
+  const { data: row, error } = await admin.from("staff").delete().eq("id", staffId).not("approval_requested_at", "is", null).select("id, user_id, full_name, department, role, username").maybeSingle();
+  if (error) return failed("refuse staff member", error);
+  if (!row) return stale(ALREADY_DECIDED);
+  // a sign-in left without its record opens nothing: it is closed, and has no employee
+  const signInError = await removeSignIn(admin, row.user_id);
+  if (signInError) console.error("Failed to remove a refused sign-in:", signInError);
+  await tellChef(row.department, "Compte refusé par les RH", `${row.full_name} n’a pas été ajouté(e).`);
+  await record("staff.refuse", row.id, { full_name: row.full_name, department: row.department, role: row.role, username: row.username });
   revalidateApp();
   return ok();
 }

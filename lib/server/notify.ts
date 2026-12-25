@@ -102,10 +102,10 @@ export async function pushTo(recipients: readonly number[], notice: Omit<Notice,
   if (gone.length) await admin.from("push_subscriptions").delete().in("id", gone);
 }
 
-type RequestRow = { id: number; department: string; category: string; other_problem: string | null; created_by_staff_id: number | null; assigned_staff_id: number | null; complaint: { id: number; created_by_staff_id: number | null } | null; room: { room_number: string } | null };
+type RequestRow = { id: number; source: string | null; department: string; category: string; other_problem: string | null; created_by_staff_id: number | null; assigned_staff_id: number | null; complaint: { id: number; created_by_staff_id: number | null } | null; room: { room_number: string } | null };
 
 async function requestRow(requestId: number): Promise<RequestRow | null> {
-  const { data, error } = await createAdminClient().from("reclamations").select("id, department, category, other_problem, created_by_staff_id, assigned_staff_id, complaint:complaint_id(id, created_by_staff_id), room:rooms(room_number)").eq("id", requestId).maybeSingle();
+  const { data, error } = await createAdminClient().from("reclamations").select("id, source, department, category, other_problem, created_by_staff_id, assigned_staff_id, complaint:complaint_id(id, created_by_staff_id), room:rooms(room_number)").eq("id", requestId).maybeSingle();
   if (error) console.error(`Failed to read request ${requestId} for a notification:`, error);
   return (data as unknown as RequestRow | null) ?? null;
 }
@@ -114,7 +114,7 @@ async function requestRow(requestId: number): Promise<RequestRow | null> {
 async function requestText(request: RequestRow): Promise<string> {
   // a notification with the problem's code beats none
   const problems = problemCatalog(await orEmpty(readProblems(createAdminClient())));
-  return requestLabel(request.room?.room_number, problems.label(request));
+  return requestLabel(request.room?.room_number, problems.label(request), request.source);
 }
 
 /** Tells an employee a request is now theirs (nothing is sent to whoever did it themselves). */
@@ -133,8 +133,10 @@ const resolvedTag = (requestId: number) => `request-${requestId}-resolved`;
  * (staff_available_now) and its team leads, who hand them out. None for a service
  * without a team page: its requests stay with reception.
  */
-async function serviceTakers(department: string): Promise<number[]> {
-  if (!workspaceForDepartment(department)) return [];
+const serviceTakers = async (department: string) => (workspaceForDepartment(department) ? onDuty(department) : []);
+
+/** A service's people at work now, and its team leads. */
+async function onDuty(department: string): Promise<number[]> {
   const admin = createAdminClient();
   const [available, leads] = await Promise.all([
     admin.rpc("staff_available_now", { p_department: department }),
@@ -146,11 +148,11 @@ async function serviceTakers(department: string): Promise<number[]> {
   return [...new Set(ids.map(Number))];
 }
 
-/** Tells a service a new request waits for someone to take it. */
+/** Tells a service a new request waits for someone to take it. From a review, reception hears of its own too: marketing wrote it. */
 export async function notifyRequestWaiting(requestId: number) {
   const request = await requestRow(requestId);
   if (!request) return;
-  const takers = await serviceTakers(request.department);
+  const takers = await (request.source === "review" ? onDuty : serviceTakers)(request.department);
   if (takers.length) await notify(takers, { kind: "request.waiting", title: `Nouvelle ${kindWords(request.department).one} à prendre`, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
 }
 
@@ -160,6 +162,15 @@ export async function notifyRequestsReleased(department: string, count: number) 
   if (!workspace || count === 0) return;
   const takers = await serviceTakers(department);
   if (takers.length) await notify(takers, { kind: "request.waiting", title: count > 1 ? `${count} ${kindWords(department).many} à reprendre` : `Une ${kindWords(department).one} à reprendre`, body: "Un collègue de votre service est absent.", link: workspace.path });
+}
+
+/** Tells reception a room is out of service (`reason`), or back (null). */
+export async function notifyRoomService(roomId: number, reason: string | null) {
+  const { data: room, error } = await createAdminClient().from("rooms").select("room_number").eq("id", roomId).maybeSingle();
+  if (error) console.error(`Failed to read room ${roomId} for a notification:`, error);
+  if (!room) return;
+  const title = `Chambre ${room.room_number} ${reason ? "hors service" : "de nouveau en service"}`;
+  await notify(await onDuty("RECEPTION"), { kind: "room.service", title, body: reason ?? undefined, link: `/rooms/${room.room_number}`, tag: `room-${roomId}-service` });
 }
 
 type Told = { staffId: number; link: string; title: string; undone: string };
@@ -176,7 +187,8 @@ async function resolvedAudience(request: RequestRow): Promise<Told[]> {
   const add = (staffId: number | null | undefined, link: string, title: string, undone: string) => {
     if (staffId && !told.some((t) => t.staffId === staffId)) told.push({ staffId, link, title, undone });
   };
-  const link = `/requests/${complaint?.id ?? request.id}`;
+  // marketing follows its réclamations on its own page
+  const link = request.source === "review" ? "/marketing/reviews" : `/requests/${complaint?.id ?? request.id}`;
   add(request.created_by_staff_id, link, `Votre ${one} est résolue`, `Votre ${one} n’est plus résolue`);
   add(complaint?.created_by_staff_id, link, `L’${one} de votre réclamation est résolue`, `L’${one} de votre réclamation n’est plus résolue`);
   if (request.department === FAULT_SERVICE) {

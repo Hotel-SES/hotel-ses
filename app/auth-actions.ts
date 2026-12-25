@@ -28,7 +28,9 @@ export async function signInWithForm(_prev: FormState, formData: FormData): Prom
   const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail(username), password });
   if (error || !data.user) {
     // same answer for unknown user and wrong password; a disabled account says so
-    return { error: error?.code === "user_banned" ? "Ce compte est désactivé. Contactez l’administrateur." : WRONG_CREDENTIALS };
+    if (error?.code !== "user_banned") return { error: WRONG_CREDENTIALS };
+    const { data: waiting } = await createAdminClient().from("staff").select("id").eq("username", username).not("approval_requested_at", "is", null).maybeSingle();
+    return { error: waiting ? "Ce compte attend la validation des RH." : "Ce compte est désactivé. Contactez l’administrateur." };
   }
   const app = data.user.app_metadata ?? {};
   if (!isRole(app.role)) {

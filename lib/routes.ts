@@ -68,6 +68,8 @@ export const ROUTES: AppRoute[] = [
   { path: "/admin/access", capability: "access.view", nav: { label: "Droits d’accès", shortLabel: "Droits", icon: "access", group: "admin" } },
   // direction has the same events on the Marketing layer of its calendar
   { path: "/marketing/calendar", capability: "marketing.view", nav: { label: "Calendrier éditorial", shortLabel: "Éditorial", icon: "editorial", group: "marketing", role: "marketing" } },
+  // under « Avis clients », beside the review sites (components/app/nav.tsx)
+  { path: "/marketing/reviews", capability: "reviews.report", home: false, title: "Avis clients" },
   { path: "/admin/activity", capability: "audit.view", nav: { label: "Journal d’activité", shortLabel: "Journal", icon: "activity", group: "admin" } },
 ];
 
@@ -140,7 +142,7 @@ const REVIEW_LINKS = [
 ] as const;
 
 /** Other sites in a role's menu, opened in a new tab. */
-export const linksFor = (rights: Rights) => (rights.role === "marketing" || rights.role === "admin" ? REVIEW_LINKS : []);
+export const linksFor = (rights: Rights) => (can(rights, "reviews.report") ? REVIEW_LINKS : []);
 
 /** The pages of a role shown in the top bar, beside the bell (messages, the calendar). */
 export function barFor(rights: Rights): AppRoute[] {

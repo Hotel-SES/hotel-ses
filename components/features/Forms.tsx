@@ -302,10 +302,10 @@ export function MoreFields({
   );
 }
 
-export function RoomNumberField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+export function RoomNumberField({ id, value, onChange, optional = false }: { id: string; value: string; onChange: (value: string) => void; optional?: boolean }) {
   return (
-    <Field label="Numéro de chambre" htmlFor={`${id}-room`}>
-      <TextInput id={`${id}-room`} inputMode="numeric" autoComplete="off" className="h-14 text-center text-2xl font-semibold tabular-nums placeholder:font-normal md:text-2xl" required placeholder="ex. 1031" value={value} onChange={(e) => onChange(e.target.value)} />
+    <Field label="Numéro de chambre" htmlFor={`${id}-room`} hint={optional ? "Facultatif" : undefined}>
+      <TextInput id={`${id}-room`} inputMode="numeric" autoComplete="off" className="h-14 text-center text-2xl font-semibold tabular-nums placeholder:font-normal md:text-2xl" required={!optional} placeholder="ex. 1031" value={value} onChange={(e) => onChange(e.target.value)} />
     </Field>
   );
 }

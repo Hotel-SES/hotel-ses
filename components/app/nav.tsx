@@ -48,6 +48,8 @@ const ICONS: Record<NavIcon, ReactNode> = {
   editorial: <Megaphone aria-hidden />,
 };
 
+const REVIEWS_PATH = "/marketing/reviews";
+
 export type NavBadges = { attention: number; messages: number; calendar: number } & Record<RequestKind, number>;
 
 /**
@@ -85,13 +87,14 @@ export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
   // not in `items`: those are the app's pages, which the search opens too
   const sections = useMemo(() => {
     const links = linksFor(rights).map((l): NavTabItem => ({ id: l.href, label: l.label, icon: <ExternalLink aria-hidden />, isActive: false, onClick: () => window.open(l.href, "_blank", "noopener,noreferrer") }));
+    if (links.length) links.push({ id: REVIEWS_PATH, label: "Réclamations", icon: ICONS.complaint, isActive: active === REVIEWS_PATH, onClick: () => router.push(REVIEWS_PATH) });
     const marketing = items.filter((i) => i.group === "marketing");
     if (links.length) marketing.unshift({ id: "reviews", label: "Avis clients", icon: <Star aria-hidden />, isActive: false, onClick: () => {}, children: links });
     // Marketing always has its title, however short the menu; it comes first for whoever works there
     const own = marketing.length ? [{ title: "Marketing", items: marketing }] : [];
     const others = navSections(items.filter((i) => i.group !== "marketing"));
     return rights.role === "marketing" ? [...own, ...others] : [...others, ...own];
-  }, [items, rights]);
+  }, [items, rights, active, router]);
 
   return { items, sections, barItems, title: routeFor(pathname)?.nav?.label ?? routeFor(pathname)?.title ?? "" };
 }

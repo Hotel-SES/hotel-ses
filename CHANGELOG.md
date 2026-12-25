@@ -19,6 +19,9 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Messages** : les discussions non lues en premier, sous « Non lues ».
 
 ### Suivi entre services
+- **Chambre hors service** : la gouvernante (ou la direction) met une chambre hors service en envoyant l’intervention. La réception est prévenue et ne peut plus y enregistrer d’arrivée. Une fois réparée, la gouvernante la contrôle puis la remet en service.
+- **Validation des RH** : une personne ajoutée par le chef de la maintenance ne peut se connecter qu’après l’accord des RH, dans Personnel, « À valider ».
+- **Avis client en réclamation** : le marketing ou l’administrateur note le problème lu dans un avis, avec ou sans numéro de chambre. Le service est prévenu et Analyses montre les problèmes venus des avis.
 - **Chambre réparée** : la gouvernante est prévenue dès qu’une intervention est terminée, même si ce n’est pas elle qui l’a envoyée, pour contrôler la chambre.
 - **Envoyer le rapport** : dans Analyses, « Exporter » › « Envoyer » transmet le rapport de la période à la direction ou aux RH, qui l’ouvrent d’un geste.
 - **Avis clients** : l’administrateur a aussi Tripadvisor et HolidayCheck dans son menu.
@@ -29,7 +32,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **« Mon service »** : la restauration, la sécurité et tout autre service qui reçoit des demandes ont leur page, comme la maintenance. Les employés prennent et résolvent les demandes, le chef voit l’équipe et les confie.
 
 ### Comptes de l’équipe
-- **La maintenance gère ses comptes** : le chef du service technique (ou l’administrateur) ajoute un employé et redonne un mot de passe depuis « Comptes de l’équipe » dans le menu, pour son service seulement. Les RH et l’informatique sont prévenus d’un ajout. Nommer un chef, retirer ou déplacer une personne reste aux RH.
+- **La maintenance gère ses comptes** : le chef du service technique (ou l’administrateur) ajoute un employé et redonne un mot de passe depuis « Comptes de l’équipe » dans le menu, pour son service seulement. Nommer un chef, retirer ou déplacer une personne reste aux RH.
 
 ### Marketing
 - **Section « Marketing » du menu**, pour l’accès marketing : « Avis clients » et « Calendrier éditorial ».

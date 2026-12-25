@@ -30,6 +30,7 @@ type AccountTab = "EXPIRED" | "ACTIVE" | "ALL";
 const expired = (a: Account) => a.is_active && a.must_change_password && temporaryPasswordExpired(a.password_expires_at);
 
 function status(a: Account): { label: string; tone: Tone } {
+  if (a.awaits_approval) return { label: "En attente des RH", tone: "warning" };
   if (!a.is_active) return { label: "Désactivé", tone: "danger" };
   if (expired(a)) return { label: "Mot de passe expiré", tone: "danger" };
   if (a.must_change_password) return { label: "Mot de passe à définir", tone: "warning" };
@@ -197,7 +198,7 @@ function AccountSheet({
         <div className="flex flex-col gap-2">
           {button("Réinitialiser le mot de passe", <KeyRound className="size-4" aria-hidden />, onReset)}
           {button("Modifier l’identifiant ou l’accès", <Pencil className="size-4" aria-hidden />, onEdit)}
-          {!(self && a.is_active) && button(a.is_active ? "Désactiver le compte" : "Réactiver le compte", <Power className="size-4" aria-hidden />, onToggleActive)}
+          {!(self && a.is_active) && !a.awaits_approval && button(a.is_active ? "Désactiver le compte" : "Réactiver le compte", <Power className="size-4" aria-hidden />, onToggleActive)}
         </div>
       )}
     </div>
