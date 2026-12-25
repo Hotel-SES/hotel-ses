@@ -416,27 +416,31 @@ body:has([data-fab]) #main {
   .print-slip__note { margin-top: 0.6cm; font-size: 10pt; color: #444; }
 }
 
-/* Messaging (components/features/messages): the app's easyui look, two neutral tones.
-   My messages are filled a step lighter than the page; others' look like the app's
-   cards (surface and hairline border). Text keeps the normal text colours. */
+/* Messaging (components/features/messages): the app's easyui look.
+   My messages take the brand's fill (white on dark, black on light); others' look like
+   the app's cards (surface and hairline border). */
 @media screen {
   :root:not([data-theme="light"]) {
     --chat-name-lightness: 72%;
     --chat-read: #53bdeb;
-    --chat-mine-bg: #34343a;
+    --chat-mine-read: #0b7fc0;
+    --chat-mine-name-lightness: 36%;
   }
 }
 :root,
 [data-theme="light"] {
   --chat-name-lightness: 36%;
   --chat-read: #0b7fc0;
-  --chat-mine-bg: #e8e8eb;
+  --chat-mine-read: #53bdeb;
+  --chat-mine-name-lightness: 72%;
 }
 .chat-mine {
-  background: var(--chat-mine-bg);
-  color: var(--text-primary);
-  --chat-meta: var(--text-muted);
-  --chat-quote: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  background: var(--brand);
+  color: var(--brand-foreground);
+  --chat-read: var(--chat-mine-read);
+  --chat-name-lightness: var(--chat-mine-name-lightness);
+  --chat-meta: color-mix(in srgb, var(--brand-foreground) 68%, var(--brand));
+  --chat-quote: color-mix(in srgb, var(--brand-foreground) 9%, transparent);
   --link: var(--chat-read);
 }
 .chat-theirs {

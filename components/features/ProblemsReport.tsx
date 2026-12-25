@@ -3,7 +3,7 @@
 import { memo, useMemo } from "react";
 import type { Reclamation } from "@/utils/roomsData";
 import { Line, Lines, Section } from "@/components/features/PageParts";
-import { ProblemBars, type ProblemBar } from "@/components/features/RoomDetail";
+import { ProblemBars, type ProblemBar } from "@/components/features/ProblemBars";
 import { hotelDay } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";
 import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";

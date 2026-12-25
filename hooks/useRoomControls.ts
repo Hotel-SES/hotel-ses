@@ -2,19 +2,22 @@
 
 import { useCallback } from "react";
 import type { HotelRoom } from "@/utils/roomsData";
-import { HousekeepingControl } from "@/components/features/room/HousekeepingControl";
-import { StayControl } from "@/components/features/room/StayControl";
 import { updateRoomHeadcount, updateRoomStayState } from "@/app/actions";
 import { STAY_MESSAGE, STAY_RESULT, type StayState } from "@/lib/rooms";
 import { useCleaningCycle } from "./useCleaningCycle";
 import type { HotelState } from "./useHotelState";
 
-/**
- * The room controls of the room detail, as the caller's permissions allow: check-in /
- * out and guest count (`stay`), housekeeping cycle (`cleaning`). Null when none apply.
- */
-export function useRoomControls(p: HotelState, options: { stay: boolean; cleaning: boolean }) {
-  const { run, refused, patchRoom, flash, isPending, selectedRoom } = p;
+/** What one may change on a room; an action is absent without its permission. */
+export interface RoomControls {
+  pending: boolean;
+  onStay?: (room: HotelRoom, state: StayState) => void;
+  onHeadcount?: (room: HotelRoom, adults: number, children: number) => void;
+  onClean?: (room: HotelRoom) => void;
+}
+
+/** The room detail's actions, as the caller's permissions allow: arrival or departure and guest count (`stay`), next cleaning step (`cleaning`). */
+export function useRoomControls(p: HotelState, options: { stay: boolean; cleaning: boolean }): RoomControls {
+  const { run, refused, patchRoom, flash, isPending } = p;
   const cycleCleaning = useCleaningCycle(p);
 
   const setStayState = useCallback(
@@ -45,11 +48,10 @@ export function useRoomControls(p: HotelState, options: { stay: boolean; cleanin
     [run, refused, patchRoom, flash]
   );
 
-  if (!selectedRoom || (!options.stay && !options.cleaning)) return null;
-  return (
-    <div className="flex flex-col gap-4">
-      {options.stay && <StayControl room={selectedRoom} pending={isPending} onChange={setStayState} onHeadcount={setHeadcount} />}
-      {options.cleaning && <HousekeepingControl room={selectedRoom} pending={isPending} onCycle={cycleCleaning} />}
-    </div>
-  );
+  return {
+    pending: isPending,
+    onStay: options.stay ? setStayState : undefined,
+    onHeadcount: options.stay ? setHeadcount : undefined,
+    onClean: options.cleaning ? cycleCleaning : undefined,
+  };
 }

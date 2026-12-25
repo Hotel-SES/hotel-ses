@@ -183,7 +183,7 @@ export function VoiceRecorder({
         {state === "asking" ? <LoaderCircle className="animate-spin" aria-hidden /> : <Mic aria-hidden />}
       </button>
       {state === "recording" && (
-        <div className="absolute inset-0 z-10 flex items-center gap-2 bg-surface px-2 md:px-4">
+        <div className="absolute inset-0 z-10 flex items-center gap-2 bg-bg px-2 md:px-4">
           <button type="button" onClick={() => finish(false)} aria-label="Supprimer l’enregistrement" title="Supprimer" className="focus-ring grid size-11 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-danger-subtle hover:text-danger [&>svg]:size-5">
             <Trash2 aria-hidden />
           </button>

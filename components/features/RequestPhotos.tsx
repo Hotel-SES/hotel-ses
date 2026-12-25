@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Camera, ImagePlus, Loader2, X } from "lucide-react";
+import { Camera, Loader2, X } from "lucide-react";
 import { addPhoto, preparePhoto, removePhoto, requestPhotos } from "@/app/photo-actions";
 import { useFlash } from "@/components/app/notice";
+import { Button } from "@/components/ui/button";
 import { PHOTOS_BUCKET, PHOTOS_PER_REQUEST, photoProblem, type RequestPhoto } from "@/lib/photos";
+import { plural } from "@/lib/format";
 import { shrinkImage } from "@/lib/image-shrink";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
@@ -95,20 +97,17 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
         void send([...e.dataTransfer.files]);
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h3 id={`${id}-title`} className="text-sm font-medium text-fg">
-          Photos{photos?.length ? ` · ${photos.length}` : ""}
-        </h3>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h3 id={`${id}-title`} className="text-sm font-medium text-fg">
+            Photos
+          </h3>
+          <p className="text-sm text-fg-muted">{photos === null ? "Chargement…" : photos.length ? plural(photos.length, "photo") : "Aucune"}</p>
+        </div>
         {room > 0 && (
-          <button
-            type="button"
-            onClick={() => input.current?.click()}
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-fg-secondary hover:bg-surface-hover hover:text-fg"
-          >
-            <Camera className="size-4 md:hidden" aria-hidden />
-            <ImagePlus className="hidden size-4 md:block" aria-hidden />
-            Ajouter une photo
-          </button>
+          <Button variant="outline" size="touch" onClick={() => input.current?.click()} aria-label="Ajouter une photo" leftIcon={<Camera className="size-4" aria-hidden />}>
+            Ajouter
+          </Button>
         )}
         <input
           ref={input}
@@ -123,11 +122,7 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
         />
       </div>
 
-      {photos === null ? (
-        <p className="flex items-center gap-2 text-sm text-fg-muted">
-          <Loader2 className="size-4 animate-spin" aria-hidden /> Chargement des photos…
-        </p>
-      ) : photos.length || sending.length ? (
+      {photos && (photos.length > 0 || sending.length > 0) && (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           <AnimatePresence initial={false}>
             {photos.map((photo, i) => (
@@ -157,8 +152,6 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
             ))}
           </AnimatePresence>
         </ul>
-      ) : (
-        <p className="text-sm text-fg-muted">Aucune photo. Ajoutez-en une pour montrer le problème<span className="hidden md:inline">, ou glissez-la ici</span>.</p>
       )}
       <p className="sr-only" aria-live="polite">
         {sending.length ? `Envoi de ${sending.length} photo${sending.length > 1 ? "s" : ""}…` : ""}

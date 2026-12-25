@@ -14,6 +14,9 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Droits d’accès** : un onglet par accès et un interrupteur par droit. « Comparer » montre tous les accès côte à côte.
 - **Journal d’activité** : par jour, en phrases (« Sarra Bouslama a résolu la requête 508 »).
 - **Paramètres** : une page courte, « Cet appareil » puis « Mon compte ».
+- **Une chambre** : les problèmes ouverts d’abord, puis le séjour et l’historique, sur un seul écran au lieu de quatre onglets. Toucher « Occupée » change le nombre de clients.
+- **Une réclamation, une intervention, une demande** s’ouvre pour être lue : la chambre, le problème, le bouton à utiliser, puis les détails et le suivi. « Modifier » ouvre le formulaire.
+- **Messages** : les discussions non lues en premier, sous « Non lues ».
 
 ### Chefs de service
 - **Un seul chef par service** : en nommer un nouveau remplace l’ancien, et la fiche annonce qui est remplacé. Un chef qui change de service n’est plus chef.

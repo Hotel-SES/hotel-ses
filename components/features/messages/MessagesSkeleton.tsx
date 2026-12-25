@@ -8,22 +8,19 @@ import { cn } from "@/lib/utils";
  */
 export function MessagesSkeleton({ thread }: { thread: boolean }) {
   return (
-    <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-surface pt-[var(--safe-top)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] md:pt-0", thread && "pb-[var(--safe-bottom)]")} aria-busy="true" aria-live="polite">
+    <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-bg pt-[var(--safe-top)] xl:grid-cols-[23.25rem_minmax(0,1fr)] md:pt-0", thread && "pb-[var(--safe-bottom)]")} aria-busy="true" aria-live="polite">
       <span className="sr-only">Chargement des discussions…</span>
       <div className={cn("min-h-0 flex-col border-border xl:flex xl:border-r", thread ? "hidden" : "flex")} aria-hidden>
-        <div className="flex h-16 items-center gap-3 px-4">
+        <div className="flex h-16 items-center gap-3 px-4 md:h-[4.5rem]">
           <Bone className="h-6 w-36" />
           <span className="flex-1" />
           <Bone className="size-10" />
         </div>
-        <div className="px-3 pb-2">
+        <div className="px-4 pb-3 md:hidden">
           <Bone className="h-10 w-full" />
         </div>
-        <div className="flex gap-2 px-3 pb-3">
-          {/* Toutes, Non lues, Groupes */}
-          {[16, 20, 20].map((w, i) => (
-            <Bone key={i} className="h-8 rounded-full" style={{ width: `${w * 4}px` }} />
-          ))}
+        <div className="px-4 pb-3">
+          <Bone className="h-[3.25rem] w-full rounded-xl" />
         </div>
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="flex h-[4.5rem] items-center gap-3 px-5">
@@ -40,7 +37,7 @@ export function MessagesSkeleton({ thread }: { thread: boolean }) {
         {thread ? (
           <ThreadSkeleton />
         ) : (
-          <div className="grid flex-1 place-items-center bg-surface-raised">
+          <div className="grid flex-1 place-items-center">
             <Bone className="size-20 rounded-full" />
           </div>
         )}
@@ -54,14 +51,14 @@ export function ThreadSkeleton() {
   return (
     <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" aria-live="polite">
       <span className="sr-only">Chargement de la discussion…</span>
-      <div className="flex h-16 shrink-0 items-center gap-3 bg-surface-raised px-4" aria-hidden>
+      <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-4 md:h-[4.5rem]" aria-hidden>
         <Bone className="size-10 shrink-0 rounded-full" />
         <div className="flex flex-col gap-1.5">
           <Bone className="h-3.5 w-32" />
           <Bone className="h-3 w-24" />
         </div>
       </div>
-      <div className="flex flex-1 flex-col justify-end gap-3 bg-bg px-4 py-4 md:px-[5%]" aria-hidden>
+      <div className="flex flex-1 flex-col justify-end gap-3 px-4 py-4 md:px-[5%]" aria-hidden>
         {[
           ["start", "w-2/3", "h-14"],
           ["end", "w-1/2", "h-10"],
@@ -72,8 +69,8 @@ export function ThreadSkeleton() {
           <Bone key={i} className={cn("rounded-2xl", w, h, side === "end" ? "self-end" : "self-start")} />
         ))}
       </div>
-      <div className="border-t border-border bg-surface px-4 py-2" aria-hidden>
-        <Bone className="h-12 w-full rounded-xl" />
+      <div className="px-3 pb-3 pt-1 md:px-4 md:pb-4" aria-hidden>
+        <Bone className="h-12 w-full rounded-2xl" />
       </div>
     </div>
   );

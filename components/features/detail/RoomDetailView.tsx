@@ -1,48 +1,223 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowLeft, Check, Plus } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
-import { RoomDetail } from "@/components/features/RoomDetail";
+import { DetailFrame, type DetailFrameKind } from "@/components/features/detail/DetailFrame";
+import { DeadlineBadge } from "@/components/features/DeadlineBadge";
+import { Card, Line, Lines, Section, ShowMore } from "@/components/features/PageParts";
+import { ProblemBars } from "@/components/features/ProblemBars";
+import { TicketStatusBadge } from "@/components/features/StatusBadges";
 import { RoomLogForms } from "@/components/features/room/RoomLogForms";
-import { useTicketActions } from "@/components/features/TicketActions";
+import { RoomStay } from "@/components/features/room/RoomStay";
+import { useBlocks, useProblems, useServices } from "@/components/app/HotelLists";
+import { useRights } from "@/components/app/RightsProvider";
+import { Button } from "@/components/ui/button";
 import { useHotelState } from "@/hooks/useHotelState";
 import { useRoomControls } from "@/hooks/useRoomControls";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
+import { formatDuration } from "@/lib/analytics";
+import { formatIncidentDate, plural } from "@/lib/format";
 import { can } from "@/lib/permissions";
-import { useRights } from "@/components/app/RightsProvider";
+import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
+import { isTicketForRoom, roomLocation } from "@/lib/rooms";
+import { isOpenTicket } from "@/lib/tickets";
+import { computeRoomAnalytics } from "@/utils/roomAnalytics";
+
+/** How many resolved requests show before « Afficher plus ». */
+const HISTORY = 5;
 
 /**
  * One room at /rooms/<number>: a modal over the current page (`frame="sheet"`, closed
- * with Back) or a full page after a refresh or from a link. Every control follows the
- * role's permissions.
+ * with Back) or a full page after a refresh or from a link. What is open comes first, then
+ * the stay and what was resolved. Every control follows the role's permissions.
  */
-export function RoomDetailView({ room, tickets, frame }: { room: HotelRoom; tickets: Reclamation[]; frame: "sheet" | "page" }) {
+export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRoom; tickets: Reclamation[]; frame: DetailFrameKind }) {
   const rights = useRights();
   const router = useRouter();
-  const p = useHotelState({ rooms: useMemo(() => [room], [room]), reclamations: tickets, selectedRoomId: room.id });
+  const blocks = useBlocks();
+  const p = useHotelState({ rooms: useMemo(() => [loaded], [loaded]), reclamations: tickets, selectedRoomId: loaded.id });
+  const room = p.selectedRoom ?? loaded;
   const mutations = useTicketMutations(p);
   const controls = useRoomControls(p, { stay: can(rights, "rooms.stay"), cleaning: can(rights, "rooms.cleaning") });
-  const ticketActions = useTicketActions({
-    pending: p.isPending,
-    onAcknowledge: can(rights, "requests.acknowledge") ? mutations.acknowledge : undefined,
-    onResolve: can(rights, "requests.resolve") ? mutations.resolve : undefined,
-  });
+  const [logging, setLogging] = useState(false);
   const close = () => (frame === "sheet" ? router.back() : router.push("/rooms"));
 
+  const own = useMemo(() => p.tickets.filter((t) => isTicketForRoom(t, room)).sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")), [room, p.tickets]);
+  const open = own.filter(isOpenTicket);
+  const mayOpen = can(rights, "requests.view");
+
+  if (logging)
+    return (
+      <DetailFrame
+        frame={frame}
+        view="log"
+        title="Signaler un problème"
+        description={`Chambre ${room.room_number}`}
+        onClose={close}
+        footer={
+          <Button variant="outline" size="touch" onClick={() => setLogging(false)} leftIcon={<ArrowLeft className="size-4" aria-hidden />}>
+            Retour à la chambre
+          </Button>
+        }
+      >
+        <RoomLogForms mode={p.logMode} onModeChange={p.setLogMode} onCreate={mutations.createInSelectedRoom} onRecordPast={mutations.recordInSelectedRoom} pending={p.isPending} />
+      </DetailFrame>
+    );
+
   return (
-    <RoomDetail
+    <DetailFrame
       frame={frame}
-      room={p.selectedRoom}
-      tickets={p.tickets}
+      view="room"
+      wide
+      title={`Chambre ${room.room_number}`}
+      description={roomLocation(room, blocks.label)}
       onClose={close}
-      controls={controls ?? undefined}
-      ticketActions={ticketActions}
-      logForm={
-        can(rights, "requests.create") ? (
-          <RoomLogForms mode={p.logMode} onModeChange={p.setLogMode} onCreate={mutations.createInSelectedRoom} onRecordPast={mutations.recordInSelectedRoom} pending={p.isPending} />
-        ) : undefined
+      footer={
+        can(rights, "requests.create") && (
+          <Button variant="primary" size="touch" onClick={() => setLogging(true)} leftIcon={<Plus className="size-4" aria-hidden />}>
+            Signaler un problème
+          </Button>
+        )
       }
-    />
+    >
+      <div className="flex flex-col gap-5">
+        <Section title="Problèmes ouverts" count={open.length}>
+          {open.length === 0 ? (
+            <p className="text-sm text-fg-muted">Aucun problème ouvert.</p>
+          ) : (
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {open.map((t) => (
+                <OpenProblem
+                  key={t.id}
+                  ticket={t}
+                  pending={p.isPending}
+                  onOpen={mayOpen ? () => router.push(`/requests/${t.id}`) : undefined}
+                  onTake={can(rights, "requests.acknowledge") ? mutations.acknowledge : undefined}
+                  onResolve={can(rights, "requests.resolve") ? mutations.resolve : undefined}
+                />
+              ))}
+            </ul>
+          )}
+        </Section>
+        <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+          <RoomStay room={room} controls={controls} />
+          <RoomHistory room={room} tickets={own} linked={mayOpen} />
+        </div>
+      </div>
+    </DetailFrame>
+  );
+}
+
+/** A problem still open in the room, with its next step: taken, then resolved. */
+function OpenProblem({ ticket, pending, onOpen, onTake, onResolve }: { ticket: Reclamation; pending: boolean; onOpen?: () => void; onTake?: (id: number) => void; onResolve?: (id: number) => void }) {
+  const problem = useProblems().label(ticket);
+  const serviceName = useServices().name;
+  const take = ticket.status === "OPEN" ? onTake : undefined;
+  return (
+    <Card
+      label={onOpen && `${problem} : détails`}
+      onClick={onOpen}
+      footer={
+        take ? (
+          <Button variant="secondary" size="lg" className="w-full justify-center" disabled={pending} onClick={() => take(ticket.id)}>
+            Prendre en charge
+          </Button>
+        ) : (
+          onResolve && (
+            <Button variant="success" size="lg" className="w-full justify-center" disabled={pending} onClick={() => onResolve(ticket.id)} leftIcon={<Check className="size-4" aria-hidden />}>
+              Marquer comme résolue
+            </Button>
+          )
+        )
+      }
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span className="min-w-0 font-medium">{problem}</span>
+        <DeadlineBadge ticket={ticket} />
+      </span>
+      {ticket.description && <span className="mt-0.5 line-clamp-2 text-sm text-fg-muted">{ticket.description}</span>}
+      <span className="mt-0.5 block text-sm text-fg-muted">
+        {serviceName(ticket.department)} · {ticket.assigned_to?.full_name ?? "Non assignée"}
+      </span>
+    </Card>
+  );
+}
+
+/** What was resolved in the room, newest first, then « Tendances » folded under it. */
+function RoomHistory({ room, tickets, linked }: { room: HotelRoom; tickets: Reclamation[]; linked: boolean }) {
+  const catalog = useProblems();
+  const serviceName = useServices().name;
+  const [shown, setShown] = useState(HISTORY);
+  const [trends, setTrends] = useState(false);
+  const resolved = tickets.filter((t) => !isOpenTicket(t));
+  const analytics = useMemo(() => computeRoomAnalytics(room, tickets), [room, tickets]);
+  const average = analytics.avgResolutionMinutes === null ? "" : ` · délai moyen ${formatDuration(analytics.avgResolutionMinutes)}`;
+  return (
+    <Section title="Historique" count={resolved.length}>
+      {tickets.length === 0 ? (
+        <p className="text-sm text-fg-muted">Rien n’a encore été signalé.</p>
+      ) : (
+        <Lines>
+          {resolved.slice(0, shown).map((t) => (
+            <Line
+              key={t.id}
+              href={linked ? `/requests/${t.id}` : undefined}
+              title={catalog.label(t)}
+              detail={`${formatIncidentDate(t.created_at).formatted} · ${serviceName(t.department)}`}
+              trailing={<TicketStatusBadge status={t.status} />}
+            />
+          ))}
+          {resolved.length > shown && (
+            <li className="pb-3">
+              <ShowMore left={resolved.length - shown} onClick={() => setShown((n) => n + 20)} />
+            </li>
+          )}
+          <Line title="Tendances" detail={`${plural(tickets.length, "signalée")}${average}`} onClick={() => setTrends((open) => !open)} expanded={trends} />
+          {trends && (
+            <li className="px-1 py-3">
+              <RoomTrends analytics={analytics} tickets={tickets} />
+            </li>
+          )}
+        </Lines>
+      )}
+    </Section>
+  );
+}
+
+/** The room's busiest hour, its most frequent problems, and those the hotel's list does not name yet. */
+function RoomTrends({ analytics, tickets }: { analytics: ReturnType<typeof computeRoomAnalytics>; tickets: Reclamation[] }) {
+  const unlisted = countProblems(tickets).filter((p) => p.category === OTHER_PROBLEM);
+  const { rushHour, topProblems } = analytics;
+  return (
+    <div className="flex flex-col gap-4 text-sm">
+      <div>
+        <h3 className="font-medium">Heure de pointe</h3>
+        <p className="text-fg-muted">
+          {rushHour ? `${rushHour.hourRange} · ${plural(rushHour.totalForHourOfDay, "problème")} à cette heure, dont ${rushHour.count} le ${rushHour.date}` : "Historique encore insuffisant."}
+        </p>
+      </div>
+      {topProblems.length > 0 && (
+        <div>
+          <h3 className="mb-1 font-medium">Les plus signalés</h3>
+          <ProblemBars problems={topProblems} />
+        </div>
+      )}
+      {unlisted.length > 0 && (
+        <div>
+          <h3 className="font-medium">Hors liste (« {OTHER_PROBLEM_LABEL} »)</h3>
+          <ul>
+            {unlisted.map((p) => (
+              <li key={p.key} className="flex min-h-9 items-center gap-3">
+                <span className="min-w-0 flex-1">{p.other_problem}</span>
+                <span className="shrink-0 text-fg-muted">{p.lastAt ? `le ${formatIncidentDate(p.lastAt).formatted}` : ""}</span>
+                <span className="shrink-0 tabular-nums text-fg-secondary">{p.count}×</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

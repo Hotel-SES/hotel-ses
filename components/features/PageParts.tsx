@@ -88,6 +88,8 @@ export function Line({
   onClick,
   href,
   chevron = false,
+  expanded,
+  action,
   label,
 }: {
   lead?: ReactNode;
@@ -98,6 +100,10 @@ export function Line({
   href?: string;
   /** Shows › at the end: the line leads somewhere. */
   chevron?: boolean;
+  /** Open or closed, for a line that unfolds what is under it: its › turns down. */
+  expanded?: boolean;
+  /** A button at the end, apart from the line's own tap. */
+  action?: ReactNode;
   label?: string;
 }) {
   const body = (
@@ -108,24 +114,25 @@ export function Line({
         {detail && <span className="block text-sm text-fg-muted">{detail}</span>}
       </span>
       {trailing}
-      {chevron && <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden />}
+      {(chevron || expanded !== undefined) && <ChevronRight className={cn("size-4 shrink-0 text-fg-muted transition-transform", expanded && "rotate-90")} aria-hidden />}
     </>
   );
-  const row = "flex min-h-14 w-full items-center gap-3 px-1 py-2.5 text-left";
+  const row = "flex min-h-14 w-full min-w-0 items-center gap-3 px-1 py-2.5 text-left";
   const active = "focus-ring rounded-lg transition-colors hover:bg-surface-hover";
   return (
-    <li>
+    <li className={action ? "flex items-center gap-2" : undefined}>
       {href ? (
         <Link href={href} aria-label={label} className={cn(row, active)}>
           {body}
         </Link>
       ) : onClick ? (
-        <button type="button" onClick={onClick} aria-label={label} className={cn(row, active)}>
+        <button type="button" onClick={onClick} aria-label={label} aria-expanded={expanded} className={cn(row, active)}>
           {body}
         </button>
       ) : (
         <div className={row}>{body}</div>
       )}
+      {action && <span className="shrink-0">{action}</span>}
     </li>
   );
 }

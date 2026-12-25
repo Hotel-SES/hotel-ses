@@ -40,7 +40,7 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { AnchoredPopover } from "@/components/ui/anchored-popover";
-import { AnimatedTabs } from "@/components/ui/animated-tabs";
+import { TabBar } from "@/components/ui/tab-bar";
 import { Button } from "@/components/ui/button";
 import { ImageViewer } from "@/components/ui/image-viewer";
 import { SearchField } from "@/components/features/Forms";
@@ -89,6 +89,7 @@ import {
   nextReaction,
   meetingDuration,
 } from "@/lib/messages";
+import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
@@ -123,18 +124,13 @@ export interface Thread {
 type Me = { staffId: number; name: string; username: string | null };
 
 /** Filters above the list. */
-type Filter = "all" | "unread" | "groups" | "meetings";
+type Filter = "all" | "groups" | "meetings";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Toutes" },
-  { id: "unread", label: "Non lues" },
   { id: "groups", label: "Groupes" },
   // meetings sit beside the conversations, not in a tab of their own (MeetingsPane)
   { id: "meetings", label: "Réunions" },
 ];
-const matchesFilter = (c: ConversationSummary, filter: Filter) =>
-  filter === "all" || (filter === "unread" ? c.unread > 0 : filter === "groups" && c.kind === "group");
-
-
 /** Who is signed in, every sender's username, the directory and what one may do with groups: shared by the list and the open conversation. */
 const MessengerContext = createContext<{ me: Me; usernames: Map<number, string | null>; people: ChatPerson[]; groupRights: GroupRights } | null>(null);
 const useMessenger = () => {
@@ -214,13 +210,21 @@ export function MessengerShell({
 
   const shown = useMemo(() => {
     const q = search.trim();
-    return conversations.filter((c) => matchesFilter(c, filter) && (!q || matchesWords(conversationTitle(c), q)));
+    return conversations.filter((c) => (filter !== "groups" || c.kind === "group") && (!q || matchesWords(conversationTitle(c), q)));
   }, [conversations, search, filter]);
 
   const found = useMessageSearch(filter === "meetings" ? "" : search);
   const byConversation = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations]);
 
-  const unreadCount = conversations.filter((c) => c.unread > 0).length;
+  const unread = shown.filter((c) => c.unread > 0);
+  // while searching, one list; otherwise what is waiting comes first
+  const lists =
+    found.hits !== null
+      ? [{ label: "Discussions", count: undefined, rows: shown }]
+      : [
+          { label: "Non lues", count: unread.length, rows: unread },
+          { label: unread.length ? "Lues" : null, count: undefined, rows: shown.filter((c) => c.unread === 0) },
+        ];
   // the same box on every filter, so nothing moves. « Réunions » has no list to search yet:
   // typing there brings back all the discussions, where the results are
   const searchField = (
@@ -239,7 +243,7 @@ export function MessengerShell({
   return (
     // on a phone the app's tab bar is under the list (AppShell) and steps aside in a conversation, whose composer then sits on the safe area
     // side by side from xl (1280px): below it the app's menu leaves a conversation too little room, so the list and a conversation take turns as on a phone
-    <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-surface pt-[var(--safe-top)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] md:pt-0", activeId !== null && "pb-[var(--safe-bottom)]")}>
+    <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-bg pt-[var(--safe-top)] xl:grid-cols-[23.25rem_minmax(0,1fr)] md:pt-0", activeId !== null && "pb-[var(--safe-bottom)]")}>
       {planAny && <PlanMeetingSheet conversationId={null} conversations={conversations} event={null} onClose={() => setPlanAny(false)} />}
       <aside className={cn("flex min-h-0 flex-col border-border xl:border-r", activeId !== null && "hidden xl:flex")} aria-label="Discussions">
         {newChat ? (
@@ -259,27 +263,19 @@ export function MessengerShell({
         ) : (
           <>
             {/* phone: the page's title (the app's top bar steps aside); computer: the top bar has it, so the search comes up beside « + » */}
-            <div className="flex h-16 shrink-0 items-center gap-2 pl-4 pr-3">
-              <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
+            <div className="flex h-16 shrink-0 items-center gap-2 px-4 md:h-[4.5rem]">
+              <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
               <div className="hidden min-w-0 flex-1 md:block">{searchField}</div>
               <NewMenu canGroup={canCreateGroups(groupRights)} onNew={setNewChat} onPlan={() => setPlanAny(true)} />
             </div>
-            <div className="px-3 pb-2 md:hidden">{searchField}</div>
-            <div className="px-3 pb-2">
-              <AnimatedTabs
-                tabs={FILTERS.map((f) => ({ id: f.id, label: f.label, badge: f.id === "unread" && unreadCount ? unreadCount : undefined }))}
-                activeTab={filter}
-                onChange={(id) => setFilter(id as Filter)}
-                renderContent={false}
-                tabsContainerClassName="no-scrollbar max-w-full overflow-x-auto"
-              />
+            <div className="px-4 pb-3 md:hidden">{searchField}</div>
+            <div className="px-4 pb-1">
+              <TabBar label="Discussions affichées" tabs={FILTERS} value={filter} onChange={setFilter} />
             </div>
             {filter === "meetings" ? (
               <MeetingsPane byConversation={byConversation} inbox={inbox} onOpen={openConversation} />
             ) : (
               <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-                {found.hits !== null && <li className={SECTION_LABEL}>Discussions</li>}
-                {found.hits !== null && shown.length === 0 && <li className="px-3 pb-2 text-sm text-fg-muted">Aucune discussion à ce nom.</li>}
                 {found.hits === null && shown.length === 0 && (
                   <li className="px-6 py-12 text-center">
                     <MessageSquareText className="mx-auto size-8 text-fg-subtle" aria-hidden />
@@ -287,14 +283,27 @@ export function MessengerShell({
                     {!search && filter === "all" && <p className="mt-1 text-sm text-fg-muted">Écrivez à un collègue avec le bouton « + ».</p>}
                   </li>
                 )}
-                {shown.map((c) => (
-                  <li key={c.id}>
-                    <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
-                  </li>
-                ))}
+                {lists.map(
+                  (list) =>
+                    (list.rows.length > 0 || found.hits !== null) && (
+                      <li key={list.label ?? "read"}>
+                        {list.label && <ListTitle count={list.count}>{list.label}</ListTitle>}
+                        {list.rows.length === 0 && <p className="px-2 pb-2 text-sm text-fg-muted">Aucune discussion à ce nom.</p>}
+                        <ul>
+                          {list.rows.map((c) => (
+                            <li key={c.id}>
+                              <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    )
+                )}
                 {found.hits !== null && (
                   <>
-                    <li className={cn(SECTION_LABEL, "mt-2")}>Messages</li>
+                    <li>
+                      <ListTitle>Messages</ListTitle>
+                    </li>
                     <FoundMessages
                       found={found}
                       meId={me.staffId}
@@ -404,7 +413,7 @@ function MeetingsPane({ byConversation, inbox, onOpen }: { byConversation: Map<n
         (section) =>
           section.rows.length > 0 && (
             <li key={section.label}>
-              <p className={SECTION_LABEL}>{section.label}</p>
+              <ListTitle count={section.rows.length}>{section.label}</ListTitle>
               <ul>
                 {section.rows.map((m) => {
                   const c = byConversation.get(m.conversationId)!;
@@ -418,10 +427,10 @@ function MeetingsPane({ byConversation, inbox, onOpen }: { byConversation: Map<n
                         : `${pastDay(m.start)}${m.end ? ` · ${meetingDuration(m.start, m.end)}` : ""} · ${m.people > 1 ? `${m.people} personnes` : "sans réponse"}`;
                   return (
                     <li key={m.key} className="flex items-center gap-1 rounded-xl pr-2 transition-colors hover:bg-surface-hover/60">
-                      <button type="button" onClick={() => onOpen(m.conversationId)} className="focus-ring flex h-[4.5rem] min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left">
+                      <button type="button" onClick={() => onOpen(m.conversationId)} className="focus-ring flex h-[4.5rem] min-w-0 flex-1 items-center gap-3 rounded-xl px-2 text-left">
                         <ConversationAvatar conversation={c} size="lg" />
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="truncate text-base text-fg">{m.title ?? conversationTitle(c)}</span>
+                          <span className="truncate text-sm font-medium text-fg">{m.title ?? conversationTitle(c)}</span>
                           <span className={cn("truncate text-sm", m.state === "live" ? "font-medium text-success" : "text-fg-muted")}>
                             {m.title ? `${conversationTitle(c)} · ` : ""}
                             {when}
@@ -478,7 +487,7 @@ function ConversationRow({
       }}
       aria-current={active ? "page" : undefined}
       aria-busy={opening || undefined}
-      className={cn("focus-ring flex h-[4.5rem] items-center gap-3 rounded-xl px-3 transition-colors", active || opening ? "bg-surface-hover" : "hover:bg-surface-hover/60")}
+      className={cn("focus-ring flex h-[4.5rem] items-center gap-3 rounded-xl px-2 transition-colors", active || opening ? "bg-surface-hover" : "hover:bg-surface-hover/60")}
     >
       <span className="relative grid shrink-0">
         <ConversationAvatar conversation={c} size="lg" />
@@ -491,14 +500,14 @@ function ConversationRow({
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-base text-fg">{conversationTitle(c)}</span>
+          <span className={cn("min-w-0 flex-1 truncate text-sm text-fg", unread ? "font-bold" : "font-medium")}>{conversationTitle(c)}</span>
           <span className={cn("shrink-0 text-xs tabular-nums", unread && !c.muted ? "font-medium text-fg" : "text-fg-muted")}>{shortWhen(c.last_message_at)}</span>
         </span>
         <span className="flex items-center gap-2">
-          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "text-fg-secondary" : "text-fg-muted")}>{lastMessagePreview(c, myName)}</span>
+          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "text-fg" : "text-fg-muted")}>{lastMessagePreview(c, myName)}</span>
           {c.muted && <BellOff className="size-3.5 shrink-0 text-fg-subtle" aria-label="En sourdine" />}
           {unread && (
-            <span className={cn("grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-xs font-semibold tabular-nums", c.muted ? "bg-surface-hover text-fg-muted" : "bg-brand text-brand-foreground")}>
+            <span className={cn("grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-xs font-semibold tabular-nums", c.muted ? "bg-surface-hover text-fg-muted" : "bg-danger-solid text-white")}>
               {c.unread > 99 ? "99+" : c.unread}
               <span className="sr-only"> non lus</span>
             </span>
@@ -509,7 +518,14 @@ function ConversationRow({
   );
 }
 
-const SECTION_LABEL = "px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-fg-muted";
+/** « Non lues (2) »: the title of a part of the list. */
+function ListTitle({ count, children }: { count?: number; children: ReactNode }) {
+  return (
+    <h2 className="px-2 pb-1 pt-4 text-base font-semibold tracking-tight">
+      {children} {count !== undefined && <span className="font-normal tabular-nums text-fg-muted">({count})</span>}
+    </h2>
+  );
+}
 
 /**
  * Messages found by their words (search_messages: only what I may read), asked once
@@ -634,18 +650,11 @@ function typingLine(thread: Thread, typing: readonly number[]): string | null {
   return names.length === 2 ? `${names[0]} et ${names[1]} écrivent…` : `${names.length} personnes écrivent…`;
 }
 
-/** The line under a conversation's name: for a person, their job and service; for a group, who is in it ("Amira, Sami, Vous"). */
-function headerLine(thread: Thread, me: Me, jobLabel: (code: string) => string, serviceName: (code: string) => string): string {
-  const { conversation, members } = thread;
-  if (conversation.kind === "direct") {
-    const other = members.find((m) => m.id !== me.staffId);
-    return other ? `${jobLabel(other.role)} · ${serviceName(other.department)}` : conversationKindLabel(conversation, serviceName);
-  }
-  const names = members
-    .filter((m) => m.id !== me.staffId)
-    .map((m) => m.full_name.split(" ")[0])
-    .sort((a, b) => a.localeCompare(b, "fr"));
-  return (conversation.is_member ? [...names, "Vous"] : names).join(", ");
+/** The line under a conversation's name: a person's job and service, or how many a group has. */
+function headerLine({ conversation, members }: Thread, me: Me, jobLabel: (code: string) => string, serviceName: (code: string) => string): string {
+  if (conversation.kind === "group") return plural(members.length, "membre");
+  const other = members.find((m) => m.id !== me.staffId);
+  return other ? `${jobLabel(other.role)} · ${serviceName(other.department)}` : conversationKindLabel(conversation, serviceName);
 }
 
 /* ───────────── the open conversation ───────────── */
@@ -676,7 +685,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
 /** No conversation open (/messages): an invitation, on a computer only. */
 export function NoConversation() {
   return (
-    <div className="grid flex-1 place-items-center bg-surface-raised p-6">
+    <div className="grid flex-1 place-items-center p-6">
       <div className="max-w-md text-center">
         <span className="mx-auto grid size-20 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-9">
           <MessageSquareText aria-hidden />
@@ -1154,26 +1163,26 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   let previousDay = "";
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-3 bg-surface-raised px-2 md:px-4">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-border px-2 md:h-[4.5rem] md:gap-3 md:px-4">
         <Link href="/messages" aria-label="Retour aux discussions" className={cn(ICON_BUTTON, "xl:hidden")}>
           <ArrowLeft aria-hidden />
         </Link>
         <ConversationAvatar conversation={conversation} size="md" />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-medium leading-tight text-fg">{conversationTitle(conversation)}</h2>
+          <h2 className="truncate text-base font-semibold leading-tight tracking-tight text-fg">{conversationTitle(conversation)}</h2>
           {typingNow ? (
-            <p className="truncate text-xs leading-tight text-brand" aria-live="polite">
+            <p className="truncate text-sm leading-tight text-brand" aria-live="polite">
               {typingNow}
             </p>
           ) : (
-            <p className="truncate text-xs leading-tight text-fg-muted">
+            <p className="truncate text-sm leading-tight text-fg-muted">
               {otherOnline && <span className="text-success">En ligne · </span>}
               {headerLine(thread, me, jobs.label, services.name)}
             </p>
           )}
         </div>
+        <div className="flex shrink-0 md:gap-1">
         {!reading && <StartMeetingButton conversationId={conversation.id} className={ICON_BUTTON} />}
-        <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
         <button
           type="button"
           onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
@@ -1191,9 +1200,10 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         ) : (
           <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen("members")} onRename={canManageGroup(groupRights, conversation.department) ? () => setMembersOpen("rename") : undefined} onPlan={() => setPlanning("new")} />
         )}
+        </div>
       </header>
       {searchOpen && (
-        <div className="relative z-10 shrink-0 border-b border-border bg-surface-raised px-3 pb-2">
+        <div className="relative z-10 shrink-0 border-b border-border bg-bg px-3 py-2">
           <div className="flex items-center gap-2">
             <SearchField
               label="Rechercher dans la discussion"
@@ -1231,13 +1241,13 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
       {planning && planning !== "new" && <PlannedMeetingSheet event={planning} me={me.staffId} inConversation onClose={() => setPlanning(null)} />}
       {isGroup && <GroupMembers open={membersOpen !== false} renaming={membersOpen === "rename"} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />}
       {leaving && (
-        <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border bg-surface-raised py-2 text-sm text-fg-secondary" role="status">
+        <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border py-2 text-sm text-fg-secondary" role="status">
           <LoaderCircle className="size-4 animate-spin" aria-hidden />
           Vous quittez la discussion…
         </p>
       )}
 
-      <div ref={older.scroller} className="chat-scroll min-h-0 flex-1 overflow-y-auto bg-bg [overflow-anchor:none]" role="log" aria-live="polite">
+      <div ref={older.scroller} className="chat-scroll min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]" role="log" aria-live="polite">
         <div className="flex flex-col px-3 py-3 md:px-[5%]">
           {older.more ? (
             <p ref={older.top} className="flex justify-center py-2 text-fg-muted" role="status">
@@ -1257,7 +1267,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             const firstOfRun = newDay || !prev || prev.kind !== "text" || prev.sender_staff_id !== message.sender_staff_id;
             return (
               <div key={message.id} data-message-id={message.id} className={cn("-mx-2 flex flex-col rounded-xl px-2 transition-colors duration-700", lit === message.id && "bg-brand-subtle")}>
-                {newDay && <p className="my-3 self-center rounded-lg bg-surface px-3 py-1 text-xs font-medium text-fg-secondary shadow-sm">{dayLabel(day)}</p>}
+                {newDay && <p className="my-3 self-center rounded-full bg-surface px-3 py-1 text-xs font-medium text-fg-secondary shadow-sm">{dayLabel(day)}</p>}
                 {i === firstNewIndex && (
                   <p ref={newMark} className="my-3 flex scroll-mt-4 items-center gap-3 text-xs font-medium text-fg-secondary" role="separator">
                     <span className="h-px flex-1 bg-border-strong" aria-hidden />
@@ -1302,7 +1312,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
       </div>
 
       {reading ? (
-        <div className="flex shrink-0 flex-col items-center gap-2 border-t border-border bg-surface px-4 py-3 sm:flex-row sm:justify-between">
+        <div className="flex shrink-0 flex-col items-center gap-2 border-t border-border px-4 py-3 sm:flex-row sm:justify-between">
           <p className="text-center text-sm text-fg-secondary sm:text-left">Vous lisez ce groupe sans en être membre.</p>
           <Button size="sm" leftIcon={<UserPlus aria-hidden />} onClick={join} disabled={isPending} className="w-full sm:w-auto">
             M’ajouter pour écrire
@@ -1310,7 +1320,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         </div>
       ) : (
       <form
-        className="relative shrink-0 border-t border-border bg-surface px-2 py-2 md:px-4"
+        className="relative shrink-0 px-3 pb-3 pt-1 md:px-4 md:pb-4"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -1359,7 +1369,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         )}
 
         {/* one pill: attach, emoji, the text, then the microphone or send */}
-        <div className="flex min-h-12 items-end gap-0.5 rounded-xl border border-border-strong bg-surface px-1.5 focus-within:border-[var(--accent-ring)]">
+        <div className="flex min-h-12 items-end gap-0.5 rounded-2xl border border-border-strong bg-bg px-1.5 focus-within:border-[var(--accent-ring)]">
           <input ref={fileInput} type="file" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" onChange={(e) => pick(e.target.files)} />
           {!editing && (
             <button
@@ -1900,7 +1910,6 @@ function Bubble({
   const reactors = [...message.reactions].sort((a, b) => Number(b.staff_id === me) - Number(a.staff_id === me));
   const withFace = showSender && !mine;
   const time = `${message.edited_at && !deleted ? "modifié " : ""}${formatTime(message.created_at)}`;
-  const color = nameColor(message.sender_staff_id);
 
   // A phone has no hover: a tap on the bubble opens its menu. The menu and the reaction
   // bar are portals, so React still bubbles their clicks up to here: only a tap on the
@@ -1938,7 +1947,7 @@ function Bubble({
         )}
       >
         {withFace && firstOfRun && (
-          <p className="mb-0.5 truncate pr-6 text-xs font-medium" style={{ color }}>
+          <p className="mb-0.5 truncate pr-6 text-xs font-semibold text-fg-muted">
             {message.sender_name}
           </p>
         )}
@@ -2035,7 +2044,7 @@ function Bubble({
             aria-expanded={menuOpen}
             className={cn(
               "focus-ring absolute right-1 top-1 grid size-6 place-items-center rounded-full text-[var(--chat-meta)] opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:hidden",
-              mine ? "bg-[var(--chat-mine-bg)]" : "bg-[var(--surface)]",
+              mine ? "bg-brand" : "bg-[var(--surface)]",
               menuOpen && "opacity-100"
             )}
           >
