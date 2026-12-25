@@ -11,6 +11,7 @@ import { useActions } from "@/hooks/useActions";
 import { canManageGroup, canPickForGroup, conversationKindLabel, personMatches, type ChatPerson, type ConversationSummary, type GroupRights } from "@/lib/messages";
 import { addGroupMembers, removeGroupMember, renameGroup } from "@/app/message-actions";
 import { PersonCheckRow, PersonLine } from "./parts";
+import { cn } from "@/lib/utils";
 import { useOnline } from "@/components/app/LiveBadges";
 import { ServiceChips } from "./ServiceChips";
 
@@ -18,7 +19,8 @@ import { ServiceChips } from "./ServiceChips";
  * A group's members, for everyone in it; whoever manages the group (lib/messages.ts
  * canManageGroup) adds people and takes them out here. A chef de service sees only
  * the people of their service to add, and removes only them. They also rename it
- * (`renaming`: the sheet opens on that, from the ⋮ menu).
+ * (`renaming`: the sheet opens on that, from the ⋮ menu). An automatic group keeps its
+ * name and its people (`stays`): only guests are added and removed.
  */
 export function GroupMembers({
   open,
@@ -34,7 +36,7 @@ export function GroupMembers({
   renaming?: boolean;
   onClose: () => void;
   conversation: ConversationSummary;
-  members: ChatPerson[];
+  members: (ChatPerson & { stays: boolean })[];
   meId: number;
   people: ChatPerson[];
   rights: GroupRights;
@@ -64,8 +66,8 @@ export function GroupMembers({
   // who may still be added; the chips pick from all of them, whatever the search
   const addable = useMemo(() => {
     const inGroup = new Set(members.map((m) => m.id));
-    return people.filter((p) => !inGroup.has(p.id) && canPickForGroup(rights, conversation.department, p));
-  }, [people, members, rights, conversation.department]);
+    return people.filter((p) => !inGroup.has(p.id) && canPickForGroup(rights, conversation.department, p, conversation.automatic));
+  }, [people, members, rights, conversation.department, conversation.automatic]);
   const candidates = useMemo(
     () => addable.filter((p) => personMatches(p, search, services.name, jobs.label)).sort((a, b) => a.full_name.localeCompare(b.full_name, "fr")),
     [addable, search, services, jobs]
@@ -112,7 +114,7 @@ export function GroupMembers({
       open={open}
       onOpenChange={(next) => !next && close()}
       title={renaming ? "Renommer le groupe" : adding ? "Ajouter des personnes" : "Membres du groupe"}
-      description={renaming ? "Tous les membres voient le nouveau nom. Le changement est inscrit au Journal d’activité." : adding ? (conversation.department && !rights.all ? `Les personnes du service ${services.name(conversation.department)}.` : "Choisissez les personnes à ajouter.") : conversationKindLabel({ ...conversation, member_count: members.length }, services.name)}
+      description={renaming ? "Tous les membres voient le nouveau nom. Le changement est inscrit au Journal d’activité." : adding ? (conversation.department && !rights.all && !conversation.automatic ? `Les personnes du service ${services.name(conversation.department)}.` : "Choisissez les personnes à ajouter.") : conversationKindLabel({ ...conversation, member_count: members.length }, services.name)}
       footer={
         renaming ? (
           <SheetActions onCancel={() => (startRenaming ? close() : setRenaming(false))} cancelDisabled={isPending}>
@@ -158,21 +160,23 @@ export function GroupMembers({
         </div>
       ) : (
         <div className="flex flex-col gap-1">
-          {manage && (
-            <div className="mb-2 grid grid-cols-2 gap-2">
+          {manage && (addable.length > 0 || !conversation.automatic) && (
+            <div className={cn("mb-2 grid gap-2", !conversation.automatic && "grid-cols-2")}>
               <Button variant="secondary" leftIcon={<UserPlus className="size-4" aria-hidden />} onClick={() => setAdding(true)} className="justify-center">
-                Ajouter
+                {conversation.automatic ? "Ajouter un invité" : "Ajouter"}
               </Button>
-              <Button variant="secondary" leftIcon={<Pencil className="size-4" aria-hidden />} onClick={() => (setName(conversation.name ?? ""), setRenaming(true))} className="justify-center">
-                Renommer
-              </Button>
+              {!conversation.automatic && (
+                <Button variant="secondary" leftIcon={<Pencil className="size-4" aria-hidden />} onClick={() => (setName(conversation.name ?? ""), setRenaming(true))} className="justify-center">
+                  Renommer
+                </Button>
+              )}
             </div>
           )}
           <ul className="-mx-2">
             {sorted.map((p) => (
               <li key={p.id} className="flex h-16 items-center gap-3 rounded-xl px-2">
-                <PersonLine person={p} compact suffix={p.id === meId ? "Vous" : undefined} online={p.id !== meId && online.has(p.id)} />
-                {manage && p.id !== meId && canPickForGroup(rights, conversation.department, p) && (
+                <PersonLine person={p} compact suffix={p.id === meId ? "Vous" : conversation.automatic && !p.stays ? "Invité" : undefined} online={p.id !== meId && online.has(p.id)} />
+                {manage && p.id !== meId && !p.stays && canPickForGroup(rights, conversation.department, p, conversation.automatic) && (
                   <Button variant="ghost" size="icon-sm" onClick={() => remove(p)} disabled={isPending} aria-label={`Retirer ${p.full_name} du groupe`} title="Retirer du groupe" className="hover:bg-danger-subtle hover:text-danger">
                     <UserMinus className="size-4" aria-hidden />
                   </Button>

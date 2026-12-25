@@ -59,7 +59,7 @@ export function PlanMeetingSheet({
   const [error, setError] = useState("");
   const [picked, setPicked] = useState<number | undefined>(undefined);
   const conversationId = fixed ?? picked;
-  const choices = fixed === null ? conversations.filter((c) => c.is_member).map((c) => ({ value: c.id, label: conversationTitle(c) })) : [];
+  const choices = fixed === null ? conversations.filter((c) => c.can_write).map((c) => ({ value: c.id, label: conversationTitle(c) })) : [];
 
   // a new start keeps the meeting's length
   const changeStart = (value: string) => {

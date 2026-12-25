@@ -63,6 +63,10 @@ describe("conversations", () => {
     expect(canPickForGroup(all, "HOUSEKEEPING", { department: "MANAGEMENT" })).toBe(true);
     expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "HOUSEKEEPING" })).toBe(true);
     expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "MANAGEMENT" })).toBe(false);
+    // guests of an automatic group, by the chef of that service only
+    expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "MANAGEMENT" }, "service")).toBe(true);
+    expect(canPickForGroup(chef, "TECHNICAL", { department: "MANAGEMENT" }, "service")).toBe(false);
+    expect(canPickForGroup(chef, null, { department: "HOUSEKEEPING" }, "chefs")).toBe(false);
   });
 
   it("previews the last message with who said it", () => {

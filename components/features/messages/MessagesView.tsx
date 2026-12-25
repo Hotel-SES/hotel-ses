@@ -117,8 +117,8 @@ export interface Thread {
   /** The newest page; `more`: older ones remain, loaded while scrolling up. */
   messages: Message[];
   more: boolean;
-  /** With when each one last read the conversation (read receipts, the « nouveaux messages » mark). */
-  members: (ChatPerson & { is_owner: boolean; last_read_at: string; joined_at: string })[];
+  /** With when each one last read the conversation (read receipts, the « nouveaux messages » mark); `stays`: belongs to this automatic group, not a guest. */
+  members: (ChatPerson & { is_owner: boolean; last_read_at: string; joined_at: string; stays: boolean })[];
 }
 
 type Me = { staffId: number; name: string; username: string | null };
@@ -769,6 +769,8 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const canSeeHistory = can(useRights(), "messages.history");
   // the admin reading a group they are not in: no writing, reacting or read marks
   const reading = !conversation.is_member;
+  // « Annonces »: everyone reads and reacts, the direction, HR and the chefs write
+  const silent = !reading && !conversation.can_write;
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
   const mentionListId = useId();
@@ -1182,7 +1184,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           )}
         </div>
         <div className="flex shrink-0 md:gap-1">
-        {!reading && <StartMeetingButton conversationId={conversation.id} className={ICON_BUTTON} />}
+        {conversation.can_write && <StartMeetingButton conversationId={conversation.id} className={ICON_BUTTON} />}
         <button
           type="button"
           onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
@@ -1198,7 +1200,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             <UsersRound aria-hidden />
           </button>
         ) : (
-          <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen("members")} onRename={canManageGroup(groupRights, conversation.department) ? () => setMembersOpen("rename") : undefined} onPlan={() => setPlanning("new")} />
+          <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={conversation.can_leave ? () => void leave() : undefined} onMembers={() => setMembersOpen("members")} onRename={!conversation.automatic && canManageGroup(groupRights, conversation.department) ? () => setMembersOpen("rename") : undefined} onPlan={conversation.can_write ? () => setPlanning("new") : undefined} />
         )}
         </div>
       </header>
@@ -1257,7 +1259,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             shown.length > 0 && <p className="mb-1 self-center px-3 py-1 text-xs text-fg-muted">Début de la discussion</p>
           )}
           {shown.length === 0 && outbox.length === 0 && (
-            <p className="mx-auto mt-8 rounded-lg bg-surface px-4 py-2 text-center text-sm text-fg-muted shadow-sm">{reading ? "Aucun message pour l’instant." : "Aucun message pour l’instant. Écrivez le premier."}</p>
+            <p className="mx-auto mt-8 rounded-lg bg-surface px-4 py-2 text-center text-sm text-fg-muted shadow-sm">{!conversation.can_write ? "Aucun message pour l’instant." : "Aucun message pour l’instant. Écrivez le premier."}</p>
           )}
           {shown.map((message, i) => {
             const day = formatDate(message.created_at);
@@ -1291,7 +1293,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                   readBy={message.sender_staff_id === me.staffId ? readersOf(message).length > 0 : null}
                   onOpenAttachment={openAttachment}
                   images={images}
-                  onReply={reply}
+                  onReply={conversation.can_write ? reply : undefined}
                   onEdit={edit}
                   onDelete={(m) => void remove(m)}
                   me={me.staffId}
@@ -1318,6 +1320,8 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             M’ajouter pour écrire
           </Button>
         </div>
+      ) : silent ? (
+        <p className="shrink-0 border-t border-border px-4 py-4 text-center text-sm text-fg-secondary">Seuls la direction, les RH et les chefs écrivent ici.</p>
       ) : (
       <form
         className="relative shrink-0 px-3 pb-3 pt-1 md:px-4 md:pb-4"
@@ -1486,11 +1490,12 @@ function ThreadMenu({
   isGroup: boolean;
   disabled: boolean;
   onToggleMute: () => void;
-  onLeave: () => void;
+  /** Left out where one cannot leave: an automatic group. */
+  onLeave?: () => void;
   onMembers: () => void;
   /** Whoever manages the group renames it. */
   onRename?: () => void;
-  onPlan: () => void;
+  onPlan?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -1503,9 +1508,9 @@ function ThreadMenu({
       <Menu open={open} onClose={close} anchorRef={anchor} label="Options de la discussion" className="w-64">
         {isGroup && <MenuItem icon={<UsersRound />} label="Membres du groupe" onClick={() => (close(), onMembers())} />}
         {isGroup && onRename && <MenuItem icon={<Pencil />} label="Renommer le groupe" onClick={() => (close(), onRename())} />}
-        <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" onClick={() => (close(), onPlan())} />
+        {onPlan && <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" onClick={() => (close(), onPlan())} />}
         <MenuItem icon={muted ? <BellRing /> : <BellOff />} label={muted ? "Réactiver les alertes" : "Mettre en sourdine"} onClick={() => (close(), onToggleMute())} />
-        {isGroup && <MenuItem icon={<LogOut />} label="Quitter le groupe" tone="danger" onClick={() => (close(), onLeave())} />}
+        {isGroup && onLeave && <MenuItem icon={<LogOut />} label="Quitter le groupe" tone="danger" onClick={() => (close(), onLeave())} />}
       </Menu>
     </>
   );
@@ -1852,7 +1857,8 @@ function Bubble({
   onOpenAttachment: (a: Attachment) => void;
   /** The thread's picture links (useImageLinks). */
   images: ReturnType<typeof useImageLinks>;
-  onReply: (m: Message) => void;
+  /** Left out where one only reads. */
+  onReply?: (m: Message) => void;
   onEdit: (m: Message) => void;
   onDelete: (m: Message) => void;
   /** My staff id: my reaction is marked and can be taken back. */
@@ -2106,7 +2112,7 @@ function Bubble({
         </AnchoredPopover>
 
         <AnchoredPopover open={menuOpen} onClose={closeMenu} anchorRef={bubble} align={mine ? "end" : "start"} role="menu" aria-label="Actions sur le message" className="w-56 p-1">
-          {!readOnly && !deleted && <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />}
+          {!readOnly && !deleted && onReply && <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />}
           {message.body && <MenuItem icon={<Copy />} label="Copier" onClick={() => void copy()} />}
           {!readOnly && !deleted && <MenuItem icon={<SmilePlus />} label="Réagir" onClick={() => (closeMenu(), setReactOpen(true))} />}
           {hasHistory && <MenuItem icon={<History />} label="Historique" onClick={() => (closeMenu(), setHistoryOpen(true))} />}

@@ -26,6 +26,12 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Envoyer le rapport** : dans Analyses, « Exporter » › « Envoyer » transmet le rapport de la période à la direction ou aux RH, qui l’ouvrent d’un geste.
 - **Avis clients** : l’administrateur a aussi Tripadvisor et HolidayCheck dans son menu.
 
+### Groupes d’office
+- **Un groupe par service**, créé par Maho dès que le service compte deux personnes. Il suit Personnel : une personne embauchée, déplacée ou partie y entre ou en sort toute seule.
+- **« Annonces »** réunit tout le personnel. La direction, les RH et les chefs de service y écrivent ; les autres lisent et réagissent.
+- **« Chefs de service »** réunit les chefs, les RH et la direction.
+- Ces groupes ne se suppriment pas, ne se renomment pas et ne se quittent pas ; on peut les mettre en sourdine. Le chef peut y ajouter un invité d’un autre service.
+
 ### Chefs de service
 - **Un seul chef par service** : en nommer un nouveau remplace l’ancien, et la fiche annonce qui est remplacé. Un chef qui change de service n’est plus chef.
 - **Le chef est visible** : badge « Chef » dans Personnel, l’emploi du temps, les horaires et la page du service ; Analyses montre le chef et le nombre d’employés de chaque service, repris dans la feuille « Équipes » du fichier Excel (RH et administrateur).

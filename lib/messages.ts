@@ -39,6 +39,12 @@ export interface ConversationSummary {
   member_count: number;
   /** False only for the admin, on a group they are not in: they read it, they don't write in it. */
   is_member: boolean;
+  /** Kept by the database: a service's people, all staff (« Annonces »), or the chefs, HR and the direction. Null: a group made by hand. */
+  automatic: "service" | "everyone" | "chefs" | null;
+  /** False in « Annonces », for whoever only reads it. */
+  can_write: boolean;
+  /** False in the automatic groups one belongs to. */
+  can_leave: boolean;
 }
 
 export interface Attachment {
@@ -242,15 +248,17 @@ export const canCreateGroups = (rights: GroupRights) => rights.all || rights.dep
 export const canManageGroup = (rights: GroupRights, groupDepartment: string | null) =>
   rights.all || (groupDepartment !== null && rights.department === groupDepartment);
 
-/** Whether these rights may add this person to (or take them out of) a group of this service. */
-export const canPickForGroup = (rights: GroupRights, groupDepartment: string | null, person: Pick<ChatPerson, "department">) =>
-  canManageGroup(rights, groupDepartment) && (rights.all || person.department === groupDepartment);
+/**
+ * Whether these rights may add this person to (or take them out of) a group of this service.
+ * An automatic group already has its service's people: its chef adds guests from any other.
+ */
+export const canPickForGroup = (rights: GroupRights, groupDepartment: string | null, person: Pick<ChatPerson, "department">, automatic: ConversationSummary["automatic"] = null) =>
+  canManageGroup(rights, groupDepartment) && (rights.all || automatic === "service" || person.department === groupDepartment);
 
 /**
  * The services among the people a group may take, each with who is in it, by service
- * name: picking a service picks its people at that moment. A group stays a list of
- * people (no membership that follows a service, unlike an event's « Services
- * concernés »): someone who joins the service later is added by hand.
+ * name: picking a service picks its people at that moment. A group made by hand stays a
+ * list of people: only the automatic groups follow Personnel.
  */
 export function servicesOf(people: readonly Pick<ChatPerson, "id" | "department">[], name: (code: string) => string): { department: string; ids: number[] }[] {
   const by = new Map<string, number[]>();

@@ -120,18 +120,21 @@ const toMessage = ({ meeting, plan, ...m }: MessageRow): Message => ({
  */
 export async function loadThread(conversationId: number) {
   const supabase = createClient(await cookies());
-  const [page, members] = await Promise.all([
+  const [page, members, automatic] = await Promise.all([
     loadMessagePage(conversationId),
     supabase.from("conversation_members").select("staff_id, is_owner, last_read_at, joined_at, person:staff(id, full_name, username, department, role)").eq("conversation_id", conversationId),
+    supabase.rpc("automatic_members", { p_conversation: conversationId }),
   ]);
-  if (members.error) throw new Error(`Could not load conversation ${conversationId}: ${members.error.message}`);
+  const failure = members.error ?? automatic.error;
+  if (failure) throw new Error(`Could not load conversation ${conversationId}: ${failure.message}`);
+  const stays = new Set((automatic.data ?? []) as number[]);
   if (!members.data?.length) return null; // the database shows me nothing of it
 
   return {
     ...page,
     members: (members.data as unknown as { staff_id: number; is_owner: boolean; last_read_at: string; joined_at: string; person: ChatPerson | null }[])
       .filter((m) => m.person)
-      .map((m) => ({ ...m.person!, is_owner: m.is_owner, last_read_at: m.last_read_at, joined_at: m.joined_at })),
+      .map((m) => ({ ...m.person!, is_owner: m.is_owner, last_read_at: m.last_read_at, joined_at: m.joined_at, stays: stays.has(m.staff_id) })),
   };
 }
 
