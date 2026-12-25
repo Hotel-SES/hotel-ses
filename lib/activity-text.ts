@@ -144,6 +144,9 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       parts.push(text(d.title), text(d.conversation));
       if (d.occurrence) parts.push("une seule fois");
       break;
+    case "report.send":
+      parts.push(`du ${day(d.from)} au ${day(d.to)}`);
+      break;
     case "list.service":
       parts.push(`${serviceName(text(d.previous_department))} → ${serviceName(text(d.department))}`);
       break;

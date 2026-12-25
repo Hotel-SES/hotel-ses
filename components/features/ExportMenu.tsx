@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { Download, FileSpreadsheet, FileText, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OriginDropdown } from "@/components/ui/origin-dropdown";
 import { MenuItem } from "@/components/features/PageParts";
@@ -10,7 +10,7 @@ import { useFlash } from "@/components/app/notice";
 import type { WorkbookSheet } from "@/lib/requests-workbook";
 
 /** « Exporter »: the page's requests as a workbook, or its report through the print dialog (« Enregistrer en PDF »). */
-export function ExportMenu({ fileName, sheets }: { /** Without its extension. */ fileName: string; sheets: () => WorkbookSheet[] }) {
+export function ExportMenu({ fileName, sheets, onSend }: { /** Without its extension. */ fileName: string; sheets: () => WorkbookSheet[]; /** « Envoyer »: to the direction or HR, inside the app. */ onSend?: () => void }) {
   const flash = useFlash();
   const [busy, setBusy] = useState(false);
 
@@ -47,6 +47,11 @@ export function ExportMenu({ fileName, sheets }: { /** Without its extension. */
           <MenuItem icon={<FileSpreadsheet className="size-4" aria-hidden />} onClick={() => (close(), void download())}>
             Excel
           </MenuItem>
+          {onSend && (
+            <MenuItem icon={<Send className="size-4" aria-hidden />} onClick={() => (close(), onSend())}>
+              Envoyer
+            </MenuItem>
+          )}
         </>
       )}
     </OriginDropdown>

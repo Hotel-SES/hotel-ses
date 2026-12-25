@@ -140,7 +140,7 @@ const REVIEW_LINKS = [
 ] as const;
 
 /** Other sites in a role's menu, opened in a new tab. */
-export const linksFor = (rights: Rights) => (rights.role === "marketing" ? REVIEW_LINKS : []);
+export const linksFor = (rights: Rights) => (rights.role === "marketing" || rights.role === "admin" ? REVIEW_LINKS : []);
 
 /** The pages of a role shown in the top bar, beside the bell (messages, the calendar). */
 export function barFor(rights: Rights): AppRoute[] {

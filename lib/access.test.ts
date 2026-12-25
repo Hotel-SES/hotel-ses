@@ -144,8 +144,8 @@ describe("routes", () => {
     expect(ROLES.filter((role) => canOpenPath(defaultRights(role), "/marketing/calendar")).sort()).toEqual(["admin", "gm", "it", "marketing"]);
   });
 
-  it("links marketing, and no other role, to the review sites", () => {
-    expect(ROLES.filter((role) => linksFor(defaultRights(role)).length > 0)).toEqual(["marketing"]);
+  it("links marketing and the admin to the review sites", () => {
+    expect(ROLES.filter((role) => linksFor(defaultRights(role)).length > 0).sort()).toEqual(["admin", "marketing"]);
     expect(linksFor(defaultRights("marketing")).map((l) => l.label)).toEqual(["Tripadvisor", "HolidayCheck"]);
   });
 

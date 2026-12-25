@@ -12,6 +12,7 @@ export type NotificationKind =
   | "request.resolved" // a request you created is resolved
   | "request.overdue" // (heads of service, direction) a request is past its deadline (written by the database)
   | "request.reopened" // (phone alert only) that resolve was undone: replaces the « résolue » alert
+  | "report.sent" // someone sent you the report of a period
   | "hours.changed" // your usual week, one of your days or an absence changed
   | "account.created" // (IT managers) a person was added, with their account
   | "message.new" // a message in one of your conversations

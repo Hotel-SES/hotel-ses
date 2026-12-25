@@ -87,8 +87,10 @@ export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
     const links = linksFor(rights).map((l): NavTabItem => ({ id: l.href, label: l.label, icon: <ExternalLink aria-hidden />, isActive: false, onClick: () => window.open(l.href, "_blank", "noopener,noreferrer") }));
     const marketing = items.filter((i) => i.group === "marketing");
     if (links.length) marketing.unshift({ id: "reviews", label: "Avis clients", icon: <Star aria-hidden />, isActive: false, onClick: () => {}, children: links });
-    // Marketing always has its title, however short the menu
-    return [...(marketing.length ? [{ title: "Marketing", items: marketing }] : []), ...navSections(items.filter((i) => i.group !== "marketing"))];
+    // Marketing always has its title, however short the menu; it comes first for whoever works there
+    const own = marketing.length ? [{ title: "Marketing", items: marketing }] : [];
+    const others = navSections(items.filter((i) => i.group !== "marketing"));
+    return rights.role === "marketing" ? [...own, ...others] : [...others, ...own];
   }, [items, rights]);
 
   return { items, sections, barItems, title: routeFor(pathname)?.nav?.label ?? routeFor(pathname)?.title ?? "" };

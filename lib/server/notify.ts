@@ -5,7 +5,7 @@ import { requestLabel, requestLinkForAssignee, type NotificationKind } from "@/l
 import { problemCatalog } from "@/lib/problems";
 import { kindWords } from "@/lib/request-kinds";
 import { UNDO_WINDOW_MS } from "@/lib/tickets";
-import { workspaceForDepartment } from "@/lib/workspaces";
+import { FAULT_SERVICE, WORKSPACES, workspaceForDepartment } from "@/lib/workspaces";
 import { orEmpty, readProblems } from "./lists";
 import { getOwnStaffId } from "./session";
 
@@ -162,24 +162,37 @@ export async function notifyRequestsReleased(department: string, count: number) 
   if (takers.length) await notify(takers, { kind: "request.waiting", title: count > 1 ? `${count} ${kindWords(department).many} à reprendre` : `Une ${kindWords(department).one} à reprendre`, body: "Un collègue de votre service est absent.", link: workspace.path });
 }
 
+type Told = { staffId: number; link: string; title: string; undone: string };
+
 /**
  * Who hears that a request is resolved: its author, and for an intervention made from a
  * réclamation the author of that one too. Theirs opens the réclamation, which is what is left to close.
+ * A repaired room also goes to the head of housekeeping, who checks it.
  */
-function resolvedAudience(request: RequestRow): { staffId: number; link: string; what: string }[] {
+async function resolvedAudience(request: RequestRow): Promise<Told[]> {
   const { complaint } = request;
   const { one } = kindWords(request.department);
-  const author = { staffId: request.created_by_staff_id, link: `/requests/${complaint?.id ?? request.id}`, what: `Votre ${one}` };
-  const complainant = { staffId: complaint?.created_by_staff_id ?? null, link: author.link, what: `L’${one} de votre réclamation` };
-  return [author, ...(complainant.staffId !== author.staffId ? [complainant] : [])].filter((a): a is { staffId: number; link: string; what: string } => a.staffId !== null);
+  const told: Told[] = [];
+  const add = (staffId: number | null | undefined, link: string, title: string, undone: string) => {
+    if (staffId && !told.some((t) => t.staffId === staffId)) told.push({ staffId, link, title, undone });
+  };
+  const link = `/requests/${complaint?.id ?? request.id}`;
+  add(request.created_by_staff_id, link, `Votre ${one} est résolue`, `Votre ${one} n’est plus résolue`);
+  add(complaint?.created_by_staff_id, link, `L’${one} de votre réclamation est résolue`, `L’${one} de votre réclamation n’est plus résolue`);
+  if (request.department === FAULT_SERVICE) {
+    const { data, error } = await createAdminClient().from("staff").select("id").eq("department", WORKSPACES.housekeeping.department).eq("is_supervisor", true).eq("is_active", true);
+    if (error) console.error("Failed to read the head of housekeeping:", error);
+    for (const { id } of data ?? []) add(id as number, WORKSPACES.housekeeping.path, "Chambre réparée, à contrôler", "Chambre finalement pas réparée");
+  }
+  return told;
 }
 
 /** Tells them it is resolved. */
 export async function notifyRequestResolved(requestId: number) {
   const request = await requestRow(requestId);
   if (!request) return;
-  const body = await requestText(request);
-  await Promise.all(resolvedAudience(request).map((a) => notify([a.staffId], { kind: "request.resolved", title: `${a.what} est résolue`, body, link: a.link, tag: resolvedTag(request.id) })));
+  const [body, told] = await Promise.all([requestText(request), resolvedAudience(request)]);
+  await Promise.all(told.map((t) => notify([t.staffId], { kind: "request.resolved", title: t.title, body, link: t.link, tag: resolvedTag(request.id) })));
 }
 
 /**
@@ -210,11 +223,11 @@ export async function withdrawRequestResolved(requestId: number) {
     const request = await requestRow(requestId);
     if (!request) return;
     const actor = await getOwnStaffId();
-    const body = await requestText(request);
+    const [body, told] = await Promise.all([requestText(request), resolvedAudience(request)]);
     const admin = createAdminClient();
     const since = new Date(Date.now() - UNDO_WINDOW_MS - 60_000).toISOString();
     await Promise.all(
-      resolvedAudience(request)
+      told
         .filter((a) => a.staffId !== actor)
         .map(async (a) => {
           const { data: line, error: readError } = await admin
@@ -223,7 +236,8 @@ export async function withdrawRequestResolved(requestId: number) {
             .eq("staff_id", a.staffId)
             .eq("kind", "request.resolved")
             .eq("link", a.link)
-            .eq("title", `${a.what} est résolue`)
+            .eq("title", a.title)
+            .eq("body", body)
             .gte("created_at", since)
             .order("id", { ascending: false })
             .limit(1)
@@ -233,7 +247,7 @@ export async function withdrawRequestResolved(requestId: number) {
             const { error } = await admin.from("notifications").delete().eq("id", line.id);
             if (error) console.error(`Failed to withdraw the resolved notification of request ${requestId}:`, error);
           }
-          await notify([a.staffId], { kind: "request.reopened", title: `${a.what} n’est plus résolue`, body, link: a.link, tag: resolvedTag(request.id) }, { bell: false });
+          await notify([a.staffId], { kind: "request.reopened", title: a.undone, body, link: a.link, tag: resolvedTag(request.id) }, { bell: false });
         })
     );
   } catch (err) {

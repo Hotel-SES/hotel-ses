@@ -17,6 +17,8 @@ import { BackLink, Figure, Figures, Line, Lines, Section, SummaryLine } from "@/
 import { PageStack } from "@/components/features/Panel";
 import { AnalyticsReport } from "@/components/features/AnalyticsReport";
 import { usePrintReport } from "@/components/features/PrintReport";
+import { SendReportSheet } from "@/components/features/SendReportSheet";
+import type { ReportReader } from "@/lib/server/reports";
 import { ExportMenu } from "@/components/features/ExportMenu";
 import { useProblems } from "@/components/app/HotelLists";
 import { requestsWorkbook } from "@/lib/requests-workbook";
@@ -69,6 +71,7 @@ export function AnalyticsClient({
   staff,
   departments,
   stays,
+  readers,
 }: {
   /** Who is signed in, for the report: « Mohamed Ben Ali, Direction ». */
   exportedBy: string;
@@ -78,6 +81,8 @@ export function AnalyticsClient({
   staff: Staff[];
   departments: Department[];
   stays: StayFacts[];
+  /** Who the report can be sent to. */
+  readers: ReportReader[];
 }) {
   const rights = useRights();
   const problems = useProblems();
@@ -127,8 +132,10 @@ export function AnalyticsClient({
     if (id) next.set("detail", id);
     return next.size ? `${pathname}?${next.toString()}` : pathname;
   };
+  const [sending, setSending] = useState(false);
   const exportMenu = (
     <ExportMenu
+      onSend={readers.length ? () => setSending(true) : undefined}
       fileName={`Requêtes ${APP_NAME} ${period.from} au ${period.to}`}
       sheets={() => requestsWorkbook({ tickets: periodTickets, departments: departmentsRows, departmentName: deptName, problemLabel: problems.label, staff: can(rights, "analytics.staff") ? staff : undefined })}
     />
@@ -158,6 +165,7 @@ export function AnalyticsClient({
         staff={can(rights, "analytics.staff") ? staff : null}
         departments={departments}
       />
+      <SendReportSheet open={sending} onOpenChange={setSending} period={period} readers={readers} />
       <PageStack className="print:hidden">
         <div className="flex flex-col gap-3">
           {detail && <BackLink href={hrefFor(null)}>Analyses</BackLink>}

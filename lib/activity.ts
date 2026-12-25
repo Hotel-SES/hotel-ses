@@ -79,6 +79,8 @@ export const ACTIVITY_PHRASE = {
   "meeting.plan_edit": "a modifié une réunion planifiée",
   "meeting.plan_cancel": "a annulé une réunion planifiée",
 
+  "report.send": "a envoyé le rapport d’analyse à %s",
+
   "hotel.edit": "a modifié la fiche de l’hôtel",
   "hotel.logo": "a changé le logo de l’hôtel",
 } as const;
@@ -86,7 +88,7 @@ export const ACTIVITY_PHRASE = {
 export type ActivityAction = keyof typeof ACTIVITY_PHRASE;
 
 /** What an action is about: the part before the dot. */
-export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group" | "meeting";
+export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group" | "meeting" | "report";
 
 export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   request: "Requêtes",
@@ -101,6 +103,7 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   message: "Messages",
   group: "Groupes",
   meeting: "Réunions",
+  report: "Rapports",
 };
 
 export const activityEntity = (action: string) => action.slice(0, action.indexOf(".")) as ActivityEntity;

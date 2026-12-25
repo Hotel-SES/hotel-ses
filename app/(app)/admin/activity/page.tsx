@@ -40,6 +40,8 @@ function subject(line: ActivityLine, roomNumbers: Map<string, string>, staffName
     case "message":
       // the text stays out of the log: it is in the message's history (messages.history)
       return { text: named(d.conversation) || "discussion privée" };
+    case "report":
+      return { text: Array.isArray(d.to_names) ? d.to_names.map(String).join(", ") : "", href: `/analytics?period=custom&from=${named(d.from)}&to=${named(d.to)}` };
     case "access":
       return { text: isRole(id) ? ROLE_LABEL[id] : id };
     default:

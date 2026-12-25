@@ -18,6 +18,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Une réclamation, une intervention, une demande** s’ouvre pour être lue : la chambre, le problème, le bouton à utiliser, puis les détails et le suivi. « Modifier » ouvre le formulaire.
 - **Messages** : les discussions non lues en premier, sous « Non lues ».
 
+### Suivi entre services
+- **Chambre réparée** : la gouvernante est prévenue dès qu’une intervention est terminée, même si ce n’est pas elle qui l’a envoyée, pour contrôler la chambre.
+- **Envoyer le rapport** : dans Analyses, « Exporter » › « Envoyer » transmet le rapport de la période à la direction ou aux RH, qui l’ouvrent d’un geste.
+- **Avis clients** : l’administrateur a aussi Tripadvisor et HolidayCheck dans son menu.
+
 ### Chefs de service
 - **Un seul chef par service** : en nommer un nouveau remplace l’ancien, et la fiche annonce qui est remplacé. Un chef qui change de service n’est plus chef.
 - **Le chef est visible** : badge « Chef » dans Personnel, l’emploi du temps, les horaires et la page du service ; Analyses montre le chef et le nombre d’employés de chaque service, repris dans la feuille « Équipes » du fichier Excel (RH et administrateur).
