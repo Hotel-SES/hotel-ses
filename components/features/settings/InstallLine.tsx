@@ -1,16 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Smartphone } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { installApp, useInstallState } from "@/components/app/install";
 import { InstallHint } from "@/components/app/InstallHint";
 import { useFlash } from "@/components/app/notice";
-import { Panel } from "@/components/features/Panel";
-import { SettingRow } from "./SettingRow";
+import { Line } from "@/components/features/PageParts";
 
 /** Installing the app from Paramètres; nothing when it is installed or the browser cannot. */
-export function InstallSettings() {
+export function InstallLine() {
   const state = useInstallState();
   const flash = useFlash();
   const [busy, setBusy] = useState(false);
@@ -32,15 +31,14 @@ export function InstallSettings() {
   };
 
   return (
-    <Panel title="Application" icon={<Smartphone />}>
-      <SettingRow label="Installer l’application">
-        <div className="flex flex-col items-start gap-2">
-          <Button variant="primary" size="touch" onClick={install} isLoading={busy} loadingText="Installation" leftIcon={<Download className="size-4" aria-hidden />}>
-            Installer
-          </Button>
-          <div role="status">{hint && (state === "ios" ? <InstallHint /> : state === "menu" && <p className="text-sm text-fg-muted">Depuis le menu du navigateur.</p>)}</div>
-        </div>
-      </SettingRow>
-    </Panel>
+    <Line
+      title="Installer l’application"
+      detail={hint && (state === "ios" ? <InstallHint /> : "Depuis le menu du navigateur.")}
+      trailing={
+        <Button variant="outline" size="touch" onClick={install} isLoading={busy} loadingText="Installation" leftIcon={<Download className="size-4" aria-hidden />}>
+          Installer
+        </Button>
+      }
+    />
   );
 }

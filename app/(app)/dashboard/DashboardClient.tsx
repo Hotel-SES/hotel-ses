@@ -2,96 +2,97 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, ClipboardList, ConciergeBell, Hotel, MessageSquareWarning, Sparkles, Timer, TriangleAlert, Wrench } from "lucide-react";
+import { ChevronRight, ConciergeBell, MessageSquareWarning, Wrench } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import { useQuickDispatch } from "@/components/app/QuickDispatch";
 import { Button } from "@/components/ui/button";
 import { Kpi, KpiGrid } from "@/components/features/Kpi";
-import { Panel } from "@/components/features/Panel";
-import { useTicketActions } from "@/components/features/TicketActions";
-import { RoomStatusPanel } from "@/components/features/charts/RoomStatusChart";
-import { TicketsByDepartmentChart } from "@/components/features/charts/TicketsByDepartmentChart";
+import { CardGrid, Figure, Figures, Line, Lines, Section, SummaryLine } from "@/components/features/PageParts";
+import { DeadlineBadge } from "@/components/features/DeadlineBadge";
+import { RequestCard } from "@/components/features/RequestCard";
+import { useServices } from "@/components/app/HotelLists";
+import { ButtonLink } from "@/components/ui/button-link";
 import { RequestLine } from "@/components/features/RequestLine";
-import { UrgentTicketsPanel } from "@/components/features/views/UrgentTicketsPanel";
 import { useHotelState } from "@/hooks/useHotelState";
-import { useTicketMutations } from "@/hooks/useTicketMutations";
-import { can } from "@/lib/permissions";
-import { useRights } from "@/components/app/RightsProvider";
 import type { Role } from "@/lib/roles";
 import { ALL_KINDS, KIND_ORDER, REQUEST_KINDS, type RequestKind } from "@/lib/request-kinds";
-import { averageResolutionMinutes, byUrgency, isUrgentOpenTicket, minutesLate } from "@/lib/tickets";
+import { byUrgency, isOpenTicket, minutesLate } from "@/lib/tickets";
 import { useNow } from "@/hooks/useNow";
 import { cn } from "@/lib/utils";
 import { roomStatusCounts } from "@/lib/rooms";
-import { formatMinutes, percent, plural } from "@/lib/format";
+import { percent, plural } from "@/lib/format";
+
+/** The most late cards of the home page; the rest is behind « Voir les … ». */
+const LATE_CARDS = 3;
 
 /**
- * Home page. Front desk (Reception): quick actions, today's room counts, urgent
- * requests. Management (Direction, admin): occupancy, resolution and urgent requests.
- * Every number links to the matching filtered list.
+ * Home page. Front desk (Reception): create, what is late, the room counts. Management
+ * (Direction, admin): what is late, the rooms, then each service. Every number links to
+ * the matching filtered list.
  */
 export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: HotelRoom[]; tickets: Reclamation[] }) {
-  const rights = useRights();
   const router = useRouter();
   const p = useHotelState({ rooms, reclamations: tickets });
-  const mutations = useTicketMutations(p);
-  const actions = useTicketActions({
-    pending: p.isPending,
-    onAcknowledge: can(rights, "requests.acknowledge") ? mutations.acknowledge : undefined,
-    onResolve: can(rights, "requests.resolve") ? mutations.resolve : undefined,
-  });
+  const serviceName = useServices().name;
 
   const counts = useMemo(() => roomStatusCounts(p.liveRooms), [p.liveRooms]);
-  const urgent = useMemo(() => p.tickets.filter(isUrgentOpenTicket), [p.tickets]);
   const now = useNow();
-  const late = useMemo(() => p.tickets.filter((t) => minutesLate(t, now) != null).length, [p.tickets, now]);
+  const late = useMemo(() => p.tickets.filter((t) => minutesLate(t, now) != null).sort(byUrgency), [p.tickets, now]);
+  const services = useMemo(() => {
+    const open = new Map<string, Reclamation[]>();
+    for (const t of p.tickets.filter(isOpenTicket)) open.set(t.department, [...(open.get(t.department) ?? []), t]);
+    const lateness = (t: Reclamation) => minutesLate(t, now) ?? -1;
+    return [...open].map(([code, list]) => ({ code, count: list.length, worst: list.reduce((a, b) => (lateness(b) > lateness(a) ? b : a)) })).sort((a, b) => b.count - a.count);
+  }, [p.tickets, now]);
   const go = (href: string) => () => router.push(href);
-  const openRequest = (t: Reclamation) => router.push(`/requests/${t.id}`);
+  const openRequest = (t: Reclamation) => router.push(`/requests/${t.id}`, { scroll: false });
 
-  const urgentPanel = (
-    <UrgentTicketsPanel
-      title="Urgences"
-      description={`${plural(urgent.length, "ouverte")} en priorité urgente ou haute`}
-      tickets={urgent.slice(0, 5)}
-      actions={actions}
-      onViewAll={go("/requests")}
-      onOpenTicket={openRequest}
-    />
-  );
+  if (role === "reception") return <FrontDesk p={p} counts={counts} late={late} go={go} onOpen={openRequest} />;
 
-  if (role === "reception") return <FrontDesk p={p} counts={counts} late={p.tickets.filter((t) => minutesLate(t, now) != null).sort(byUrgency)} go={go} onOpen={openRequest} />;
-
-  const mttr = averageResolutionMinutes(p.tickets);
   return (
     <>
-      <KpiGrid>
-        <Kpi label="Taux d’occupation" value={percent(counts.occupied, p.liveRooms.length)} hint={`${counts.occupied} sur ${plural(p.liveRooms.length, "chambre")}`} icon={<Hotel />} onClick={go("/rooms?status=OCCUPIED")} />
-        <Kpi label="Prêtes à la vente" value={counts.vacantClean} hint="Libres et propres" tone="success" icon={<Sparkles />} onClick={go("/rooms?status=VACANT_CLEAN")} />
-        <Kpi label="À traiter" value={p.attentionCount} hint="À nettoyer ou problème ouvert" tone={p.attentionCount ? "warning" : "neutral"} icon={<TriangleAlert />} onClick={go("/rooms?status=ATTENTION")} />
-        <Kpi
-          label="Problèmes ouverts"
-          value={p.openCount}
-          hint={late ? `${late} en retard` : p.openCount ? "Aucun en retard" : "Tout est résolu"}
-          tone={late ? "danger" : p.openCount ? "warning" : "neutral"}
-          icon={<ClipboardList />}
-          onClick={go("/requests")}
-        />
-      </KpiGrid>
+      <SummaryLine>
+        {plural(p.openCount, "ouverte")}
+        {late.length > 0 && <span className="text-danger"> · {late.length} en retard</span>}
+        {` · ${percent(counts.occupied, p.liveRooms.length)} d’occupation`}
+      </SummaryLine>
 
-      <div className="grid grid-cols-1 gap-section lg:grid-cols-2">
-        <RoomStatusPanel rooms={p.liveRooms} />
-        <Panel title="Résolution" description="Part résolue et délai de résolution" icon={<Timer />}>
-          <KpiGrid columns={2}>
-            <Kpi label="Résolues" value={percent(p.tickets.length - p.openCount, p.tickets.length)} hint={`sur ${p.tickets.length}`} tone="success" />
-            <Kpi label="Délai moyen de résolution" value={formatMinutes(mttr)} hint={ALL_KINDS} />
-          </KpiGrid>
-          <div className="mt-5">
-            <TicketsByDepartmentChart tickets={p.tickets} />
-          </div>
-        </Panel>
-      </div>
+      <Section title="En retard" count={late.length || undefined}>
+        {late.length ? (
+          <CardGrid className="max-xl:[&>li:nth-child(n+3)]:hidden">
+            {late.slice(0, LATE_CARDS).map((t) => (
+              <RequestCard key={t.id} ticket={t} onOpen={openRequest} person={t.assigned_to?.full_name ?? "À prendre"} />
+            ))}
+          </CardGrid>
+        ) : (
+          <p className="text-sm text-fg-muted">Rien en retard.</p>
+        )}
+        {late.length > 2 && (
+          <ButtonLink href="/requests" variant="ghost" size="touch" className={cn("-ml-3 mt-1", late.length <= LATE_CARDS && "xl:hidden")}>
+            Voir les {late.length}
+            <ChevronRight className="size-4" aria-hidden />
+          </ButtonLink>
+        )}
+      </Section>
 
-      {urgentPanel}
+      <Section title="Chambres" count={p.liveRooms.length}>
+        <Figures>
+          <Figure value={counts.vacantClean} label="Prêtes" tone="success" href="/rooms?status=VACANT_CLEAN" />
+          <Figure value={counts.occupied} label="Occupées" href="/rooms?status=OCCUPIED" />
+          <Figure value={counts.inCleaning} label="En nettoyage" tone={counts.inCleaning ? "warning" : "neutral"} href="/rooms?status=IN_CLEANING" />
+          <Figure value={counts.dirty} label="À nettoyer" tone={counts.dirty ? "danger" : "neutral"} href="/rooms?status=DIRTY" />
+        </Figures>
+      </Section>
+
+      {services.length > 0 && (
+        <Section title="Par service">
+          <Lines>
+            {services.map((s) => (
+              <Line key={s.code} title={serviceName(s.code)} detail={plural(s.count, "ouverte")} trailing={<DeadlineBadge ticket={s.worst} />} chevron href={`/requests?service=${s.code}`} />
+            ))}
+          </Lines>
+        </Section>
+      )}
     </>
   );
 }

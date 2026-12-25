@@ -1,11 +1,19 @@
 # Journal des versions
 
-Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX.Y.Z` et une publication sur GitHub avec ces notes. Le numéro s’affiche sur la page de connexion et dans **Paramètres › À propos** : indiquez-le en signalant un problème.
+Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX.Y.Z` et une publication sur GitHub avec ces notes. Le numéro s’affiche sur la page de connexion et en bas des **Paramètres** : indiquez-le en signalant un problème.
 
 - **Y** augmente avec un lot de nouveautés, **Z** avec des corrections seules.
 - La version **1.0.0** sera celle validée par l’hôtel pour un usage réel.
 
 ## Non publié
+
+### Toutes les pages sur le modèle de Gouvernance
+- **Le même principe partout**, sur ordinateur et sur téléphone : ce qui demande une action d’abord, en grandes cartes, le reste en lignes simples. Toucher ouvre les détails. Une seule barre de recherche, avec « Filtrer ».
+- **Tableau de bord, Chambres, Réclamations, Interventions, Demandes, Personnel, Comptes, Configuration, Emploi du temps et Calendrier** suivent ce modèle. L’emploi du temps garde les heures exactes, le calendrier garde la semaine et le mois.
+- **Analyses** : les chiffres de la période d’abord ; problèmes, chambres, équipes et délais s’ouvrent d’un geste. « Exporter » réunit PDF et Excel.
+- **Droits d’accès** : un onglet par accès et un interrupteur par droit. « Comparer » montre tous les accès côte à côte.
+- **Journal d’activité** : par jour, en phrases (« Sarra Bouslama a résolu la requête 508 »).
+- **Paramètres** : une page courte, « Cet appareil » puis « Mon compte ».
 
 ### Chefs de service
 - **Un seul chef par service** : en nommer un nouveau remplace l’ancien, et la fiche annonce qui est remplacé. Un chef qui change de service n’est plus chef.
@@ -21,7 +29,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Calendrier éditorial** : les publications par mois ou par semaine, chacune avec son canal et son statut (Idée, En préparation, Prêt, Publié). Ce sont les événements « Marketing » du calendrier, sur leur propre page.
 
 ### Analyses
-- **« Exporter en Excel »** : les demandes de la période dans un classeur, avec une feuille pour la maintenance (délais en heures), une pour les problèmes et une pour les services.
+- **« Exporter » › Excel** : les demandes de la période dans un classeur, avec une feuille pour la maintenance (délais en heures), une pour les problèmes et une pour les services.
 
 ### Moins d’étapes sur téléphone
 - **Maintenance, Gouvernance et « Mon service »** : une seule liste, ses propres travaux puis « À prendre », et un seul grand bouton par carte. Toucher la carte ouvre les photos, « Confier à… » et « Résolue par… ». Le chef voit en dessous le reste de l’équipe.
@@ -49,7 +57,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - Un nouveau mot de passe temporaire déconnecte les appareils de la personne.
 
 ### Affichage
-- **Installer l’application depuis Paramètres** : la section « Application » reste disponible après avoir fermé l’invitation. Elle disparaît une fois l’application installée.
+- **Installer l’application depuis Paramètres** : « Installer l’application » reste disponible après avoir fermé l’invitation. Elle disparaît une fois l’application installée.
 - **Le nom de l’hôtel d’abord** : la page de connexion affiche le nom de l’hôtel, avec « Propulsé par MAHO » dessous, comme le menu. L’onglet du navigateur porte aussi le nom de l’hôtel (« Chambres · Hôtel Méditerranée »), comme l’application installée : « Méditerranée » sous l’icône de l’écran d’accueil, le nom de l’hôtel dans les invitations à installer, et le logo seul sur l’écran de lancement de l’iPhone. Une application déjà installée sur iPhone garde l’ancien nom : la retirer de l’écran d’accueil puis l’ajouter à nouveau.
 - **Menu en sections** : le travail du jour en premier, puis « Équipe », « Pilotage » et « Administration ». Un menu court reste une seule liste.
 - **Une seule échelle de texte** (12, 14, 16, 20 et 24 px, rien sous 12 px) sur tous les écrans. Sur téléphone, les lignes secondaires des listes passent à 12 px et les messages à 14 px.

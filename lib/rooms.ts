@@ -99,7 +99,7 @@ export function roomStatusCounts(rooms: readonly Pick<HotelRoom, "is_occupied" |
 }
 
 /** Room status filters shared by every Rooms view (and the dashboard deep links). */
-export type RoomFilter = "ALL" | "ATTENTION" | "OCCUPIED" | "VACANT" | "VACANT_CLEAN" | "DIRTY";
+export type RoomFilter = "ALL" | "ATTENTION" | "OCCUPIED" | "VACANT" | "VACANT_CLEAN" | "IN_CLEANING" | "DIRTY";
 
 export function matchesRoomFilter(room: HotelRoom, filter: RoomFilter, stats?: RoomTicketStats): boolean {
   switch (filter) {
@@ -111,6 +111,8 @@ export function matchesRoomFilter(room: HotelRoom, filter: RoomFilter, stats?: R
       return !room.is_occupied;
     case "VACANT_CLEAN":
       return !room.is_occupied && room.cleaning_status === "CLEAN";
+    case "IN_CLEANING":
+      return !room.is_occupied && (room.cleaning_status === "CLEANING" || room.cleaning_status === "INSPECTING");
     case "DIRTY":
       return room.cleaning_status === "DIRTY";
     default:

@@ -6,6 +6,7 @@ import { activityDetail } from "@/lib/activity-text";
 import { requireRoute } from "@/lib/server/session";
 import { loadProblemCatalog, loadServices, orEmpty } from "@/lib/server/lists";
 import { serviceCatalog } from "@/lib/lists";
+import { isRole, ROLE_LABEL } from "@/lib/roles";
 import { departmentLabel } from "@/lib/format";
 import { createClient } from "@/utils/supabase/server";
 
@@ -21,24 +22,26 @@ function subject(line: ActivityLine, roomNumbers: Map<string, string>, staffName
   const named = (value: unknown) => (typeof value === "string" && value ? value : "");
   switch (line.entity) {
     case "request":
-      return line.action === "request.delete" ? { text: `Requête n° ${id}` } : { text: `Requête n° ${id}`, href: `/requests/${id}` };
+      return line.action === "request.delete" ? { text: id } : { text: id, href: `/requests/${id}` };
     case "room": {
       const number = roomNumbers.get(id) ?? named(d.room_number);
-      return number ? { text: `Chambre ${number}`, href: roomNumbers.has(id) ? `/rooms/${number}` : undefined } : { text: "Chambre supprimée" };
+      return number ? { text: number, href: roomNumbers.has(id) ? `/rooms/${number}` : undefined } : { text: "supprimée" };
     }
     case "staff":
-      return { text: staffNames.get(id) ?? (named(d.full_name) || "Employé supprimé") };
+      return { text: staffNames.get(id) ?? (named(d.full_name) || "quelqu’un (fiche supprimée)") };
     case "service":
       return { text: named(d.name) || named(d.code) || `Service n° ${id}` };
     case "account":
-      return { text: named(d.username) ? `@${named(d.username)}` : staffNames.get(id) ?? "Compte" };
+      return { text: staffNames.get(id) ?? (named(d.username) || "quelqu’un (compte supprimé)") };
     case "list":
-      return { text: named(d.label) || `Élément n° ${id}`, href: `/admin/config?tab=${d.list === "job" ? "jobs" : d.list === "block" ? "blocks" : "problems"}` };
+      return { text: named(d.label) || `Élément n° ${id}`, href: `/admin/config?tab=${d.list === "job" ? "jobs" : d.list === "block" ? "blocks" : d.list === "channel" ? "channels" : "problems"}` };
     case "group":
       return { text: named(d.name) || `Groupe n° ${id}` };
     case "message":
       // the text stays out of the log: it is in the message's history (messages.history)
-      return { text: `${named(d.conversation) || "Discussion"} · message n° ${id}` };
+      return { text: named(d.conversation) || "discussion privée" };
+    case "access":
+      return { text: isRole(id) ? ROLE_LABEL[id] : id };
     default:
       return { text: id };
   }
@@ -73,9 +76,8 @@ export default async function ActivityPage() {
     actor_name: line.actor_name,
     on_behalf_of_name: line.on_behalf_of_name,
     action: line.action,
-    entity: line.entity,
     subject: subject(line, roomNumbers, staffNames),
     detail: activityDetail(line, problems, services.name),
   }));
-  return <ActivityView rows={rows} limit={LIMIT} />;
+  return <ActivityView rows={rows} />;
 }

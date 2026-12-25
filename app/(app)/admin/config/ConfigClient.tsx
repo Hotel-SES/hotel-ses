@@ -1,13 +1,14 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, BriefcaseBusiness, Building2, Check, CircleHelp, DoorOpen, ListChecks, Lock, Megaphone, Pencil, Plus, Sparkles, Users, X } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { Switch } from "@/components/ui/switch";
-import { PageStack, Panel } from "@/components/features/Panel";
+import { TabBar } from "@/components/ui/tab-bar";
+import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
+import { Archived, Card, CardGrid, Line, Lines, Section } from "@/components/features/PageParts";
+import { PageStack } from "@/components/features/Panel";
 import { Field, Select, TextInput } from "@/components/features/Forms";
-import { cn } from "@/lib/utils";
 import {
   addBlock,
   addChannel,
@@ -41,23 +42,19 @@ type Result = { success: boolean; error?: string; stale?: true; data?: unknown }
  */
 type Change = (send: () => Promise<Result>, done: string | ((res: Result) => string), after?: () => void) => void;
 
-type TabId = "rooms" | "blocks" | "services" | "jobs" | "problems" | "channels";
+type TabId = "problems" | "services" | "jobs" | "rooms" | "blocks" | "channels";
+
+const CONFIG_FILTERS = { tab: "problems" };
 
 /** The accesses a fonction may give: every one but the administrator's (« Administrateur » only). */
 const ACCESS_OPTIONS = ROLES.filter((r) => r !== "admin").map((r) => ({ value: r, label: ROLE_LABEL[r] }));
 
+const COLUMNS = "grid grid-cols-1 items-start gap-x-8 gap-y-6 lg:grid-cols-2";
+
 /**
- * « Configuration »: how the hotel is set up, one tab each.
- * - Chambres, Blocs (the admin): the rooms, and the blocks (wings, buildings) they are in.
- * - Services: their names, which receive requests; archived, never deleted.
- * - Fonctions: per service, each with the access its holders get. « Administrateur »
- *   is locked: the only one with the administrator's access.
- * - Problèmes: the problems reception picks from, per service receiving requests, and
- *   the « Autre » that keep coming back, to add to the list.
- * - Canaux: where marketing events are published (Instagram, Presse…).
- * Items are added, renamed, reordered, archived (no longer offered; what already names
- * them keeps them) and restored. Each change is a server action; the page then shows
- * the saved lists.
+ * « Configuration »: how the hotel is set up, one tab each, as simple lists. A tap on a
+ * line opens what can be changed. Items are archived, never deleted: what already names
+ * them keeps them. Chambres and Blocs are the admin's; « Administrateur » is locked.
  */
 export function ConfigClient({
   rooms,
@@ -82,16 +79,15 @@ export function ConfigClient({
   suggestMin: number;
 }) {
   const actions = useActions();
-  const tabs = [
-    ...(rooms ? [{ id: "rooms", label: "Chambres", icon: <DoorOpen className="size-4" aria-hidden /> }] : []),
-    ...(rooms ? [{ id: "blocks", label: "Blocs", icon: <Building2 className="size-4" aria-hidden /> }] : []),
-    { id: "services", label: "Services", icon: <Users className="size-4" aria-hidden /> },
-    { id: "jobs", label: "Fonctions", icon: <BriefcaseBusiness className="size-4" aria-hidden /> },
-    { id: "problems", label: "Problèmes", icon: <ListChecks className="size-4" aria-hidden />, badge: suggestions.length || undefined },
-    { id: "channels", label: "Canaux", icon: <Megaphone className="size-4" aria-hidden /> },
+  const tabs: { id: TabId; label: string; badge?: number }[] = [
+    { id: "problems", label: "Problèmes", badge: suggestions.length },
+    { id: "services", label: "Services" },
+    { id: "jobs", label: "Fonctions" },
+    ...(rooms ? [{ id: "rooms" as const, label: "Chambres" }, { id: "blocks" as const, label: "Blocs" }] : []),
+    { id: "channels", label: "Canaux" },
   ];
-  const [filters, setFilters] = useUrlFilters(rooms ? ROOMS_FIRST : SERVICES_FIRST);
-  const tab = (tabs.some((t) => t.id === filters.tab) ? filters.tab : tabs[0].id) as TabId;
+  const [filters, setFilters] = useUrlFilters(CONFIG_FILTERS);
+  const tab = tabs.find((t) => t.id === filters.tab)?.id ?? "problems";
   const change: Change = (send, done, after) =>
     actions.run(async () => {
       const res = await send();
@@ -109,270 +105,353 @@ export function ConfigClient({
 
   return (
     <PageStack>
-      <AnimatedTabs tabs={tabs} activeTab={tab} onChange={(id) => setFilters({ tab: id })} renderContent={false} tabsContainerClassName="no-scrollbar max-w-full self-start overflow-x-auto" />
+      <TabBar<TabId> label="Configuration" tabs={tabs} value={tab} onChange={(id) => setFilters({ tab: id })} />
 
       {tab === "rooms" && rooms ? (
         <InventoryClient rooms={rooms} />
       ) : tab === "blocks" ? (
-        <Panel
-          title="Blocs"
-          description="Les ailes et bâtiments de l’hôtel, dans l’ordre du plan. Un bloc archivé n’est plus proposé ; ses chambres le gardent."
-          icon={<Building2 />}
-        >
-          <div className="max-w-2xl">
-            <ItemList title="Blocs de l’hôtel" icon={<Building2 className="size-4" aria-hidden />} items={blocks} noun={["bloc", "Nouveau bloc"]} add={addBlock} pending={pending} change={change} />
-          </div>
-        </Panel>
+        <ItemList title="Blocs" items={blocks} noun="bloc" add={addBlock} pending={pending} change={change} />
       ) : tab === "channels" ? (
-        <Panel title="Canaux" description="Où paraissent les événements marketing du calendrier. Un canal archivé n’est plus proposé ; les événements qui le nomment le gardent." icon={<Megaphone />}>
-          <div className="max-w-2xl">
-            <ItemList title="Canaux marketing" icon={<Megaphone className="size-4" aria-hidden />} items={channels} noun={["canal", "Nouveau canal", "canaux"]} add={addChannel} pending={pending} change={change} />
-          </div>
-        </Panel>
+        <ItemList title="Canaux marketing" items={channels} noun="canal" add={addChannel} pending={pending} change={change} />
       ) : tab === "services" ? (
-        <ServicesPanel services={services} jobs={jobs} pending={pending} change={change} />
+        <ServiceList services={services} jobs={jobs} pending={pending} change={change} />
       ) : tab === "jobs" ? (
-        <Panel
-          title="Fonctions"
-          description="Chaque fonction appartient à un service et donne un accès à l’application. Un nouvel accès vaut pour les prochaines personnes ; Comptes le change pour une personne. Une fonction archivée reste à ceux qui l’ont."
-          icon={<BriefcaseBusiness />}
-        >
-          {/* one card per line, at a width where name, access and actions fit on one line; two side by side only on a very wide screen */}
-          <div className="grid max-w-3xl grid-cols-1 items-start gap-4 2xl:max-w-none 2xl:grid-cols-2">
-            {open.map((service) => (
-              <ItemList
-                key={service.code}
-                title={service.name}
-                items={jobs.filter((j) => j.department === service.code)}
-                noun={["fonction", "Nouvelle fonction"]}
-                add={(label, access) => addJob(label, service.code, access ?? "staff")}
-                withAccess
-                aside={(item) => <JobAccess job={item as JobItem} pending={pending} change={change} />}
-                moveTo={{ label: "Service", options: open.map((s) => ({ value: s.code, label: s.name })), send: moveJobToService }}
-                pending={pending}
-                change={change}
-              />
-            ))}
-          </div>
-        </Panel>
+        <div className={COLUMNS}>
+          {open.map((service) => (
+            <ItemList
+              key={service.code}
+              title={service.name}
+              items={jobs.filter((j) => j.department === service.code)}
+              noun="fonction"
+              feminine
+              add={(label, access) => addJob(label, service.code, access ?? "staff")}
+              access={{ of: (item) => (item as JobItem).access_role as Role, send: setJobAccess }}
+              moveTo={{ label: "Service", options: open.map((s) => ({ value: s.code, label: s.name })), send: moveJobToService }}
+              pending={pending}
+              change={change}
+            />
+          ))}
+        </div>
       ) : (
         <>
-          {suggestions.length > 0 && (
-            <Panel
-              title="À ajouter à la liste ?"
-              description={`Des problèmes écrits en « ${OTHER_PROBLEM_LABEL} » ${suggestMin} fois ou plus en ${suggestDays} jours. Les noms presque identiques sont réunis : cochez ceux qui parlent du même problème.`}
-              icon={<Sparkles />}
-            >
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                {suggestions.map((s) => (
-                  <SuggestionCard key={s.key} suggestion={s} services={receiving} days={suggestDays} pending={pending} change={change} />
-                ))}
-              </div>
-            </Panel>
+          {suggestions.length > 0 && <Suggestions suggestions={suggestions} services={receiving} days={suggestDays} min={suggestMin} pending={pending} change={change} />}
+          {receiving.length ? (
+            <div className={COLUMNS}>
+              {receiving.map((service) => (
+                <ItemList
+                  key={service.code}
+                  title={service.name}
+                  items={problems.filter((i) => i.department === service.code)}
+                  noun="problème"
+                  add={(label) => addProblem(service.code, label)}
+                  pending={pending}
+                  change={change}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-fg-muted">Aucun service ne reçoit de requêtes : activez-en un dans l’onglet Services.</p>
           )}
-
-          <Panel
-            title="Problèmes des requêtes"
-            description={`Ce que la réception choisit en signalant un problème, dans cet ordre ; « ${OTHER_PROBLEM_LABEL} » vient toujours en dernier. Un problème archivé reste sur les anciennes requêtes.`}
-            icon={<ListChecks />}
-          >
-            {receiving.length ? (
-              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-                {receiving.map((service) => (
-                  <ItemList
-                    key={service.code}
-                    title={service.name}
-                    items={problems.filter((i) => i.department === service.code)}
-                    noun={["problème", "Nouveau problème"]}
-                    withOther
-                    add={(label) => addProblem(service.code, label)}
-                    pending={pending}
-                    change={change}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-fg-secondary">Aucun service ne reçoit de requêtes : activez-en un dans l’onglet Services.</p>
-            )}
-          </Panel>
         </>
       )}
     </PageStack>
   );
 }
 
-const ROOMS_FIRST = { tab: "rooms" };
-const SERVICES_FIRST = { tab: "services" };
+/** « + Ajouter » beside a list's title. */
+function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button variant="outline" size="touch" onClick={onClick} aria-label={label} leftIcon={<Plus className="size-4" aria-hidden />}>
+      Ajouter
+    </Button>
+  );
+}
 
-/** The services: add, rename, archive or restore; whether each receives requests. */
-function ServicesPanel({ services, jobs, pending, change }: { services: Service[]; jobs: JobItem[]; pending: boolean; change: Change }) {
-  const [adding, setAdding] = useState("");
+/** The form of a sheet: its fields, then « Enregistrer » at full width, then the other things to do. */
+function SheetForm({ submit, disabled, onSubmit, children, more }: { submit: string; disabled: boolean; onSubmit: () => void; children: ReactNode; more?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit();
+        }}
+      >
+        {children}
+        <Button type="submit" variant="primary" size="lg" className="w-full justify-center" disabled={disabled}>
+          {submit}
+        </Button>
+      </form>
+      {more}
+    </div>
+  );
+}
+
+function ArchiveButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Button variant="outline" size="lg" className="w-full justify-center" disabled={disabled} onClick={onClick} leftIcon={<Archive className="size-4" aria-hidden />}>
+        Archiver
+      </Button>
+      <p className="text-center text-xs text-fg-muted">N’est plus proposé ; ce qui l’utilise déjà le garde.</p>
+    </div>
+  );
+}
+
+function ServiceList({ services, jobs, pending, change }: { services: Service[]; jobs: JobItem[]; pending: boolean; change: Change }) {
+  const [adding, setAdding] = useState(false);
+  const [openCode, setOpenCode] = useState<string | null>(null);
   const open = services.filter((s) => !s.archived_at);
   const archived = services.filter((s) => s.archived_at).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  const opened = open.find((s) => s.code === openCode);
   return (
-    <Panel
-      title="Services"
-      description="Chaque employé et chaque fonction appartiennent à un service. Ceux qui reçoivent les requêtes sont proposés à la réception. Un service s’archive une fois vide ; ceux marqués d’un cadenas se renomment seulement."
-      icon={<Users />}
-    >
-      <div className="flex max-w-3xl flex-col rounded-xl border border-border bg-surface-raised">
-        <ul className="flex flex-col">
-          {open.map((service) => (
-            <ServiceRow key={service.code} service={service} fonctions={jobs.filter((j) => j.department === service.code && !j.archived_at).length} pending={pending} change={change} />
-          ))}
-        </ul>
-        <form
-          className="flex items-center gap-2 px-4 py-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            change(() => addService(adding), `« ${adding.trim()} » ajouté. Ajoutez-lui ses fonctions (onglet Fonctions).`, () => setAdding(""));
-          }}
-        >
-          <TextInput aria-label="Nouveau service" placeholder="Nouveau service" required minLength={2} maxLength={60} value={adding} onChange={(e) => setAdding(e.target.value)} className="h-10" />
-          <Button type="submit" variant="secondary" size="touch" disabled={pending} leftIcon={<Plus className="size-4" aria-hidden />} className="shrink-0">
-            Ajouter
-          </Button>
-        </form>
-        {archived.length > 0 && (
-          <details className="border-t border-border px-4 py-2.5">
-            <summary className="cursor-pointer text-sm text-fg-secondary">Archivés ({archived.length})</summary>
-            <ul className="mt-1 flex flex-col">
-              {archived.map((service) => (
-                <li key={service.code} className="flex min-h-11 items-center gap-2">
-                  <span className="min-w-0 flex-1 text-sm text-fg-muted">{service.name}</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={pending}
-                    onClick={() => change(() => setServiceArchived(service.code, false), `« ${service.name} » est de nouveau proposé.`)}
-                    leftIcon={<ArchiveRestore className="size-4" aria-hidden />}
-                  >
-                    Rétablir
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-function ServiceRow({ service, fonctions, pending, change }: { service: Service; fonctions: number; pending: boolean; change: Change }) {
-  const id = useId();
-  // the draft name, and the name the row showed when the field opened: what the save says it saw
-  // (a live update may change `service.name` while the field is open)
-  const [editing, setEditing] = useState<{ text: string; seen: string } | null>(null);
-  return (
-    // phone: name and actions on line 1, the switch on line 2 under the name; from sm: one row.
-    // Every column is the same width on every row, so the rows line up.
-    <li className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-border-subtle px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-      {editing !== null ? (
-        <form
-          className="col-span-2 col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 sm:col-span-1"
-          onSubmit={(e) => {
-            e.preventDefault();
-            change(() => renameService(service.code, editing.text, editing.seen), "Nom modifié.", () => setEditing(null));
-          }}
-        >
-          <TextInput
-            aria-label={`Nouveau nom de « ${service.name} »`}
-            autoFocus
-            required
-            minLength={2}
-            maxLength={60}
-            value={editing.text}
-            onChange={(e) => setEditing({ ...editing, text: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setEditing(null);
-            }}
-            className="h-10 min-w-0 flex-1"
+    <Section title="Services" count={open.length} action={<AddButton label="Ajouter un service" onClick={() => setAdding(true)} />}>
+      <Lines className="lg:grid lg:grid-cols-2 lg:gap-x-8">
+        {open.map((service) => (
+          <Line
+            key={service.code}
+            title={service.name}
+            detail={[plural(jobs.filter((j) => j.department === service.code && !j.archived_at).length, "fonction"), service.receives_requests && "reçoit les requêtes"].filter(Boolean).join(" · ")}
+            onClick={() => setOpenCode(service.code)}
+            chevron
           />
-          <Button type="submit" size="icon" variant="primary" disabled={pending} aria-label="Enregistrer le nom" title="Enregistrer">
-            <Check className="size-4" aria-hidden />
-          </Button>
-          <Button type="button" size="icon" variant="ghost" onClick={() => setEditing(null)} aria-label="Annuler" title="Annuler">
-            <X className="size-4" aria-hidden />
-          </Button>
-        </form>
-      ) : (
-        <span className="col-start-1 row-start-1 flex min-w-0 flex-col">
-          <span id={id} className="truncate text-sm font-medium">
-            {service.name}
-          </span>
-          <span className="flex flex-col text-xs text-fg-muted sm:flex-row sm:items-center sm:gap-1">
-            {plural(fonctions, "fonction")}
-            {service.system && (
-              <>
-                <span aria-hidden className="hidden sm:inline">
-                  ·
-                </span>
-                {/* phone: its own line; from sm: after a dot */}
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <Lock className="size-3" aria-hidden /> utilisé par l’application
-                </span>
-              </>
-            )}
-          </span>
-        </span>
-      )}
-      <label className="col-span-2 col-start-1 row-start-2 flex items-center justify-between gap-3 text-sm text-fg-secondary sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-end">
-        <span>Reçoit les requêtes</span>
-        <Switch
-          checked={service.receives_requests}
-          disabled={pending}
-          onCheckedChange={(on) =>
-            change(() => setServiceReceivesRequests(service.code, on), on ? `${service.name} reçoit maintenant des requêtes.` : `${service.name} ne reçoit plus de requêtes.`)
-          }
+        ))}
+      </Lines>
+      <Archived items={archived} id={(s) => s.code} name={(s) => s.name} pending={pending} onRestore={(s) => change(() => setServiceArchived(s.code, false), `« ${s.name} » est de nouveau proposé.`)} />
+
+      <ResponsiveSheet open={opened !== undefined} onOpenChange={(o) => !o && setOpenCode(null)} title={opened?.name ?? ""}>
+        {opened && <ServiceSheet key={opened.code} service={opened} pending={pending} change={change} close={() => setOpenCode(null)} />}
+      </ResponsiveSheet>
+      <ResponsiveSheet open={adding} onOpenChange={setAdding} title="Nouveau service">
+        <NameForm
+          pending={pending}
+          onSubmit={(name) => change(() => addService(name), `« ${name} » ajouté. Ajoutez-lui ses fonctions (onglet Fonctions).`, () => setAdding(false))}
         />
-      </label>
-      {editing === null && (
-      <span className="col-start-2 row-start-1 flex shrink-0 items-center sm:col-start-3">
-        <Button size="icon-sm" variant="ghost" disabled={pending} onClick={() => setEditing({ text: service.name, seen: service.name })} aria-label={`Renommer « ${service.name} »`} title="Renommer">
-          <Pencil className="size-4" aria-hidden />
-        </Button>
-        {/* a system service keeps the archive slot, locked: every row has the same columns */}
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          disabled={pending || service.system}
-          onClick={() => change(() => setServiceArchived(service.code, true), `« ${service.name} » n’est plus proposé (archivé).`)}
-          aria-label={service.system ? `« ${service.name} » est utilisé par l’application : il ne peut pas être archivé` : `Archiver « ${service.name} »`}
-          title={service.system ? "Utilisé par l’application : ne peut pas être archivé" : "Archiver"}
-        >
-          {service.system ? <Lock className="size-4" aria-hidden /> : <Archive className="size-4" aria-hidden />}
-        </Button>
-      </span>
-      )}
-    </li>
+      </ResponsiveSheet>
+    </Section>
   );
 }
 
-/** The access a fonction gives, beside its name; « Administrateur »: shown, locked. */
-function JobAccess({ job, pending, change }: { job: JobItem; pending: boolean; change: Change }) {
-  if (job.locked) {
-    return (
-      <p className="flex h-9 items-center gap-1.5 px-3 text-xs text-fg-muted">
-        <Lock className="size-3.5" aria-hidden />
-        {ROLE_LABEL.admin} · protégé
-      </p>
-    );
-  }
-  const access = ACCESS_OPTIONS.some((o) => o.value === job.access_role) ? (job.access_role as Role) : "staff";
+function ServiceSheet({ service, pending, change, close }: { service: Service; pending: boolean; change: Change; close: () => void }) {
+  const id = useId();
+  // as shown when the sheet opened: what the save says it saw, since a live update may change `service` meanwhile
+  const [seen] = useState({ name: service.name, receives: service.receives_requests });
+  const [name, setName] = useState(seen.name);
+  const [receives, setReceives] = useState(seen.receives);
+  const renamed = name.trim() !== seen.name;
+  const switched = receives !== seen.receives;
   return (
-    <Select
-      aria-label={`Accès donné par « ${job.label} »`}
-      value={access}
-      options={ACCESS_OPTIONS}
-      disabled={pending}
-      onChange={(value) => change(() => setJobAccess(job.id, value, job.access_role), `« ${job.label} » donne maintenant : ${ROLE_LABEL[value]}.`)}
-      triggerClassName="h-9"
-    />
+    <SheetForm
+      submit="Enregistrer"
+      disabled={pending || !(renamed || switched)}
+      onSubmit={() =>
+        change(
+          async () => {
+            if (renamed) {
+              const res = await renameService(service.code, name, seen.name);
+              if (!res.success || !switched) return res;
+            }
+            return setServiceReceivesRequests(service.code, receives);
+          },
+          `« ${name.trim()} » est enregistré.`,
+          close
+        )
+      }
+      more={
+        service.system ? (
+          <p className="text-center text-xs text-fg-muted">Utilisé par l’application : ne peut pas être archivé.</p>
+        ) : (
+          <ArchiveButton disabled={pending} onClick={() => change(() => setServiceArchived(service.code, true), `« ${service.name} » n’est plus proposé (archivé).`, close)} />
+        )
+      }
+    >
+      <Field label="Nom" htmlFor={`${id}-name`}>
+        <TextInput id={`${id}-name`} required minLength={2} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">
+        Reçoit les requêtes
+        <Switch checked={receives} disabled={pending} onCheckedChange={setReceives} />
+      </label>
+    </SheetForm>
   );
 }
 
-function SuggestionCard({ suggestion, services, days, pending, change }: { suggestion: OtherSuggestion; services: Service[]; days: number; pending: boolean; change: Change }) {
+/** Adds an item by its name, and for a fonction the access it gives. */
+function NameForm({ withAccess = false, pending, onSubmit }: { withAccess?: boolean; pending: boolean; onSubmit: (name: string, access: Role) => void }) {
+  const id = useId();
+  const [name, setName] = useState("");
+  const [access, setAccess] = useState<Role>("staff");
+  return (
+    <SheetForm submit="Ajouter" disabled={pending} onSubmit={() => onSubmit(name.trim(), access)}>
+      <Field label="Nom" htmlFor={`${id}-name`}>
+        <TextInput id={`${id}-name`} autoFocus required minLength={2} maxLength={PROBLEM_LABEL_MAX} value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      {withAccess && (
+        <Field label="Accès" htmlFor={`${id}-access`}>
+          <Select id={`${id}-access`} value={access} options={ACCESS_OPTIONS} onChange={setAccess} />
+        </Field>
+      )}
+    </SheetForm>
+  );
+}
+
+interface ListRules {
+  /** What one item is: « problème ». */
+  noun: string;
+  feminine?: boolean;
+  /** The access each item gives (fonctions). */
+  access?: { of: (item: ProblemItem) => Role; send: (id: number, access: Role, seen: Role) => Promise<Result> };
+  /** The groups an item may move to (a fonction to another service). */
+  moveTo?: { label: string; options: { value: string; label: string }[]; send: (id: number, group: string, seen: string) => Promise<Result> };
+  pending: boolean;
+  change: Change;
+}
+
+function ItemList({ title, items, add, ...rules }: ListRules & { title: string; items: ProblemItem[]; add: (label: string, access?: Role) => Promise<Result> }) {
+  const { noun, feminine, access, pending, change } = rules;
+  const active = items.filter((i) => !i.archived_at).sort(byPosition);
+  const archived = items.filter((i) => i.archived_at).sort((a, b) => a.label.localeCompare(b.label, "fr"));
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const opened = active.find((i) => i.id === openId);
+
+  return (
+    <Section title={title} count={active.length} action={<AddButton label={`Ajouter : ${noun} (${title})`} onClick={() => setAdding(true)} />}>
+      {active.length > 0 ? (
+        <Lines>
+          {active.map((item) => (
+            <Line key={item.id} title={item.label} detail={access && ROLE_LABEL[access.of(item)]} onClick={() => setOpenId(item.id)} chevron />
+          ))}
+        </Lines>
+      ) : (
+        <p className="text-sm text-fg-muted">Rien pour l’instant.</p>
+      )}
+      <Archived items={archived} id={(i) => i.id} name={(i) => i.label} pending={pending} onRestore={(i) => change(() => setListItemArchived(i.id, false), `« ${i.label} » est de nouveau proposé.`)} />
+
+      <ResponsiveSheet open={opened !== undefined} onOpenChange={(o) => !o && setOpenId(null)} title={opened?.label ?? ""} description={title}>
+        {opened && <ItemSheet key={opened.id} item={opened} active={active} close={() => setOpenId(null)} {...rules} />}
+      </ResponsiveSheet>
+      <ResponsiveSheet open={adding} onOpenChange={setAdding} title={`${feminine ? "Nouvelle" : "Nouveau"} ${noun}`} description={title}>
+        <NameForm withAccess={access !== undefined} pending={pending} onSubmit={(name, role) => change(() => add(name, access && role), `« ${name} » ajouté.`, () => setAdding(false))} />
+      </ResponsiveSheet>
+    </Section>
+  );
+}
+
+function ItemSheet({ item, active, access, moveTo, pending, change, close }: ListRules & { item: ProblemItem; active: ProblemItem[]; close: () => void }) {
+  const id = useId();
+  // as shown when the sheet opened: what the save says it saw, since a live update may change `item` meanwhile
+  const [seen] = useState({ label: item.label, group: item.department ?? "", access: access?.of(item) ?? "staff" });
+  const [label, setLabel] = useState(seen.label);
+  const [group, setGroup] = useState(seen.group);
+  const [role, setRole] = useState<Role>(seen.access);
+  const n = active.findIndex((i) => i.id === item.id);
+  const fixed = (item as Partial<JobItem>).locked === true;
+
+  const steps: (() => Promise<Result>)[] = [
+    ...(label.trim() !== seen.label ? [() => renameListItem(item.id, label, seen.label)] : []),
+    ...(access && role !== seen.access ? [() => access.send(item.id, role, seen.access)] : []),
+    ...(moveTo && group !== seen.group ? [() => moveTo.send(item.id, group, seen.group)] : []),
+  ];
+  const save = () =>
+    change(
+      async () => {
+        let res: Result = { success: true };
+        for (const step of steps) {
+          res = await step();
+          if (!res.success) return res;
+        }
+        return res;
+      },
+      `« ${label.trim()} » est enregistré.`,
+      close
+    );
+
+  const order = (
+    <div className="grid grid-cols-2 gap-2">
+      <Button variant="outline" size="lg" className="justify-center" disabled={pending || n <= 0} onClick={() => change(() => moveListItem(item.id, "up", active[n - 1].id), "Ordre modifié.")} leftIcon={<ArrowUp className="size-4" aria-hidden />}>
+        Monter
+      </Button>
+      <Button variant="outline" size="lg" className="justify-center" disabled={pending || n === active.length - 1} onClick={() => change(() => moveListItem(item.id, "down", active[n + 1].id), "Ordre modifié.")} leftIcon={<ArrowDown className="size-4" aria-hidden />}>
+        Descendre
+      </Button>
+    </div>
+  );
+  const place = (
+    <p className="text-sm text-fg-muted" aria-live="polite">
+      Position {n + 1} sur {active.length}
+    </p>
+  );
+  if (fixed)
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-fg-muted">Protégé : seul son ordre dans la liste change.</p>
+        {place}
+        {order}
+      </div>
+    );
+  return (
+    <SheetForm
+      submit="Enregistrer"
+      disabled={pending || !steps.length}
+      onSubmit={save}
+      more={
+        <>
+          <div className="flex flex-col gap-2 border-t border-border pt-4">
+            {place}
+            {order}
+          </div>
+          <ArchiveButton disabled={pending} onClick={() => change(() => setListItemArchived(item.id, true), `« ${item.label} » n’est plus proposé (archivé).`, close)} />
+        </>
+      }
+    >
+      <Field label="Nom" htmlFor={`${id}-label`}>
+        <TextInput id={`${id}-label`} required minLength={PROBLEM_LABEL_MIN} maxLength={PROBLEM_LABEL_MAX} value={label} onChange={(e) => setLabel(e.target.value)} />
+      </Field>
+      {moveTo && (
+        <Field label={moveTo.label} htmlFor={`${id}-group`}>
+          <Select id={`${id}-group`} value={group} options={moveTo.options} onChange={setGroup} />
+        </Field>
+      )}
+      {access && (
+        <Field label="Accès" htmlFor={`${id}-access`} hint="Pour les prochaines personnes ; Comptes le change pour une personne.">
+          <Select id={`${id}-access`} value={role} options={ACCESS_OPTIONS} onChange={setRole} />
+        </Field>
+      )}
+    </SheetForm>
+  );
+}
+
+/** The « Autre » that keep coming back, to add to the list. */
+function Suggestions({ suggestions, services, days, min, pending, change }: { suggestions: OtherSuggestion[]; services: Service[]; days: number; min: number; pending: boolean; change: Change }) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const opened = suggestions.find((s) => s.key === openKey);
+  return (
+    <Section title="À ajouter à la liste ?" count={suggestions.length}>
+      <CardGrid>
+        {suggestions.map((s) => (
+          <Card key={s.key} onClick={() => setOpenKey(s.key)}>
+            <span className="font-medium">{s.existing?.label ?? s.label}</span>
+            <span className="mt-0.5 text-sm text-fg-muted">
+              {plural(s.recent, "fois", "fois")} en {days} jours
+            </span>
+          </Card>
+        ))}
+      </CardGrid>
+      <ResponsiveSheet
+        open={opened !== undefined}
+        onOpenChange={(o) => !o && setOpenKey(null)}
+        title={opened?.existing?.label ?? opened?.label ?? ""}
+        description={`Écrit en « ${OTHER_PROBLEM_LABEL} » ${min} fois ou plus en ${days} jours.`}
+      >
+        {opened && <SuggestionForm key={opened.key} suggestion={opened} services={services} pending={pending} change={change} close={() => setOpenKey(null)} />}
+      </ResponsiveSheet>
+    </Section>
+  );
+}
+
+function SuggestionForm({ suggestion, services, pending, change, close }: { suggestion: OtherSuggestion; services: Service[]; pending: boolean; change: Change; close: () => void }) {
   const id = useId();
   const [label, setLabel] = useState(suggestion.existing?.label ?? suggestion.label);
   const [department, setDepartment] = useState(services.some((s) => s.code === suggestion.department) ? suggestion.department : (services[0]?.code ?? ""));
@@ -383,8 +462,7 @@ function SuggestionCard({ suggestion, services, days, pending, change }: { sugge
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-xl border border-border bg-surface-raised p-4"
-      aria-labelledby={`${id}-title`}
+      className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         // the count the server moved: requests may have been written or edited since this screen loaded
@@ -393,15 +471,11 @@ function SuggestionCard({ suggestion, services, days, pending, change }: { sugge
           (res) => {
             const moved = (res.data as { moved?: number } | undefined)?.moved ?? 0;
             return moved ? `« ${label.trim()} » est dans la liste ; ${plural(moved, "requête déplacée", "requêtes déplacées")}.` : `« ${label.trim()} » est dans la liste.`;
-          }
+          },
+          close
         );
       }}
     >
-      <p id={`${id}-title`} className="text-sm text-fg-secondary">
-        <span className="font-semibold text-fg">{plural(suggestion.recent, "fois", "fois")}</span> en {days} jours
-        {suggestion.total > suggestion.recent ? `, ${suggestion.total} en tout` : ""}
-      </p>
-
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Nom dans la liste" htmlFor={`${id}-label`}>
           <TextInput id={`${id}-label`} required minLength={PROBLEM_LABEL_MIN} maxLength={PROBLEM_LABEL_MAX} value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -430,247 +504,9 @@ function SuggestionCard({ suggestion, services, days, pending, change }: { sugge
         </span>
       </label>
 
-      <Button type="submit" variant="primary" size="touch" disabled={pending || (move && !chosen.length) || !department} leftIcon={<Plus className="size-4" aria-hidden />} className="self-start">
+      <Button type="submit" variant="primary" size="lg" disabled={pending || (move && !chosen.length) || !department} leftIcon={<Plus className="size-4" aria-hidden />} className="w-full justify-center">
         {onto ? `Déplacer sur « ${onto.label} »` : "Ajouter à la liste"}
       </Button>
     </form>
   );
 }
-
-function ItemList({
-  title,
-  icon,
-  items,
-  noun,
-  withOther = false,
-  withAccess = false,
-  aside,
-  moveTo,
-  add,
-  pending,
-  change,
-}: {
-  title: string;
-  icon?: ReactNode;
-  items: ProblemItem[];
-  /** [what one item is, the placeholder of the add field] */
-  /** Singular, placeholder, and the plural when it is not the singular + s. */
-  noun: [string, string, string?];
-  /** Show « Autre », always offered last (problems). */
-  withOther?: boolean;
-  /** The add form also asks for the access the new item gives (fonctions). */
-  withAccess?: boolean;
-  /** A setting shown with each active item, beside its name in a wide card (a fonction's access). */
-  aside?: (item: ProblemItem) => ReactNode;
-  /** The edit form also offers to move the item to another group (a fonction to another service). */
-  moveTo?: { label: string; options: { value: string; label: string }[]; send: (id: number, group: string, seen: string) => Promise<Result> };
-  add: (label: string, access?: Role) => Promise<Result>;
-  pending: boolean;
-  change: Change;
-}) {
-  const id = useId();
-  const active = items.filter((i) => !i.archived_at).sort(byPosition);
-  const archived = items.filter((i) => i.archived_at).sort((a, b) => a.label.localeCompare(b.label, "fr"));
-  const [adding, setAdding] = useState("");
-  const [access, setAccess] = useState<Role>("staff");
-  // the draft, and the name and group the row showed when the form opened (`seen*`): what the save
-  // says it saw, since a live update may change `item` while the form is open
-  const [editing, setEditing] = useState<{ id: number; label: string; group: string; seenLabel: string; seenGroup: string } | null>(null);
-  const [one, placeholder, many] = noun;
-
-  /** Saves the edit form: the name if it changed, then the group if it changed. */
-  const save = (item: ProblemItem, draft: { label: string; group: string; seenLabel: string; seenGroup: string }) => {
-    const renamed = draft.label.trim() !== draft.seenLabel;
-    const moved = Boolean(moveTo) && draft.group !== draft.seenGroup;
-    if (!renamed && !moved) return setEditing(null);
-    change(
-      async () => {
-        if (renamed) {
-          const res = await renameListItem(item.id, draft.label, draft.seenLabel);
-          if (!res.success || !moved) return res;
-        }
-        return moveTo!.send(item.id, draft.group, draft.seenGroup);
-      },
-      moved ? `« ${draft.label.trim()} » est maintenant dans ${moveTo!.options.find((o) => o.value === draft.group)?.label ?? draft.group}.` : "Nom modifié.",
-      () => setEditing(null)
-    );
-  };
-
-  return (
-    <section className="@container flex flex-col rounded-xl border border-border bg-surface-raised" aria-labelledby={`${id}-title`}>
-      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        {icon && <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-hover text-fg-muted">{icon}</span>}
-        <h3 id={`${id}-title`} className="min-w-0 flex-1 truncate font-semibold">
-          {title}
-        </h3>
-        <span className="text-xs tabular-nums text-fg-muted">{plural(active.length, one, many)}</span>
-      </header>
-
-      <ol className="flex flex-col">
-        {active.map((item, n) => (
-          <li key={item.id} className="border-b border-border-subtle px-4 py-1.5">
-            {editing?.id === item.id ? (
-              <form
-                className="flex flex-col gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  save(item, editing);
-                }}
-              >
-                <TextInput
-                  aria-label={`Nouveau nom de « ${item.label} »`}
-                  autoFocus
-                  required
-                  minLength={PROBLEM_LABEL_MIN}
-                  maxLength={PROBLEM_LABEL_MAX}
-                  value={editing.label}
-                  onChange={(e) => setEditing({ ...editing, label: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setEditing(null);
-                  }}
-                  className="h-10"
-                />
-                <span className="flex items-center gap-1">
-                  {moveTo ? (
-                    <Select
-                      aria-label={`${moveTo.label} de « ${item.label} »`}
-                      value={editing.group}
-                      options={moveTo.options}
-                      onChange={(group) => setEditing({ ...editing, group })}
-                      className="min-w-0 flex-1"
-                      triggerClassName="h-10"
-                    />
-                  ) : (
-                    <span className="flex-1" />
-                  )}
-                  <Button type="submit" size="icon" variant="primary" disabled={pending} aria-label="Enregistrer" title="Enregistrer">
-                    <Check className="size-4" aria-hidden />
-                  </Button>
-                  <Button type="button" size="icon" variant="ghost" onClick={() => setEditing(null)} aria-label="Annuler" title="Annuler">
-                    <X className="size-4" aria-hidden />
-                  </Button>
-                </span>
-              </form>
-            ) : (
-              // one line in a wide card: name, its setting (a fonction's access), the actions;
-              // in a narrow one the setting goes under the name. Same columns on every row.
-              <div className={cn("grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5", aside && "@md:grid-cols-[minmax(0,1fr)_12.5rem_auto]")}>
-                  <span className="col-start-1 row-start-1 min-w-0 text-sm font-medium">{item.label}</span>
-                  {aside && <div className="col-span-2 row-start-2 max-w-56 @md:col-span-1 @md:col-start-2 @md:row-start-1 @md:max-w-none">{aside(item)}</div>}
-                  <span className={cn("col-start-2 row-start-1 flex shrink-0 items-center", aside && "@md:col-start-3")}>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      disabled={pending || n === 0}
-                      onClick={() => change(() => moveListItem(item.id, "up", active[n - 1].id), "Ordre modifié.")}
-                      aria-label={`Monter « ${item.label} »`}
-                      title="Monter"
-                    >
-                      <ArrowUp className="size-4" aria-hidden />
-                    </Button>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      disabled={pending || n === active.length - 1}
-                      onClick={() => change(() => moveListItem(item.id, "down", active[n + 1].id), "Ordre modifié.")}
-                      aria-label={`Descendre « ${item.label} »`}
-                      title="Descendre"
-                    >
-                      <ArrowDown className="size-4" aria-hidden />
-                    </Button>
-                    {/* a locked item keeps both slots, greyed: every row has the same columns */}
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      disabled={pending || locked(item)}
-                      onClick={() => setEditing({ id: item.id, label: item.label, group: item.department ?? "", seenLabel: item.label, seenGroup: item.department ?? "" })}
-                      aria-label={locked(item) ? `« ${item.label} » est protégé` : moveTo ? `Modifier « ${item.label} »` : `Renommer « ${item.label} »`}
-                      title={locked(item) ? "Protégé" : moveTo ? "Modifier (nom, service)" : "Renommer"}
-                    >
-                      <Pencil className="size-4" aria-hidden />
-                    </Button>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      disabled={pending || locked(item)}
-                      onClick={() => change(() => setListItemArchived(item.id, true), `« ${item.label} » n’est plus proposé (archivé).`)}
-                      aria-label={locked(item) ? `« ${item.label} » ne peut pas être archivé` : `Archiver « ${item.label} »`}
-                      title={locked(item) ? "Protégé : ne peut pas être archivé" : "Archiver"}
-                    >
-                      {locked(item) ? <Lock className="size-4" aria-hidden /> : <Archive className="size-4" aria-hidden />}
-                    </Button>
-                  </span>
-              </div>
-            )}
-          </li>
-        ))}
-        {withOther && (
-          <li className="flex min-h-12 items-center gap-2 border-b border-border-subtle px-4 py-1.5 text-fg-muted">
-            <CircleHelp className="size-4 shrink-0" aria-hidden />
-            <span className="min-w-0 flex-1 text-sm">{OTHER_PROBLEM_LABEL}</span>
-            <span className="text-right text-xs">toujours proposé, nom à préciser</span>
-          </li>
-        )}
-      </ol>
-
-      {/* name, access and « Ajouter » on one line, all 40px high, on the columns of the rows above (the actions are 4 × 2rem);
-          a narrow card puts the access and the button under the name */}
-      <form
-        className={cn("flex flex-wrap items-center gap-2 px-4 py-3", withAccess && "@md:grid @md:grid-cols-[minmax(0,1fr)_12.5rem_8rem]")}
-        onSubmit={(e) => {
-          e.preventDefault();
-          change(() => add(adding, withAccess ? access : undefined), `« ${adding.trim()} » ajouté.`, () => setAdding(""));
-        }}
-      >
-        <TextInput
-          aria-label={`${placeholder} (${title})`}
-          placeholder={placeholder}
-          required
-          minLength={PROBLEM_LABEL_MIN}
-          maxLength={PROBLEM_LABEL_MAX}
-          value={adding}
-          onChange={(e) => setAdding(e.target.value)}
-          className="h-10 min-w-0 flex-[1_1_10rem]"
-        />
-        {withAccess && (
-          <Select
-            aria-label={`Accès donné par la nouvelle fonction (${title})`}
-            value={access}
-            options={ACCESS_OPTIONS}
-            onChange={setAccess}
-            className="w-auto min-w-0 flex-[1_1_8rem] @md:w-full"
-            triggerClassName="h-10"
-          />
-        )}
-        <Button type="submit" variant="secondary" size="touch" disabled={pending} leftIcon={<Plus className="size-4" aria-hidden />} className={cn("shrink-0", withAccess && "@md:w-full")}>
-          Ajouter
-        </Button>
-      </form>
-
-      {archived.length > 0 && (
-        <details className="border-t border-border px-4 py-2.5">
-          <summary className="cursor-pointer text-sm text-fg-secondary">Archivés ({archived.length})</summary>
-          <ul className="mt-1 flex flex-col">
-            {archived.map((item) => (
-              <li key={item.id} className="flex min-h-11 items-center gap-2">
-                <span className="min-w-0 flex-1 text-sm text-fg-muted">{item.label}</span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={pending}
-                  onClick={() => change(() => setListItemArchived(item.id, false), `« ${item.label} » est de nouveau proposé.`)}
-                  leftIcon={<ArchiveRestore className="size-4" aria-hidden />}
-                >
-                  Rétablir
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </section>
-  );
-}
-
-/** « Administrateur »: shown, ordered, never renamed or archived. */
-const locked = (item: ProblemItem) => (item as Partial<JobItem>).locked === true;

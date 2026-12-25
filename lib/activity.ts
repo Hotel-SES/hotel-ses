@@ -1,89 +1,89 @@
 /**
  * The activity log's vocabulary: every action the app records (table activity_log),
- * with the words shown to people on the « Journal d’activité » page.
+ * as what the person did on the « Journal d’activité » page; `%s` is what it was done to.
  * Plain module: used by the server actions and by the page.
  */
 
-export const ACTIVITY_LABEL = {
-  "request.create": "Requête créée",
-  "request.create_past": "Incident passé enregistré",
-  "request.acknowledge": "Requête prise en charge",
-  "request.resolve": "Requête résolue",
-  "request.edit": "Requête modifiée",
-  "request.delete": "Requête supprimée",
-  "request.undo": "Changement de statut annulé",
-  "request.reopen": "Requête rouverte",
-  "request.report": "Intervention envoyée par la gouvernance",
+export const ACTIVITY_PHRASE = {
+  "request.create": "a créé la requête %s",
+  "request.create_past": "a enregistré un incident passé, la requête %s",
+  "request.acknowledge": "a pris en charge la requête %s",
+  "request.resolve": "a résolu la requête %s",
+  "request.edit": "a modifié la requête %s",
+  "request.delete": "a supprimé la requête %s",
+  "request.undo": "a annulé un changement de statut de la requête %s",
+  "request.reopen": "a rouvert la requête %s",
+  "request.report": "a envoyé à la maintenance la requête %s",
 
-  "room.stay": "Arrivée ou départ enregistré",
-  "room.cleaning": "État de ménage changé",
-  "room.headcount": "Nombre d’occupants modifié",
-  "room.create": "Chambre ajoutée",
-  "room.edit": "Chambre modifiée",
-  "room.delete": "Chambre supprimée",
-  "room.create_range": "Chambres ajoutées",
-  "room.layout": "Plan des chambres changé",
+  "room.stay": "a enregistré une arrivée ou un départ, chambre %s",
+  "room.cleaning": "a changé l’état de ménage de la chambre %s",
+  "room.headcount": "a modifié le nombre d’occupants de la chambre %s",
+  "room.create": "a ajouté la chambre %s",
+  "room.edit": "a modifié la chambre %s",
+  "room.delete": "a supprimé la chambre %s",
+  "room.create_range": "a ajouté des chambres",
+  "room.layout": "a changé le plan des chambres",
 
-  "staff.create": "Employé ajouté",
-  "staff.edit": "Employé modifié",
-  "staff.delete": "Employé supprimé",
-  "staff.anonymize": "Fiche employé anonymisée",
-  "staff.shift": "Service commencé ou terminé",
-  "staff.absent": "Employé marqué absent",
-  "staff.absent_undo": "Absence annulée",
-  "staff.hours": "Horaires habituels modifiés",
-  "staff.hours_copy": "Semaine type copiée",
-  "staff.day": "Journée modifiée",
-  "staff.paint": "Planning rempli",
-  "staff.absence": "Absence déclarée",
-  "staff.absence_remove": "Absence supprimée",
+  "staff.create": "a ajouté %s au personnel",
+  "staff.edit": "a modifié la fiche de %s",
+  "staff.delete": "a retiré %s du personnel",
+  "staff.anonymize": "a anonymisé une fiche du personnel",
+  "staff.shift": "a changé le statut de service de %s",
+  "staff.absent": "a déclaré absent(e) %s",
+  "staff.absent_undo": "a annulé l’absence de %s",
+  "staff.hours": "a modifié les horaires habituels de %s",
+  "staff.hours_copy": "a copié la semaine de %s",
+  "staff.day": "a modifié une journée de %s",
+  "staff.paint": "a rempli plusieurs jours de l’emploi du temps",
+  "staff.absence": "a déclaré une absence de %s",
+  "staff.absence_remove": "a supprimé une absence de %s",
 
-  "service.create": "Service créé",
-  "service.edit": "Service modifié",
-  "service.delete": "Service supprimé",
-  "service.requests": "Réception des requêtes changée",
-  "service.archive": "Service archivé",
-  "service.restore": "Service rétabli",
+  "service.create": "a créé le service %s",
+  "service.edit": "a modifié le service %s",
+  "service.delete": "a supprimé le service %s",
+  "service.requests": "a changé la réception des requêtes, service %s",
+  "service.archive": "a archivé le service %s",
+  "service.restore": "a rétabli le service %s",
 
-  "account.create": "Compte créé",
-  "account.edit": "Compte modifié",
-  "account.reset_password": "Mot de passe réinitialisé",
-  "account.disable": "Compte désactivé",
-  "account.enable": "Compte réactivé",
-  "account.delete": "Compte supprimé",
-  "account.password_change": "Mot de passe changé",
+  "account.create": "a créé le compte de %s",
+  "account.edit": "a modifié le compte de %s",
+  "account.reset_password": "a réinitialisé le mot de passe de %s",
+  "account.disable": "a désactivé le compte de %s",
+  "account.enable": "a réactivé le compte de %s",
+  "account.delete": "a supprimé le compte de %s",
+  "account.password_change": "a changé son mot de passe",
 
-  "list.create": "Élément de liste ajouté",
-  "list.rename": "Élément de liste renommé",
-  "list.move": "Liste réordonnée",
-  "list.archive": "Élément de liste archivé",
-  "list.restore": "Élément de liste rétabli",
-  "list.adopt": "« Autre » ajouté à la liste",
-  "list.access": "Accès d’une fonction changé",
-  "list.service": "Fonction changée de service",
+  "list.create": "a ajouté « %s » à une liste",
+  "list.rename": "a renommé « %s »",
+  "list.move": "a déplacé « %s » dans sa liste",
+  "list.archive": "a archivé « %s »",
+  "list.restore": "a rétabli « %s »",
+  "list.adopt": "a ajouté à la liste « %s », signalé sous « Autre »",
+  "list.access": "a changé l’accès donné par « %s »",
+  "list.service": "a changé de service « %s »",
 
-  "access.change": "Droits d’un accès modifiés",
+  "access.change": "a modifié les droits : %s",
 
-  "event.create": "Événement ajouté",
-  "event.edit": "Événement modifié",
-  "event.delete": "Événement supprimé",
+  "event.create": "a ajouté un événement",
+  "event.edit": "a modifié un événement",
+  "event.delete": "a supprimé un événement",
 
-  "message.edit": "Message modifié",
-  "message.delete": "Message supprimé",
+  "message.edit": "a modifié un message, %s",
+  "message.delete": "a supprimé un message, %s",
 
-  "group.rename": "Groupe renommé",
+  "group.rename": "a renommé le groupe %s",
 
-  "meeting.start": "Réunion démarrée",
-  "meeting.end": "Réunion terminée",
-  "meeting.plan": "Réunion planifiée",
-  "meeting.plan_edit": "Réunion planifiée modifiée",
-  "meeting.plan_cancel": "Réunion planifiée annulée",
+  "meeting.start": "a démarré une réunion",
+  "meeting.end": "a terminé une réunion",
+  "meeting.plan": "a planifié une réunion",
+  "meeting.plan_edit": "a modifié une réunion planifiée",
+  "meeting.plan_cancel": "a annulé une réunion planifiée",
 
-  "hotel.edit": "Fiche de l’hôtel modifiée",
-  "hotel.logo": "Logo de l’hôtel changé",
+  "hotel.edit": "a modifié la fiche de l’hôtel",
+  "hotel.logo": "a changé le logo de l’hôtel",
 } as const;
 
-export type ActivityAction = keyof typeof ACTIVITY_LABEL;
+export type ActivityAction = keyof typeof ACTIVITY_PHRASE;
 
 /** What an action is about: the part before the dot. */
 export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group" | "meeting";
@@ -103,10 +103,15 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   meeting: "Réunions",
 };
 
-export const activityEntity = (action: ActivityAction) => action.slice(0, action.indexOf(".")) as ActivityEntity;
+export const activityEntity = (action: string) => action.slice(0, action.indexOf(".")) as ActivityEntity;
 
-/** Label of a stored action; an action this version does not know is shown as stored. */
-export const activityLabel = (action: string) => (ACTIVITY_LABEL as Record<string, string>)[action] ?? action;
+/** « a résolu la requête 508 »; an action this version does not know is shown as stored. */
+export function activityPhrase(action: string, subject: string): string {
+  const phrase = (ACTIVITY_PHRASE as Record<string, string>)[action];
+  if (!phrase) return action;
+  // « de Ahmed » is written « d’Ahmed »
+  return (/^[aeiouyàâéèêëîïôûh]/i.test(subject) ? phrase.replace("de %s", "d’%s") : phrase).replace("%s", () => subject);
+}
 
 /** One line of the log, as the page reads it. */
 export interface ActivityLine {

@@ -15,6 +15,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageStack } from "@/components/features/Panel";
 import { ChefBadge, PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/features/StatusBadges";
+import { CardGrid, Line, Lines, Section, SummaryLine } from "@/components/features/PageParts";
+import { RequestCard } from "@/components/features/RequestCard";
 import { DeadlineBadge } from "@/components/features/DeadlineBadge";
 import { useNow } from "@/hooks/useNow";
 import { useActions, useSyncedState } from "@/hooks/useActions";
@@ -226,37 +228,25 @@ export function WorkspaceView({
     );
   };
 
-  const card = (ticket: Reclamation) => (
-    <li key={ticket.id} className="flex flex-col rounded-xl border border-border bg-surface shadow-card">
-      <button
-        type="button"
-        onClick={() => setDetailId(ticket.id)}
-        aria-label={`Chambre ${ticket.room?.room_number ?? "?"}, ${catalog.label(ticket)} : détails`}
-        className="focus-ring flex flex-1 flex-col rounded-xl px-4 pb-3 pt-3.5 text-left transition-colors hover:bg-surface-hover"
-      >
-        <span className="flex items-center justify-between gap-2">
-          <span className="text-3xl font-semibold leading-none tabular-nums tracking-tight">{ticket.room?.room_number ?? "?"}</span>
-          <span className="flex flex-wrap justify-end gap-1.5">
-            {ticket.priority !== "STANDARD" && <PriorityBadge priority={ticket.priority} />}
-            <DeadlineBadge ticket={ticket} />
-          </span>
-        </span>
-        <span className="mt-2 block font-medium">{catalog.label(ticket)}</span>
-        {ticket.description && <span className="mt-0.5 line-clamp-2 text-sm text-fg-muted">{ticket.description}</span>}
-        {ticket.assigned_staff_id && ticket.assigned_staff_id !== me.staffId && <span className="mt-1.5 block text-sm text-fg-secondary">{nameOf(ticket)}</span>}
-      </button>
-      {me.staffId !== null && <div className="px-3 pb-3">{mainButton(ticket)}</div>}
-    </li>
-  );
-
   const group = (label: string, items: Reclamation[], empty?: string) =>
     (items.length > 0 || empty) && (
-      <section aria-label={label}>
-        <h2 className="mb-2 text-base font-semibold tracking-tight">
-          {label} {items.length > 0 && <span className="text-fg-muted tabular-nums">({items.length})</span>}
-        </h2>
-        {items.length ? <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map(card)}</ul> : <p className="text-sm text-fg-muted">{empty}</p>}
-      </section>
+      <Section title={label} count={items.length || undefined}>
+        {items.length ? (
+          <CardGrid>
+            {items.map((ticket) => (
+              <RequestCard
+                key={ticket.id}
+                ticket={ticket}
+                onOpen={(t) => setDetailId(t.id)}
+                person={ticket.assigned_staff_id && ticket.assigned_staff_id !== me.staffId ? nameOf(ticket) : undefined}
+                footer={me.staffId !== null && mainButton(ticket)}
+              />
+            ))}
+          </CardGrid>
+        ) : (
+          <p className="text-sm text-fg-muted">{empty}</p>
+        )}
+      </Section>
     );
 
   const sections: { id: SectionId; label: string; badge?: number }[] = [
@@ -268,18 +258,19 @@ export function WorkspaceView({
 
   return (
     <PageStack>
-      <div className="flex items-center justify-between gap-4">
-        <p className="min-w-0 text-sm text-fg-muted">
-          {plural(open.length, "ouverte")}
-          {late > 0 && <span className="text-danger"> · {late} en retard</span>}
-          {chef && ` · Chef : ${chef.id === me.staffId ? "vous" : chef.full_name}`}
-        </p>
-        {canReport && (
-          <Button variant="outline" size="touch" className={cn("shrink-0", !hasFab && "max-md:hidden")} onClick={() => setReporting("")} leftIcon={<Wrench className="size-4" aria-hidden />}>
-            Nouvelle intervention
-          </Button>
-        )}
-      </div>
+      <SummaryLine
+        action={
+          canReport && (
+            <Button variant="outline" size="touch" className={cn(!hasFab && "max-md:hidden")} onClick={() => setReporting("")} leftIcon={<Wrench className="size-4" aria-hidden />}>
+              Nouvelle intervention
+            </Button>
+          )
+        }
+      >
+        {plural(open.length, "ouverte")}
+        {late > 0 && <span className="text-danger"> · {late} en retard</span>}
+        {chef && ` · Chef : ${chef.id === me.staffId ? "vous" : chef.full_name}`}
+      </SummaryLine>
       {withRooms && <TabBar label={title} tabs={sections} value={section} onChange={setSection} />}
       <div>
         {section === "requests" && (
@@ -289,32 +280,25 @@ export function WorkspaceView({
             {open.length > 0 && group("À prendre", unassigned, "Rien à prendre.")}
             {me.lead && group("Reste de l’équipe", others)}
             {me.lead && resolved.length > 0 && (
-              <section aria-label="Résolues depuis hier">
-                <h2 className="mb-2 text-base font-semibold tracking-tight">
-                  Résolues depuis hier <span className="text-fg-muted tabular-nums">({resolved.length})</span>
-                </h2>
-                <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+              <Section title="Résolues depuis hier" count={resolved.length}>
+                <Lines>
                   {resolved.map((ticket) => {
                     const at = formatIncidentDate(ticket.resolved_at);
                     return (
-                      <li key={ticket.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">
-                            {ticket.room?.room_number ?? "?"} · {catalog.label(ticket)}
-                          </p>
-                          <p className="truncate text-xs text-fg-muted">
-                            {at.relative}, {at.time}
-                            {ticket.resolved_by?.full_name ? ` par ${ticket.resolved_by.full_name}` : ""}
-                          </p>
-                        </div>
-                        <Button variant={reopening === ticket.id ? "primary" : "outline"} size="touch" disabled={isPending} onClick={() => (reopening === ticket.id ? reopen(ticket) : setReopening(ticket.id))}>
-                          {reopening === ticket.id ? "Confirmer : rouvrir" : "Rouvrir"}
-                        </Button>
-                      </li>
+                      <Line
+                        key={ticket.id}
+                        title={`${ticket.room?.room_number ?? "?"} · ${catalog.label(ticket)}`}
+                        detail={`${at.relative}, ${at.time}${ticket.resolved_by?.full_name ? ` par ${ticket.resolved_by.full_name}` : ""}`}
+                        trailing={
+                          <Button variant={reopening === ticket.id ? "primary" : "outline"} size="touch" disabled={isPending} onClick={() => (reopening === ticket.id ? reopen(ticket) : setReopening(ticket.id))}>
+                            {reopening === ticket.id ? "Confirmer : rouvrir" : "Rouvrir"}
+                          </Button>
+                        }
+                      />
                     );
                   })}
-                </ul>
-              </section>
+                </Lines>
+              </Section>
             )}
           </div>
         )}

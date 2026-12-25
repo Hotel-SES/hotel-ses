@@ -5,7 +5,6 @@ import { CircleCheck, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import type { Department, Reclamation } from "@/utils/roomsData";
-import { useTicketActions } from "@/components/features/TicketActions";
 import { TicketsView } from "@/components/features/views/TicketsView";
 import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
@@ -22,12 +21,6 @@ export function RequestsClient({ kind, tickets, departments }: { kind?: RequestK
   const router = useRouter();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: tickets });
   const mutations = useTicketMutations(p);
-  const actions = useTicketActions({
-    pending: p.isPending,
-    onAcknowledge: can(rights, "requests.acknowledge") ? mutations.acknowledge : undefined,
-    onResolve: can(rights, "requests.resolve") ? mutations.resolve : undefined,
-  });
-
   const names = useMemo(() => new Map(departments.map((d) => [d.code, d.name])), [departments]);
   const departmentName = useCallback((code: string) => names.get(code) ?? departmentLabel(code), [names]);
   const codes = useMemo(() => departments.map((d) => d.code), [departments]);
@@ -66,11 +59,9 @@ export function RequestsClient({ kind, tickets, departments }: { kind?: RequestK
     <TicketsView
       kind={kind}
       tickets={p.tickets}
-      actions={actions}
       departments={codes}
       departmentName={departmentName}
       onOpenTicket={open}
-      canEdit={can(rights, "requests.edit")}
       bulkActions={mayTake || mayResolve ? bulkActions : undefined}
     />
   );

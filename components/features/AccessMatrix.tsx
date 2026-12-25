@@ -1,40 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Lock, Minus, Pencil, RotateCcw } from "lucide-react";
+import { Check, ChevronLeft, Minus, RotateCcw, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SelectionBar } from "@/components/ui/selection-bar";
+import { Switch } from "@/components/ui/switch";
+import { TabBar } from "@/components/ui/tab-bar";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
-import { ToneBadge } from "@/components/features/StatusBadges";
-import { SelectField } from "@/components/features/Filters";
+import { Line, Lines, Section, SummaryLine } from "@/components/features/PageParts";
 import { setRoleRights } from "@/app/access-actions";
 import { useActions } from "@/hooks/useActions";
-import { ACCESS_LEVEL_LABEL, SECTIONS, accessLevel, capabilityLabel, isEditableCapability, withRight, withoutRight, type AccessLevel } from "@/lib/access";
+import { SECTIONS, capabilityLabel, isEditableCapability, withRight, withoutRight } from "@/lib/access";
 import { plural } from "@/lib/format";
-import { CAPABILITIES, defaultCapabilities, type Capability, type Rights } from "@/lib/permissions";
+import { CAPABILITIES, defaultCapabilities, type Capability } from "@/lib/permissions";
 import { ROLES, ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
-import type { Tone } from "@/lib/rooms";
-import { cn } from "@/lib/utils";
-
-const LEVEL_TONE: Record<AccessLevel, Tone> = { none: "neutral", view: "info", partial: "warning", full: "success" };
-const LEVEL_DOT: Record<AccessLevel, string> = {
-  none: "border border-fg-subtle",
-  view: "bg-info",
-  partial: "bg-warning",
-  full: "bg-success",
-};
-/** Column heads when the table is narrow: every role still fits. */
-const ROLE_SHORT: Record<Role, string> = {
-  reception: "Réc.",
-  rh: "RH",
-  gm: "Dir.",
-  maintenance: "Tech.",
-  housekeeping: "Gouv.",
-  staff: "Emp.",
-  it: "IT",
-  marketing: "Mkt",
-  admin: "Admin",
-};
-const LEVELS: AccessLevel[] = ["full", "partial", "view", "none"];
 
 /** The roles whose rights are stored and edited: every one but the admin's. */
 type EditableRole = Exclude<Role, "admin">;
@@ -46,20 +25,12 @@ const sameRights = (a: readonly Capability[], b: readonly Capability[]) => a.len
 const inOrder = (caps: readonly Capability[]) => CAPABILITIES.filter((c) => caps.includes(c));
 
 /**
- * What each role can see and do, section by section, from the rights stored in the
- * database (role_capabilities), which the app and the database's own rules both read.
- * The admin (access.manage) edits them: « Modifier », tick or untick, « Enregistrer »
- * shows every change and how many accounts it reaches before saving. A right that needs
- * another one brings it along, and taking one away takes what needs it (lib/access.ts
- * REQUIRES). The admin's column is fixed: the admin has everything.
- *
- * It never scrolls sideways; its layout follows the width of its own box (container
- * queries), not the window's:
- * - wide (61rem and more): every role, its name and each section's level in words.
- *   Measured: the longest role name is 76px and a level 71px, so a role column needs
- *   84px with its padding; nine of them beside a 13rem first column take 61rem;
- * - medium (42 to 61rem): every role, short names, the level as a coloured dot with a key;
- * - narrow (a phone): one role at a time, chosen above the table.
+ * What each role can see and do, one role per tab, from the rights stored in the database
+ * (role_capabilities), which the app and the database's own rules both read. The admin
+ * (access.manage) turns them on and off; « Enregistrer » shows every change and how many
+ * accounts it reaches before saving. A right that needs another one brings it along, and
+ * taking one away takes what needs it (lib/access.ts REQUIRES). The admin has everything.
+ * « Comparer tous les accès » shows every role side by side.
  */
 export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights; accounts: Partial<Record<Role, number>>; editable: boolean }) {
   const actions = useActions();
@@ -71,26 +42,23 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
   /** What the last tick also changed, said once (« … demande aussi … »). */
   const [hint, setHint] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [comparing, setComparing] = useState(false);
 
   const shown = draft ?? saved;
   // changes are counted and listed against the rights the edit started from, the ones the admin saw
   const from = base ?? saved;
-  const rightsOf = (role: Role): Rights => ({ role, capabilities: role === "admin" ? CAPABILITIES : shown[role] });
   const changed = EDITABLE_ROLES.filter((role) => !sameRights(shown[role], from[role]));
-  // a role's cells: always shown from medium up; on a phone only for the picked role
-  const roleCell = (role: Role) => (role === picked ? "" : "hidden @2xl:table-cell");
-
   const toggle = (role: EditableRole, capability: Capability, on: boolean) => {
-    if (!draft) return;
-    const before = draft[role];
+    if (!draft) setBase(saved);
+    const before = shown[role];
     const after = on ? withRight(before, capability) : withoutRight(before, capability);
     const also = (on ? after.filter((c) => !before.includes(c)) : before.filter((c) => !after.includes(c))).filter((c) => c !== capability);
-    setDraft({ ...draft, [role]: after });
+    setDraft({ ...shown, [role]: after });
     setHint(
       also.length
         ? on
-          ? `« ${capabilityLabel(capability)} » demande aussi : ${also.map(capabilityLabel).join(", ")}. Coché aussi pour ${ROLE_LABEL[role]}.`
-          : `${also.map(capabilityLabel).join(", ")} : décoché aussi pour ${ROLE_LABEL[role]}, car demande « ${capabilityLabel(capability)} ».`
+          ? `« ${capabilityLabel(capability)} » demande aussi : ${also.map(capabilityLabel).join(", ")}. Activé aussi.`
+          : `${also.map(capabilityLabel).join(", ")} : désactivé aussi, car demande « ${capabilityLabel(capability)} ».`
         : ""
     );
   };
@@ -119,165 +87,73 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
       stopEditing();
     });
 
-  return (
-    <div className="@container">
-      {editable && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-card py-3">
-          {draft ? (
-            <>
-              <p className="mr-auto min-w-0 text-sm text-fg-secondary" aria-live="polite">
-                {hint || (changed.length ? `${plural(changed.length, "accès modifié", "accès modifiés")}, pas encore enregistré${changed.length > 1 ? "s" : ""}.` : "Cochez ce que chaque accès permet. L’administrateur garde tout.")}
-              </p>
-              <Button
-                variant="outline"
-                size="touch"
-                disabled={actions.isPending}
-                onClick={stopEditing}
-              >
-                Annuler
-              </Button>
-              <Button variant="primary" size="touch" disabled={!changed.length || actions.isPending} onClick={() => setConfirming(true)}>
-                Enregistrer
-              </Button>
-            </>
-          ) : (
-            <>
-              <p className="mr-auto min-w-0 text-sm text-fg-secondary">Les changements s’appliquent à la prochaine page ouverte par chacun.</p>
-              <Button
-                variant="secondary"
-                size="touch"
-                leftIcon={<Pencil className="size-4" aria-hidden />}
-                onClick={() => {
-                  setDraft(saved);
-                  setBase(saved);
-                }}
-              >
-                Modifier
-              </Button>
-            </>
-          )}
-        </div>
-      )}
-      <div className="border-b border-border px-4 py-3 @2xl:hidden md:px-5">
-        <SelectField label="Accès affiché" value={picked} onChange={setPicked} options={ROLES.map((role) => ({ value: role, label: ROLE_LABEL[role] }))} />
-      </div>
-      <ul className="hidden flex-wrap gap-x-4 gap-y-1 border-b border-border px-4 py-2.5 text-xs text-fg-muted @2xl:flex @min-[61rem]:hidden md:px-5" aria-label="Légende">
-        {LEVELS.map((level) => (
-          <li key={level} className="flex items-center gap-1.5">
-            <span className={cn("size-2.5 rounded-full", LEVEL_DOT[level])} aria-hidden />
-            {ACCESS_LEVEL_LABEL[level]}
-          </li>
-        ))}
-      </ul>
+  const locked = picked === "admin";
+  const defaults = locked ? null : defaultCapabilities(picked);
 
-      <table className="w-full border-collapse text-sm @2xl:table-fixed">
-        <thead>
-          <tr className="border-b border-border text-left text-xs text-fg-muted">
-            <th scope="col" className="px-4 py-2.5 font-medium @2xl:w-52 @6xl:w-[17rem] md:px-5">
-              Rubrique et action
-            </th>
-            {ROLES.map((role) => (
-              <th key={role} scope="col" className={cn("px-1 py-2.5 text-center font-medium", roleCell(role), changed.includes(role as EditableRole) && "text-brand")} title={ROLE_LABEL[role]}>
-                <span aria-hidden className="@2xl:hidden @min-[61rem]:inline">{ROLE_BADGE[role].code}</span>
-                <span aria-hidden className="hidden @2xl:inline @min-[61rem]:hidden">{ROLE_SHORT[role]}</span>
-                <span className="sr-only">{ROLE_LABEL[role]}</span>
-              </th>
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        <SummaryLine
+          action={
+            <Button variant="outline" size="touch" aria-pressed={comparing} onClick={() => setComparing((c) => !c)} leftIcon={comparing ? <ChevronLeft className="size-4" aria-hidden /> : <Table2 className="size-4" aria-hidden />}>
+              {comparing ? "Un accès à la fois" : "Comparer"}
+            </Button>
+          }
+        >
+          {comparing ? "Tous les accès" : `${ROLE_LABEL[picked]} · ${plural(accounts[picked] ?? 0, "compte")}`}
+        </SummaryLine>
+        {!comparing && <TabBar<Role> label="Accès" value={picked} onChange={setPicked} tabs={ROLES.map((role) => ({ id: role, label: ROLE_BADGE[role].code }))} />}
+      </div>
+
+      {comparing ? (
+        <Comparison allowed={(role, capability) => role === "admin" || shown[role].includes(capability)} />
+      ) : (
+        <>
+          {/* two columns filled one after the other: sections differ in height */}
+          <div className="gap-8 lg:columns-2">
+            {SECTIONS.map((section) => (
+              <Section key={section.id} title={section.label} className="mb-6 break-inside-avoid">
+                <Lines>
+                  {section.capabilities.map((capability) => {
+                    const on = locked || shown[picked].includes(capability);
+                    const fixed = !editable || locked || !isEditableCapability(capability);
+                    return (
+                      <li key={capability}>
+                        <label className="flex min-h-14 items-center justify-between gap-3 px-1 py-1.5 text-sm font-medium">
+                          {capabilityLabel(capability)}
+                          <Switch checked={on} disabled={fixed || actions.isPending} onCheckedChange={(next) => !locked && toggle(picked, capability, next)} />
+                        </label>
+                      </li>
+                    );
+                  })}
+                </Lines>
+              </Section>
             ))}
-          </tr>
-        </thead>
-        {SECTIONS.map((section) => (
-          <tbody key={section.id} className="border-b border-border">
-            <tr className="bg-surface-hover">
-              <th scope="rowgroup" className="px-4 py-2.5 text-left font-semibold text-fg md:px-5">
-                {section.label}
-              </th>
-              {ROLES.map((role) => {
-                const level = accessLevel(rightsOf(role), section);
-                return (
-                  <td key={role} className={cn("px-1 py-2.5 text-center", roleCell(role))} title={`${ROLE_LABEL[role]} : ${ACCESS_LEVEL_LABEL[level]}`}>
-                    <span className="@2xl:hidden @min-[61rem]:inline">
-                      <ToneBadge tone={LEVEL_TONE[level]} dot={false}>
-                        {ACCESS_LEVEL_LABEL[level]}
-                      </ToneBadge>
-                    </span>
-                    <span className={cn("mx-auto hidden size-2.5 rounded-full @2xl:block @min-[61rem]:hidden", LEVEL_DOT[level])} aria-hidden />
-                    {/* the dot's words, for screen readers (the badge is hidden in this layout) */}
-                    <span className="sr-only hidden @2xl:inline @min-[61rem]:hidden">{ACCESS_LEVEL_LABEL[level]}</span>
-                  </td>
-                );
-              })}
-            </tr>
-            {section.capabilities.map((capability) => (
-              <tr key={capability} className="border-t border-border-subtle">
-                <th scope="row" className="px-4 py-2 text-left font-normal text-fg-secondary md:px-5">
-                  {capabilityLabel(capability)}
-                </th>
-                {ROLES.map((role) => {
-                  const allowed = role === "admin" || shown[role].includes(capability);
-                  const fixed = role === "admin" || !isEditableCapability(capability);
-                  return (
-                    <td key={role} className={cn("px-1 py-1 text-center", roleCell(role))}>
-                      {draft ? (
-                        <input
-                          type="checkbox"
-                          checked={allowed}
-                          disabled={fixed || actions.isPending}
-                          onChange={(e) => toggle(role as EditableRole, capability, e.target.checked)}
-                          aria-label={`${capabilityLabel(capability)} : ${ROLE_LABEL[role]}`}
-                          title={role === "admin" ? "L’administrateur a tous les droits" : fixed ? "Réservé à l’administrateur" : undefined}
-                          className="focus-ring size-5 cursor-pointer rounded border-border-strong align-middle accent-brand disabled:cursor-not-allowed disabled:opacity-50"
-                        />
-                      ) : (
-                        <>
-                          {allowed ? <Check className="mx-auto size-4 text-success" aria-hidden /> : <Minus className="mx-auto size-4 text-fg-subtle" aria-hidden />}
-                          <span className="sr-only">{allowed ? "Oui" : "Non"}</span>
-                        </>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        ))}
-        {draft && (
-          <tfoot>
-            <tr>
-              <th scope="row" className="px-4 py-2.5 text-left font-normal text-fg-secondary md:px-5">
-                Valeurs par défaut
-              </th>
-              {ROLES.map((role) => {
-                if (role === "admin")
-                  return (
-                    <td key={role} className={cn("px-1 py-2.5 text-center text-fg-muted", roleCell(role))} title="L’administrateur a tous les droits">
-                      <Lock className="mx-auto size-4" aria-label="L’administrateur a tous les droits" />
-                    </td>
-                  );
-                const defaults = defaultCapabilities(role);
-                const isDefault = sameRights(shown[role], defaults);
-                return (
-                  <td key={role} className={cn("px-1 py-1.5 text-center", roleCell(role))}>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      disabled={isDefault || actions.isPending}
-                      onClick={() => {
-                        setDraft({ ...draft, [role]: defaults });
-                        setHint(`${ROLE_LABEL[role]} : valeurs par défaut, pas encore enregistrées.`);
-                      }}
-                      aria-label={`Rétablir les valeurs par défaut : ${ROLE_LABEL[role]}`}
-                      title={isDefault ? "Déjà les valeurs par défaut" : "Rétablir les valeurs par défaut"}
-                      className="mx-auto"
-                    >
-                      <RotateCcw className="size-4" aria-hidden />
-                    </Button>
-                  </td>
-                );
-              })}
-            </tr>
-          </tfoot>
-        )}
-      </table>
+          </div>
+          {editable && defaults && !sameRights(shown[picked as EditableRole], defaults) && (
+            <Button
+              variant="outline"
+              size="lg"
+              className="self-start"
+              disabled={actions.isPending}
+              onClick={() => {
+                if (!draft) setBase(saved);
+                setDraft({ ...shown, [picked]: defaults });
+                setHint("");
+              }}
+              leftIcon={<RotateCcw className="size-4" aria-hidden />}
+            >
+              Rétablir les valeurs par défaut
+            </Button>
+          )}
+        </>
+      )}
+
+      <SelectionBar count={changed.length} noun={["accès modifié", "accès modifiés"]} onClear={stopEditing} label="Droits modifiés" clearLabel="Annuler les changements" note={hint}>
+        <Button variant="primary" size="touch" disabled={actions.isPending} onClick={() => setConfirming(true)} className="justify-center">
+          Enregistrer
+        </Button>
+      </SelectionBar>
 
       <ResponsiveSheet
         open={confirming}
@@ -321,6 +197,61 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
           })}
         </div>
       </ResponsiveSheet>
-    </div>
+    </>
+  );
+}
+
+/** Every role side by side: a table on a computer; on a phone, who has each right. */
+function Comparison({ allowed }: { allowed: (role: Role, capability: Capability) => boolean }) {
+  return (
+    <>
+      <div className="flex flex-col gap-6 lg:hidden">
+        {SECTIONS.map((section) => (
+          <Section key={section.id} title={section.label}>
+            <Lines>
+              {section.capabilities.map((capability) => (
+                <Line key={capability} title={capabilityLabel(capability)} detail={ROLES.filter((role) => allowed(role, capability)).map((role) => ROLE_BADGE[role].code).join(", ")} />
+              ))}
+            </Lines>
+          </Section>
+        ))}
+      </div>
+      <table className="hidden w-full table-fixed border-collapse text-sm lg:table">
+        <thead>
+          <tr className="border-b border-border text-xs text-fg-muted">
+            <th scope="col" className="w-56 py-2.5 text-left font-medium">
+              <span className="sr-only">Action</span>
+            </th>
+            {ROLES.map((role) => (
+              <th key={role} scope="col" className="px-0.5 py-2.5 text-center font-medium" title={ROLE_LABEL[role]}>
+                <span className="block truncate">{ROLE_BADGE[role].code}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {SECTIONS.map((section) => (
+          <tbody key={section.id}>
+            <tr>
+              <th scope="rowgroup" colSpan={ROLES.length + 1} className="pb-2 pt-5 text-left text-base font-semibold tracking-tight">
+                {section.label}
+              </th>
+            </tr>
+            {section.capabilities.map((capability) => (
+              <tr key={capability} className="border-b border-border">
+                <th scope="row" className="py-2.5 pr-3 text-left font-normal text-fg-secondary">
+                  {capabilityLabel(capability)}
+                </th>
+                {ROLES.map((role) => (
+                  <td key={role} className="px-0.5 py-2.5 text-center">
+                    {allowed(role, capability) ? <Check className="mx-auto size-4 text-success" aria-hidden /> : <Minus className="mx-auto size-4 text-fg-subtle" aria-hidden />}
+                    <span className="sr-only">{allowed(role, capability) ? "Oui" : "Non"}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </>
   );
 }

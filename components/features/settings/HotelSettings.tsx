@@ -2,9 +2,10 @@
 
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, ImageUp, Save, Trash2 } from "lucide-react";
+import { ImageUp, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Panel } from "@/components/features/Panel";
+import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
+import { Line, Lines, Section } from "@/components/features/PageParts";
 import { Field, TextArea, TextInput } from "@/components/features/Forms";
 import { HotelLogo } from "@/components/app/HotelLogo";
 import { prepareHotelLogo, removeHotelLogo, setHotelLogo, updateHotelIdentity } from "@/app/hotel-actions";
@@ -25,6 +26,7 @@ export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
   const id = useId();
   const router = useRouter();
   const { run, runForResult, refused, flash, isPending } = useActions();
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState(hotel.name);
   const [description, setDescription] = useState(hotel.description);
   const [city, setCity] = useState(hotel.city);
@@ -79,7 +81,11 @@ export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
     });
 
   return (
-    <Panel title="Hôtel" description="Ce que le personnel voit de l’hôtel : à la connexion, dans le menu, sur les fiches imprimées et les rapports." icon={<Building2 />}>
+    <Section title="Hôtel">
+      <Lines>
+        <Line lead={<HotelLogo hotel={hotel} className="size-10 rounded-xl text-base" />} title={hotel.name} detail={[hotel.city, hotel.country].filter(Boolean).join(", ")} onClick={() => setOpen(true)} chevron />
+      </Lines>
+      <ResponsiveSheet open={open} onOpenChange={(next) => !busy && setOpen(next)} title="Hôtel" description="À la connexion, dans le menu, sur les fiches imprimées et les rapports." size="lg">
       <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-center gap-4">
           <HotelLogo hotel={hotel} className="size-16 rounded-2xl text-2xl" />
@@ -138,6 +144,7 @@ export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
           </div>
         </form>
       </div>
-    </Panel>
+      </ResponsiveSheet>
+    </Section>
   );
 }

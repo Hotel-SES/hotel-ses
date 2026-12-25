@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { REQUIRES, SECTIONS, accessLevel, capabilityLabel, isEditableCapability, withRight, withoutRight } from "./access";
+import { REQUIRES, SECTIONS, capabilityLabel, isEditableCapability, withRight, withoutRight } from "./access";
 import { ADMIN_ONLY, CAPABILITIES, can, defaultCapabilities, defaultRights, type Capability } from "./permissions";
 import { ROLES, type Role } from "./roles";
 import { ROUTES, afterSignIn, barFor, canOpenPath, homeFor, linksFor, navFor, navSections } from "./routes";
@@ -66,22 +66,6 @@ describe("sections", () => {
     for (const capability of every) expect(listed).toContain(capability);
   });
 
-  it("gives the admin full access to every section", () => {
-    for (const s of SECTIONS) expect(accessLevel(defaultRights("admin"), s)).toBe("full");
-  });
-
-  it("tells view-only from partial and none", () => {
-    const levels = (id: string) => Object.fromEntries(ROLES.map((role) => [role, accessLevel(defaultRights(role), section(id))])) as Record<Role, string>;
-    // HR sees rooms and advances cleaning; management reads requests and closes them
-    const none = { maintenance: "none", housekeeping: "none", staff: "none", it: "none", marketing: "none" };
-    expect(levels("rooms")).toEqual({ ...none, reception: "partial", rh: "partial", gm: "partial", housekeeping: "partial", admin: "full" });
-    expect(levels("staff")).toEqual({ ...none, reception: "none", rh: "full", gm: "none", admin: "full" });
-    expect(levels("analytics")).toEqual({ ...none, reception: "view", rh: "view", gm: "view", admin: "full" });
-    expect(levels("dashboard")).toEqual({ ...none, reception: "full", rh: "none", gm: "full", admin: "full" });
-    // the hotel's identity (hotel.manage) is the admin's alone: the IT manager has the rest of the section
-    expect(levels("administration")).toEqual({ ...none, reception: "none", rh: "none", gm: "view", it: "partial", admin: "full" });
-    expect(levels("work")).toEqual({ ...none, reception: "none", rh: "none", gm: "none", maintenance: "partial", housekeeping: "partial", staff: "partial", admin: "full" });
-  });
 });
 
 describe("routes", () => {

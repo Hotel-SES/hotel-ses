@@ -133,44 +133,11 @@ export function inDateRange(ticket: Pick<Reclamation, "created_at">, range: Date
   return days >= 30;
 }
 
-/** Open and resolved counts per department, busiest first. */
-export function ticketsByDepartment(
-  tickets: readonly Pick<Reclamation, "department" | "status">[],
-  limit = 6,
-  serviceName: (code: string) => string = departmentLabel
-): { label: string; open: number; resolved: number }[] {
-  const counts = new Map<string, { open: number; resolved: number }>();
-  for (const t of tickets) {
-    const c = counts.get(t.department) ?? { open: 0, resolved: 0 };
-    if (isOpenTicket(t)) c.open++;
-    else c.resolved++;
-    counts.set(t.department, c);
-  }
-  return [...counts.entries()]
-    .sort((a, b) => b[1].open + b[1].resolved - (a[1].open + a[1].resolved))
-    .slice(0, limit)
-    .map(([dept, c]) => ({ label: serviceName(dept), open: c.open, resolved: c.resolved }));
-}
-
 /** Time from creation to resolution, in ms; null when unknown or inconsistent. */
 export function resolutionMs(ticket: Pick<Reclamation, "status" | "created_at" | "resolved_at">): number | null {
   if (ticket.status !== "RESOLVED" || !ticket.created_at || !ticket.resolved_at) return null;
   const ms = new Date(ticket.resolved_at).getTime() - new Date(ticket.created_at).getTime();
   return Number.isFinite(ms) && ms >= 0 ? ms : null;
-}
-
-/** Average time to fix over resolved tickets, in whole minutes; null when none qualify. */
-export function averageResolutionMinutes(tickets: readonly Pick<Reclamation, "status" | "created_at" | "resolved_at">[]): number | null {
-  let total = 0;
-  let n = 0;
-  for (const t of tickets) {
-    const ms = resolutionMs(t);
-    if (ms != null) {
-      total += ms;
-      n++;
-    }
-  }
-  return n ? Math.round(total / n / 60000) : null;
 }
 
 /** How long after it was resolved a request can still be reopened (also checked by the database). */

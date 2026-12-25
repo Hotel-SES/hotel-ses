@@ -3,18 +3,21 @@
 import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, Briefcase, CalendarDays, ChevronLeft, ChevronRight, Coffee, Megaphone, Pencil, Plane, Plus, Repeat, Trash2, Video } from "lucide-react";
+import { Bell, CalendarDays, CalendarPlus, Check, Pencil, Plus, Repeat, SlidersHorizontal, Trash2 } from "lucide-react";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/features/DateTimeField";
-import { Field, Segmented, Select, TextArea, TextInput } from "@/components/features/Forms";
-import { PageStack, Panel } from "@/components/features/Panel";
+import { Field, Select, TextArea, TextInput } from "@/components/features/Forms";
+import { PageStack } from "@/components/features/Panel";
+import { Card, CardGrid, Line, Lines, MenuItem, PeriodNav, Section } from "@/components/features/PageParts";
+import { OriginDropdown } from "@/components/ui/origin-dropdown";
+import { TabBar } from "@/components/ui/tab-bar";
+import { plural } from "@/lib/format";
 import { useActions } from "@/hooks/useActions";
-import { ABSENCE_LABEL, AGENDA_VIEW_COOKIE, MONTH_NAMES, WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, addMonths, formatDay, formatHours, weekdayOf, type DayPlan } from "@/lib/calendar";
+import { ABSENCE_LABEL, AGENDA_VIEW_COOKIE, MONTH_NAMES, WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, addMonths, formatDay, formatDayTitle, formatSpan, shortHours, weekdayOf, type DayPlan } from "@/lib/calendar";
 import { formatTime, toHotelDateTimeValue } from "@/lib/datetime";
 import { REMINDER_NOTE_MAX, REMINDER_TITLE_MAX, reminderDay, type Reminder } from "@/lib/reminders";
 import { AvatarStack } from "@/components/ui/avatar-stack";
-import { CHECK_CIRCLE, CheckMark, checkCircle } from "@/components/ui/check-circle";
 import { cn } from "@/lib/utils";
 import { addReminder, deleteReminder, setReminderDone, updateReminder } from "@/app/reminder-actions";
 import { addEvent, deleteEvent, updateEvent, type EventSeen } from "@/app/event-actions";
@@ -42,17 +45,36 @@ const eventSeen = (e: CalendarEvent): EventSeen => ({
   rappels: e.rappels,
 });
 
-/**
- * How each shared layer is drawn: hotel, service and marketing events apart at a glance
- * (« Moi » is the brand). Their own hues, not the status colours (app/globals.css
- * --layer-*); text stays in the text colour, the hue marks the line.
- */
-const LAYER_TONE = {
-  hotel: { dot: "bg-layer-hotel", chip: "border-l-2 border-layer-hotel bg-layer-hotel/10 text-fg" },
-  service: { dot: "bg-layer-service", chip: "border-l-2 border-layer-service bg-layer-service/10 text-fg" },
-  marketing: { dot: "bg-layer-marketing", chip: "border-l-2 border-layer-marketing bg-layer-marketing/10 text-fg" },
-  meeting: { dot: "bg-layer-meeting", chip: "border-l-2 border-layer-meeting bg-layer-meeting/10 text-fg" },
-} as const;
+/** « Moi » and a video meeting beside the shared layers: what an item of the calendar is marked with. */
+type Mark = "mine" | CalendarEvent["layer"];
+
+/** Each layer's own hue, not a status colour (app/globals.css --layer-*); « Moi » is the brand. */
+const MARK_DOT: Record<Mark, string> = { mine: "bg-brand", hotel: "bg-layer-hotel", service: "bg-layer-service", marketing: "bg-layer-marketing", meeting: "bg-layer-meeting" };
+// the hue mixed into the text colour stays readable on its own tint, light or dark
+const MARK_BADGE: Record<Mark, string> = {
+  mine: "bg-surface-hover text-fg-secondary",
+  hotel: "bg-layer-hotel/15 text-[color-mix(in_srgb,var(--layer-hotel)_60%,var(--text-primary))]",
+  service: "bg-layer-service/15 text-[color-mix(in_srgb,var(--layer-service)_60%,var(--text-primary))]",
+  marketing: "bg-layer-marketing/15 text-[color-mix(in_srgb,var(--layer-marketing)_60%,var(--text-primary))]",
+  meeting: "bg-layer-meeting/15 text-[color-mix(in_srgb,var(--layer-meeting)_60%,var(--text-primary))]",
+};
+
+/** One thing on one day: work time, an event or a reminder, ready to show as a card or a line. */
+interface Item {
+  key: string;
+  mark: Mark;
+  badge: string;
+  title: string;
+  /** "07:00–15:00", "11:00", "Journée". */
+  when: string;
+  detail: string;
+  done?: boolean;
+  repeats?: boolean;
+  people?: CalendarEvent["people"];
+  onOpen?: () => void;
+  /** The card's one button. */
+  action?: { label: string; run: () => void };
+}
 
 /** What « Me le rappeler » opens: a reminder about one occurrence of an event. */
 interface ReminderForm {
@@ -62,12 +84,10 @@ interface ReminderForm {
   event?: { id: number; occurrence: string };
 }
 
-const VIEW_OPTIONS: { value: AgendaViewId; label: string }[] = [
-  { value: "week", label: "Semaine" },
-  { value: "month", label: "Mois" },
+const VIEW_OPTIONS: { id: AgendaViewId; label: string }[] = [
+  { id: "week", label: "Semaine" },
+  { id: "month", label: "Mois" },
 ];
-
-const firstName = (name: string | null) => name?.split(" ")[0] ?? "un ancien collaborateur";
 
 /**
  * The calendar, for everyone, by week or month, in layers one switches on and off:
@@ -116,7 +136,9 @@ export function AgendaView({
   const { run, flash, refused, isPending } = useActions();
   const [loading, startLoading] = useTransition();
   const [form, setForm] = useState<ReminderForm | null>(null);
-  // the month on a narrow screen: the day whose items are listed under the grid
+  /** The reminder whose details are open. */
+  const [reminderId, setReminderId] = useState<number | null>(null);
+  /** The day looked at: its items come first in the week, and under the grid of a phone's month. */
   const [picked, setPicked] = useState<string | null>(null);
   const [eventForm, setEventForm] = useState<{ event: CalendarEvent | null; day: string } | null>(() => {
     // a notification's link: that event, its occurrence on the date given when it repeats
@@ -153,7 +175,7 @@ export function AgendaView({
     startLoading(() => router.push(`${pathname}?${next.toString()}`, { scroll: false }));
   };
   const step = (direction: 1 | -1) => go({ date: view === "week" ? addDays(date, 7 * direction) : addMonths(date, direction) });
-  const title = view === "week" ? `Semaine du ${formatDay(dates[0])} au ${formatDay(dates[6])}` : `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
+  const title = view === "week" ? formatSpan(dates[0], dates[6]) : `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
 
   // a layer on or off; all of them on: no parameter. At least one stays on.
   const toggleLayer = (layer: CalendarLayer) => {
@@ -171,11 +193,13 @@ export function AgendaView({
         if (res.stale) {
           setForm(null);
           setEventForm(null);
+          setReminderId(null);
         }
         return refused(res, res.error || "Impossible d’enregistrer.");
       }
       setForm(null);
       setEventForm(null);
+      setReminderId(null);
       if (done) flash("success", done);
       router.refresh();
     });
@@ -192,145 +216,185 @@ export function AgendaView({
     setForm({ reminder: null, at: at > Date.now() ? toHotelDateTimeValue(at) : newAt(today), title: e.title, event: { id: e.id, occurrence: e.starts_at } });
   };
 
-  // the month on a narrow screen lists one day under the grid: the one tapped, else today, else the 1st
-  const pickedDay = picked && dates.includes(picked) ? picked : dates.includes(today) && today.startsWith(date.slice(0, 7)) ? today : `${date.slice(0, 7)}-01`;
+  const inView = picked && dates.includes(picked) ? picked : null;
+  const pickedDay = inView ?? (view === "week" ? date : dates.includes(today) && today.startsWith(date.slice(0, 7)) ? today : `${date.slice(0, 7)}-01`);
 
-  /** One day of the agenda: its events, one's work time, the reminders, « ajouter un rappel ». */
-  const dayRow = (day: string) => {
-    const reminders = mine ? (byDay.get(day) ?? []) : [];
-    const events = eventsByDay.get(day) ?? [];
+  const eventItem = (e: CalendarEvent, day: string): Item => {
+    const layer = e.layer === "service" && e.department ? serviceName(e.department) : e.layer === "meeting" ? "Réunion" : CALENDAR_LAYER_LABEL[e.layer];
+    return {
+      key: `e${occurrenceKey(e)}`,
+      mark: e.layer,
+      badge: (editorial && e.channel && channelName(channels)(e.channel)) || layer,
+      title: e.title,
+      when: e.all_day ? "Journée" : eventDays(e)[0] === day ? `${formatTime(e.starts_at)}–${formatTime(e.ends_at)}` : `Jusqu’à ${formatTime(e.ends_at)}`,
+      detail: [e.status && EVENT_STATUS_LABEL[e.status], e.departments.map(serviceName).join(", ")].filter(Boolean).join(" · "),
+      repeats: Boolean(e.recurrence || e.series_id),
+      people: e.people,
+      onOpen: () => setEventForm({ event: e, day }),
+    };
+  };
+  const reminderItem = (r: Reminder): Item => ({
+    key: `r${r.id}`,
+    mark: "mine",
+    badge: r.staff_id === me ? "Moi" : `Pour ${firstName(r.for_name)}`,
+    title: r.title,
+    when: formatTime(r.remind_at),
+    detail: [r.staff_id === me && r.created_by_staff_id !== me && `De la part de ${r.by_name ?? "un ancien collaborateur"}`, r.note, r.done_at ? "fait" : r.notified_at && "rappel envoyé"].filter(Boolean).join(" · "),
+    done: Boolean(r.done_at),
+    onOpen: () => setReminderId(r.id),
+    action: r.staff_id === me && !r.done_at ? { label: "Marquer comme fait", run: () => save(() => setReminderDone(r.id, true)) } : undefined,
+  });
+  const workItem = (plan: DayPlan): Item => ({
+    key: "work",
+    mark: "mine",
+    badge: plan.absence ? "Absent" : "Travail",
+    title: plan.absence ? ABSENCE_LABEL[plan.absence.kind] : "Votre horaire",
+    when: plan.absence ? "Journée" : plan.planned ? workHours(plan) : "Repos",
+    detail: [plan.changed && !plan.absence && "modifié", plan.note].filter(Boolean).join(" · "),
+  });
+  /** Everything of a day: work time, then events and reminders by time. */
+  const itemsOf = (day: string): Item[] => {
+    const work = mine ? agenda.work[day] : undefined;
+    const events = (eventsByDay.get(day) ?? []).map((e) => ({ at: e.all_day || eventDays(e)[0] !== day ? "" : formatTime(e.starts_at), item: eventItem(e, day) }));
+    const reminders = (mine ? (byDay.get(day) ?? []) : []).map((r) => ({ at: formatTime(r.remind_at), item: reminderItem(r) }));
+    return [...(work ? [workItem(work)] : []), ...[...events, ...reminders].sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.item)];
+  };
+  /** The other days of the week without the work time (the strip has it); an event of several days once. */
+  const others = (days: string[], seen: Set<string>) =>
+    days.flatMap((day) =>
+      itemsOf(day).flatMap((item) => {
+        if (item.key === "work" || seen.has(item.key)) return [];
+        seen.add(item.key);
+        return [{ ...item, key: `${day}${item.key}`, when: `${WEEKDAY_SHORT[weekdayOf(day) - 1]} ${Number(day.slice(8))}`, detail: [item.when, item.detail].filter(Boolean).join(" · ") }];
+      })
+    );
+  const dayTitle = (day: string) => (day === today ? "Aujourd’hui" : formatDayTitle(day));
+
+  const weekList = () => {
+    const chosen = itemsOf(pickedDay);
+    const seen = new Set(chosen.map((i) => i.key));
+    const earlier = others(dates.filter((d) => d < pickedDay), seen);
+    const later = others(dates.filter((d) => d > pickedDay), seen);
+    const cards = (items: Item[]) => (
+      <CardGrid>
+        {items.map((item) => (
+          <ItemCard key={item.key} item={item} pending={isPending} />
+        ))}
+      </CardGrid>
+    );
     return (
-      // on a phone a narrower date column leaves the day's lines room for their words
-      <li key={day} className={cn("flex gap-3 p-3 sm:gap-4 sm:p-4", day === today && "bg-surface-hover/50")}>
-        <div className="w-10 shrink-0 text-center sm:w-12">
-          <p className="text-xs font-medium uppercase text-fg-muted">{WEEKDAY_SHORT[weekdayOf(day) - 1]}</p>
-          <p className={cn("mx-auto mt-0.5 grid size-9 place-items-center rounded-full text-lg font-semibold tabular-nums", day === today ? "bg-brand text-brand-foreground" : "text-fg")}>{Number(day.slice(8))}</p>
+      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2" role="tablist" aria-label="Jour de la semaine">
+          {dates.map((day) => {
+            const work = mine ? agenda.work[day] : undefined;
+            const marks = [...new Set(itemsOf(day).filter((i) => i.key !== "work" && !i.done).map((i) => i.mark))];
+            const hours = work ? (work.absence ? "Absent" : work.planned ? workHours(work) : "Repos") : "";
+            return (
+              <button
+                key={day}
+                type="button"
+                role="tab"
+                aria-selected={day === pickedDay}
+                aria-label={`${dayTitle(day)}${hours ? `, ${hours}` : ""}`}
+                onClick={() => setPicked(day)}
+                className={cn("focus-ring flex min-h-18 min-w-0 flex-col items-center gap-0.5 rounded-xl border bg-surface py-2 transition-colors hover:bg-surface-hover", day === pickedDay ? "border-brand" : "border-border")}
+              >
+                <span className="text-xs text-fg-muted">
+                  {WEEKDAY_SHORT[weekdayOf(day) - 1].slice(0, 1)}
+                  <span className="max-sm:hidden">{WEEKDAY_SHORT[weekdayOf(day) - 1].slice(1)}</span>
+                </span>
+                <span className={cn("grid size-7 place-items-center rounded-full text-base font-semibold tabular-nums", day === today && "bg-brand text-brand-foreground")}>{Number(day.slice(8))}</span>
+                {hours && (
+                  <span className={cn("max-w-full truncate text-[0.6875rem] tabular-nums sm:text-xs", work?.absence ? "text-warning" : work?.planned ? "text-fg-secondary" : "text-fg-subtle")}>
+                    <span className="max-lg:hidden">{hours}</span>
+                    <span className="lg:hidden">{work?.planned && !work.absence ? shortHours(work.planned) : hours}</span>
+                  </span>
+                )}
+                <Dots marks={marks} />
+              </button>
+            );
+          })}
         </div>
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-          {events.map((e) => (
-            <EventLine key={occurrenceKey(e)} event={e} day={day} serviceName={serviceName} channelName={editorial ? channelName(channels) : undefined} onOpen={() => setEventForm({ event: e, day })} />
-          ))}
-          {mine && agenda.work[day] && <WorkLine plan={agenda.work[day]} />}
-          {reminders.map((r) => (
-            <ReminderLine
-              key={r.id}
-              reminder={r}
-              me={me}
-              pending={isPending}
-              onToggle={() => save(() => setReminderDone(r.id, !r.done_at))}
-              onEdit={() => setForm({ reminder: r, at: toHotelDateTimeValue(r.remind_at) })}
-              event={r.event_id ? agenda.events.find((e) => e.id === r.event_id && (!r.occurrence_start || e.starts_at === new Date(r.occurrence_start).toISOString())) : undefined}
-              onOpenEvent={(e) => setEventForm({ event: e, day })}
-              onDelete={() => save(() => deleteReminder(r.id), "Rappel supprimé.")}
-            />
-          ))}
-          {editorial && !rights.manage ? (
-            !events.length && <p className="px-2 text-xs text-fg-muted">Rien de prévu</p>
-          ) : (
-            <button
-              type="button"
-              onClick={() => (editorial ? setEventForm({ event: null, day }) : setForm({ reminder: null, at: newAt(day) }))}
-              className="focus-ring flex h-8 w-fit items-center gap-1.5 rounded-md px-2 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
-            >
-              <Plus className="size-3.5" aria-hidden />
-              {editorial ? "Ajouter une publication" : reminders.length || events.length ? "Ajouter un rappel" : "Rien de prévu · ajouter un rappel"}
-            </button>
-          )}
-        </div>
-      </li>
+        <Section title={dayTitle(pickedDay)}>{chosen.length ? cards(chosen) : <p className="text-sm text-fg-muted">Rien de prévu.</p>}</Section>
+        {earlier.length > 0 && <Section title="Plus tôt cette semaine">{cards(earlier)}</Section>}
+        {later.length > 0 && <Section title="Plus tard cette semaine">{cards(later)}</Section>}
+      </div>
     );
   };
 
+  const newReminder = () => setForm({ reminder: null, at: newAt(pickedDay) });
+  const newEvent = () => setEventForm({ event: null, day: pickedDay });
+  const mayAddEvent = editorial ? rights.manage : canCreateEvents(rights);
+  const addButton = (onClick: () => void, menu?: { open: boolean; panelId: string }) => (
+    <Button variant="primary" size="touch" onClick={onClick} {...(menu && { "aria-haspopup": "menu", "aria-expanded": menu.open, "aria-controls": menu.panelId })} aria-label="Ajouter" className="max-[379px]:gap-0 max-[379px]:px-2.5" leftIcon={<Plus className="size-4" aria-hidden />}>
+      <span className="max-[379px]:hidden">Ajouter</span>
+    </Button>
+  );
+  const reminder = agenda.reminders.find((r) => r.id === reminderId);
+
   return (
     <PageStack>
-      <Panel
-        title={<span className="first-letter:uppercase">{title}</span>}
-        description={
-          <>
-            {/* on a phone the title says enough: the sentence would take two lines */}
-            <span className="hidden sm:inline">{editorial ? "Ce qui paraît, quand et sur quel canal." : "Vos horaires et vos rappels, les événements de votre service et ceux de l’hôtel."}</span>
-            <HotelTimeNote inline />
-          </>
-        }
-        icon={editorial ? <Megaphone /> : <CalendarDays />}
-        actionsClassName="w-full sm:w-auto"
-        actions={
-          // two groups: moving through time, then creating. On a phone both share one row
-          // (375px screen): « Aujourd’hui » shows as today's date and « Rappel » as its bell.
-          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
-            <div className="flex items-center gap-1">
-              <Button variant="outline" size="touch" onClick={() => step(-1)} aria-label="Période précédente" className="px-2.5">
-                <ChevronLeft className="size-4" aria-hidden />
-              </Button>
-              <Button variant="outline" size="touch" onClick={() => go({ date: today })} disabled={dates.includes(today)} aria-label="Aujourd’hui" title="Aujourd’hui" className="px-2.5 sm:px-3">
-                <span aria-hidden className="grid size-5 place-items-center rounded-[5px] border-[1.5px] border-current text-xs font-semibold leading-none tabular-nums sm:hidden">
-                  {Number(today.slice(8))}
-                </span>
-                <span aria-hidden className="hidden sm:inline">Aujourd’hui</span>
-              </Button>
-              <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-2.5">
-                <ChevronRight className="size-4" aria-hidden />
-              </Button>
-            </div>
-            <div className="flex items-center gap-1">
-              {/* the event is the main thing (a reminder can hang on it); whoever cannot create
-                  events has only « Rappel », which is then the main button */}
-              {!editorial && (
-                <Button
-                  variant={canCreateEvents(rights) ? "secondary" : "primary"}
-                  size="touch"
-                  onClick={() => setForm({ reminder: null, at: newAt(dates.includes(today) ? today : dates[0]) })}
-                  aria-label="Nouveau rappel"
-                  title="Nouveau rappel"
-                  leftIcon={canCreateEvents(rights) ? <Bell className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
-                  className={cn("justify-center", canCreateEvents(rights) && "gap-0 px-2.5 sm:gap-1.5 sm:px-3")}
-                >
-                  {/* beside « Événement » a phone shows only the bell (no gap for the hidden word) */}
-                  <span aria-hidden className={cn(canCreateEvents(rights) && "hidden sm:inline")}>Rappel</span>
-                </Button>
-              )}
-              {(editorial ? rights.manage : canCreateEvents(rights)) && (
-                <Button
-                  variant="primary"
-                  size="touch"
-                  onClick={() => setEventForm({ event: null, day: dates.includes(today) ? today : dates[0] })}
-                  leftIcon={<Plus className="size-4" aria-hidden />}
-                  className="justify-center"
-                >
-                  {editorial ? "Publication" : "Événement"}
-                </Button>
-              )}
-            </div>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PeriodNav title={title} onStep={step} onToday={dates.includes(today) ? undefined : () => go({ date: today })} />
+          <div className="ml-auto flex items-center gap-2">
+            {!editorial && (
+              <OriginDropdown
+                align="end"
+                panelLabel="Afficher"
+                panelClassName="p-1.5"
+                trigger={({ open, toggle, panelId }) => (
+                  <Button
+                    variant="outline"
+                    size="touch"
+                    onClick={toggle}
+                    aria-haspopup="menu"
+                    aria-expanded={open}
+                    aria-controls={panelId}
+                    aria-label="Filtrer"
+                    className="max-sm:gap-0 max-sm:px-2.5"
+                    leftIcon={<SlidersHorizontal className="size-4" aria-hidden />}
+                  >
+                    <span className="max-sm:hidden">Filtrer</span>
+                    {layers.length < shownLayers.length && <span className="ml-1 tabular-nums">({layers.length})</span>}
+                  </Button>
+                )}
+              >
+                {() =>
+                  shownLayers.map((layer) => {
+                    const on = layers.includes(layer);
+                    return (
+                      <MenuItem key={layer} checked={on} onClick={() => toggleLayer(layer)} icon={<span className={cn("size-2.5 rounded-full", MARK_DOT[layer], !on && "opacity-30")} aria-hidden />}>
+                        {CALENDAR_LAYER_LABEL[layer]}
+                      </MenuItem>
+                    );
+                  })
+                }
+              </OriginDropdown>
+            )}
+            {editorial ? (
+              mayAddEvent && addButton(newEvent)
+            ) : mayAddEvent ? (
+              <OriginDropdown align="end" panelLabel="Ajouter" panelClassName="p-1.5" trigger={({ open, toggle, panelId }) => addButton(toggle, { open, panelId })}>
+                {({ close }) => (
+                  <>
+                    <MenuItem icon={<CalendarPlus className="size-4" aria-hidden />} onClick={() => (close(), newEvent())}>
+                      Événement
+                    </MenuItem>
+                    <MenuItem icon={<Bell className="size-4" aria-hidden />} onClick={() => (close(), newReminder())}>
+                      Rappel
+                    </MenuItem>
+                  </>
+                )}
+              </OriginDropdown>
+            ) : (
+              addButton(newReminder)
+            )}
           </div>
-        }
-      >
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="w-full sm:w-56">
-            <Segmented label="Vue" hideLabel value={view} onChange={(v) => go({ view: v })} options={VIEW_OPTIONS} />
-          </div>
-          {/* on a phone the four layers fit one row (375px screen) */}
-          {!editorial && <div role="group" aria-label="Afficher" className="flex flex-wrap gap-1 sm:gap-1.5">
-            {shownLayers.map((layer) => {
-              const on = layers.includes(layer);
-              return (
-                <button
-                  key={layer}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={on}
-                  onClick={() => toggleLayer(layer)}
-                  className={cn(
-                    "focus-ring flex h-8 items-center gap-1.5 rounded-full border px-2 text-xs transition-colors sm:h-9 sm:gap-2 sm:px-3 sm:text-sm",
-                    on ? "border-border-strong bg-surface-raised font-medium text-fg" : "border-border text-fg-muted hover:text-fg"
-                  )}
-                >
-                  <span className={cn("size-2.5 rounded-full", layer === "mine" ? "bg-brand" : LAYER_TONE[layer].dot, !on && "opacity-40")} aria-hidden />
-                  {CALENDAR_LAYER_LABEL[layer]}
-                </button>
-              );
-            })}
-          </div>}
         </div>
+        <TabBar label="Vue" tabs={VIEW_OPTIONS} value={view} onChange={(v) => go(v === "week" && inView ? { view: v, date: inView } : { view: v })} />
+        <HotelTimeNote />
+      </div>
 
         {/* another period or view on its way: a bar along the top, the current one dims */}
         <div className="relative" aria-busy={loading}>
@@ -341,9 +405,7 @@ export function AgendaView({
           )}
           <div className={cn("transition-opacity", loading && "pointer-events-none opacity-50")}>
         {view === "week" ? (
-          <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
-            {dates.map((day) => dayRow(day))}
-          </ul>
+          weekList()
         ) : (
           <div className="@container">
             <MonthGrid
@@ -358,14 +420,29 @@ export function AgendaView({
               onSelect={setPicked}
             />
             {/* narrow: the chosen day's items, under the grid */}
-            <ul className="mt-3 flex flex-col rounded-xl border border-border @xl:hidden" aria-live="polite">
-              {dayRow(pickedDay)}
-            </ul>
+            <div className="mt-6 @xl:hidden" aria-live="polite">
+              <Section title={dayTitle(pickedDay)}>
+                {itemsOf(pickedDay).length ? (
+                  <Lines>
+                    {itemsOf(pickedDay).map((item) => (
+                      <Line
+                        key={item.key}
+                        title={<ItemTitle item={item} />}
+                        detail={[item.when, item.detail].filter(Boolean).join(" · ")}
+                        trailing={<MarkBadge item={item} />}
+                        onClick={item.onOpen}
+                      />
+                    ))}
+                  </Lines>
+                ) : (
+                  <p className="text-sm text-fg-muted">Rien de prévu.</p>
+                )}
+              </Section>
+            </div>
           </div>
         )}
           </div>
         </div>
-      </Panel>
 
       {eventForm && (
         <EventSheet
@@ -390,6 +467,26 @@ export function AgendaView({
               () => (opened ? updateEvent({ id: opened.id, scope, occurrence: opened.starts_at }, input, eventSeen(opened)) : addEvent(input)),
               editorial && scope !== "one" ? (opened ? "Publication modifiée." : "Publication ajoutée.") : opened ? (scope === "one" ? "Cette occurrence est modifiée." : "Événement modifié.") : input.people.length || input.departments.length ? "Événement ajouté : les personnes concernées sont prévenues." : "Événement ajouté."
             );
+          }}
+        />
+      )}
+
+      {reminder && !form && (
+        <ReminderDetails
+          reminder={reminder}
+          me={me}
+          pending={isPending}
+          event={reminder.event_id ? agenda.events.find((e) => e.id === reminder.event_id && (!reminder.occurrence_start || e.starts_at === new Date(reminder.occurrence_start).toISOString())) : undefined}
+          onClose={() => setReminderId(null)}
+          onToggle={() => save(() => setReminderDone(reminder.id, !reminder.done_at))}
+          onEdit={() => {
+            setReminderId(null);
+            setForm({ reminder, at: toHotelDateTimeValue(reminder.remind_at) });
+          }}
+          onDelete={() => save(() => deleteReminder(reminder.id), "Rappel supprimé.")}
+          onOpenEvent={(e) => {
+            setReminderId(null);
+            setEventForm({ event: e, day: reminderDay(reminder) });
           }}
         />
       )}
@@ -424,144 +521,117 @@ export function AgendaView({
   );
 }
 
-/** One's own work time that day: hours, a day off, or an absence. */
-function WorkLine({ plan }: { plan: DayPlan }) {
-  const [icon, text] = plan.absence
-    ? [<Plane key="i" className="size-4" aria-hidden />, ABSENCE_LABEL[plan.absence.kind]]
-    : plan.planned
-      ? [<Briefcase key="i" className="size-4" aria-hidden />, `Travail ${formatHours(plan.planned)}`]
-      : [<Coffee key="i" className="size-4" aria-hidden />, "Repos"];
+const firstName = (name: string | null) => name?.split(" ")[0] ?? "un ancien collaborateur";
+const workHours = (plan: DayPlan) => (plan.planned ? `${plan.planned.start}–${plan.planned.end}` : "Repos");
+const workShort = (plan: DayPlan) => (plan.absence ? ABSENCE_LABEL[plan.absence.kind] : workHours(plan));
+
+function Dots({ marks }: { marks: readonly Mark[] }) {
   return (
-    <p className={cn("flex w-fit items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium", plan.absence ? "bg-warning-subtle text-warning" : plan.planned ? "bg-brand-subtle text-brand" : "bg-surface-hover text-fg-muted")}>
-      {icon}
-      {text}
-      {plan.changed && !plan.absence && <span className="text-xs font-normal opacity-80">· modifié</span>}
-      {plan.note && <span className="text-xs font-normal opacity-80">· {plan.note}</span>}
-    </p>
+    <span className="flex h-1.5 justify-center gap-0.5" aria-hidden>
+      {marks.map((mark) => (
+        <span key={mark} className={cn("size-1.5 rounded-full", MARK_DOT[mark])} />
+      ))}
+    </span>
   );
 }
 
-/** A shared event on one of its days: its time (or « Toute la journée »), its title, its layer. */
-function EventLine({
-  event: e,
-  day,
-  serviceName,
-  channelName,
-  onOpen,
-}: {
-  event: CalendarEvent;
-  day: string;
-  serviceName: (code: string) => string;
-  /** The editorial calendar: the channel, in place of the layer all its events share. */
-  channelName?: (code: string) => string;
-  onOpen: () => void;
-}) {
-  const first = eventDays(e)[0] === day;
-  const when = e.all_day ? "Toute la journée" : first ? `${formatTime(e.starts_at)} – ${formatTime(e.ends_at)}` : `jusqu’à ${formatTime(e.ends_at)}`;
+function MarkBadge({ item }: { item: Item }) {
+  return <span className={cn("inline-flex h-6 max-w-36 shrink-0 items-center rounded-full px-2.5 text-xs font-medium", MARK_BADGE[item.mark])}><span className="truncate">{item.badge}</span></span>;
+}
+
+function ItemTitle({ item }: { item: Item }) {
   return (
-    <button type="button" onClick={onOpen} className="focus-ring flex w-full items-start gap-2.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-left transition-colors hover:bg-surface-hover">
-      <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", LAYER_TONE[e.layer].dot)} aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm text-fg">
-          <span className="mr-2 font-medium tabular-nums">{when}</span>
-          {e.layer === "meeting" && <Video className="mr-1.5 inline size-3.5 align-[-2px] text-layer-meeting" aria-label="Réunion vidéo" />}
-          {e.title}
-          {(e.recurrence || e.series_id) && <Repeat className="ml-1.5 inline size-3.5 align-[-2px] text-fg-muted" aria-label="Se répète" />}
-        </span>
-        <span className="mt-0.5 block text-xs text-fg-muted">
-          {e.layer === "meeting"
-            ? "Réunion vidéo · avec les membres de la discussion"
-            : e.layer === "service" && e.department
-              ? serviceName(e.department)
-              : e.layer === "marketing"
-                ? [channelName ? e.channel && channelName(e.channel) : "Marketing", e.status && EVENT_STATUS_LABEL[e.status]].filter(Boolean).join(" · ")
-                : "Tout l’hôtel"}
-          {e.departments.length > 0 && ` · ${e.departments.map(serviceName).join(", ")}`}
-        </span>
+    <span className={cn(item.done && "text-fg-muted line-through")}>
+      {item.title}
+      {item.repeats && <Repeat className="ml-1.5 inline size-3.5 align-[-2px] text-fg-muted" aria-label="Se répète" />}
+    </span>
+  );
+}
+
+function ItemCard({ item, pending }: { item: Item; pending: boolean }) {
+  return (
+    <Card
+      onClick={item.onOpen}
+      footer={
+        item.action && (
+          <Button variant="outline" size="touch" className="w-full justify-center" disabled={pending} onClick={item.action.run} leftIcon={<Check className="size-4" aria-hidden />}>
+            {item.action.label}
+          </Button>
+        )
+      }
+    >
+      <span className="flex items-center justify-between gap-2">
+        <span className="whitespace-nowrap text-2xl font-semibold leading-none tabular-nums tracking-tight">{item.when}</span>
+        <MarkBadge item={item} />
       </span>
-      <AvatarStack people={e.people} label="Personnes concernées" className="mt-0.5" />
-    </button>
+      <span className="mt-2 block font-medium">
+        <ItemTitle item={item} />
+      </span>
+      {item.detail && <span className="mt-0.5 line-clamp-2 text-sm text-fg-muted">{item.detail}</span>}
+      {item.people && item.people.length > 0 && <AvatarStack people={item.people} label="Personnes concernées" className="mt-2" />}
+    </Card>
   );
 }
 
-const workShort = (plan: DayPlan) => (plan.absence ? ABSENCE_LABEL[plan.absence.kind] : plan.planned ? `${plan.planned.start}–${plan.planned.end}` : "Repos");
-
-function ReminderLine({
+/** A reminder and what can be done with it: tick it, change one's own, delete it. */
+function ReminderDetails({
   reminder: r,
   me,
   pending,
+  event,
+  onClose,
   onToggle,
   onEdit,
   onDelete,
-  event,
   onOpenEvent,
 }: {
   reminder: Reminder;
   me: number | null;
   pending: boolean;
+  /** The event it is about (« Me le rappeler »), when shown this period. */
+  event?: CalendarEvent;
+  onClose: () => void;
   onToggle: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  /** The event it is about (« Me le rappeler »), when shown this period. */
-  event?: CalendarEvent;
   onOpenEvent: (event: CalendarEvent) => void;
 }) {
   const done = Boolean(r.done_at);
   const forMe = r.staff_id === me;
   const mine = r.created_by_staff_id === me;
-  const who = forMe && !mine ? `De la part de ${r.by_name ?? "un ancien collaborateur"}` : !forMe ? `Pour ${r.for_name ?? "un ancien collaborateur"}` : null;
+  const about = [
+    forMe && !mine && `De la part de ${r.by_name ?? "un ancien collaborateur"}`,
+    // left for a colleague: they tick it, the author sees whether they did
+    !forMe && `Pour ${r.for_name ?? "un ancien collaborateur"}, ${done ? "c’est fait" : "pas encore fait"}`,
+    r.notified_at && !done && "Rappel envoyé",
+  ].filter(Boolean);
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-border bg-surface px-2.5 py-2">
-      {forMe ? (
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={done}
-          aria-label={done ? "Marquer comme à faire" : "Marquer comme fait"}
-          disabled={pending}
-          onClick={onToggle}
-          className={cn("focus-ring mt-0.5 transition-colors", checkCircle(done), !done && "hover:border-fg-muted")}
-        >
-          {done && <CheckMark />}
-        </button>
-      ) : (
-        // left for a colleague: they tick it, the author sees whether they did
-        <span className={cn(CHECK_CIRCLE, "mt-0.5", done ? "border-fg-muted bg-fg-muted text-bg" : "border-dashed border-border-strong")} aria-label={done ? `${firstName(r.for_name)} l’a fait` : `En attente de ${firstName(r.for_name)}`}>
-          {done && <CheckMark />}
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className={cn("text-sm", done ? "text-fg-muted line-through" : "text-fg")}>
-          <span className="mr-2 font-medium tabular-nums">{formatTime(r.remind_at)}</span>
-          {r.title}
-        </p>
-        {who && <p className="mt-0.5 text-xs font-medium text-fg-secondary">{who}</p>}
-        {event && (
-          <button type="button" onClick={() => onOpenEvent(event)} className="focus-ring mt-0.5 flex items-center gap-1 whitespace-nowrap rounded text-xs font-medium text-brand hover:underline">
-            <CalendarDays className="size-3" aria-hidden />
-            Voir l’événement
-          </button>
-        )}
-        {r.note && <p className="mt-0.5 whitespace-pre-wrap text-xs text-fg-muted">{r.note}</p>}
-        {r.notified_at && !done && (
-          <p className="mt-0.5 flex items-center gap-1 text-xs text-fg-muted">
-            <Bell className="size-3" aria-hidden />
-            Rappel envoyé
-          </p>
-        )}
-      </div>
-      {/* stacked on a phone: side by side they took a third of the line from the title */}
-      <div className="-my-1 -mr-1 flex shrink-0 flex-col gap-0.5 sm:my-0 sm:mr-0 sm:flex-row">
-        {mine && (
-          <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label={`Modifier le rappel ${r.title}`} disabled={pending}>
-            <Pencil className="size-4" aria-hidden />
+    <ResponsiveSheet open onOpenChange={(o) => !o && onClose()} title={r.title} description={`${formatDay(reminderDay(r))} à ${formatTime(r.remind_at)}`}>
+      <div className="flex flex-col gap-4">
+        {about.length > 0 && <p className="text-sm text-fg-muted">{about.join(" · ")}</p>}
+        {r.note && <p className="whitespace-pre-wrap text-sm">{r.note}</p>}
+        <div className="flex flex-col gap-2">
+          {forMe && (
+            <Button variant={done ? "outline" : "success"} size="lg" className="w-full justify-center" disabled={pending} onClick={onToggle} leftIcon={done ? undefined : <Check className="size-4" aria-hidden />}>
+              {done ? "Marquer comme à faire" : "Marquer comme fait"}
+            </Button>
+          )}
+          {event && (
+            <Button variant="outline" size="lg" className="w-full justify-center" onClick={() => onOpenEvent(event)} leftIcon={<CalendarDays className="size-4" aria-hidden />}>
+              Voir l’événement
+            </Button>
+          )}
+          {mine && (
+            <Button variant="outline" size="lg" className="w-full justify-center" disabled={pending} onClick={onEdit} leftIcon={<Pencil className="size-4" aria-hidden />}>
+              Modifier
+            </Button>
+          )}
+          <Button variant="ghost" size="lg" className="w-full justify-center" disabled={pending} onClick={onDelete} leftIcon={<Trash2 className="size-4 text-danger" aria-hidden />}>
+            Supprimer
           </Button>
-        )}
-        <Button variant="ghost" size="icon-sm" onClick={onDelete} aria-label={`Supprimer le rappel ${r.title}`} disabled={pending} className="hover:bg-danger-subtle hover:text-danger">
-          <Trash2 className="size-4" aria-hidden />
-        </Button>
+        </div>
       </div>
-    </div>
+    </ResponsiveSheet>
   );
 }
 
@@ -593,11 +663,12 @@ function MonthGrid({
   // same width as the @xl container query that swaps the cells' lines for dots
   const narrow = () => (grid.current?.clientWidth ?? 0) < 576;
   return (
-    <div ref={grid} className="overflow-hidden rounded-xl border border-border">
-      <div className="grid grid-cols-7 border-b border-border bg-surface-raised">
+    <div ref={grid}>
+      <div className="grid grid-cols-7 border-b border-border">
         {WEEKDAY_SHORT.map((d, i) => (
           <p key={d} className="py-2 text-center text-xs font-medium text-fg-muted" title={WEEKDAY_NAMES[i]}>
-            {d}
+            {d.slice(0, 1)}
+            <span className="hidden @xl:inline">{d.slice(1)}</span>
           </p>
         ))}
       </div>
@@ -608,8 +679,8 @@ function MonthGrid({
           const work = workOf(day);
           // events first, then reminders: two lines at most, then « +n »
           const lines = [
-            ...events.map((e) => ({ key: `e${occurrenceKey(e)}`, text: e.all_day ? e.title : `${formatTime(e.starts_at)} ${e.title}`, tone: LAYER_TONE[e.layer].chip })),
-            ...open.map((r) => ({ key: `r${r.id}`, text: `${formatTime(r.remind_at)} ${r.title}`, tone: "bg-surface-hover text-fg-secondary" })),
+            ...events.map((e) => ({ key: `e${occurrenceKey(e)}`, text: e.title, mark: e.layer as Mark })),
+            ...open.map((r) => ({ key: `r${r.id}`, text: r.title, mark: "mine" as Mark })),
           ];
           const outside = !day.startsWith(month);
           return (
@@ -620,33 +691,31 @@ function MonthGrid({
               aria-label={`${formatDay(day)}${work ? ` : ${workShort(work)}` : ""}${events.length ? ` : ${events.length} événement${events.length > 1 ? "s" : ""}` : ""}${open.length ? ` : ${open.length} rappel${open.length > 1 ? "s" : ""}` : ""}`}
               aria-current={day === picked ? "date" : undefined}
               className={cn(
-                "focus-ring flex min-h-14 flex-col items-center gap-1 border-b border-r border-border p-1 text-left transition-colors hover:bg-surface-hover @xl:min-h-20 @xl:items-stretch @xl:p-1.5 [&:nth-child(7n)]:border-r-0",
+                "focus-ring flex min-h-14 min-w-0 flex-col items-center gap-1 border-b border-border p-1 text-left transition-colors hover:bg-surface-hover @xl:min-h-24 @xl:items-stretch @xl:border-r @xl:p-1.5 [&:nth-child(7n)]:border-r-0",
                 outside && "opacity-45",
                 day === picked && "@max-xl:bg-brand-subtle"
               )}
             >
-              <span className={cn("grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums", day === today ? "bg-brand text-brand-foreground" : "text-fg")}>{Number(day.slice(8))}</span>
-              {/* narrow: a dot for one's work (absent in orange), one per event (its layer's colour), one for reminders */}
-              <span className="flex flex-wrap justify-center gap-0.5 @xl:hidden" aria-hidden>
-                {work && (work.absence || work.planned) && <span className={cn("size-1.5 rounded-full", work.absence ? "bg-warning" : "bg-brand")} />}
-                {events.slice(0, 3).map((e) => (
-                  <span key={occurrenceKey(e)} className={cn("size-1.5 rounded-full", LAYER_TONE[e.layer].dot)} />
-                ))}
-                {open.length > 0 && <span className="size-1.5 rounded-full bg-fg-muted" />}
+              <span className="flex items-center justify-between gap-1">
+                <span className={cn("grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums", day === today ? "bg-brand text-brand-foreground" : "text-fg")}>{Number(day.slice(8))}</span>
+                {work && (
+                  <span className={cn("hidden min-w-0 truncate text-[0.6875rem] tabular-nums @xl:block", work.absence ? "text-warning" : "text-fg-muted")} aria-hidden>
+                    {workShort(work)}
+                  </span>
+                )}
               </span>
-              {work && (
-                <span className={cn("hidden truncate rounded px-1 text-xs font-medium tabular-nums @xl:block", work.absence ? "bg-warning-subtle text-warning" : work.planned ? "bg-brand-subtle text-brand" : "text-fg-muted")} aria-hidden>
-                  {workShort(work)}
-                </span>
-              )}
+              <span className="@xl:hidden">
+                <Dots marks={[...new Set(lines.map((l) => l.mark))]} />
+              </span>
               {lines.slice(0, 2).map((line) => (
-                <span key={line.key} className={cn("hidden truncate rounded px-1 text-xs @xl:block", line.tone)} aria-hidden>
-                  {line.text}
+                <span key={line.key} className="hidden min-w-0 items-center gap-1.5 px-1 text-xs @xl:flex" aria-hidden>
+                  <span className={cn("size-1.5 shrink-0 rounded-full", MARK_DOT[line.mark])} />
+                  <span className="truncate">{line.text}</span>
                 </span>
               ))}
               {lines.length > 2 && (
-                <span className="hidden text-xs text-fg-muted @xl:block" aria-hidden>
-                  +{lines.length - 2}
+                <span className="hidden px-1 text-xs text-fg-muted @xl:block" aria-hidden>
+                  + {plural(lines.length - 2, "autre")}
                 </span>
               )}
             </button>

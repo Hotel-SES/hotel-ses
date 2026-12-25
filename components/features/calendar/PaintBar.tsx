@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Paintbrush, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HoursFields } from "@/components/features/hr/HoursFields";
 import { ABSENCE_LABEL, SHIFT_PRESETS, paintLabel, type AbsenceKind, type Paint } from "@/lib/calendar";
@@ -76,12 +76,8 @@ export function PaintBar({
   ];
 
   return (
-    <div className={cn("mb-4 rounded-lg border p-3", paint ? "border-brand" : "border-border")}>
-      <div className="mb-2 flex items-center gap-2">
-        <Paintbrush className="size-4 text-fg-muted" aria-hidden />
-        <p className="text-sm font-medium text-fg">Remplir plusieurs jours</p>
-        <p className="hidden text-xs text-fg-muted sm:block">Choisissez, touchez ou glissez sur les jours, puis appliquez.</p>
-      </div>
+    <div className={cn("rounded-xl border bg-surface p-3 shadow-card", paint ? "border-brand" : "border-border")}>
+      <p className="mb-2 text-sm text-fg-muted">Choisissez, touchez les jours, puis appliquez.</p>
       {/* phone: one row that scrolls sideways, so the planning starts right below */}
       <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Valeur à mettre">
         {chips.map((c) => {

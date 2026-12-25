@@ -1,14 +1,11 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import Link from "next/link";
-import { ChevronRight, CircleHelp, Repeat } from "lucide-react";
 import type { Reclamation } from "@/utils/roomsData";
-import { EmptyState, Panel } from "@/components/features/Panel";
+import { Line, Lines, Section } from "@/components/features/PageParts";
 import { ProblemBars, type ProblemBar } from "@/components/features/RoomDetail";
 import { hotelDay } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";
-import { plural } from "@/lib/format";
 import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
 
 /** How many problems the ranking shows. */
@@ -40,54 +37,31 @@ export const ProblemsReport = memo(function ProblemsReport({
     [counts, tickets.length]
   );
   const others = useMemo(() => counts.filter((c) => c.category === OTHER_PROBLEM), [counts]);
-  const otherTotal = others.reduce((n, c) => n + c.count, 0);
 
   return (
-    <div className="grid grid-cols-1 gap-section xl:grid-cols-2">
-      <Panel
-        title="Problèmes les plus signalés"
-        description={`Sur ${plural(tickets.length, "requête")} reçue${tickets.length > 1 ? "s" : ""}. Chaque « ${OTHER_PROBLEM_LABEL} » compte à part, sous son nom.`}
-        icon={<Repeat />}
-      >
-        {top.length ? <ProblemBars problems={top} href={(p) => requestsFor(p.key, period)} /> : <EmptyState icon={<Repeat />} title="Aucune requête sur cette période" />}
-      </Panel>
+    <div className="grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-2">
+      <Section title="Les plus signalés">
+        {top.length ? <ProblemBars problems={top} href={(p) => requestsFor(p.key, period)} /> : <p className="text-sm text-fg-muted">Aucune requête sur cette période.</p>}
+      </Section>
 
-      <Panel
-        title={`Problèmes hors liste (« ${OTHER_PROBLEM_LABEL} »)`}
-        description={
-          others.length
-            ? `${plural(others.length, "problème")} que la liste ne prévoit pas, sur ${plural(otherTotal, "requête")}. S’il revient souvent, il peut être ajouté à la liste.`
-            : "Ce que la réception signale sous « Autre », avec ses mots."
-        }
-        icon={<CircleHelp />}
-      >
+      <Section title={`Hors liste (« ${OTHER_PROBLEM_LABEL} »)`} count={others.length}>
         {others.length ? (
-          <ul className="-mx-2 flex flex-col">
+          <Lines>
             {others.map((c) => (
-              <li key={c.key}>
-                <Link
-                  href={requestsFor(c.key, period)}
-                  className="flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm" title={c.other_problem ?? undefined}>
-                      {c.other_problem}
-                    </span>
-                    <span className="block truncate text-xs text-fg-muted">
-                      {c.departments.map(departmentName).join(", ")}
-                      {c.lastAt && ` · dernière le ${formatDay(hotelDay(c.lastAt))}`}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-sm tabular-nums text-fg-secondary">{c.count}×</span>
-                  <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
-                </Link>
-              </li>
+              <Line
+                key={c.key}
+                href={requestsFor(c.key, period)}
+                title={c.other_problem}
+                detail={[c.departments.map(departmentName).join(", "), c.lastAt && `dernière le ${formatDay(hotelDay(c.lastAt))}`].filter(Boolean).join(" · ")}
+                trailing={<span className="shrink-0 text-sm tabular-nums text-fg-secondary">{c.count}×</span>}
+                chevron
+              />
             ))}
-          </ul>
+          </Lines>
         ) : (
-          <EmptyState icon={<CircleHelp />} title={`Aucun problème « ${OTHER_PROBLEM_LABEL} » sur cette période`} description="Tout ce qui a été signalé figurait dans la liste." />
+          <p className="text-sm text-fg-muted">Tout ce qui a été signalé figurait dans la liste.</p>
         )}
-      </Panel>
+      </Section>
     </div>
   );
 });

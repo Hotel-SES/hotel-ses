@@ -1,0 +1,28 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Card } from "@/components/features/PageParts";
+import { DeadlineBadge } from "@/components/features/DeadlineBadge";
+import { PriorityBadge } from "@/components/features/StatusBadges";
+import { useProblems } from "@/components/app/HotelLists";
+import type { Reclamation } from "@/utils/roomsData";
+
+/** An open request as a card: the room, how long is left, the problem, the note, who has it. */
+export function RequestCard({ ticket, onOpen, person, pressed, footer }: { ticket: Reclamation; onOpen: (ticket: Reclamation) => void; /** Under the note: who has it. */ person?: string; /** Ticked or not, while selecting. */ pressed?: boolean; footer?: ReactNode }) {
+  const problem = useProblems().label(ticket);
+  const room = ticket.room?.room_number ?? "?";
+  return (
+    <Card label={`Chambre ${room}, ${problem}${pressed === undefined ? " : détails" : ""}`} onClick={() => onOpen(ticket)} pressed={pressed} footer={footer}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-3xl font-semibold leading-none tabular-nums tracking-tight">{room}</span>
+        <span className="flex flex-wrap justify-end gap-1.5">
+          {ticket.priority !== "STANDARD" && <PriorityBadge priority={ticket.priority} />}
+          <DeadlineBadge ticket={ticket} />
+        </span>
+      </span>
+      <span className="mt-2 block font-medium">{problem}</span>
+      {ticket.description && <span className="mt-0.5 line-clamp-2 text-sm text-fg-muted">{ticket.description}</span>}
+      {person && <span className="mt-1.5 block text-sm text-fg-secondary">{person}</span>}
+    </Card>
+  );
+}

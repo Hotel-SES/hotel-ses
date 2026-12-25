@@ -1,59 +1,58 @@
-import { ADMIN_ONLY, can, type Capability, type Rights } from "./permissions";
+import { ADMIN_ONLY, type Capability } from "./permissions";
 
 /**
  * The capabilities of lib/permissions.ts, described for people: each with a label,
- * grouped by section of the app; the level a role has in a section; and the rights
+ * grouped by section of the app, and the rights
  * that need another one (REQUIRES), so the admin cannot give a role a button whose
  * page it cannot open. Read by « Droits d’accès » (components/features/AccessMatrix.tsx).
  */
 
-/** `read`: looking only. Every other capability changes something. */
-const CAPABILITY_INFO: Record<Capability, { label: string; read?: true }> = {
-  "dashboard.view": { label: "Ouvrir le tableau de bord", read: true },
+const CAPABILITY_LABEL: Record<Capability, string> = {
+  "dashboard.view": "Ouvrir le tableau de bord",
 
-  "analytics.view": { label: "Ouvrir les analyses", read: true },
-  "analytics.rooms": { label: "Voir les tendances par chambre", read: true },
-  "analytics.staff": { label: "Voir les effectifs par service", read: true },
+  "analytics.view": "Ouvrir les analyses",
+  "analytics.rooms": "Voir les tendances par chambre",
+  "analytics.staff": "Voir les effectifs par service",
 
-  "rooms.view": { label: "Voir les chambres", read: true },
-  "rooms.stay": { label: "Enregistrer une arrivée ou un départ" },
-  "rooms.headcount": { label: "Modifier le nombre d’occupants" },
-  "rooms.cleaning": { label: "Changer l’état de ménage" },
-  "rooms.inventory": { label: "Ajouter, renuméroter ou supprimer une chambre ; les blocs ; régler le plan" },
+  "rooms.view": "Voir les chambres",
+  "rooms.stay": "Enregistrer une arrivée ou un départ",
+  "rooms.headcount": "Modifier le nombre d’occupants",
+  "rooms.cleaning": "Changer l’état de ménage",
+  "rooms.inventory": "Ajouter, renuméroter ou supprimer une chambre ; les blocs ; régler le plan",
 
-  "requests.view": { label: "Voir les réclamations, les interventions et les demandes", read: true },
-  "requests.create": { label: "Créer une requête" },
-  "requests.dispatch": { label: "Créer une requête depuis n’importe quelle page" },
-  "requests.report": { label: "Envoyer une intervention à la maintenance (depuis la gouvernance)" },
-  "requests.acknowledge": { label: "Prendre une requête en charge" },
-  "requests.resolve": { label: "Marquer une requête résolue" },
-  "requests.edit": { label: "Modifier une requête" },
-  "requests.delete": { label: "Supprimer une requête" },
+  "requests.view": "Voir les réclamations, les interventions et les demandes",
+  "requests.create": "Créer une requête",
+  "requests.dispatch": "Créer une requête depuis n’importe quelle page",
+  "requests.report": "Envoyer une intervention à la maintenance (depuis la gouvernance)",
+  "requests.acknowledge": "Prendre une requête en charge",
+  "requests.resolve": "Marquer une requête résolue",
+  "requests.edit": "Modifier une requête",
+  "requests.delete": "Supprimer une requête",
 
-  "maintenance.work": { label: "Prendre en charge et résoudre les interventions du service technique" },
-  "housekeeping.work": { label: "Prendre en charge et résoudre les demandes de la gouvernance" },
-  "service.work": { label: "Prendre en charge et résoudre les réclamations de son service, s’il en reçoit (restauration, sécurité…)" },
+  "maintenance.work": "Prendre en charge et résoudre les interventions du service technique",
+  "housekeeping.work": "Prendre en charge et résoudre les demandes de la gouvernance",
+  "service.work": "Prendre en charge et résoudre les réclamations de son service, s’il en reçoit (restauration, sécurité…)",
 
-  "calendar.view": { label: "Son agenda : réunions et rappels, les siens ou laissés par un collègue" },
-  "reminders.assign": { label: "Laisser un rappel dans l’agenda d’un collègue" },
-  "events.manage": { label: "Créer et modifier tous les événements (un chef de service : créer pour le sien, modifier les siens)" },
-  "marketing.view": { label: "Voir les événements marketing et le calendrier éditorial", read: true },
+  "calendar.view": "Son agenda : réunions et rappels, les siens ou laissés par un collègue",
+  "reminders.assign": "Laisser un rappel dans l’agenda d’un collègue",
+  "events.manage": "Créer et modifier tous les événements (un chef de service : créer pour le sien, modifier les siens)",
+  "marketing.view": "Voir les événements marketing et le calendrier éditorial",
 
-  "planning.view": { label: "Voir l’emploi du temps de tous les services (un chef de service : le sien)", read: true },
-  "planning.edit": { label: "Planifier tous les services : horaires et absences (un chef de service : le sien)" },
+  "planning.view": "Voir l’emploi du temps de tous les services (un chef de service : le sien)",
+  "planning.edit": "Planifier tous les services : horaires et absences (un chef de service : le sien)",
 
-  "messages.use": { label: "Écrire à ses collègues et dans ses groupes" },
-  "groups.manage": { label: "Créer les groupes et choisir leurs membres, pour tous les services (un chef de service : ceux du sien)" },
-  "messages.history": { label: "Voir ce que disait un message modifié ou supprimé, dans les discussions qu’on peut lire", read: true },
+  "messages.use": "Écrire à ses collègues et dans ses groupes",
+  "groups.manage": "Créer les groupes et choisir leurs membres, pour tous les services (un chef de service : ceux du sien)",
+  "messages.history": "Voir ce que disait un message modifié ou supprimé, dans les discussions qu’on peut lire",
 
-  "staff.manage": { label: "Gérer l’annuaire, les horaires et les absences" },
+  "staff.manage": "Gérer l’annuaire, les horaires et les absences",
 
-  "accounts.manage": { label: "Gérer les comptes" },
-  "access.view": { label: "Voir les droits d’accès", read: true },
-  "access.manage": { label: "Modifier les droits d’accès (l’administrateur seul)" },
-  "audit.view": { label: "Voir le journal d’activité", read: true },
-  "lists.manage": { label: "Configurer les services, les fonctions (et l’accès que chacune donne), les problèmes et les canaux" },
-  "hotel.manage": { label: "Modifier la fiche de l’hôtel (nom, description, lieu, logo)" },
+  "accounts.manage": "Gérer les comptes",
+  "access.view": "Voir les droits d’accès",
+  "access.manage": "Modifier les droits d’accès (l’administrateur seul)",
+  "audit.view": "Voir le journal d’activité",
+  "lists.manage": "Configurer les services, les fonctions (et l’accès que chacune donne), les problèmes et les canaux",
+  "hotel.manage": "Modifier la fiche de l’hôtel (nom, description, lieu, logo)",
 };
 
 export interface AccessSection {
@@ -80,27 +79,7 @@ export const SECTIONS: readonly AccessSection[] = [
   { id: "administration", label: "Administration", capabilities: ["accounts.manage", "access.view", "access.manage", "audit.view", "lists.manage", "hotel.manage"] },
 ];
 
-export const capabilityLabel = (capability: Capability) => CAPABILITY_INFO[capability].label;
-export const isReadCapability = (capability: Capability) => CAPABILITY_INFO[capability].read === true;
-
-/** none: nothing · view: looks only · partial: some actions · full: everything in the section.
- *  The labels are one short word each: they sit in a narrow column, one per role. */
-export type AccessLevel = "none" | "view" | "partial" | "full";
-
-export const ACCESS_LEVEL_LABEL: Record<AccessLevel, string> = {
-  none: "Aucun",
-  view: "Lecture",
-  partial: "Partiel",
-  full: "Complet",
-};
-
-/** What these rights give in a section. */
-export function accessLevel(rights: Rights, section: AccessSection): AccessLevel {
-  const held = section.capabilities.filter((c) => can(rights, c));
-  if (held.length === 0) return "none";
-  if (held.length === section.capabilities.length) return "full";
-  return held.every(isReadCapability) ? "view" : "partial";
-}
+export const capabilityLabel = (capability: Capability) => CAPABILITY_LABEL[capability];
 
 /**
  * Rights that need others: what the page or the data behind a capability needs. Ticking

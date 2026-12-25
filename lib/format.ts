@@ -82,8 +82,3 @@ export function percent(part: number, total: number): string {
   if (part > 0 && pct < 1) return "<1 %";
   return `${Math.round(pct)} %`;
 }
-
-/** Durations shown to staff: "45 min"; "–" when unknown. */
-export function formatMinutes(minutes: number | null | undefined): string {
-  return minutes == null || !Number.isFinite(minutes) ? "–" : `${Math.round(minutes)} min`;
-}

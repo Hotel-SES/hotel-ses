@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, dayPlan, formatDayList, formatLongDay, paintLabel, indexCalendar, isDate, monthDates, onShift, totals, usualWeekMinutes, weekDates, weekStart, weekdayOf, type CalendarData } from "./calendar";
+import { addDays, addMonths, dayPlan, formatDayList, formatDayTitle, formatLongDay, formatSpan, shiftPart, shortHours, paintLabel, indexCalendar, isDate, monthDates, onShift, totals, usualWeekMinutes, weekDates, weekStart, weekdayOf, type CalendarData } from "./calendar";
 
 // 2026-11-30 is a Monday.
 const MONDAY = "2026-11-30";
@@ -50,6 +50,21 @@ describe("dates", () => {
 
   it("writes a day in words", () => {
     expect(formatLongDay(MONDAY)).toBe("lundi 30 novembre 2026");
+  });
+});
+
+describe("titles", () => {
+  it("names a day and a span of days", () => {
+    expect(formatDayTitle("2026-12-25")).toBe("Vendredi 25 décembre");
+    expect(formatSpan("2026-12-21", "2026-12-27")).toBe("21 – 27 décembre");
+    expect(formatSpan("2026-12-28", "2027-01-03")).toBe("28 décembre – 3 janvier");
+  });
+
+  it("shortens hours and tells the part of the day they start in", () => {
+    expect(shortHours({ start: "07:00", end: "15:00" })).toBe("07–15");
+    expect(shortHours({ start: "07:30", end: "16:00" })).toBe("07:30–16");
+    const parts = ["07:00", "15:00", "23:00"].map((start) => shiftPart({ start, end: "00:00" }));
+    expect(new Set(parts).size).toBe(3);
   });
 });
 

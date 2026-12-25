@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { FileSpreadsheet } from "lucide-react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { OriginDropdown } from "@/components/ui/origin-dropdown";
+import { MenuItem } from "@/components/features/PageParts";
 import { isIOS } from "@/components/app/install";
 import { useFlash } from "@/components/app/notice";
 import type { WorkbookSheet } from "@/lib/requests-workbook";
 
-/** Downloads a workbook made in the browser from what the page already shows. */
-export function ExportExcelButton({ fileName, sheets }: { /** Without its extension. */ fileName: string; sheets: () => WorkbookSheet[] }) {
+/** « Exporter »: the page's requests as a workbook, or its report through the print dialog (« Enregistrer en PDF »). */
+export function ExportMenu({ fileName, sheets }: { /** Without its extension. */ fileName: string; sheets: () => WorkbookSheet[] }) {
   const flash = useFlash();
   const [busy, setBusy] = useState(false);
 
@@ -27,9 +29,27 @@ export function ExportExcelButton({ fileName, sheets }: { /** Without its extens
   };
 
   return (
-    <Button variant="secondary" size="sm" isLoading={busy} onClick={download} leftIcon={<FileSpreadsheet className="size-4" aria-hidden />}>
-      Exporter en Excel
-    </Button>
+    <OriginDropdown
+      align="end"
+      panelLabel="Exporter"
+      panelClassName="p-1.5"
+      trigger={({ open, toggle, panelId }) => (
+        <Button variant="outline" size="touch" isLoading={busy} onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-controls={panelId} leftIcon={<Download className="size-4" aria-hidden />}>
+          Exporter
+        </Button>
+      )}
+    >
+      {({ close }) => (
+        <>
+          <MenuItem icon={<FileText className="size-4" aria-hidden />} onClick={() => (close(), window.print())}>
+            PDF
+          </MenuItem>
+          <MenuItem icon={<FileSpreadsheet className="size-4" aria-hidden />} onClick={() => (close(), void download())}>
+            Excel
+          </MenuItem>
+        </>
+      )}
+    </OriginDropdown>
   );
 }
 

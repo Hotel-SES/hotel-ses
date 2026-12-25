@@ -43,7 +43,7 @@ export function InstallCard({
     <aside
       role="dialog"
       aria-label={title}
-      className="fixed inset-x-4 bottom-[calc(5.5rem+var(--safe-bottom))] z-40 mx-auto max-w-md rounded-xl border border-border bg-surface p-4 shadow-float md:inset-x-auto md:bottom-6 md:right-6"
+      className="fixed inset-x-4 print:hidden [body:has([data-selection-bar])_&]:hidden bottom-[calc(5.5rem+var(--safe-bottom))] z-40 mx-auto max-w-md rounded-xl border border-border bg-surface p-4 shadow-float md:inset-x-auto md:bottom-6 md:right-6"
     >
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-hover text-fg [&>svg]:size-5" aria-hidden>

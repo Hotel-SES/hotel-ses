@@ -3,15 +3,15 @@
 import { HotelTimeNote } from "@/components/app/HotelTimeNote";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Clock, UserCheck } from "lucide-react";
-import type { CalendarPerson, CalendarScope } from "@/lib/server/calendar";
+import { CalendarDays, Paintbrush } from "lucide-react";
+import type { CalendarPerson } from "@/lib/server/calendar";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/features/Filters";
-import { Segmented } from "@/components/features/Forms";
-import { Kpi, KpiGrid } from "@/components/features/Kpi";
-import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
-import { ChefBadge, ToneBadge } from "@/components/features/StatusBadges";
+import { EmptyState, PageStack } from "@/components/features/Panel";
+import { Lines, PeriodNav, Section } from "@/components/features/PageParts";
+import { TabBar } from "@/components/ui/tab-bar";
+import { ChefBadge } from "@/components/features/StatusBadges";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
@@ -37,12 +37,15 @@ import {
   type CalendarIndex,
   type DayPlan,
   type Paint,
-  SHIFT_PRESETS,
+  formatShortDay,
+  formatSpan,
+  shortHours,
+  shiftPart,
+  type ShiftPart,
   paintLabel,
 } from "@/lib/calendar";
 import { plural } from "@/lib/format";
-import { formatDifference, formatDuration, parseTime } from "@/lib/hours";
-import { AvatarStack } from "@/components/ui/avatar-stack";
+import { formatDifference, formatDuration } from "@/lib/hours";
 import { cn } from "@/lib/utils";
 import { addAbsence, paintDays, removeAbsence, setDay, type CellSeen, type DayInput, type DaySeen } from "@/app/schedule-actions";
 import { DayEditorSheet } from "./DayEditorSheet";
@@ -159,19 +162,14 @@ function cellProps(painting: Painting | null, key: string, open: () => void) {
 
 export type CalendarViewId = "day" | "week" | "month";
 
-const VIEW_OPTIONS: { value: CalendarViewId; label: string }[] = [
-  { value: "day", label: "Jour" },
-  { value: "week", label: "Semaine" },
-  { value: "month", label: "Mois" },
+const VIEW_OPTIONS: { id: CalendarViewId; label: string }[] = [
+  { id: "day", label: "Jour" },
+  { id: "week", label: "Semaine" },
+  { id: "month", label: "Mois" },
 ];
 
-const SCOPE_TEXT: Record<CalendarScope, string> = {
-  hotel: "Tous les services",
-  service: "Votre service",
-};
-
 /**
- * The staff calendar. « Jour »: who is working, who is available now, who is away.
+ * The staff calendar. « Jour »: who is working, who is away, who is off.
  * « Semaine »: each person's seven days, planned and worked. « Mois »: the month at a
  * glance. The server sends only the people this account may see; HR opens a day to
  * change it.
@@ -184,7 +182,6 @@ export function CalendarView({
   now,
   people,
   data,
-  scope,
   canEdit,
 }: {
   view: CalendarViewId;
@@ -195,7 +192,6 @@ export function CalendarView({
   now: string;
   people: CalendarPerson[];
   data: CalendarData;
-  scope: CalendarScope;
   canEdit: boolean;
 }) {
   const router = useRouter();
@@ -206,6 +202,8 @@ export function CalendarView({
   // `seen`: the day when its editor opened, which its form starts from
   const [editing, setEditing] = useState<{ person: CalendarPerson; date: string; seen: DaySeen | null } | null>(null);
   const [paint, setPaint] = useState<Paint | null>(null);
+  /** « Remplir plusieurs jours » is open. */
+  const [filling, setFilling] = useState(false);
   const index = useMemo(() => indexCalendar(data), [data]);
   // each chosen day keeps what it showed when chosen: a change arriving live under the
   // selection is then refused at « Appliquer », never painted over unseen
@@ -253,12 +251,8 @@ export function CalendarView({
   const services = useMemo(() => [...new Set(people.map((p) => p.department))].sort((a, b) => serviceName(a).localeCompare(serviceName(b), "fr")), [people, serviceName]);
   const shown = useMemo(() => (service === "ALL" ? people : people.filter((p) => p.department === service)), [people, service]);
 
-  const title =
-    view === "day"
-      ? formatLongDay(date)
-      : view === "week"
-        ? `Semaine du ${formatDay(dates[0])} au ${formatDay(dates[6])}`
-        : `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
+  const title = view === "day" ? formatShortDay(date) : view === "week" ? formatSpan(dates[0], dates[6]) : `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
+  const onToday = dates.includes(today) && (view !== "day" || date === today);
 
   const refreshAfter = (action: () => Promise<{ success: boolean; error?: string; stale?: true }>, done: string) =>
     run(async () => {
@@ -296,56 +290,56 @@ export function CalendarView({
 
   return (
     <PageStack>
-      <Panel
-        title={<span className="first-letter:uppercase">{title}</span>}
-        description={
-          <>
-            {`${SCOPE_TEXT[scope]} · ${plural(shown.length, "personne")}`}
-            <HotelTimeNote inline />
-          </>
-        }
-        icon={<CalendarDays />}
-        actions={
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="touch" onClick={() => step(-1)} aria-label="Période précédente" className="px-2.5">
-              <ChevronLeft className="size-4" aria-hidden />
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PeriodNav title={title} onStep={step} onToday={onToday ? undefined : () => go({ date: today })} />
+          {canEdit && view !== "month" && (
+            <Button
+              variant="outline"
+              size="touch"
+              aria-expanded={filling}
+              onClick={() => {
+                setFilling(!filling);
+                setPaint(null);
+                setSelected(new Map());
+              }}
+              leftIcon={filling ? undefined : <Paintbrush className="size-4" aria-hidden />}
+            >
+              {filling ? (
+                "Terminé"
+              ) : (
+                <span>
+                  Remplir<span className="max-sm:sr-only"> plusieurs jours</span>
+                </span>
+              )}
             </Button>
-            <Button variant="outline" size="touch" onClick={() => go({ date: today })} disabled={dates.includes(today) && (view !== "day" || date === today)}>
-              Aujourd’hui
-            </Button>
-            <Button variant="outline" size="touch" onClick={() => step(1)} aria-label="Période suivante" className="px-2.5">
-              <ChevronRight className="size-4" aria-hidden />
-            </Button>
-          </div>
-        }
-      >
-        <div className="mb-4 flex flex-wrap items-end gap-3">
-          <div className="w-full sm:w-72">
-            <Segmented label="Vue" hideLabel value={view} onChange={(v) => go({ view: v })} options={VIEW_OPTIONS} />
-          </div>
-          {services.length > 1 && (
-            <SelectField
-              label="Service"
-              value={service}
-              onChange={(value) => go({ service: value })}
-              options={[{ value: "ALL", label: "Tous les services" }, ...services.map((code) => ({ value: code, label: serviceName(code) }))]}
-            />
           )}
         </div>
-
-        {canEdit && view !== "month" && (
-          <PaintBar
-            paint={paint}
-            onPaint={(next) => {
-              setPaint(next);
-              if (!next) setSelected(new Map());
-            }}
-            count={selected.size}
-            pending={isPending}
-            onApply={apply}
-            onClearSelection={() => setSelected(new Map())}
+        <TabBar label="Vue" tabs={VIEW_OPTIONS} value={view} onChange={(v) => go({ view: v })} />
+        {services.length > 1 && (
+          <SelectField
+            label="Service"
+            value={service}
+            onChange={(value) => go({ service: value })}
+            options={[{ value: "ALL", label: "Tous les services" }, ...services.map((code) => ({ value: code, label: serviceName(code) }))]}
           />
         )}
+        <HotelTimeNote />
+      </div>
+
+      {canEdit && filling && view !== "month" && (
+        <PaintBar
+          paint={paint}
+          onPaint={(next) => {
+            setPaint(next);
+            if (!next) setSelected(new Map());
+          }}
+          count={selected.size}
+          pending={isPending}
+          onApply={apply}
+          onClearSelection={() => setSelected(new Map())}
+        />
+      )}
 
         {/* another period or view on its way: a bar along the top, the current one dims */}
         <div className="relative" aria-busy={loading}>
@@ -366,7 +360,6 @@ export function CalendarView({
         )}
           </div>
         </div>
-      </Panel>
 
       {editing && (
         <DayEditorSheet
@@ -413,35 +406,11 @@ function daySummary(day: DayPlan, showKind: boolean): { text: string; tone: "wor
 
 const TONE_CLASS = { work: "text-fg", off: "text-fg-subtle", away: "text-warning" } as const;
 
+const PART_CLASS: Record<ShiftPart, string> = { morning: "bg-surface-hover text-fg", evening: "bg-warning-subtle text-warning", night: "bg-special-subtle text-special" };
+
 /* ───────────── day ───────────── */
 
-/** A 24-hour bar with the person's shift on it, and the time now as a line. */
-function DayBar({ index, staffId, date, nowMinute }: { index: CalendarIndex; staffId: number; date: string; nowMinute: number | null }) {
-  const segments: { from: number; to: number }[] = [];
-  const add = (hours: { start: string; end: string } | null, carried: boolean) => {
-    const from = hours ? parseTime(hours.start) : null;
-    const to = hours ? parseTime(hours.end) : null;
-    if (from === null || to === null) return;
-    if (carried) {
-      if (from > to) segments.push({ from: 0, to });
-    } else segments.push(from < to ? { from, to } : { from, to: 1440 });
-  };
-  const today = dayPlan(index, staffId, date);
-  const yesterday = dayPlan(index, staffId, addDays(date, -1));
-  if (!today.absence) {
-    if (!yesterday.absence) add(yesterday.planned, true);
-    add(today.planned, false);
-  }
-  return (
-    <span className="relative block h-2 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden>
-      {segments.map((s) => (
-        <span key={`${s.from}-${s.to}`} className="absolute inset-y-0 rounded-full bg-brand" style={{ left: `${(s.from / 1440) * 100}%`, width: `${((s.to - s.from) / 1440) * 100}%` }} />
-      ))}
-      {nowMinute !== null && <span className="absolute inset-y-0 w-0.5 bg-danger-solid" style={{ left: `${(nowMinute / 1440) * 100}%` }} />}
-    </span>
-  );
-}
-
+/** Who works that day by start time, then the absent, then those off. */
 function DayView({
   people,
   index,
@@ -451,7 +420,6 @@ function DayView({
   showKind,
   onOpen,
   painting,
-  compact = false,
 }: {
   people: CalendarPerson[];
   index: CalendarIndex;
@@ -461,163 +429,88 @@ function DayView({
   showKind: boolean;
   onOpen?: (person: CalendarPerson, date: string) => void;
   painting: Painting | null;
-  /** Inside the week's day strip: one line of counts instead of the tiles. */
-  compact?: boolean;
 }) {
+  const jobs = useJobs();
   const serviceName = useServices().name;
-  const nowMinute = isToday ? parseTime(now) : null;
+  const oneService = new Set(people.map((p) => p.department)).size === 1;
   const rows = useMemo(
     () =>
       people
-        .map((person) => {
-          const day = dayPlan(index, person.id, date);
-          return { person, day, working: !day.absence && day.planned !== null, here: isToday && onShift(index, person.id, date, now) };
-        })
-        .sort((a, b) => Number(b.working) - Number(a.working) || (a.day.planned?.start ?? "99").localeCompare(b.day.planned?.start ?? "99") || a.person.full_name.localeCompare(b.person.full_name, "fr")),
+        .map((person) => ({ person, day: dayPlan(index, person.id, date), here: isToday && onShift(index, person.id, date, now) }))
+        .sort((a, b) => (a.day.planned?.start ?? "").localeCompare(b.day.planned?.start ?? "") || a.person.full_name.localeCompare(b.person.full_name, "fr")),
     [people, index, date, isToday, now]
   );
-  const working = rows.filter((r) => r.working);
-  const away = rows.filter((r) => r.day.absence);
-  // Several services: one block per service. One service (a chef, or a filter): one block
-  // per shift (« Matin 07:00 – 15:00 · 4 »), then the absent and those off, folded.
-  const groups = useMemo((): DayGroup<(typeof rows)[number]>[] => {
-    const single = new Set(people.map((p) => p.department)).size === 1;
-    const map = new Map<string, DayGroup<(typeof rows)[number]>>();
-    type Row = (typeof rows)[number];
-    const put = (key: string, title: (group: Row[]) => string, row: Row, order: string, folded = false) => {
-      const group = map.get(key) ?? { key, title: "", rows: [], order, folded };
-      group.rows.push(row);
-      group.title = title(group.rows);
-      map.set(key, group);
-    };
-    for (const row of rows) {
-      if (!single) {
-        const code = row.person.department;
-        put(code, (g) => `${serviceName(code)} · ${plural(g.filter((r) => r.working).length, "prévu")}`, row, serviceName(code));
-      } else if (row.day.absence) put("away", (g) => `Absents · ${g.length}`, row, "2", true);
-      else if (!row.day.planned) put("off", (g) => `Repos · ${g.length}`, row, "3", true);
-      else {
-        const hours = row.day.planned;
-        const preset = SHIFT_PRESETS.find((p) => p.start === hours.start && p.end === hours.end);
-        const key = `${hours.start}-${hours.end}`;
-        put(key, (g) => `${preset ? `${preset.label} ` : ""}${formatHours(hours)} · ${g.length}`, row, "1" + hours.start + hours.end);
-      }
-    }
-    return [...map.values()].sort((a, b) => a.order.localeCompare(b.order, "fr"));
-  }, [rows, people, serviceName]);
-  const offCount = people.length - working.length - away.length;
-  const hereCount = rows.filter((r) => r.here).length;
+  const here = rows.filter((r) => r.here).length;
+  const groups = [
+    { title: "En poste", rows: rows.filter((r) => !r.day.absence && r.day.planned) },
+    { title: "Absents", rows: rows.filter((r) => r.day.absence) },
+    { title: "Repos", rows: rows.filter((r) => !r.day.absence && !r.day.planned) },
+  ];
 
   return (
-    <div className="flex flex-col gap-5">
-      {people.length > 1 && compact && (
-        <p className="text-sm text-fg-secondary">
-          <strong className="font-semibold text-fg">{plural(working.length, "prévu")}</strong>
-          {isToday && ` · ${hereCount} en poste à ${now}`}
-          {away.length > 0 && <span className="text-warning"> · {plural(away.length, "absent")}</span>}
-          {` · ${offCount} en repos`}
-        </p>
-      )}
-      {people.length > 1 && !compact && (
-        <KpiGrid>
-          {isToday && (
-            <Kpi
-              label="En poste maintenant"
-              value={hereCount}
-              hint={
-                <span className="flex items-center gap-2">
-                  À {now}
-                  <AvatarStack people={rows.filter((r) => r.here).map((r) => r.person)} label="En poste" />
-                </span>
-              }
-              tone="success"
-              icon={<UserCheck />}
-            />
-          )}
-          <Kpi label="Prévus ce jour" value={working.length} hint={`Sur ${plural(people.length, "personne")}`} tone="info" icon={<Clock />} />
-          <Kpi label="Absents" value={away.length} hint="Congé, maladie ou autre" tone={away.length ? "warning" : "neutral"} icon={<CalendarOff />} />
-          <Kpi label="En repos" value={offCount} hint="Rien de prévu ce jour" tone="neutral" icon={<CalendarDays />} />
-        </KpiGrid>
-      )}
-      {groups.map((group) => (
-        <DaySection key={group.key} title={people.length > 1 ? group.title : null} folded={group.folded && people.length > 1}>
-          <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border">
-            {group.rows.map(({ person, day, here }) => {
-              const summary = daySummary(day, showKind);
-              const key = cellKey(person.id, date);
-              const chosen = painting?.selected.has(key) ?? false;
-              const body = (
-                <>
-                  <span className="flex min-w-0 flex-1 items-center gap-3">
-                    <Person person={person} />
-                  </span>
-                  {chosen && !compact && <span className="text-xs font-medium text-brand">→ {painting!.preview}</span>}
-                  {/* in the week's strip: the hours on the name's line, no day bar; a chosen day shows its new value there */}
-                  <span className={cn("flex flex-col gap-1.5", compact ? "w-auto shrink-0 items-end" : "w-full sm:w-64")}>
-                    <span className="flex items-center justify-between gap-2 text-sm">
-                      {chosen && compact ? (
-                        <span className="font-medium tabular-nums text-brand">→ {painting!.short}</span>
-                      ) : (
-                        <span className={cn("tabular-nums", TONE_CLASS[summary.tone])}>
-                          {summary.text}
-                          {day.changed && !day.absence && <span className="ml-1.5 text-xs text-fg-muted">(modifié)</span>}
-                        </span>
-                      )}
-                      {here && (
-                        <ToneBadge tone="success">En poste</ToneBadge>
-                      )}
+    <div className="flex flex-col gap-6">
+      {groups
+        .filter((group) => group.rows.length > 0)
+        .map((group, i) => (
+          <Section key={group.title} title={group.title} count={group.rows.length} action={i === 0 && here > 0 && <Here>{`${here} à ${now}`}</Here>}>
+            <Lines>
+              {group.rows.map(({ person, day, here }) => {
+                const summary = daySummary(day, showKind);
+                const key = cellKey(person.id, date);
+                const chosen = painting?.selected.has(key) ?? false;
+                const body = (
+                  <>
+                    <Avatar src={avatarSrc({ username: person.username, staffId: person.id })} name={person.full_name} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-fg">
+                        <span className="truncate">{person.full_name}</span>
+                        {person.is_supervisor && <ChefBadge />}
+                      </span>
+                      <span className="block truncate text-sm text-fg-muted">{[!oneService && serviceName(person.department), jobs.label(person.role)].filter(Boolean).join(" · ")}</span>
                     </span>
-                    {!compact && <DayBar index={index} staffId={person.id} date={date} nowMinute={nowMinute} />}
-                  </span>
-                </>
-              );
-              return (
-                <li key={person.id}>
-                  {onOpen ? (
-                    <button type="button" {...cellProps(painting, key, () => onOpen(person, date))} className={cn("focus-ring flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle")}>
-                      {body}
-                    </button>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5">{body}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </DaySection>
-      ))}
+                    <span className="flex shrink-0 flex-col items-end text-sm font-medium tabular-nums">
+                      {chosen ? (
+                        <span className="text-brand">→ {painting!.short}</span>
+                      ) : (
+                        summary.tone !== "off" && (
+                          <span className={cn("flex items-center gap-2", TONE_CLASS[summary.tone])}>
+                            {here && <Here>{null}</Here>}
+                            {summary.text}
+                          </span>
+                        )
+                      )}
+                      {day.changed && !day.absence && !chosen && <span className="text-xs font-normal text-fg-muted">modifié</span>}
+                    </span>
+                  </>
+                );
+                const row = "flex min-h-14 w-full items-center gap-3 px-1 py-2.5 text-left";
+                return (
+                  <li key={person.id}>
+                    {onOpen ? (
+                      <button type="button" {...cellProps(painting, key, () => onOpen(person, date))} className={cn(row, "focus-ring rounded-lg transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle")}>
+                        {body}
+                      </button>
+                    ) : (
+                      <div className={row}>{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </Lines>
+          </Section>
+        ))}
     </div>
   );
 }
 
-interface DayGroup<Row> {
-  key: string;
-  title: string;
-  rows: Row[];
-  /** Sort key: shifts by their hours ("1HH:MMHH:MM"), then the absent ("2"), then those off ("3"). */
-  order: string;
-  /** Not working that day: shown folded, opened on demand. */
-  folded: boolean;
-}
-
-/** A block of the day: a heading, open; or folded behind its heading (the absent, those off). */
-function DaySection({ title, folded, children }: { title: string | null; folded: boolean; children: ReactNode }) {
-  if (!title) return <section>{children}</section>;
-  if (folded)
-    return (
-      <details className="group">
-        <summary className="focus-ring mb-2 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded text-xs font-semibold uppercase tracking-wide text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
-          {title}
-        </summary>
-        {children}
-      </details>
-    );
+/** At work right now: a green dot, and in words for screen readers. */
+function Here({ children }: { children: ReactNode }) {
   return (
-    <section aria-label={title}>
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">{title}</h3>
+    <span className="flex items-center gap-1.5 text-sm font-normal text-fg-muted">
+      <span className="size-2 rounded-full bg-success" aria-hidden />
+      <span className="sr-only">en ce moment</span>
       {children}
-    </section>
+    </span>
   );
 }
 
@@ -629,9 +522,15 @@ function WeekCell({ day, showKind }: { day: DayPlan; showKind: boolean }) {
   const short = !day.absence && day.planned ? shortHours(day.planned) : summary.text;
   return (
     <span className="flex flex-col items-center gap-0.5 leading-tight">
-      <span className={cn("whitespace-nowrap text-xs tabular-nums", TONE_CLASS[summary.tone], day.changed && !day.absence && "underline decoration-dotted underline-offset-2")}>
-        {/* the table's room decides: « 07:00 – 15:00 », or « 07–15 » */}
-        <span className="hidden @4xl:inline">{summary.text}</span>
+      <span
+        className={cn(
+          "whitespace-nowrap text-[0.8125rem] tabular-nums",
+          !day.absence && day.planned ? ["rounded-lg px-2 py-1 font-medium", PART_CLASS[shiftPart(day.planned)]] : TONE_CLASS[summary.tone],
+          day.changed && !day.absence && "underline decoration-dotted underline-offset-4"
+        )}
+      >
+        {/* the table's room decides: « 07:00–15:00 », or « 07–15 » */}
+        <span className="hidden @4xl:inline">{summary.text.replace(" – ", "–")}</span>
         <span className="@4xl:hidden">{short}</span>
       </span>
       {day.actual && (
@@ -642,12 +541,6 @@ function WeekCell({ day, showKind }: { day: DayPlan; showKind: boolean }) {
       )}
     </span>
   );
-}
-
-/** « 07–15 », « 07:30–16 »: hours as short as they can be read. */
-function shortHours(hours: { start: string; end: string }): string {
-  const cut = (t: string) => (t.endsWith(":00") ? t.slice(0, 2) : t);
-  return `${cut(hours.start)}–${cut(hours.end)}`;
 }
 
 /** The week on a narrow screen: seven day buttons, then the chosen day, by shift. */
@@ -702,18 +595,19 @@ function WeekStrip({
           );
         })}
       </div>
-      <DayView people={people} index={index} date={chosen} isToday={chosen === today} now={now} showKind={showKind} onOpen={onOpen} painting={painting} compact />
+      <DayView people={people} index={index} date={chosen} isToday={chosen === today} now={now} showKind={showKind} onOpen={onOpen} painting={painting} />
     </div>
   );
 }
 
-function WeekTotal({ index, staffId, dates }: { index: CalendarIndex; staffId: number; dates: string[] }) {
-  const sum = totals(index, staffId, dates);
+/** Under a name in the week: the service, the week's hours, and the difference once worked hours are entered. */
+function WeekDetail({ index, person, dates, service }: { index: CalendarIndex; person: CalendarPerson; dates: string[]; service: string }) {
+  const sum = totals(index, person.id, dates);
   return (
-    <span className="flex flex-col items-end leading-tight">
-      <span className="text-sm font-medium tabular-nums text-fg">{formatDuration(sum.planned)}</span>
-      {sum.daysEntered > 0 && <span className="text-xs tabular-nums text-fg-muted">écart {formatDifference(sum.worked, sum.plannedWhereWorked)}</span>}
-    </span>
+    <>
+      {service} · {formatDuration(sum.planned)}
+      {sum.daysEntered > 0 && ` (écart ${formatDifference(sum.worked, sum.plannedWhereWorked)})`}
+    </>
   );
 }
 
@@ -736,13 +630,14 @@ function WeekView({
   onOpen?: (person: CalendarPerson, date: string) => void;
   painting: Painting | null;
 }) {
+  const serviceName = useServices().name;
   // One person: a list of seven days reads better than a one-row table, on any screen.
   if (people.length === 1) {
     const person = people[0];
     const sum = totals(index, person.id, dates);
     return (
       <div className="flex flex-col gap-3">
-        <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border">
+        <Lines>
           {dates.map((date) => {
             const day = dayPlan(index, person.id, date);
             const summary = daySummary(day, showKind);
@@ -771,16 +666,16 @@ function WeekView({
             return (
               <li key={date}>
                 {onOpen ? (
-                  <button type="button" {...cellProps(painting, key, () => onOpen(person, date))} className={cn("focus-ring flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle")}>
+                  <button type="button" {...cellProps(painting, key, () => onOpen(person, date))} className={cn("focus-ring flex min-h-14 w-full items-center gap-3 rounded-lg px-1 py-2 text-left transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle")}>
                     {body}
                   </button>
                 ) : (
-                  <div className="flex min-h-14 items-center gap-3 px-3 py-2">{body}</div>
+                  <div className="flex min-h-14 items-center gap-3 px-1 py-2">{body}</div>
                 )}
               </li>
             );
           })}
-        </ul>
+        </Lines>
         <p className="text-sm text-fg-secondary">
           Prévu cette semaine : <strong className="font-semibold tabular-nums text-fg">{formatDuration(sum.planned)}</strong>
           {sum.daysEntered > 0 && (
@@ -802,41 +697,38 @@ function WeekView({
       <div className="@xl:hidden">
         <WeekStrip key={dates[0]} people={people} index={index} dates={dates} today={today} now={now} showKind={showKind} onOpen={onOpen} painting={painting} />
       </div>
-    <div className="-mx-4 hidden overflow-x-auto @xl:block md:-mx-5">
+    <div className="hidden overflow-x-auto @xl:block">
       <table className="w-full min-w-[36rem] border-collapse text-sm @4xl:min-w-[56rem]">
         <thead>
-          <tr className="border-b border-border text-xs text-fg-muted">
-            <th scope="col" className="sticky left-0 z-10 w-36 bg-surface px-4 py-2 text-left font-medium @4xl:w-auto md:px-5">
-              Employé
+          <tr className="border-b border-border text-sm text-fg-muted">
+            <th scope="col" className="sticky left-0 z-10 w-40 bg-bg @4xl:w-auto">
+              <span className="sr-only">Employé</span>
             </th>
             {dates.map((date) => (
-              <th key={date} scope="col" className={cn("px-1 py-2 text-center font-medium", date === today && "text-brand")}>
+              <th key={date} scope="col" className={cn("px-1 py-2 text-center font-normal", date === today && "font-medium text-fg")}>
                 {WEEKDAY_SHORT[weekdayOf(date) - 1]} {Number(date.slice(8))}
               </th>
             ))}
-            <th scope="col" className="px-2 py-2 text-right font-medium @4xl:px-4 md:@4xl:px-5">
-              Semaine
-            </th>
           </tr>
         </thead>
         <tbody>
           {people.map((person) => (
-            <tr key={person.id} className="border-b border-border-subtle last:border-b-0">
-              <th scope="row" className="sticky left-0 z-10 max-w-36 bg-surface px-4 py-2 text-left font-normal @4xl:max-w-48 md:px-5">
-                <Person person={person} />
+            <tr key={person.id} className="border-b border-border">
+              <th scope="row" className="sticky left-0 z-10 max-w-40 bg-bg py-2.5 pl-1 pr-3 text-left font-normal @4xl:max-w-52">
+                <Person person={person} detail={<WeekDetail index={index} person={person} dates={dates} service={serviceName(person.department)} />} />
               </th>
               {dates.map((date) => {
                 const day = dayPlan(index, person.id, date);
                 const key = cellKey(person.id, date);
                 const chosen = painting?.selected.has(key) ?? false;
                 return (
-                  <td key={date} className={cn("px-1 py-1.5 text-center", date === today && "bg-brand-subtle/40")}>
+                  <td key={date} className={cn("px-0.5 py-1.5 text-center", date === today && "bg-surface-hover/50")}>
                     {onOpen ? (
                       <button
                         type="button"
                         {...cellProps(painting, key, () => onOpen(person, date))}
                         aria-label={person.full_name + ", " + formatLongDay(date) + " : " + daySummary(day, showKind).text + ". " + (painting ? (chosen ? "Choisi" : "Choisir") : "Modifier")}
-                        className={cn("focus-ring min-h-10 w-full rounded-md px-1 py-1 transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle ring-2 ring-brand")}
+                        className={cn("focus-ring min-h-10 w-full rounded-md py-1 transition-colors hover:bg-surface-hover", chosen && "bg-brand-subtle ring-2 ring-brand")}
                       >
                         {chosen ? <span className="text-sm tabular-nums text-fg">{painting!.short}</span> : <WeekCell day={day} showKind={showKind} />}
                       </button>
@@ -846,9 +738,6 @@ function WeekView({
                   </td>
                 );
               })}
-              <td className="px-2 py-2 @4xl:px-4 md:@4xl:px-5">
-                <WeekTotal index={index} staffId={person.id} dates={dates} />
-              </td>
             </tr>
           ))}
         </tbody>
@@ -901,11 +790,11 @@ function MonthView({
               aria-label={`${formatLongDay(day)} : ${label}. Ouvrir la journée`}
               className={cn(
                 "focus-ring flex min-h-16 flex-col items-start gap-1 rounded-lg border p-1.5 text-left transition-colors hover:bg-surface-hover sm:min-h-20 sm:p-2",
-                day === today ? "border-brand" : "border-border",
+                "border-border",
                 !day.startsWith(month) && "opacity-45"
               )}
             >
-              <span className={cn("text-xs font-semibold tabular-nums", day === today ? "text-brand" : "text-fg")}>{Number(day.slice(8))}</span>
+              <span className={cn("grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums", day === today ? "bg-brand text-brand-foreground" : "text-fg")}>{Number(day.slice(8))}</span>
               {own ? (
                 <span className={cn("text-xs leading-tight tabular-nums", TONE_CLASS[daySummary(own, false).tone])}>
                   {own.absence ? "Absent" : own.planned ? (

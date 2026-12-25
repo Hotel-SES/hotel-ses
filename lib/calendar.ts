@@ -101,7 +101,19 @@ export function addMonths(date: string, months: number): string {
 /** "2026-11-30" -> "30/11/2026". */
 export const formatDay = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
-/** "2026-11-30" -> "lundi 30 novembre 2026". */
+/** "Ven 25 décembre". */
+export const formatShortDay = (date: string) => `${WEEKDAY_SHORT[weekdayOf(date) - 1]} ${Number(date.slice(8))} ${MONTH_NAMES[Number(date.slice(5, 7)) - 1]}`;
+
+/** "Vendredi 25 décembre". */
+export const formatDayTitle = (date: string) => `${WEEKDAY_NAMES[weekdayOf(date) - 1]} ${Number(date.slice(8))} ${MONTH_NAMES[Number(date.slice(5, 7)) - 1]}`;
+
+/** "21 – 27 décembre", "28 décembre – 3 janvier": a span of days, as a page's title. */
+export function formatSpan(from: string, to: string): string {
+  const month = (date: string) => MONTH_NAMES[Number(date.slice(5, 7)) - 1];
+  return from.slice(0, 7) === to.slice(0, 7) ? `${Number(from.slice(8))} – ${Number(to.slice(8))} ${month(to)}` : `${Number(from.slice(8))} ${month(from)} – ${Number(to.slice(8))} ${month(to)}`;
+}
+
+/** "vendredi 25 décembre 2026". */
 export const formatLongDay = (date: string) => `${WEEKDAY_NAMES[weekdayOf(date) - 1].toLowerCase()} ${Number(date.slice(8))} ${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
 
 /** "07:00:00" (database) or "07:00" -> "07:00". */
@@ -124,6 +136,14 @@ export const SHIFT_PRESETS: readonly ({ label: string } & Hours)[] = [
   { label: "Soir", start: "15:00", end: "23:00" },
   { label: "Nuit", start: "23:00", end: "07:00" },
 ];
+
+export type ShiftPart = "morning" | "evening" | "night";
+
+/** The part of the day a shift belongs to, by when it starts. */
+export function shiftPart(hours: Hours): ShiftPart {
+  const hour = Number(hours.start.slice(0, 2));
+  return hour >= 4 && hour < 13 ? "morning" : hour >= 13 && hour < 21 ? "evening" : "night";
+}
 
 /** What a stroke puts on each day painted. */
 export type Paint = { kind: "hours"; hours: Hours } | { kind: "off" } | { kind: "usual" } | { kind: "absence"; absence: AbsenceKind };
@@ -192,6 +212,12 @@ export function dayPlan(index: CalendarIndex, staffId: number, date: string): Da
     absence: index.absences.get(staffId)?.find((a) => a.starts_on <= date && date <= a.ends_on) ?? null,
     note: entry?.note ?? null,
   };
+}
+
+/** « 07–15 », « 07:30–16 »: hours as short as they can be read. */
+export function shortHours(hours: Hours): string {
+  const cut = (t: string) => (t.endsWith(":00") ? t.slice(0, 2) : t);
+  return `${cut(hours.start)}–${cut(hours.end)}`;
 }
 
 /** Minutes of a pair of hours (a night shift counts past midnight); 0 for none. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVITY_ENTITY_LABEL, ACTIVITY_LABEL, activityEntity, activityLabel, type ActivityAction } from "./activity";
+import { ACTIVITY_ENTITY_LABEL, ACTIVITY_PHRASE, activityEntity, activityPhrase, type ActivityAction } from "./activity";
 import { activityDetail } from "./activity-text";
 import { problemCatalog } from "./problems";
 
@@ -10,12 +10,14 @@ const problems = problemCatalog([
 
 describe("activity vocabulary", () => {
   it("files every action under a known rubrique", () => {
-    for (const action of Object.keys(ACTIVITY_LABEL) as ActivityAction[]) expect(ACTIVITY_ENTITY_LABEL[activityEntity(action)]).toBeTruthy();
+    for (const action of Object.keys(ACTIVITY_PHRASE) as ActivityAction[]) expect(ACTIVITY_ENTITY_LABEL[activityEntity(action)]).toBeTruthy();
   });
 
   it("shows an action it does not know as it was stored", () => {
-    expect(activityLabel("request.resolve")).toBe("Requête résolue");
-    expect(activityLabel("message.send")).toBe("message.send");
+    expect(activityPhrase("request.resolve", "508")).toBe("a résolu la requête 508");
+    expect(activityPhrase("staff.edit", "Ahmed Dridi")).toBe("a modifié la fiche d’Ahmed Dridi");
+    expect(activityPhrase("staff.edit", "Sarra Bouslama")).toBe("a modifié la fiche de Sarra Bouslama");
+    expect(activityPhrase("message.send", "1")).toBe("message.send");
   });
 });
 

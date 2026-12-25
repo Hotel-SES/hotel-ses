@@ -12,7 +12,8 @@ import { computeRoomAnalytics } from "@/utils/roomAnalytics";
 import { isOpenTicket } from "@/lib/tickets";
 import { CLEANING_LABEL, CLEANING_TONE, isTicketForRoom, roomHeadline, roomLocation, ticketStatsByRoom } from "@/lib/rooms";
 import { categoryIcon } from "@/lib/icons";
-import { formatIncidentDate, formatMinutes, plural } from "@/lib/format";
+import { formatDuration } from "@/lib/analytics";
+import { formatIncidentDate, plural } from "@/lib/format";
 import { useBlocks, useProblems, useServices } from "@/components/app/HotelLists";
 import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
 import { EmptyState } from "./Panel";
@@ -144,7 +145,7 @@ export function RoomDetail({
                 <Stat icon={<ListChecks />} label="Signalées" value={analytics?.totalTickets ?? 0} />
                 <Stat icon={<Clock />} label="Ouvertes" value={analytics?.openTickets ?? 0} />
                 <Stat icon={<CircleCheck />} label="Résolues" value={analytics?.resolvedTickets ?? 0} />
-                <Stat icon={<Timer />} label="Délai moyen" value={formatMinutes(analytics?.avgResolutionMinutes)} />
+                <Stat icon={<Timer />} label="Délai moyen" value={formatDuration(analytics?.avgResolutionMinutes ?? null)} />
               </dl>
               {room.is_occupied && (room.adult_count || room.child_count) ? (
                 <p className="text-sm text-fg-secondary">
