@@ -1,3 +1,4 @@
+import { delayLabel } from "./deadlines";
 import { departmentLabel } from "./format";
 import { problemCatalog, type ProblemCatalog } from "./problems";
 import { ROLE_LABEL, isRole } from "./roles";
@@ -173,6 +174,10 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
     case "list.rename":
       parts.push(listOf(d, serviceName));
       if (d.previous_label) parts.push(`avant : ${text(d.previous_label)}`);
+      break;
+    case "list.deadline":
+      parts.push(d.minutes === null ? "retiré" : delayLabel(Number(d.minutes)));
+      if (typeof d.previous_minutes === "number") parts.push(`avant : ${delayLabel(d.previous_minutes)}`);
       break;
     case "list.adopt":
       parts.push(listOf(d, serviceName));

@@ -30,8 +30,8 @@ export const roomNameOf = (t: Located) => (t.room?.room_number ? `Chambre ${t.ro
 export type DeadlineState = { kind: "ok" | "soon"; minutesLeft: number } | { kind: "late"; minutesLate: number };
 
 /**
- * Where an open request stands against its deadline (set by the database, from its
- * priority): time left, « soon » in the last quarter of its window (at least the last
+ * Where an open request stands against its deadline (set by the database, from the
+ * hotel's times: lib/deadlines.ts): time left, « soon » in the last quarter of its window (at least the last
  * 5 minutes), or late. The window starts at the last reopen, else the creation.
  */
 export function deadlineState(ticket: Pick<Reclamation, "status" | "sla_deadline" | "created_at" | "reopened_at">, at: number): DeadlineState | null {

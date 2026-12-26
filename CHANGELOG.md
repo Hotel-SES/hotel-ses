@@ -7,6 +7,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ## Non publié
 
+### Délais réglables
+- **Configuration › Délais** (administrateur et responsable informatique) : le temps pour résoudre une requête Urgente, Haute ou Normale, et le moment où la direction est alertée d’un retard.
+- **Un problème peut avoir son propre délai**, par exemple 20 min pour des serviettes. Il remplace le délai « Normale ».
+- **Un nouveau délai vaut pour la suite** : les requêtes déjà ouvertes gardent leur échéance.
+
 ### Historique du travail fait
 - **« Marquer comme résolue » demande ce qui a été fait** : une réponse courante d’un geste (« Réparé », « Pièce remplacée »…) ou quelques mots.
 - **« Historique » dans le menu** : le travail résolu, jour par jour, avec sa note, et une recherche par chambre. Chaque employé voit le sien, le chef celui de son équipe. La réception, les RH, la direction et l’administrateur voient tous les services, un onglet chacun. Un filtre choisit une personne, et une requête résolue depuis moins de 7 jours se rouvre de là.

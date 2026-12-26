@@ -1,6 +1,7 @@
 "use server";
 
 import { PROBLEM_COLUMNS, PROBLEM_LABEL_MAX, codeFor, labelProblem, tidyLabel, type ProblemItem } from "@/lib/problems";
+import { DEADLINE_CHOICES, deadlineName, type DeadlineKey } from "@/lib/deadlines";
 import { JOB_COLUMNS } from "@/lib/lists";
 import { isRole, type Role } from "@/lib/roles";
 import type { Capability } from "@/lib/permissions";
@@ -495,6 +496,40 @@ export async function setServiceArchived(code: string, archived: boolean) {
   const { error } = await supabase.from("departments").update({ ...change, updated_at: new Date().toISOString() }).eq("id", service.id);
   if (error) return failed(archived ? "archive a service" : "restore a service", error);
   await record(archived ? "service.archive" : "service.restore", service.id, { code, name: service.name });
+  revalidateApp();
+  return ok();
+}
+
+const isDeadline = (minutes: unknown) => typeof minutes === "number" && DEADLINE_CHOICES.includes(minutes);
+const DEADLINE_KEYS: readonly DeadlineKey[] = ["emergency", "high", "standard", "direction"];
+
+/** Changes the time of a priority, or when the direction is alerted. `seen`: the one on screen. */
+export async function setDeadline(key: DeadlineKey, minutes: number, seen: number) {
+  const denied = await deny("lists.manage");
+  if (denied) return denied;
+  if (!DEADLINE_KEYS.includes(key) || !isDeadline(minutes) || !Number.isSafeInteger(seen)) return refuse("Délai non valide.");
+  const { data: changed, error } = await (await db()).rpc("set_hotel_deadline", { p_which: key, p_minutes: minutes, p_seen: seen });
+  // the order of the priorities, changed by someone else since the choices were shown
+  if (error?.code === "23514") return stale("Une priorité plus urgente ne peut pas avoir plus de temps. Rien n’a été enregistré : voici les délais à jour.");
+  if (error) return failed("set a deadline", error);
+  if (!changed) return stale("Ce délai a été modifié entre-temps. Rien n’a été enregistré : voici la version à jour.");
+  await record("list.deadline", null, { list: "deadline", key, label: deadlineName(key), minutes, previous_minutes: seen });
+  revalidateApp();
+  return ok();
+}
+
+/** Gives a problem a time of its own; null: the time of the priority again. `seen`: the one on screen. */
+export async function setProblemDeadline(id: number, minutes: number | null, seen: number | null) {
+  const denied = await deny("lists.manage");
+  if (denied) return denied;
+  if (!Number.isSafeInteger(id) || (minutes !== null && !isDeadline(minutes)) || (seen !== null && !Number.isSafeInteger(seen))) return refuse("Délai non valide.");
+  const supabase = await db();
+  const { data: item } = await supabase.from("list_items").select("department, code, label").eq("id", id).eq("list", "problem").maybeSingle();
+  if (!item) return refuse("Élément introuvable.");
+  const { data, error } = await stillAs(supabase.from("list_items").update({ resolve_minutes: minutes }).eq("id", id), { resolve_minutes: seen }).select("id");
+  if (error) return failed("set a problem's deadline", error);
+  if (!data?.length) return itemChanged(supabase, "problem", id, item.label);
+  await record("list.deadline", id, { list: "problem", department: item.department, code: item.code, label: item.label, minutes, previous_minutes: seen });
   revalidateApp();
   return ok();
 }

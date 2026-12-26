@@ -66,6 +66,7 @@ export const ACTIVITY_PHRASE = {
   "list.adopt": "a ajouté à la liste « %s », signalé sous « Autre »",
   "list.access": "a changé l’accès donné par « %s »",
   "list.service": "a changé de service « %s »",
+  "list.deadline": "a changé le délai « %s »",
 
   "access.change": "a modifié les droits : %s",
 

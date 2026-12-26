@@ -20,13 +20,16 @@ import {
   moveListItem,
   renameListItem,
   renameService,
+  setDeadline,
   setJobAccess,
   setListItemArchived,
+  setProblemDeadline,
   setServiceArchived,
   setServiceReceivesRequests,
 } from "@/app/list-actions";
 import { useActions } from "@/hooks/useActions";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
+import { DEADLINE_PRIORITY, deadlineChoices, deadlineName, delayLabel, type DeadlineKey, type Deadlines } from "@/lib/deadlines";
 import { plural } from "@/lib/format";
 import type { BlockItem, ChannelItem, JobItem, Service } from "@/lib/lists";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
@@ -42,7 +45,7 @@ type Result = { success: boolean; error?: string; stale?: true; data?: unknown }
  */
 type Change = (send: () => Promise<Result>, done: string | ((res: Result) => string), after?: () => void) => void;
 
-type TabId = "problems" | "services" | "jobs" | "rooms" | "blocks" | "channels";
+type TabId = "problems" | "deadlines" | "services" | "jobs" | "rooms" | "blocks" | "channels";
 
 const CONFIG_FILTERS = { tab: "problems" };
 
@@ -63,6 +66,7 @@ export function ConfigClient({
   blocks,
   channels,
   services,
+  deadlines,
   suggestions,
   suggestDays,
   suggestMin,
@@ -74,6 +78,7 @@ export function ConfigClient({
   blocks: BlockItem[];
   channels: ChannelItem[];
   services: Service[];
+  deadlines: Deadlines;
   suggestions: OtherSuggestion[];
   suggestDays: number;
   suggestMin: number;
@@ -81,6 +86,7 @@ export function ConfigClient({
   const actions = useActions();
   const tabs: { id: TabId; label: string; badge?: number }[] = [
     { id: "problems", label: "Problèmes", badge: suggestions.length },
+    { id: "deadlines", label: "Délais" },
     { id: "services", label: "Services" },
     { id: "jobs", label: "Fonctions" },
     ...(rooms ? [{ id: "rooms" as const, label: "Chambres" }, { id: "blocks" as const, label: "Blocs" }] : []),
@@ -109,6 +115,8 @@ export function ConfigClient({
 
       {tab === "rooms" && rooms ? (
         <InventoryClient rooms={rooms} />
+      ) : tab === "deadlines" ? (
+        <DeadlineLists deadlines={deadlines} problems={problems} services={receiving} pending={pending} change={change} />
       ) : tab === "blocks" ? (
         <ItemList title="Blocs" items={blocks} noun="bloc" add={addBlock} pending={pending} change={change} />
       ) : tab === "channels" ? (
@@ -196,6 +204,117 @@ function ArchiveButton({ disabled, onClick }: { disabled: boolean; onClick: () =
       </Button>
       <p className="text-center text-xs text-fg-muted">N’est plus proposé ; ce qui l’utilise déjà le garde.</p>
     </div>
+  );
+}
+
+const PRIORITY_KEYS = Object.keys(DEADLINE_PRIORITY) as (keyof typeof DEADLINE_PRIORITY)[];
+
+/** The time at the end of a line. */
+const Delay = ({ minutes }: { minutes: number }) => <span className="shrink-0 text-sm font-semibold tabular-nums">{delayLabel(minutes)}</span>;
+
+/** « Délais »: the time to resolve a request, by priority or for one problem, and when the direction hears of a late one. */
+function DeadlineLists({ deadlines, problems, services, pending, change }: { deadlines: Deadlines; problems: ProblemItem[]; services: Service[]; pending: boolean; change: Change }) {
+  const [openKey, setOpenKey] = useState<DeadlineKey | null>(null);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const minutesOf = new Map(deadlines.problems.map((p) => [p.id, p.minutes]));
+  // in the order of the « Problèmes » tab
+  const offered = services.flatMap((service) => problems.filter((p) => p.department === service.code && !p.archived_at).sort(byPosition).map((p) => ({ ...p, service: service.name })));
+  const own = offered.filter((p) => minutesOf.has(p.id));
+  const opened = own.find((p) => p.id === openId);
+  const line = (key: DeadlineKey, title: string, detail?: string) => <Line key={key} title={title} detail={detail} trailing={<Delay minutes={deadlines[key]} />} onClick={() => setOpenKey(key)} chevron />;
+
+  return (
+    <>
+      <Section title="Par priorité">
+        <Lines>{PRIORITY_KEYS.map((key) => line(key, deadlineName(key)))}</Lines>
+      </Section>
+      <Section title="Par problème" count={own.length} action={own.length < offered.length && <AddButton label="Ajouter le délai d’un problème" onClick={() => setAdding(true)} />}>
+        <p className="mb-2 text-sm text-fg-muted">{own.length ? "Remplace le délai « Normale » pour ces problèmes." : "Aucun : chaque problème suit sa priorité."}</p>
+        {own.length > 0 && (
+          <Lines>
+            {own.map((p) => (
+              <Line key={p.id} title={p.label} detail={p.service} trailing={<Delay minutes={minutesOf.get(p.id)!} />} onClick={() => setOpenId(p.id)} chevron />
+            ))}
+          </Lines>
+        )}
+      </Section>
+      <Section title={deadlineName("direction")}>
+        <Lines>{line("direction", "Après le délai", "Le chef du service, lui, dès le retard")}</Lines>
+      </Section>
+
+      <ResponsiveSheet open={openKey !== null} onOpenChange={(o) => !o && setOpenKey(null)} title={openKey ? deadlineName(openKey) : ""}>
+        {openKey && (
+          <DeadlineForm
+            key={openKey}
+            current={deadlines[openKey]}
+            choices={deadlineChoices(openKey, deadlines, deadlines[openKey])}
+            pending={pending}
+            onSubmit={(minutes, seen) => change(() => setDeadline(openKey, minutes, seen), `${deadlineName(openKey)} : ${delayLabel(minutes)}.`, () => setOpenKey(null))}
+          />
+        )}
+      </ResponsiveSheet>
+      <ResponsiveSheet open={opened !== undefined} onOpenChange={(o) => !o && setOpenId(null)} title={opened?.label ?? ""} description={opened?.service}>
+        {opened && (
+          <DeadlineForm
+            key={opened.id}
+            current={minutesOf.get(opened.id)!}
+            choices={deadlineChoices("problem", deadlines, minutesOf.get(opened.id))}
+            pending={pending}
+            onSubmit={(minutes, seen) => change(() => setProblemDeadline(opened.id, minutes, seen), `« ${opened.label} » : ${delayLabel(minutes)}.`, () => setOpenId(null))}
+            more={(seen) => (
+              <div className="flex flex-col gap-1.5">
+                <Button variant="outline" size="lg" className="w-full justify-center" disabled={pending} onClick={() => change(() => setProblemDeadline(opened.id, null, seen), `« ${opened.label} » suit de nouveau la priorité.`, () => setOpenId(null))}>
+                  Retirer
+                </Button>
+                <p className="text-center text-xs text-fg-muted">Le délai « Normale » ({delayLabel(deadlines.standard)}) s’appliquera.</p>
+              </div>
+            )}
+          />
+        )}
+      </ResponsiveSheet>
+      <ResponsiveSheet open={adding} onOpenChange={setAdding} title="Délai d’un problème">
+        <ProblemDeadlineForm
+          problems={offered.filter((p) => !minutesOf.has(p.id))}
+          choices={deadlineChoices("problem", deadlines)}
+          pending={pending}
+          onSubmit={(problem, minutes) => change(() => setProblemDeadline(problem.id, minutes, null), `« ${problem.label} » : ${delayLabel(minutes)}.`, () => setAdding(false))}
+        />
+      </ResponsiveSheet>
+    </>
+  );
+}
+
+const delayOptions = (choices: number[]) => choices.map((m) => ({ value: String(m), label: delayLabel(m) }));
+
+/** Changes one time. `seen` is the one shown when the sheet opened, since a live update may change `current` meanwhile. */
+function DeadlineForm({ current, choices, pending, onSubmit, more }: { current: number; choices: number[]; pending: boolean; onSubmit: (minutes: number, seen: number) => void; more?: (seen: number) => ReactNode }) {
+  const id = useId();
+  const [seen] = useState(current);
+  const [minutes, setMinutes] = useState(String(current));
+  return (
+    <SheetForm submit="Enregistrer" disabled={pending || Number(minutes) === seen} onSubmit={() => onSubmit(Number(minutes), seen)} more={more?.(seen)}>
+      <Field label="Délai" htmlFor={id}>
+        <Select id={id} value={minutes} options={delayOptions(choices)} onChange={setMinutes} />
+      </Field>
+    </SheetForm>
+  );
+}
+
+function ProblemDeadlineForm({ problems, choices, pending, onSubmit }: { problems: (ProblemItem & { service: string })[]; choices: number[]; pending: boolean; onSubmit: (problem: ProblemItem, minutes: number) => void }) {
+  const id = useId();
+  const [chosen, setChosen] = useState("");
+  const [minutes, setMinutes] = useState("");
+  const problem = problems.find((p) => String(p.id) === chosen);
+  return (
+    <SheetForm submit="Ajouter" disabled={pending || !problem || !minutes} onSubmit={() => problem && onSubmit(problem, Number(minutes))}>
+      <Field label="Problème" htmlFor={`${id}-problem`}>
+        <Select id={`${id}-problem`} value={chosen} placeholder="Choisir" options={problems.map((p) => ({ value: String(p.id), label: p.label, description: p.service }))} onChange={setChosen} />
+      </Field>
+      <Field label="Délai" htmlFor={`${id}-minutes`}>
+        <Select id={`${id}-minutes`} value={minutes} placeholder="Choisir" options={delayOptions(choices)} onChange={setMinutes} />
+      </Field>
+    </SheetForm>
   );
 }
 

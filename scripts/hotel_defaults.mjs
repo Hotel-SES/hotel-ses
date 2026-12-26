@@ -2,7 +2,7 @@
  * The hotel's setup, kept apart from what people do in the app.
  *
  *   node scripts/hotel_defaults.mjs save
- *     writes supabase/defaults.sql from the database: the hotel, services, lists (problems, jobs,
+ *     writes supabase/defaults.sql from the database: the hotel and its deadlines, services, lists (problems, jobs,
  *     blocks, channels), rights, rooms and hotel-wide groups. Safe to run on any database: it only adds.
  *
  *   node scripts/hotel_defaults.mjs reset --keep=<username,…>
@@ -34,20 +34,21 @@ async function rows(table, columns, ...order) {
 }
 
 const literal = (v) => (v === null ? "null" : typeof v === "string" ? `'${v.replaceAll("'", "''")}'` : String(v));
+const HOTEL_COLUMNS = "name, description, city, country, room_sides_by_parity, deadline_emergency, deadline_high, deadline_standard, deadline_direction";
 const HOTEL = "(select min(id) from public.hotels)";
 /** One insert per table; the hotel is whichever this database has. */
 const insert = (table, columns, list) =>
   `insert into public.${table} (hotel_id, ${columns.join(", ")}) values\n${list.map((r) => `  (${[HOTEL, ...columns.map((c) => literal(r[c]))].join(", ")})`).join(",\n")}\non conflict do nothing;\n`;
 
 async function save() {
-  const [hotel] = await rows("hotels", "name, description, city, country, room_sides_by_parity", "id");
+  const [hotel] = await rows("hotels", HOTEL_COLUMNS, "id");
   const table = async (name, columns, ...order) => insert(name, columns, await rows(name, columns.join(", "), ...order));
   const groups = (await rows("conversations", "name, automatic, department", "id")).filter((g) => g.automatic && !g.department);
   const parts = [
     "-- Written by `node scripts/hotel_defaults.mjs save`: the hotel's setup. Only adds what is missing.\nbegin;\n",
-    `insert into public.hotels (name, description, city, country, room_sides_by_parity)\n  select ${Object.values(hotel).map(literal).join(", ")} where not exists (select 1 from public.hotels);\n`,
+    `insert into public.hotels (${HOTEL_COLUMNS})\n  select ${Object.values(hotel).map(literal).join(", ")} where not exists (select 1 from public.hotels);\n`,
     await table("departments", ["code", "name", "description", "receives_requests", "system", "archived_at"], "code"),
-    await table("list_items", ["list", "department", "code", "label", "position", "access_role", "locked", "archived_at"], "list", "department", "position", "code"),
+    await table("list_items", ["list", "department", "code", "label", "position", "access_role", "locked", "archived_at", "resolve_minutes"], "list", "department", "position", "code"),
     await table("role_capabilities", ["role", "capability"], "role", "capability"),
     await table("rooms", ["room_number", "floor", "block", "qr_code_hash"], "room_number"),
     insert("conversations", ["kind", "name", "automatic"], groups.map((g) => ({ kind: "group", ...g }))),

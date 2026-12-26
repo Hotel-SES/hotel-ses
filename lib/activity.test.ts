@@ -22,6 +22,11 @@ describe("activity vocabulary", () => {
 });
 
 describe("activityDetail", () => {
+  it("describes a changed deadline by its time and the one before", () => {
+    expect(activityDetail({ action: "list.deadline", details: { label: "Haute", minutes: 45, previous_minutes: 60 } })).toBe("45 min · avant : 1 h");
+    expect(activityDetail({ action: "list.deadline", details: { label: "Minibar", minutes: null, previous_minutes: 90 } })).toBe("retiré · avant : 1 h 30");
+  });
+
   it("describes a new request by service, problem and priority", () => {
     expect(activityDetail({ action: "request.create", details: { department: "TECHNICAL", category: "A/C", priority: "HIGH" } }, problems)).toBe("Service technique · Climatisation · Haute");
     expect(activityDetail({ action: "request.create", details: { department: "HOUSEKEEPING", category: "Towels", priority: "STANDARD" } }, problems)).toBe("Gouvernance · Serviettes");

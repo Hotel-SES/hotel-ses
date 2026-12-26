@@ -34,7 +34,7 @@ function subject(line: ActivityLine, roomNumbers: Map<string, string>, staffName
     case "account":
       return { text: staffNames.get(id) ?? (named(d.username) || "quelqu’un (compte supprimé)") };
     case "list":
-      return { text: named(d.label) || `Élément n° ${id}`, href: `/admin/config?tab=${d.list === "job" ? "jobs" : d.list === "block" ? "blocks" : d.list === "channel" ? "channels" : "problems"}` };
+      return { text: named(d.label) || `Élément n° ${id}`, href: `/admin/config?tab=${line.action === "list.deadline" ? "deadlines" : d.list === "job" ? "jobs" : d.list === "block" ? "blocks" : d.list === "channel" ? "channels" : "problems"}` };
     case "group":
       return { text: named(d.name) || `Groupe n° ${id}` };
     case "message":
