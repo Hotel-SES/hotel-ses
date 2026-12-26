@@ -243,7 +243,9 @@ describe("editable rights", () => {
     const report = readFileSync(new URL("../supabase/migrations/20261211100000_report_fault.sql", import.meta.url), "utf8");
     // and one's own service's requests (20261222210000_one_chef_service_work.sql)
     const work = readFileSync(new URL("../supabase/migrations/20261222210000_one_chef_service_work.sql", import.meta.url), "utf8");
-    const service = [...work.matchAll(/^select h\.id, '([a-z]+)', '([a-z.]+)' from public\.hotels h$/gm)].map(([, role, capability]) => `${role} ${capability}`);
+    // and « Chambres » in Analyses for HR (20261226100000_rh_room_analytics.sql)
+    const rh = readFileSync(new URL("../supabase/migrations/20261226100000_rh_room_analytics.sql", import.meta.url), "utf8");
+    const service = [...`${work}\n${rh}`.matchAll(/^select h\.id, '([a-z]+)', '([a-z.]+)' from public\.hotels h$/gm)].map(([, role, capability]) => `${role} ${capability}`);
     // and rooms out of service, réclamations from reviews (20261225160000_out_of_service_reviews_approval.sql)
     const latest = readFileSync(new URL("../supabase/migrations/20261225160000_out_of_service_reviews_approval.sql", import.meta.url), "utf8");
     const pairs = [...latest.match(/^from public\.hotels h, \(values (.+)\) as v \(role, capability\)$/m)![1].matchAll(/\('([a-z]+)', '([a-z.]+)'\)/g)].map(([, role, capability]) => `${role} ${capability}`);

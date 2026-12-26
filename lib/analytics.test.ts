@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { HotelRoom, Reclamation } from "@/utils/roomsData";
+import { summarizeRooms } from "@/utils/roomAnalytics";
 import { MAX_PERIOD_DAYS, byDepartment, change, formatDuration, occupancyByDay, receivedByDay, receivedByHour, receivedByWeekdayHour, heatLevel, resolvePeriod, summarize } from "./analytics";
 
 const TODAY = "2026-12-01";
@@ -98,5 +100,15 @@ describe("durations", () => {
     expect(formatDuration(65)).toBe("1 h 05");
     expect(formatDuration(3 * 1440 + 125)).toBe("3 j 2 h");
     expect(formatDuration(null)).toBe("–");
+  });
+});
+
+describe("summarizeRooms", () => {
+  const room = (id: number, room_number: string) => ({ id, room_number }) as HotelRoom;
+  const request = (room_id: number | null) => ({ room_id }) as Reclamation;
+  it("ranks the rooms with requests, and those with two or more; a request without a room counts for none", () => {
+    const { reported, repeated } = summarizeRooms([room(1, "1001"), room(2, "1002"), room(3, "1003"), room(4, "1004")], [request(3), request(2), request(3), request(1), request(null)]);
+    expect(reported.map((r) => [r.room.room_number, r.count])).toEqual([["1003", 2], ["1001", 1], ["1002", 1]]);
+    expect(repeated.map((r) => r.room.room_number)).toEqual(["1003"]);
   });
 });

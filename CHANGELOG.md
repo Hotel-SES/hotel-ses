@@ -10,7 +10,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Toutes les pages sur le modèle de Gouvernance
 - **Le même principe partout**, sur ordinateur et sur téléphone : ce qui demande une action d’abord, en grandes cartes, le reste en lignes simples. Toucher ouvre les détails. Une seule barre de recherche, avec « Filtrer ».
 - **Tableau de bord, Chambres, Réclamations, Interventions, Demandes, Personnel, Comptes, Configuration, Emploi du temps et Calendrier** suivent ce modèle. L’emploi du temps garde les heures exactes, le calendrier garde la semaine et le mois.
-- **Analyses** : les chiffres de la période d’abord ; problèmes, chambres, équipes et délais s’ouvrent d’un geste. « Exporter » réunit PDF et Excel.
+- **Analyses** : trois onglets, Réclamations, Interventions et Chambres (avec les demandes à la gouvernante). Les chiffres de la période et les problèmes les plus fréquents d’abord, le reste sous « En détail ». La période se choisit d’un bouton. Les RH voient aussi l’onglet Chambres. « Exporter » réunit PDF et Excel.
 - **Droits d’accès** : un onglet par accès et un interrupteur par droit. « Comparer » montre tous les accès côte à côte.
 - **Journal d’activité** : par jour, en phrases (« Sarra Bouslama a résolu la requête 508 »).
 - **Paramètres** : une page courte, « Cet appareil » puis « Mon compte ».

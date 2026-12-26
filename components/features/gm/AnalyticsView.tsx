@@ -4,7 +4,7 @@ import { useBlocks, useProblems } from "@/components/app/HotelLists";
 import { memo, useMemo, useState } from "react";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
-import { Card, CardGrid, Figure, Figures, Section, ShowMore } from "@/components/features/PageParts";
+import { Card, CardGrid, Section, ShowMore } from "@/components/features/PageParts";
 import { SearchAndFilters, SearchInput, SelectField } from "@/components/features/Filters";
 import { ToneBadge } from "@/components/features/StatusBadges";
 import { blockOptions, floorOptions as floorOptionsFor, roomHeadline, roomLocation, ticketStatsByRoom } from "@/lib/rooms";
@@ -76,36 +76,11 @@ export const AnalyticsView = memo(function AnalyticsView({
       });
   }, [analytics, rooms, search, floor, block, sort]);
 
-  const summary = useMemo(() => {
-    if (!analytics) return null;
-    let withIssues = 0;
-    let withRush = 0;
-    let repeated = 0;
-    let top: { room: string; count: number } | null = null;
-    analytics.forEach((s) => {
-      if (s.totalTickets > 0) {
-        withIssues++;
-        if (s.totalTickets >= 2) repeated++;
-        if (!top || s.totalTickets > top.count) top = { room: s.roomNumber, count: s.totalTickets };
-      }
-      if (s.rushHour) withRush++;
-    });
-    return { withIssues, withRush, repeated, top: top as { room: string; count: number } | null };
-  }, [analytics]);
-
   const [limit, setLimit] = useState(PAGE);
 
-  if (!analytics || !summary) return null;
+  if (!analytics) return null;
 
   return (
-    <>
-      <Figures>
-        <Figure value={summary.withIssues} label="Avec requêtes" hint={`sur ${plural(rooms.length, "chambre")}`} />
-        <Figure value={summary.repeated} label="2 requêtes ou plus" />
-        <Figure value={summary.withRush} label="Avec heure de pointe" />
-        <Figure value={summary.top ? summary.top.room : "–"} label="La plus signalée" tone={summary.top ? "warning" : "neutral"} hint={summary.top && plural(summary.top.count, "requête")} />
-      </Figures>
-
       <Section title="Chambres" count={listed.length}>
         <SearchAndFilters
           className="mb-3"
@@ -130,7 +105,6 @@ export const AnalyticsView = memo(function AnalyticsView({
           </>
         )}
       </Section>
-    </>
   );
 });
 

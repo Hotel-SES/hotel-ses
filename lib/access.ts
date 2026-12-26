@@ -11,7 +11,7 @@ const CAPABILITY_LABEL: Record<Capability, string> = {
   "dashboard.view": "Ouvrir le tableau de bord",
 
   "analytics.view": "Ouvrir les analyses",
-  "analytics.rooms": "Voir les tendances par chambre",
+  "analytics.rooms": "Voir l’onglet « Chambres »",
   "analytics.staff": "Voir les effectifs par service",
 
   "rooms.view": "Voir les chambres",

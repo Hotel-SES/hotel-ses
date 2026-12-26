@@ -58,6 +58,7 @@ describe("titles", () => {
     expect(formatDayTitle("2026-12-25")).toBe("Vendredi 25 décembre");
     expect(formatSpan("2026-12-21", "2026-12-27")).toBe("21 – 27 décembre");
     expect(formatSpan("2026-12-28", "2027-01-03")).toBe("28 décembre – 3 janvier");
+    expect(formatSpan("2026-12-28", "2027-01-03", true)).toBe("28 déc. – 3 janv.");
   });
 
   it("shortens hours and tells the part of the day they start in", () => {

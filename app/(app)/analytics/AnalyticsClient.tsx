@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
 import { RankedBreakdown, type Series } from "@/components/features/charts/Breakdown";
@@ -8,13 +8,14 @@ import { ColumnChart } from "@/components/features/charts/ColumnChart";
 import { HourHeatmap } from "@/components/features/charts/HourHeatmap";
 import { SelectField } from "@/components/features/Filters";
 import { AnalyticsView } from "@/components/features/gm/AnalyticsView";
-import { ProblemsReport } from "@/components/features/ProblemsReport";
+import { ProblemsReport, requestsFor } from "@/components/features/ProblemsReport";
 import { headcountByDepartment } from "@/components/features/hr/staff";
 import { ServiceTeams } from "@/components/features/hr/ServiceTeams";
 import { Field, TextInput } from "@/components/features/Forms";
 import { TabBar } from "@/components/ui/tab-bar";
-import { BackLink, Figure, Figures, Line, Lines, Section, SummaryLine } from "@/components/features/PageParts";
+import { BackLink, Line, Lines, Section } from "@/components/features/PageParts";
 import { PageStack } from "@/components/features/Panel";
+import { ChartBox, PeriodMenu, RequestsTab, RoomsTab } from "@/components/features/AnalyticsTabs";
 import { AnalyticsReport } from "@/components/features/AnalyticsReport";
 import { usePrintReport } from "@/components/features/PrintReport";
 import { SendReportSheet } from "@/components/features/SendReportSheet";
@@ -23,10 +24,7 @@ import { ExportMenu } from "@/components/features/ExportMenu";
 import { useProblems } from "@/components/app/HotelLists";
 import { requestsWorkbook } from "@/lib/requests-workbook";
 import {
-  PERIOD_OPTIONS,
   byDepartment,
-  change,
-  formatDuration,
   hotelDay,
   occupancyByDay,
   receivedByDay,
@@ -37,10 +35,11 @@ import {
   type PeriodId,
   type StayFacts,
 } from "@/lib/analytics";
-import { WEEKDAY_NAMES, addDays, formatDay, formatDayTitle, formatSpan, weekdayOf } from "@/lib/calendar";
+import { WEEKDAY_NAMES, addDays, formatDay, formatDayTitle, weekdayOf } from "@/lib/calendar";
 import { can } from "@/lib/permissions";
+import { REQUEST_KINDS, requestKind } from "@/lib/request-kinds";
 import { useRights } from "@/components/app/RightsProvider";
-import { departmentLabel, percent, plural } from "@/lib/format";
+import { departmentLabel, percent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/lib/brand";
 
@@ -49,19 +48,31 @@ const HEADCOUNT_SERIES: Series[] = [
   { key: "offShift", label: "Hors service", color: "var(--text-muted)" },
 ];
 
-const PERIOD_TABS = PERIOD_OPTIONS.map((o) => ({ id: o.value, label: o.label }));
+const TABS = [
+  { id: "reclamations", kind: "complaint", label: REQUEST_KINDS.complaint.plural },
+  { id: "interventions", kind: "intervention", label: REQUEST_KINDS.intervention.plural },
+  { id: "chambres", kind: "demand", label: "Chambres" },
+] as const;
 
 /** What « En détail » opens, in the address (?detail=…). */
-const DETAIL_LABEL = { problems: "Problèmes les plus fréquents", rooms: "Chambres à surveiller", teams: "Équipes et délais", times: "Jours et heures d’affluence" };
+const DETAIL_LABEL = {
+  times: "Jours et heures d’affluence",
+  problems: "Tous les problèmes signalés",
+  occupancy: "Occupation par jour",
+  rooms: "Toutes les chambres",
+  team: "Effectif du personnel",
+};
 type DetailId = keyof typeof DETAIL_LABEL;
 
 const count = (n: number) => String(n);
 
 /**
- * Analytics over a period, compared with the one just before: four numbers and the busy
- * hours, then each subject behind its line. Room trends are for management, the headcount
- * for HR. The period and the open subject are in the address, so a view can be shared.
- * « Exporter » prints the official report (AnalyticsReport) or gives a workbook.
+ * Analytics over a period, compared with the one just before, in three tabs: réclamations,
+ * interventions, and the rooms with the demandes to the gouvernante. Each shows its numbers
+ * and its lists, the rest behind « En détail ». The rooms need their own right; the
+ * headcount is for HR. The tab, the period and the open detail are in the address, so a
+ * view can be shared. « Exporter » covers every type: the official report
+ * (AnalyticsReport) or a workbook.
  */
 export function AnalyticsClient({
   exportedBy,
@@ -108,36 +119,49 @@ export function AnalyticsClient({
   const before = useMemo(() => summarize(tickets, period.prevFrom, period.prevTo), [tickets, period]);
   const perDay = useMemo(() => receivedByDay(tickets, period.days), [tickets, period]);
   const perHour = useMemo(() => receivedByHour(tickets, period.from, period.to), [tickets, period]);
-  const peakHour = perHour.some((v) => v > 0) ? perHour.indexOf(Math.max(...perHour)) : undefined;
   const departmentsRows = useMemo(() => byDepartment(tickets, period), [tickets, period]);
+  const withRooms = can(rights, "analytics.rooms");
+  const tabs = withRooms ? TABS : TABS.filter((t) => t.id !== "chambres");
+  const tab = tabs.find((t) => t.id === params.get("tab")) ?? tabs[0];
+  const ofKind = useMemo(() => tickets.filter((t) => requestKind(t.department) === tab.kind), [tickets, tab.kind]);
+
   // the week's busy hours, for every service or one: where to put people (the planning)
   const [heatService, setHeatService] = useState("ALL");
-  const heat = useMemo(() => receivedByWeekdayHour(tickets, period.from, period.to, heatService === "ALL" ? undefined : heatService), [tickets, period, heatService]);
-  const heatOptions = useMemo(() => [{ value: "ALL", label: "Tous les services" }, ...departmentsRows.map((r) => ({ value: r.department, label: deptName(r.department) }))], [departmentsRows, deptName]);
+  const heat = useMemo(() => receivedByWeekdayHour(ofKind, period.from, period.to, heatService === "ALL" ? undefined : heatService), [ofKind, period, heatService]);
+  const heatOptions = useMemo(() => [{ value: "ALL", label: "Tous les services" }, ...departmentsRows.filter((r) => requestKind(r.department) === tab.kind).map((r) => ({ value: r.department, label: deptName(r.department) }))], [departmentsRows, tab.kind, deptName]);
 
-  const withRooms = can(rights, "analytics.rooms");
   const prevDays = useMemo(() => period.days.map((_, i) => addDays(period.prevFrom, i)), [period]);
   const occupancy = useMemo(() => (withRooms ? occupancyByDay(stays, rooms.length, period.days) : []), [withRooms, stays, rooms.length, period.days]);
   const occupancyBefore = useMemo(() => (withRooms ? occupancyByDay(stays, rooms.length, prevDays) : []), [withRooms, stays, rooms.length, prevDays]);
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const periodTickets = useMemo(() => tickets.filter((t) => t.created_at && hotelDay(t.created_at) >= period.from && hotelDay(t.created_at) <= period.to), [tickets, period]);
 
+  const periodOfKind = useMemo(() => periodTickets.filter((t) => requestKind(t.department) === tab.kind), [periodTickets, tab.kind]);
+  const kindPerDay = useMemo(() => receivedByDay(periodOfKind, period.days), [periodOfKind, period]);
+
   const openRoom = useCallback((room: HotelRoom) => router.push(`/rooms/${room.room_number}`, { scroll: false }), [router]);
-  const versus = `${period.days.length} j avant`;
-  const details = (Object.keys(DETAIL_LABEL) as DetailId[]).filter((id) => id !== "rooms" || withRooms);
+  const withStaff = can(rights, "analytics.staff");
+  const details: DetailId[] = [...(tab.id === "chambres" ? (["occupancy", "rooms", "problems"] as const) : (["times", "problems"] as const)), ...(withStaff ? (["team"] as const) : [])];
   const detail = details.find((id) => id === params.get("detail")) ?? null;
-  const hrefFor = (id: DetailId | null) => {
+  const detailLabel = (id: DetailId) => (id === "problems" && tab.id === "chambres" ? "Demandes les plus fréquentes" : DETAIL_LABEL[id]);
+  const hrefFor = (id: DetailId | null, tabId: string = tab.id) => {
     const next = new URLSearchParams();
+    if (tabId !== TABS[0].id) next.set("tab", tabId);
     for (const key of ["period", "from", "to"]) if (params.get(key)) next.set(key, params.get(key)!);
     if (id) next.set("detail", id);
     return next.size ? `${pathname}?${next.toString()}` : pathname;
+  };
+  // the page already holds the three tabs' data: no server round trip
+  const pickTab = (id: string) => {
+    setHeatService("ALL");
+    window.history.replaceState(null, "", hrefFor(null, id));
   };
   const [sending, setSending] = useState(false);
   const exportMenu = (
     <ExportMenu
       onSend={readers.length ? () => setSending(true) : undefined}
       fileName={`Requêtes ${APP_NAME} ${period.from} au ${period.to}`}
-      sheets={() => requestsWorkbook({ tickets: periodTickets, departments: departmentsRows, departmentName: deptName, problemLabel: problems.label, staff: can(rights, "analytics.staff") ? staff : undefined })}
+      sheets={() => requestsWorkbook({ tickets: periodTickets, departments: departmentsRows, departmentName: deptName, problemLabel: problems.label, staff: withStaff ? staff : undefined })}
     />
   );
   // the PDF's suggested name: ISO dates, which survive as a file name
@@ -162,15 +186,17 @@ export function AnalyticsClient({
         departmentName={deptName}
         occupancy={withRooms ? { now: mean(occupancy), before: mean(occupancyBefore) } : null}
         rooms={withRooms ? rooms : null}
-        staff={can(rights, "analytics.staff") ? staff : null}
+        staff={withStaff ? staff : null}
         departments={departments}
       />
       <SendReportSheet open={sending} onOpenChange={setSending} period={period} readers={readers} />
       <PageStack className="print:hidden">
         <div className="flex flex-col gap-3">
-          {detail && <BackLink href={hrefFor(null)}>Analyses</BackLink>}
-          <SummaryLine action={exportMenu}>{formatSpan(period.from, period.to)}</SummaryLine>
-          <TabBar label="Période" tabs={PERIOD_TABS} value={period.id} onChange={pickPeriod} />
+          {detail ? <BackLink href={hrefFor(null)}>{tab.label}</BackLink> : <TabBar label="Analyses" tabs={tabs} value={tab.id} onChange={pickTab} />}
+          <div className="flex items-center justify-between gap-3">
+            <PeriodMenu period={period} onPick={pickPeriod} />
+            {exportMenu}
+          </div>
           {period.id === "custom" && (
             <div className="grid grid-cols-2 gap-3 sm:max-w-md">
               <Field label="Du" htmlFor="period-from">
@@ -185,92 +211,43 @@ export function AnalyticsClient({
 
         <div className={cn("flex flex-col gap-6 transition-opacity", loading && "pointer-events-none opacity-50")} aria-busy={loading}>
           {detail === "problems" ? (
-            <ProblemsReport tickets={periodTickets} period={period} departmentName={deptName} />
+            <ProblemsReport kind={tab.kind} tickets={periodOfKind} period={period} departmentName={deptName} />
           ) : detail === "rooms" ? (
-            <>
-              <AnalyticsView active rooms={rooms} tickets={periodTickets} onOpenRoom={openRoom} />
-              <Section title="Occupation par jour">
-                <ChartBox>
-                  <ColumnChart values={occupancy} labels={period.days.map(formatDayTitle)} ticks={dayTicks} format={(v) => percent(Math.round(v * 1000), 1000)} max={1} label="Taux d’occupation par jour" />
-                </ChartBox>
-              </Section>
-            </>
+            <AnalyticsView active rooms={rooms} tickets={periodTickets} onOpenRoom={openRoom} />
+          ) : detail === "occupancy" ? (
+            <Section title={DETAIL_LABEL.occupancy}>
+              <ChartBox>
+                <ColumnChart values={occupancy} labels={period.days.map(formatDayTitle)} ticks={dayTicks} format={(v) => percent(Math.round(v * 1000), 1000)} max={1} label="Taux d’occupation par jour" />
+              </ChartBox>
+            </Section>
           ) : detail === "times" ? (
             <>
-              <Section title="Requêtes reçues par jour">
+              <Section title={`${tab.label} par jour`}>
                 <ChartBox>
-                  <ColumnChart values={perDay} labels={period.days.map(formatDayTitle)} ticks={dayTicks} format={count} label="Requêtes reçues par jour" />
+                  <ColumnChart values={kindPerDay} labels={period.days.map(formatDayTitle)} ticks={dayTicks} format={count} label={`${tab.label} par jour`} />
                 </ChartBox>
               </Section>
-              <Section title="Par jour et par heure" action={departmentsRows.length > 1 ? <SelectField label="Service" value={heatService} onChange={setHeatService} options={heatOptions} /> : undefined}>
+              <Section title="Par jour et par heure" action={heatOptions.length > 2 ? <SelectField label="Service" value={heatService} onChange={setHeatService} options={heatOptions} /> : undefined}>
                 <ChartBox>
-                  <HourHeatmap grid={heat} label="Requêtes reçues par jour de la semaine et par heure" unit={["requête", "requêtes"]} />
+                  <HourHeatmap grid={heat} label={`${tab.label} par jour de la semaine et par heure`} unit={[REQUEST_KINDS[tab.kind].one, REQUEST_KINDS[tab.kind].many]} />
                 </ChartBox>
               </Section>
             </>
-          ) : detail === "teams" ? (
-            <>
-              <Section title="Par service">
-                {departmentsRows.length ? (
-                  <Lines>
-                    {departmentsRows.map((r) => (
-                      <Line
-                        key={r.department}
-                        title={deptName(r.department)}
-                        detail={
-                          <>
-                            {plural(r.received, "reçue")} <Trend now={r.received} before={r.previous} bare /> · {plural(r.resolved, "résolue")}
-                          </>
-                        }
-                        trailing={
-                          <span className="shrink-0 text-right">
-                            <span className="block text-sm font-medium tabular-nums">{formatDuration(r.avgResolutionMinutes)}</span>
-                            <span className="block text-xs text-fg-muted">délai moyen</span>
-                          </span>
-                        }
-                      />
-                    ))}
-                  </Lines>
-                ) : (
-                  <p className="text-sm text-fg-muted">Aucune requête sur cette période.</p>
-                )}
-              </Section>
-              {can(rights, "analytics.staff") && <Headcount staff={staff} departments={departments} />}
-            </>
+          ) : detail === "team" ? (
+            <Headcount staff={staff} departments={departments} />
           ) : (
             <>
-              <Figures>
-                <Figure value={now.received} label="Requêtes reçues" hint={<Trend now={now.received} before={before.received} versus={versus} />} />
-                <Figure value={now.resolved} label="Résolues" tone="success" hint={<Trend now={now.resolved} before={before.resolved} versus={versus} better="up" />} />
-                <Figure
-                  value={formatDuration(now.avgResolutionMinutes)}
-                  label="Délai moyen"
-                  tone={(change(now.avgResolutionMinutes, before.avgResolutionMinutes) ?? 0) > 0 ? "danger" : "neutral"}
-                  hint={<Trend now={now.avgResolutionMinutes} before={before.avgResolutionMinutes} versus={versus} better="down" />}
-                />
-                {withRooms ? (
-                  <Figure value={percent(Math.round(mean(occupancy) * 1000), 1000)} label="Occupation" hint={<Trend now={mean(occupancy)} before={mean(occupancyBefore)} versus={versus} better="up" />} />
-                ) : (
-                  <Figure value={peakHour === undefined ? "–" : `${peakHour} h`} label="Heure de pointe" />
-                )}
-              </Figures>
-              <Section title="Heures les plus chargées">
-                <ChartBox>
-                  <ColumnChart
-                    values={perHour}
-                    labels={perHour.map((_, h) => `${h} h – ${h + 1} h`)}
-                    ticks={perHour.map((_, h) => (h % 6 === 0 ? `${h} h` : ""))}
-                    format={count}
-                    label="Requêtes reçues par heure de la journée"
-                    highlight={peakHour}
-                  />
-                </ChartBox>
-              </Section>
+              {tab.id === "chambres" ? (
+                <RoomsTab rooms={rooms} periodTickets={periodTickets} demands={ofKind} periodDemands={periodOfKind} period={period} occupancy={{ now: mean(occupancy), before: mean(occupancyBefore) }} />
+              ) : (
+                <RequestsTab kind={tab.kind} tickets={ofKind} periodTickets={periodOfKind} period={period} departmentName={deptName} />
+              )}
               <Section title="En détail">
                 <Lines>
                   {details.map((id) => (
-                    <Line key={id} title={DETAIL_LABEL[id]} href={hrefFor(id)} chevron />
+                    <Line key={id} title={detailLabel(id)} href={hrefFor(id)} chevron />
                   ))}
+                  <Line title={`Toutes les ${REQUEST_KINDS[tab.kind].many}`} href={requestsFor(tab.kind, period)} chevron />
                 </Lines>
               </Section>
             </>
@@ -278,30 +255,6 @@ export function AnalyticsClient({
         </div>
       </PageStack>
     </>
-  );
-}
-
-function ChartBox({ children }: { children: ReactNode }) {
-  return <div className="rounded-xl border border-border bg-surface px-4 pb-3 pt-6 shadow-card">{children}</div>;
-}
-
-/**
- * The change against the period before, with an arrow. `better` says which way is
- * good (fewer minutes to resolve, more resolved); without it the change is neutral
- * (more requests is neither good nor bad).
- */
-function Trend({ now, before, versus, better, bare = false }: { now: number | null; before: number | null; versus?: string; better?: "up" | "down"; /** Nothing at all without a comparison. */ bare?: boolean }): ReactNode {
-  const pct = change(now, before);
-  if (pct === null) return bare ? null : <span className="text-fg-muted">Pas de comparaison</span>;
-  const tone = pct === 0 || !better ? "text-fg-muted" : (pct > 0) === (better === "up") ? "text-success" : "text-danger";
-  const arrow = pct > 0 ? "↑" : pct < 0 ? "↓" : "=";
-  return (
-    <span className="tabular-nums">
-      <span className={tone}>
-        {arrow} {Math.abs(pct)} %
-      </span>
-      {versus && ` vs ${versus}`}
-    </span>
   );
 }
 

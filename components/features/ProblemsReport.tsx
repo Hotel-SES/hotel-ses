@@ -7,37 +7,44 @@ import { Line, Lines, Section } from "@/components/features/PageParts";
 import { ProblemBars, type ProblemBar } from "@/components/features/ProblemBars";
 import { hotelDay } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";
+import { REQUEST_KINDS, type RequestKind } from "@/lib/request-kinds";
 import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
 
 /** How many problems the ranking shows. */
 const TOP = 8;
 
-/** The requests behind a problem over the period, on /requests. */
-export function requestsFor(key: string, period: { from: string; to: string }): string {
-  return `/requests?${new URLSearchParams({ problem: key, from: period.from, to: period.to }).toString()}`;
+/** The requests of a type over the period, on its page; with `problem` (a problemKey), those of one problem. */
+export function requestsFor(kind: RequestKind, period: { from: string; to: string }, problem?: string): string {
+  return `${REQUEST_KINDS[kind].path}?${new URLSearchParams({ ...(problem && { problem }), from: period.from, to: period.to }).toString()}`;
+}
+
+/** The most reported problems, each with its share of the requests. */
+export function topProblems(tickets: readonly Reclamation[], limit: number): ProblemBar[] {
+  return countProblems(tickets)
+    .slice(0, limit)
+    .map((c) => ({ ...c, percentage: (c.count / tickets.length) * 100 }));
 }
 
 /**
- * Analyses: what was reported over the period. The most reported problems, each
+ * Analyses: what was reported over the period, for one type of request. The most reported problems, each
  * « Autre » name on its own; then every « Autre » name, the problems the list does not
  * have yet. Each line opens the requests behind it.
  */
 export const ProblemsReport = memo(function ProblemsReport({
+  kind,
   tickets,
   period,
   departmentName,
 }: {
-  /** The requests received over the period. */
+  kind: RequestKind;
+  /** The requests of this type received over the period. */
   tickets: readonly Reclamation[];
   period: { from: string; to: string };
   departmentName: (code: string) => string;
 }) {
   const problems = useProblems();
   const counts = useMemo(() => countProblems(tickets), [tickets]);
-  const top: ProblemBar[] = useMemo(
-    () => counts.slice(0, TOP).map((c) => ({ ...c, percentage: tickets.length ? (c.count / tickets.length) * 100 : 0 })),
-    [counts, tickets.length]
-  );
+  const top = useMemo(() => topProblems(tickets, TOP), [tickets]);
   const others = useMemo(() => counts.filter((c) => c.category === OTHER_PROBLEM), [counts]);
 
   const reviews = useMemo(() => tickets.filter((t) => t.source === "review"), [tickets]);
@@ -46,7 +53,7 @@ export const ProblemsReport = memo(function ProblemsReport({
   return (
     <div className="grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-2">
       <Section title="Les plus signalés">
-        {top.length ? <ProblemBars problems={top} href={(p) => requestsFor(p.key, period)} /> : <p className="text-sm text-fg-muted">Aucune requête sur cette période.</p>}
+        {top.length ? <ProblemBars problems={top} href={(p) => requestsFor(kind, period, p.key)} /> : <p className="text-sm text-fg-muted">Aucune requête sur cette période.</p>}
       </Section>
 
       <Section title={`Hors liste (« ${OTHER_PROBLEM_LABEL} »)`} count={others.length}>
@@ -55,7 +62,7 @@ export const ProblemsReport = memo(function ProblemsReport({
             {others.map((c) => (
               <Line
                 key={c.key}
-                href={requestsFor(c.key, period)}
+                href={requestsFor(kind, period, c.key)}
                 title={c.other_problem}
                 detail={[c.departments.map(departmentName).join(", "), c.lastAt && `dernière le ${formatDay(hotelDay(c.lastAt))}`].filter(Boolean).join(" · ")}
                 trailing={<span className="shrink-0 text-sm tabular-nums text-fg-secondary">{c.count}×</span>}
@@ -72,7 +79,7 @@ export const ProblemsReport = memo(function ProblemsReport({
         <Section title="Dans les avis clients" count={reviews.length}>
           <Lines>
             {fromReviews.map((c) => (
-              <Line key={c.key} href={requestsFor(c.key, period)} title={problems.label(c)} detail={c.departments.map(departmentName).join(", ")} trailing={<span className="shrink-0 text-sm tabular-nums text-fg-secondary">{c.count}×</span>} chevron />
+              <Line key={c.key} href={requestsFor(kind, period, c.key)} title={problems.label(c)} detail={c.departments.map(departmentName).join(", ")} trailing={<span className="shrink-0 text-sm tabular-nums text-fg-secondary">{c.count}×</span>} chevron />
             ))}
           </Lines>
         </Section>

@@ -107,9 +107,11 @@ export const formatShortDay = (date: string) => `${WEEKDAY_SHORT[weekdayOf(date)
 /** "Vendredi 25 décembre". */
 export const formatDayTitle = (date: string) => `${WEEKDAY_NAMES[weekdayOf(date) - 1]} ${Number(date.slice(8))} ${MONTH_NAMES[Number(date.slice(5, 7)) - 1]}`;
 
-/** "21 – 27 décembre", "28 décembre – 3 janvier": a span of days, as a page's title. */
-export function formatSpan(from: string, to: string): string {
-  const month = (date: string) => MONTH_NAMES[Number(date.slice(5, 7)) - 1];
+const SHORT_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+/** "21 – 27 décembre", "28 décembre – 3 janvier": a span of days, as a page's title; `short`: "28 déc. – 3 janv.". */
+export function formatSpan(from: string, to: string, short = false): string {
+  const month = (date: string) => (short ? SHORT_MONTHS : MONTH_NAMES)[Number(date.slice(5, 7)) - 1];
   return from.slice(0, 7) === to.slice(0, 7) ? `${Number(from.slice(8))} – ${Number(to.slice(8))} ${month(to)}` : `${Number(from.slice(8))} ${month(from)} – ${Number(to.slice(8))} ${month(to)}`;
 }
 

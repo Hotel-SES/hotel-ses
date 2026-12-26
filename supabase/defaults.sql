@@ -146,6 +146,7 @@ insert into public.role_capabilities (hotel_id, role, capability) values
   ((select min(id) from public.hotels), 'reception', 'rooms.headcount'),
   ((select min(id) from public.hotels), 'reception', 'rooms.stay'),
   ((select min(id) from public.hotels), 'reception', 'rooms.view'),
+  ((select min(id) from public.hotels), 'rh', 'analytics.rooms'),
   ((select min(id) from public.hotels), 'rh', 'analytics.staff'),
   ((select min(id) from public.hotels), 'rh', 'analytics.view'),
   ((select min(id) from public.hotels), 'rh', 'calendar.view'),

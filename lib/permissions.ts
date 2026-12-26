@@ -14,7 +14,7 @@ const RULES = {
   // pages
   "dashboard.view": ["reception", "gm"],
   "analytics.view": ["reception", "rh", "gm"],
-  "analytics.rooms": ["gm"], // room patterns (rush hour, repeat problems)
+  "analytics.rooms": ["rh", "gm"], // the « Chambres » tab: occupancy, rooms that keep having problems, demandes
   "analytics.staff": ["rh"], // headcount by service
 
   // rooms
