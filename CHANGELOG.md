@@ -10,6 +10,7 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Historique du travail fait
 - **« Marquer comme résolue » demande ce qui a été fait** : une réponse courante d’un geste (« Réparé », « Pièce remplacée »…) ou quelques mots.
 - **Onglet « Historique »** dans Maintenance, Gouvernance et « Mon service » : le travail résolu, jour par jour, avec sa note, et une recherche par chambre. Chaque employé voit le sien ; le chef voit celui de toute l’équipe, par personne s’il le souhaite, et peut rouvrir une requête résolue depuis moins de 7 jours.
+- **« Annuler » garde l’échéance d’origine** : une intervention en retard le reste. Seul « Rouvrir » donne un nouveau délai.
 - **La note se lit aussi** sur la réclamation, l’intervention ou la demande, dans l’historique de la chambre et dans le fichier Excel.
 
 ### Toutes les pages sur le modèle de Gouvernance
