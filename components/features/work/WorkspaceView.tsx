@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Check, Hand, Wrench } from "lucide-react";
+import { ResolveForm } from "@/components/features/ResolveForm";
+import { WorkHistory } from "@/components/features/work/WorkHistory";
 import { SentInterventions } from "@/components/features/work/SentInterventions";
 import { OutOfServiceRooms } from "@/components/features/work/OutOfServiceRooms";
 import { ReportFaultSheet } from "@/components/features/work/ReportFault";
@@ -16,7 +18,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageStack } from "@/components/features/Panel";
 import { ChefBadge, PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/features/StatusBadges";
-import { CardGrid, Line, Lines, Section, SummaryLine } from "@/components/features/PageParts";
+import { CardGrid, Section, SummaryLine } from "@/components/features/PageParts";
 import { RequestCard } from "@/components/features/RequestCard";
 import { DeadlineBadge } from "@/components/features/DeadlineBadge";
 import { useNow } from "@/hooks/useNow";
@@ -26,7 +28,7 @@ import { formatIncidentDate, plural } from "@/lib/format";
 import { useBlocks, useJobs, useProblems } from "@/components/app/HotelLists";
 import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, isOutOfService, roomLocation, skippedRoomsNote } from "@/lib/rooms";
 import { kindWords } from "@/lib/request-kinds";
-import { byUrgency, minutesLate, roomNameOf, roomNumberOf } from "@/lib/tickets";
+import { byUrgency, minutesLate, roomNameOf } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
 import { cycleRoomCleaning, reopenRequest, returnRoomToService } from "@/app/actions";
 import { resolveRequest, takeRequest } from "@/app/work-actions";
@@ -35,7 +37,7 @@ import { TabBar } from "@/components/ui/tab-bar";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { RequestPhotos } from "@/components/features/RequestPhotos";
 
-type SectionId = "requests" | "sent" | "rooms";
+type SectionId = "requests" | "sent" | "rooms" | "history";
 type Step = "take" | "resolve";
 const NO_ROOMS: readonly number[] = [];
 
@@ -43,8 +45,8 @@ const NO_ROOMS: readonly number[] = [];
  * A team's workspace, made for a phone: one list, « Mes demandes » (assigned to me) then
  * « À prendre » (nobody has them yet), one button per card; a tap on the card opens the
  * rest. A team lead also sees what the others have. Housekeeping also gets the
- * interventions it sent to maintenance and the rooms to clean. Each change shows at once
- * and is confirmed by the server.
+ * interventions it sent to maintenance and the rooms to clean. « Historique » holds what
+ * was resolved. Each change shows at once and is confirmed by the server.
  */
 export function WorkspaceView({
   title,
@@ -72,7 +74,7 @@ export function WorkspaceView({
   withRooms: boolean;
 }) {
   const router = useRouter();
-  const { run, refused, flash, isPending } = useActions();
+  const { run, runForResult, refused, flash, isPending } = useActions();
   const rights = useRights();
   const canReport = can(rights, "requests.report");
   /** The + button is there already (the administrator): no second one in the same place. */
@@ -108,17 +110,20 @@ export function WorkspaceView({
   const others = useMemo(() => open.filter((t) => t.assigned_staff_id && t.assigned_staff_id !== me.staffId), [open, me.staffId]);
   const now = useNow();
   const late = open.filter((t) => minutesLate(t, now) != null).length;
-  /** Resolved since yesterday, newest first: what a team lead can reopen. */
-  const resolved = useMemo(() => tickets.filter((t) => t.status === "RESOLVED").sort((a, b) => Date.parse(b.resolved_at ?? "") - Date.parse(a.resolved_at ?? "")), [tickets]);
-  /** The resolved request whose « Rouvrir » asks for a second click. */
-  const [reopening, setReopening] = useState<number | null>(null);
+  /** The request being marked resolved, and the colleague it is done for. */
+  const [resolving, setResolving] = useState<{ ticket: Reclamation; forMember?: TeamMember } | null>(null);
   const chef = team.find((m) => m.is_supervisor);
   const teamById = useMemo(() => new Map(team.map((m) => [m.id, m])), [team]);
 
-  const act = (ticket: Reclamation, step: Step, forMember?: TeamMember) =>
-    run(async () => {
-      const res = step === "take" ? await takeRequest(ticket.id, forMember?.id) : await resolveRequest(ticket.id, forMember?.id);
-      if (!res.success) return refused(res, res.error || "Action impossible.");
+  /** Takes a request, or resolves it when there is a `note`; true once done. */
+  const act = (ticket: Reclamation, forMember?: TeamMember, note?: string) =>
+    runForResult(async () => {
+      const step: Step = note === undefined ? "take" : "resolve";
+      const res = note === undefined ? await takeRequest(ticket.id, forMember?.id) : await resolveRequest(ticket.id, note, forMember?.id);
+      if (!res.success) {
+        refused(res, res.error || "Action impossible.");
+        return false;
+      }
       const assigned = res.data.assignedTo;
       setTickets((prev) =>
         prev.map((t) =>
@@ -144,20 +149,17 @@ export function WorkspaceView({
             flash("success", `Annulé : ${words.the} est revenue à son état d’avant.`);
           }),
       });
+      return true;
     });
 
   const reopen = (ticket: Reclamation) =>
     run(async () => {
-      setReopening(null);
       const res = await reopenRequest(ticket.id);
       if (!res.success) return refused(res, res.error || `Impossible de rouvrir ${words.the}.`);
-      setTickets((prev) =>
-        prev.map((t) =>
-          t.id === ticket.id
-            ? { ...t, status: "OPEN", assigned_staff_id: null, assigned_to: undefined, acknowledged_at: undefined, resolved_at: undefined, resolved_by_staff_id: null, reopened_at: new Date().toISOString() }
-            : t
-        )
-      );
+      setTickets((prev) => [
+        ...prev.filter((t) => t.id !== ticket.id),
+        { ...ticket, status: "OPEN", assigned_staff_id: null, assigned_to: undefined, acknowledged_at: undefined, resolved_at: undefined, resolved_by_staff_id: null, resolution_note: null, reopened_at: new Date().toISOString() },
+      ]);
       flash("success", `${roomNameOf(ticket)} : ${words.one} rouverte, elle revient « À prendre ».`);
     });
 
@@ -236,7 +238,8 @@ export function WorkspaceView({
         className="w-full justify-center"
         disabled={isPending}
         onClick={() => {
-          act(ticket, step);
+          if (step === "take") act(ticket);
+          else setResolving({ ticket });
           after?.();
         }}
         leftIcon={step === "take" ? <Hand className="size-4" aria-hidden /> : <Check className="size-4" aria-hidden />}
@@ -272,6 +275,7 @@ export function WorkspaceView({
     ...(canReport ? [{ id: "sent" as const, label: "Interventions", badge: sent.filter((t) => t.status !== "RESOLVED").length }] : []),
     { id: "rooms", label: "Chambres", badge: allRooms.length },
   ];
+  const tabs = [...(withRooms ? sections : sections.slice(0, 1)), { id: "history" as const, label: "Historique" }];
   const detail = tickets.find((t) => t.id === detailId);
 
   return (
@@ -289,7 +293,7 @@ export function WorkspaceView({
         {late > 0 && <span className="text-danger"> · {late} en retard</span>}
         {chef && ` · Chef : ${chef.id === me.staffId ? "vous" : chef.full_name}`}
       </SummaryLine>
-      {withRooms && <TabBar label={title} tabs={sections} value={section} onChange={setSection} />}
+      <TabBar label={title} tabs={tabs} value={section} onChange={setSection} />
       <div>
         {section === "requests" && (
           <div className="flex flex-col gap-6">
@@ -297,29 +301,9 @@ export function WorkspaceView({
             {open.length > 0 && me.staffId !== null && group(`Mes ${words.many}`, mine, "Rien pour vous en ce moment.")}
             {open.length > 0 && group("À prendre", unassigned, "Rien à prendre.")}
             {me.lead && group("Reste de l’équipe", others)}
-            {me.lead && resolved.length > 0 && (
-              <Section title="Résolues depuis hier" count={resolved.length}>
-                <Lines>
-                  {resolved.map((ticket) => {
-                    const at = formatIncidentDate(ticket.resolved_at);
-                    return (
-                      <Line
-                        key={ticket.id}
-                        title={`${roomNumberOf(ticket)} · ${catalog.label(ticket)}`}
-                        detail={`${at.relative}, ${at.time}${ticket.resolved_by?.full_name ? ` par ${ticket.resolved_by.full_name}` : ""}`}
-                        trailing={
-                          <Button variant={reopening === ticket.id ? "primary" : "outline"} size="touch" disabled={isPending} onClick={() => (reopening === ticket.id ? reopen(ticket) : setReopening(ticket.id))}>
-                            {reopening === ticket.id ? "Confirmer : rouvrir" : "Rouvrir"}
-                          </Button>
-                        }
-                      />
-                    );
-                  })}
-                </Lines>
-              </Section>
-            )}
           </div>
         )}
+        {section === "history" && <WorkHistory department={department} lead={me.lead} team={team} version={serverTickets} pending={isPending} onReopen={reopen} />}
         {section === "sent" && <SentInterventions tickets={sent} />}
         {section === "rooms" && can(rights, "rooms.service") && outOfService.length > 0 && (
           <div className="mb-6">
@@ -426,6 +410,23 @@ export function WorkspaceView({
       {canReport && <ReportFaultSheet open={reporting !== null} onOpenChange={(isOpen) => !isOpen && setReporting(null)} room={reporting || undefined} />}
 
       <ResponsiveSheet
+        open={resolving !== null}
+        onOpenChange={(isOpen) => !isOpen && setResolving(null)}
+        title="Marquer comme résolue"
+        description={resolving ? [roomNameOf(resolving.ticket), catalog.label(resolving.ticket), resolving.forMember && `par ${resolving.forMember.full_name}`].filter(Boolean).join(" · ") : undefined}
+      >
+        {resolving && (
+          <ResolveForm
+            department={department}
+            pending={isPending}
+            onResolve={async (note) => {
+              if (await act(resolving.ticket, resolving.forMember, note)) setResolving(null);
+            }}
+          />
+        )}
+      </ResponsiveSheet>
+
+      <ResponsiveSheet
         open={choosing !== null}
         onOpenChange={(isOpen) => !isOpen && setChoosing(null)}
         title={choosing?.step === "take" ? `Confier ${words.the}` : "Résolue par qui ?"}
@@ -443,7 +444,9 @@ export function WorkspaceView({
                 disabled={isPending}
                 onClick={() => {
                   if (!choosing) return;
-                  act(choosing.ticket, choosing.step, member.id === me.staffId ? undefined : member);
+                  const forMember = member.id === me.staffId ? undefined : member;
+                  if (choosing.step === "take") act(choosing.ticket, forMember);
+                  else setResolving({ ticket: choosing.ticket, forMember });
                   setChoosing(null);
                 }}
                 className="focus-ring flex min-h-14 w-full items-center gap-3 rounded-lg px-3 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"

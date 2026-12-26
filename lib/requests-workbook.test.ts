@@ -8,7 +8,7 @@ import type { Reclamation, Staff } from "@/utils/roomsData";
 const catalog = problemCatalog([{ id: 1, department: "TECHNICAL", code: "ShowerHose", label: "Flexible de douche", position: 22, archived_at: null }]);
 const base = { room_id: 1, description: "=1+1", priority: "HIGH", room: { room_number: "101" } } as const;
 const tickets: Reclamation[] = [
-  { ...base, id: 1, department: "TECHNICAL", category: "ShowerHose", status: "RESOLVED", created_at: "2026-12-20T23:30:00Z", acknowledged_at: "2026-12-21T00:00:00Z", resolved_at: "2026-12-21T01:00:00Z" },
+  { ...base, id: 1, department: "TECHNICAL", category: "ShowerHose", status: "RESOLVED", created_at: "2026-12-20T23:30:00Z", acknowledged_at: "2026-12-21T00:00:00Z", resolved_at: "2026-12-21T01:00:00Z", resolution_note: "Flexible remplacé" },
   { ...base, id: 2, department: "HOUSEKEEPING", category: "Other", other_problem: "Odeur", status: "OPEN", created_at: "2026-12-21T08:00:00Z" },
 ];
 const period = { from: "2026-12-21", to: "2026-12-21", prevFrom: "2026-12-20", prevTo: "2026-12-20" };
@@ -24,6 +24,7 @@ describe("requestsWorkbook", () => {
     expect(sheets.map((s) => [s.sheet, s.data.length - 1])).toEqual([["Requêtes", 2], ["Maintenance", 1], ["Problèmes", 2], ["Services", 2]]);
     expect(cell("Maintenance", 1, "Problème")).toBe("Flexible de douche");
     expect(cell("Requêtes", 2, "Problème")).toBe("Autre · Odeur");
+    expect(cell("Maintenance", 1, "Ce qui a été fait")).toBe("Flexible remplacé");
   });
 
   it("gives hotel times and durations in hours, empty while unresolved", () => {

@@ -13,6 +13,7 @@ import { Line, Lines, Section } from "@/components/features/PageParts";
 import { EmptyState } from "@/components/features/Panel";
 import { RequestPhotos } from "@/components/features/RequestPhotos";
 import { PriorityBadge } from "@/components/features/StatusBadges";
+import { ResolveForm } from "@/components/features/ResolveForm";
 import { InterventionForm } from "@/components/features/work/ReportFault";
 import { useProblems, useServices } from "@/components/app/HotelLists";
 import { useRights } from "@/components/app/RightsProvider";
@@ -54,6 +55,7 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
   // meanwhile then refuses the save instead of being overwritten.
   const [editing, setEditing] = useState<Reclamation | null>(null);
   const [creating, setCreating] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const andClose = (action: () => void) => () => {
@@ -97,6 +99,24 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
       </DetailFrame>
     );
 
+  if (resolving)
+    return (
+      <DetailFrame
+        frame={frame}
+        view="resolve"
+        title="Marquer comme résolue"
+        description={`${roomNameOf(ticket)} · ${name}`}
+        onClose={close}
+        footer={
+          <Button variant="outline" size="touch" onClick={() => setResolving(false)} leftIcon={<ArrowLeft className="size-4" aria-hidden />}>
+            Retour
+          </Button>
+        }
+      >
+        <ResolveForm department={ticket.department} pending={p.isPending} onResolve={(note) => andClose(() => resolve(ticket.id, note))()} />
+      </DetailFrame>
+    );
+
   if (editing)
     return (
       <DetailFrame
@@ -130,7 +150,7 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
 
   const actions: ReactNode[] = [
     isOpen && mayResolve && (
-      <Button key="resolve" variant="success" size="lg" disabled={p.isPending} onClick={andClose(() => resolve(ticket.id))} leftIcon={<Check className="size-4" aria-hidden />}>
+      <Button key="resolve" variant="success" size="lg" disabled={p.isPending} onClick={() => setResolving(true)} leftIcon={<Check className="size-4" aria-hidden />}>
         Marquer comme résolue
       </Button>
     ),

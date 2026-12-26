@@ -87,6 +87,7 @@ export function requestsWorkbook({
     { header: "Service", width: 22, value: (t) => departmentName(t.department) },
     { header: "Problème", width: 34, value: problemLabel },
     { header: "Détails", width: 44, value: (t) => t.description },
+    { header: "Ce qui a été fait", width: 44, value: (t) => t.resolution_note },
     { header: "Priorité", width: 11, value: (t) => TICKET_PRIORITY[t.priority].label },
     { header: "Statut", width: 16, value: (t) => TICKET_STATUS[t.status].label },
     { header: "Reçue le", width: 18, value: (t) => excelDate(t.created_at), format: DATE_FORMAT },

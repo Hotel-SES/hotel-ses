@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deadlineBy, deadlineState, isRequestSeen, lateFor, minutesLate, REOPEN_DAYS, reopenable, requestSeen, UNDO_WINDOW_MS, undoRefusal, type RequestStatusFields } from "./tickets";
+import { cleanResolutionNote, deadlineBy, doneBy, RESOLUTION_NOTE_MAX, deadlineState, isRequestSeen, lateFor, minutesLate, REOPEN_DAYS, reopenable, requestSeen, UNDO_WINDOW_MS, undoRefusal, type RequestStatusFields } from "./tickets";
 import type { Reclamation } from "@/utils/roomsData";
 
 const at = Date.parse("2026-12-07T12:00:00Z");
@@ -102,5 +102,17 @@ describe("deadlineBy", () => {
   it("gives the time today and the date another day, in hotel time", () => {
     expect(deadlineBy(minutesAgo(-30), at)).toMatch(/^avant \d\d:\d\d$/);
     expect(deadlineBy(minutesAgo(-3 * 24 * 60), at)).toMatch(/^avant le \d\d\/12\/2026 à \d\d:\d\d$/);
+  });
+});
+
+describe("the note on what was done", () => {
+  it("is trimmed, and refused when empty, too long or not text", () => {
+    expect(cleanResolutionNote("  Joint remplacé ")).toBe("Joint remplacé");
+    for (const bad of ["", "   ", undefined, 3, "a".repeat(RESOLUTION_NOTE_MAX + 1)]) expect(cleanResolutionNote(bad)).toBeNull();
+  });
+
+  it("credits whoever had the request, else whoever marked it resolved", () => {
+    expect(doneBy({ assigned_to: { full_name: "Walid", role: "" }, resolved_by: { full_name: "Sarra" } })).toBe("Walid");
+    expect(doneBy({ assigned_to: undefined, resolved_by: { full_name: "Sarra" } })).toBe("Sarra");
   });
 });

@@ -7,6 +7,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ## Non publié
 
+### Historique du travail fait
+- **« Marquer comme résolue » demande ce qui a été fait** : une réponse courante d’un geste (« Réparé », « Pièce remplacée »…) ou quelques mots.
+- **Onglet « Historique »** dans Maintenance, Gouvernance et « Mon service » : le travail résolu, jour par jour, avec sa note, et une recherche par chambre. Chaque employé voit le sien ; le chef voit celui de toute l’équipe, par personne s’il le souhaite, et peut rouvrir une requête résolue depuis moins de 7 jours.
+- **La note se lit aussi** sur la réclamation, l’intervention ou la demande, dans l’historique de la chambre et dans le fichier Excel.
+
 ### Toutes les pages sur le modèle de Gouvernance
 - **Le même principe partout**, sur ordinateur et sur téléphone : ce qui demande une action d’abord, en grandes cartes, le reste en lignes simples. Toucher ouvre les détails. Une seule barre de recherche, avec « Filtrer ».
 - **Tableau de bord, Chambres, Réclamations, Interventions, Demandes, Personnel, Comptes, Configuration, Emploi du temps et Calendrier** suivent ce modèle. L’emploi du temps garde les heures exactes, le calendrier garde la semaine et le mois.

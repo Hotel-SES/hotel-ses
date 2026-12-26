@@ -79,12 +79,12 @@ export function useTicketMutations(p: HotelState) {
 
   /** Takes or resolves the selected requests at once, with « Annuler ». */
   const bulkStatus = useCallback(
-    (ids: number[], step: "acknowledge" | "resolve") =>
+    (ids: number[], step: "acknowledge" | "resolve", note = "") =>
       run(async () => {
         const wanted = new Set(ids);
         // the rows as they were (a map: an updater may run twice)
         const rows = new Map<number, Reclamation>();
-        const patch: Partial<Reclamation> = step === "acknowledge" ? { status: "IN_PROGRESS" } : { status: "RESOLVED", resolved_at: new Date().toISOString() };
+        const patch: Partial<Reclamation> = step === "acknowledge" ? { status: "IN_PROGRESS" } : { status: "RESOLVED", resolved_at: new Date().toISOString(), resolution_note: note };
         setTickets((prev) =>
           prev.map((t) => {
             if (!wanted.has(t.id) || t.status === "RESOLVED" || (step === "acknowledge" && t.status !== "OPEN")) return t;
@@ -92,7 +92,7 @@ export function useTicketMutations(p: HotelState) {
             return { ...t, ...patch };
           })
         );
-        const res = step === "acknowledge" ? await acknowledgeRequests(ids) : await resolveRequests(ids);
+        const res = step === "acknowledge" ? await acknowledgeRequests(ids) : await resolveRequests(ids, note);
         if (!res.success) {
           setTickets((prev) => prev.map((t) => rows.get(t.id) ?? t));
           return flash("danger", res.error || "Impossible de mettre à jour la sélection.");
@@ -107,7 +107,7 @@ export function useTicketMutations(p: HotelState) {
     [run, setTickets, flash, undoStatus]
   );
   const bulkAcknowledge = useCallback((ids: number[]) => bulkStatus(ids, "acknowledge"), [bulkStatus]);
-  const bulkResolve = useCallback((ids: number[]) => bulkStatus(ids, "resolve"), [bulkStatus]);
+  const bulkResolve = useCallback((ids: number[], note: string) => bulkStatus(ids, "resolve", note), [bulkStatus]);
 
   const acknowledge = useCallback(
     (id: number) => updateTicket(id, { status: "IN_PROGRESS" }, () => acknowledgeReclamation(id), "Passée en cours.", "Impossible de la mettre à jour."),
@@ -115,11 +115,11 @@ export function useTicketMutations(p: HotelState) {
   );
 
   const resolve = useCallback(
-    (id: number) =>
+    (id: number, note: string) =>
       updateTicket(
         id,
-        { status: "RESOLVED", resolved_at: new Date().toISOString() },
-        () => resolveReclamation(id),
+        { status: "RESOLVED", resolved_at: new Date().toISOString(), resolution_note: note },
+        () => resolveReclamation(id, note),
         "Résolue.",
         "Impossible de la marquer résolue."
       ),
@@ -131,7 +131,7 @@ export function useTicketMutations(p: HotelState) {
     (id: number) =>
       updateTicket(
         id,
-        { status: "OPEN", assigned_staff_id: null, assigned_to: undefined, resolved_at: undefined, resolved_by_staff_id: null, resolved_by: null, reopened_at: new Date().toISOString() },
+        { status: "OPEN", assigned_staff_id: null, assigned_to: undefined, resolved_at: undefined, resolved_by_staff_id: null, resolved_by: null, resolution_note: null, reopened_at: new Date().toISOString() },
         () => reopenRequest(id),
         "Rouverte : elle revient « À prendre » dans son service.",
         "Impossible de la rouvrir."

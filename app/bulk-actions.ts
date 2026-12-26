@@ -5,7 +5,7 @@ import { db, failed, ok, record, recordMany, refuse, revalidateApp } from "@/lib
 import { stale } from "@/lib/server/clash";
 import { deny, getOwnStaffId, getSession, NOT_ALLOWED } from "@/lib/server/session";
 import { notifyRequestResolved, withdrawRequestResolved } from "@/lib/server/notify";
-import { BULK_MAX, ROOMS_BULK_MAX, REQUEST_STATUS_COLUMNS, undoRefusal, type RequestStatusFields } from "@/lib/tickets";
+import { BULK_MAX, NOTE_NEEDED, ROOMS_BULK_MAX, REQUEST_STATUS_COLUMNS, cleanResolutionNote, undoRefusal, type RequestStatusFields } from "@/lib/tickets";
 import { CLEANING_LABEL, skippedRoomsNote } from "@/lib/rooms";
 
 /**
@@ -42,10 +42,12 @@ export async function acknowledgeRequests(ids: number[]) {
   return ok({ before: changed });
 }
 
-/** Resolves several requests (the unresolved ones among them); whoever created each is told. */
-export async function resolveRequests(ids: number[]) {
+/** Resolves several requests (the unresolved ones among them) with one note on what was done; whoever created each is told. */
+export async function resolveRequests(ids: number[], note: string) {
   const denied = await deny("requests.resolve");
   if (denied) return denied;
+  const resolution_note = cleanResolutionNote(note);
+  if (!resolution_note) return refuse(NOTE_NEEDED);
   const wanted = cleanIds(ids);
   if (!wanted.length || wanted.length > BULK_MAX) return refuse(`Choisissez de 1 à ${BULK_MAX} requêtes.`);
   const supabase = await db();
@@ -56,12 +58,12 @@ export async function resolveRequests(ids: number[]) {
 
   const { error } = await supabase
     .from("reclamations")
-    .update({ status: "RESOLVED", resolved_at: new Date().toISOString(), resolved_by_staff_id: await getOwnStaffId() })
+    .update({ status: "RESOLVED", resolved_at: new Date().toISOString(), resolved_by_staff_id: await getOwnStaffId(), resolution_note })
     .in("id", changed.map((r) => r.id))
     .neq("status", "RESOLVED");
   if (error) return failed("resolve requests", error);
 
-  await Promise.all(changed.flatMap((r) => [notifyRequestResolved(r.id), record("request.resolve", r.id, { bulk: changed.length })]));
+  await Promise.all(changed.flatMap((r) => [notifyRequestResolved(r.id), record("request.resolve", r.id, { bulk: changed.length, note: resolution_note })]));
   revalidateApp();
   return ok({ before: changed });
 }
@@ -98,6 +100,7 @@ export async function undoRequestStatus(before: RequestStatusFields[]) {
         assigned_staff_id: b.assigned_staff_id ?? null,
         resolved_at: b.resolved_at,
         resolved_by_staff_id: b.resolved_by_staff_id ?? null,
+        resolution_note: null, // `before` is never resolved (undoRefusal)
       })
       .eq("id", b.id)
       .eq("status", current.get(b.id)!.status) // still the change undoRefusal checked

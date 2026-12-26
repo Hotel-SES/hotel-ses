@@ -11,6 +11,7 @@ import { ProblemBars } from "@/components/features/ProblemBars";
 import { TicketStatusBadge } from "@/components/features/StatusBadges";
 import { RoomLogForms } from "@/components/features/room/RoomLogForms";
 import { RoomStay } from "@/components/features/room/RoomStay";
+import { ResolveForm } from "@/components/features/ResolveForm";
 import { InterventionForm } from "@/components/features/work/ReportFault";
 import { createRapidReclamation } from "@/app/actions";
 import { FAULT_SERVICE } from "@/lib/workspaces";
@@ -47,10 +48,12 @@ export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRo
   const [takingOut, setTakingOut] = useState(false);
   const mayTakeOut = can(rights, "rooms.service") && can(rights, "requests.create");
   const [logging, setLogging] = useState(false);
+  const [resolving, setResolving] = useState<Reclamation | null>(null);
   const close = () => (frame === "sheet" ? router.back() : router.push("/rooms"));
 
   const own = useMemo(() => p.tickets.filter((t) => isTicketForRoom(t, room)).sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")), [room, p.tickets]);
   const open = own.filter(isOpenTicket);
+  const problems = useProblems();
   const mayOpen = can(rights, "requests.view");
 
   if (logging)
@@ -68,6 +71,31 @@ export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRo
         }
       >
         <RoomLogForms mode={p.logMode} onModeChange={p.setLogMode} onCreate={mutations.createInSelectedRoom} onRecordPast={mutations.recordInSelectedRoom} pending={p.isPending} />
+      </DetailFrame>
+    );
+
+  if (resolving)
+    return (
+      <DetailFrame
+        frame={frame}
+        view="resolve"
+        title="Marquer comme résolue"
+        description={`Chambre ${room.room_number} · ${problems.label(resolving)}`}
+        onClose={close}
+        footer={
+          <Button variant="outline" size="touch" onClick={() => setResolving(null)} leftIcon={<ArrowLeft className="size-4" aria-hidden />}>
+            Retour à la chambre
+          </Button>
+        }
+      >
+        <ResolveForm
+          department={resolving.department}
+          pending={p.isPending}
+          onResolve={(note) => {
+            mutations.resolve(resolving.id, note);
+            setResolving(null);
+          }}
+        />
       </DetailFrame>
     );
 
@@ -128,7 +156,7 @@ export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRo
                   pending={p.isPending}
                   onOpen={mayOpen ? () => router.push(`/requests/${t.id}`) : undefined}
                   onTake={can(rights, "requests.acknowledge") ? mutations.acknowledge : undefined}
-                  onResolve={can(rights, "requests.resolve") ? mutations.resolve : undefined}
+                  onResolve={can(rights, "requests.resolve") ? setResolving : undefined}
                 />
               ))}
             </ul>
@@ -144,7 +172,7 @@ export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRo
 }
 
 /** A problem still open in the room, with its next step: taken, then resolved. */
-function OpenProblem({ ticket, pending, onOpen, onTake, onResolve }: { ticket: Reclamation; pending: boolean; onOpen?: () => void; onTake?: (id: number) => void; onResolve?: (id: number) => void }) {
+function OpenProblem({ ticket, pending, onOpen, onTake, onResolve }: { ticket: Reclamation; pending: boolean; onOpen?: () => void; onTake?: (id: number) => void; onResolve?: (ticket: Reclamation) => void }) {
   const problem = useProblems().label(ticket);
   const serviceName = useServices().name;
   const take = ticket.status === "OPEN" ? onTake : undefined;
@@ -159,7 +187,7 @@ function OpenProblem({ ticket, pending, onOpen, onTake, onResolve }: { ticket: R
           </Button>
         ) : (
           onResolve && (
-            <Button variant="success" size="lg" className="w-full justify-center" disabled={pending} onClick={() => onResolve(ticket.id)} leftIcon={<Check className="size-4" aria-hidden />}>
+            <Button variant="success" size="lg" className="w-full justify-center" disabled={pending} onClick={() => onResolve(ticket)} leftIcon={<Check className="size-4" aria-hidden />}>
               Marquer comme résolue
             </Button>
           )
@@ -198,7 +226,14 @@ function RoomHistory({ room, tickets, linked }: { room: HotelRoom; tickets: Recl
               key={t.id}
               href={linked ? `/requests/${t.id}` : undefined}
               title={catalog.label(t)}
-              detail={`${formatIncidentDate(t.created_at).formatted} · ${serviceName(t.department)}`}
+              detail={
+                <>
+                  {t.resolution_note && <span className="line-clamp-2 text-fg-secondary">{t.resolution_note}</span>}
+                  <span className="block">
+                    {formatIncidentDate(t.created_at).formatted} · {serviceName(t.department)}
+                  </span>
+                </>
+              }
               trailing={<TicketStatusBadge status={t.status} />}
             />
           ))}

@@ -26,6 +26,7 @@ export function SentInterventions({ tickets }: { tickets: readonly Reclamation[]
               </p>
               <p className="mt-1 font-medium">{catalog.label(ticket)}</p>
               {ticket.description && <p className="mt-0.5 text-sm text-fg-muted">{ticket.description}</p>}
+              {ticket.resolution_note && <p className="mt-2 whitespace-pre-line text-sm">{ticket.resolution_note}</p>}
               <p className="mt-1 text-sm text-fg-muted">
                 {ticket.status === "RESOLVED" ? "Résolue" : "Envoyée"} {at.relative.toLowerCase()}, {at.time}
                 {by ? ` · ${by}` : ""}

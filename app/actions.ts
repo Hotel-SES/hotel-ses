@@ -5,7 +5,7 @@ import { db, failed, offeredJob, ok, record, refuse, revalidateApp, type Db } fr
 import { deny, getOwnStaff, getOwnStaffId, getSession, NOT_ALLOWED } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { FAULT_SERVICE, workspaceForDepartment } from "@/lib/workspaces";
-import { isRequestSeen, REOPEN_DAYS, REQUEST_STATUS_COLUMNS, reopenable, type RequestSeen, type RequestStatusFields } from "@/lib/tickets";
+import { NOTE_NEEDED, cleanResolutionNote, isRequestSeen, REOPEN_DAYS, REQUEST_STATUS_COLUMNS, reopenable, type RequestSeen, type RequestStatusFields } from "@/lib/tickets";
 import { can } from "@/lib/permissions";
 import { requestKind } from "@/lib/request-kinds";
 import { clash, requestClash, roomClash, stale, stillAs } from "@/lib/server/clash";
@@ -368,16 +368,18 @@ export async function acknowledgeReclamation(reclamationId: number, staffId?: nu
   return ok({ before: before as RequestStatusFields | null });
 }
 
-/** Marks a ticket resolved (refused if it already is, or was deleted). The guest's original description is kept as it is. */
-export async function resolveReclamation(reclamationId: number) {
+/** Marks a ticket resolved, with a note on what was done (refused if it already is, or was deleted). The guest's original description is kept as it is. */
+export async function resolveReclamation(reclamationId: number, note: string) {
   const denied = await deny("requests.resolve");
   if (denied) return denied;
+  const resolution_note = cleanResolutionNote(note);
+  if (!resolution_note) return refuse(NOTE_NEEDED);
   const supabase = await db();
   const { data: before } = await supabase.from("reclamations").select(REQUEST_STATUS_COLUMNS).eq("id", reclamationId).maybeSingle();
 
   const { data, error } = await supabase
     .from("reclamations")
-    .update({ status: "RESOLVED", resolved_at: new Date().toISOString(), resolved_by_staff_id: await getOwnStaffId() })
+    .update({ status: "RESOLVED", resolved_at: new Date().toISOString(), resolved_by_staff_id: await getOwnStaffId(), resolution_note })
     .eq("id", reclamationId)
     .neq("status", "RESOLVED")
     .select("id");
@@ -388,7 +390,7 @@ export async function resolveReclamation(reclamationId: number) {
   if (!data?.length) return requestClash(supabase, reclamationId);
 
   await notifyRequestResolved(reclamationId);
-  await record("request.resolve", reclamationId);
+  await record("request.resolve", reclamationId, { note: resolution_note });
   revalidateApp();
   return ok({ before: before as RequestStatusFields | null });
 }
@@ -422,6 +424,7 @@ export async function reopenRequest(reclamationId: number) {
       acknowledged_by_staff_id: null,
       resolved_at: null,
       resolved_by_staff_id: null,
+      resolution_note: null,
       reopened_at: new Date().toISOString(),
       reopened_by_staff_id: me?.id ?? null,
     })

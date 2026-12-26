@@ -90,6 +90,8 @@ export interface Reclamation {
   created_at?: string;
   acknowledged_at?: string;
   resolved_at?: string;
+  /** What was done, written when it was marked resolved. */
+  resolution_note?: string | null;
   /** The last time it was reopened (« Rouvrir »), and by whom. */
   reopened_at?: string | null;
   reopened_by_staff_id?: number | null;

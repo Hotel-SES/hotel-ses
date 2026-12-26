@@ -155,6 +155,24 @@ export function reopenable(ticket: Pick<Reclamation, "status" | "resolved_at">, 
   return at - Date.parse(ticket.resolved_at) < REOPEN_DAYS * 24 * 3_600_000;
 }
 
+/** Longest note on what was done to resolve a request (also checked by the database). */
+export const RESOLUTION_NOTE_MAX = 500;
+
+/** Said when a request is marked resolved without a usable note. */
+export const NOTE_NEEDED = `Dites ce qui a été fait, en ${RESOLUTION_NOTE_MAX} caractères au plus.`;
+
+/** The note as it is stored, or null when there is none or it is too long. */
+export function cleanResolutionNote(note: unknown): string | null {
+  const text = typeof note === "string" ? note.trim() : "";
+  return text && text.length <= RESOLUTION_NOTE_MAX ? text : null;
+}
+
+/** How many lines « Historique » shows at first, and adds each time. */
+export const HISTORY_PAGE = 30;
+
+/** Who did the work: whoever had the request, else whoever marked it resolved. */
+export const doneBy = (ticket: Pick<Reclamation, "assigned_to" | "resolved_by">) => ticket.assigned_to?.full_name ?? ticket.resolved_by?.full_name;
+
 /** A request's status as a status change leaves it: what an undo puts back. */
 export type RequestStatusFields = Pick<Reclamation, "id" | "status" | "acknowledged_by_staff_id" | "assigned_staff_id" | "resolved_by_staff_id"> & {
   acknowledged_at: string | null;
