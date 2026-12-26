@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Check, Hand, Wrench } from "lucide-react";
 import { ResolveForm } from "@/components/features/ResolveForm";
-import { WorkHistory } from "@/components/features/work/WorkHistory";
 import { SentInterventions } from "@/components/features/work/SentInterventions";
 import { OutOfServiceRooms } from "@/components/features/work/OutOfServiceRooms";
 import { ReportFaultSheet } from "@/components/features/work/ReportFault";
@@ -30,14 +29,14 @@ import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, isOutOfService, roomLocat
 import { kindWords } from "@/lib/request-kinds";
 import { byUrgency, minutesLate, roomNameOf } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
-import { cycleRoomCleaning, reopenRequest, returnRoomToService } from "@/app/actions";
+import { cycleRoomCleaning, returnRoomToService } from "@/app/actions";
 import { resolveRequest, takeRequest } from "@/app/work-actions";
 import { setRoomsCleaning, undoRequestStatus, undoRoomsCleaning } from "@/app/bulk-actions";
 import { TabBar } from "@/components/ui/tab-bar";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { RequestPhotos } from "@/components/features/RequestPhotos";
 
-type SectionId = "requests" | "sent" | "rooms" | "history";
+type SectionId = "requests" | "sent" | "rooms";
 type Step = "take" | "resolve";
 const NO_ROOMS: readonly number[] = [];
 
@@ -45,8 +44,8 @@ const NO_ROOMS: readonly number[] = [];
  * A team's workspace, made for a phone: one list, « Mes demandes » (assigned to me) then
  * « À prendre » (nobody has them yet), one button per card; a tap on the card opens the
  * rest. A team lead also sees what the others have. Housekeeping also gets the
- * interventions it sent to maintenance and the rooms to clean. « Historique » holds what
- * was resolved. Each change shows at once and is confirmed by the server.
+ * interventions it sent to maintenance and the rooms to clean. Each change shows at once
+ * and is confirmed by the server; what is resolved moves to « Historique » (/historique).
  */
 export function WorkspaceView({
   title,
@@ -150,17 +149,6 @@ export function WorkspaceView({
           }),
       });
       return true;
-    });
-
-  const reopen = (ticket: Reclamation) =>
-    run(async () => {
-      const res = await reopenRequest(ticket.id);
-      if (!res.success) return refused(res, res.error || `Impossible de rouvrir ${words.the}.`);
-      setTickets((prev) => [
-        ...prev.filter((t) => t.id !== ticket.id),
-        { ...ticket, status: "OPEN", assigned_staff_id: null, assigned_to: undefined, acknowledged_at: undefined, resolved_at: undefined, resolved_by_staff_id: null, resolution_note: null, reopened_at: new Date().toISOString() },
-      ]);
-      flash("success", `${roomNameOf(ticket)} : ${words.one} rouverte, elle revient « À prendre ».`);
     });
 
   const advanceRoom = (room: HotelRoom) =>
@@ -275,7 +263,6 @@ export function WorkspaceView({
     ...(canReport ? [{ id: "sent" as const, label: "Interventions", badge: sent.filter((t) => t.status !== "RESOLVED").length }] : []),
     { id: "rooms", label: "Chambres", badge: allRooms.length },
   ];
-  const tabs = [...(withRooms ? sections : sections.slice(0, 1)), { id: "history" as const, label: "Historique" }];
   const detail = tickets.find((t) => t.id === detailId);
 
   return (
@@ -293,7 +280,7 @@ export function WorkspaceView({
         {late > 0 && <span className="text-danger"> · {late} en retard</span>}
         {chef && ` · Chef : ${chef.id === me.staffId ? "vous" : chef.full_name}`}
       </SummaryLine>
-      <TabBar label={title} tabs={tabs} value={section} onChange={setSection} />
+      {withRooms && <TabBar label={title} tabs={sections} value={section} onChange={setSection} />}
       <div>
         {section === "requests" && (
           <div className="flex flex-col gap-6">
@@ -303,7 +290,6 @@ export function WorkspaceView({
             {me.lead && group("Reste de l’équipe", others)}
           </div>
         )}
-        {section === "history" && <WorkHistory department={department} lead={me.lead} team={team} version={serverTickets} pending={isPending} onReopen={reopen} />}
         {section === "sent" && <SentInterventions tickets={sent} />}
         {section === "rooms" && can(rights, "rooms.service") && outOfService.length > 0 && (
           <div className="mb-6">

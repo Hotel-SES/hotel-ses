@@ -1,6 +1,7 @@
 "use server";
 
 import { db, failed, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
+import { historyScope } from "@/lib/server/history";
 import { getOwnStaff, getSession, NOT_ALLOWED } from "@/lib/server/session";
 import { notifyRequestAssigned, notifyRequestResolved } from "@/lib/server/notify";
 import { can } from "@/lib/permissions";
@@ -11,8 +12,8 @@ import type { Reclamation } from "@/utils/roomsData";
 import { requestClash, stillAs } from "@/lib/server/clash";
 
 /**
- * The team workspaces: take a request in charge, resolve it, and read what was resolved,
- * for the requests of one's own service only. A team lead (supervisor) or the admin can
+ * The team workspaces' two actions: take a request in charge and resolve it, for
+ * the requests of one's own service only; and « Historique », what was resolved. A team lead (supervisor) or the admin can
  * do either on behalf of a team member: the request then keeps who clicked
  * (acknowledged_by / resolved_by) and who it was done for (assigned), and the
  * activity log says both.
@@ -113,28 +114,29 @@ export async function resolveRequest(reclamationId: number, note: string, forSta
 const HISTORY_MAX = 600;
 
 /**
- * What a service resolved, newest first: the whole team's work for its chef (or the
- * admin), one's own for anyone else. `room`: only that room number; `staffId`: only that
- * person's, for the chef.
+ * « Historique »: the resolved requests one may see (lib/server/history.ts), newest first.
+ * `department` picks a service for whoever sees them all, `staffId` a person for them or a
+ * chef; `room` a room number.
  */
-export async function serviceHistory(department: string, { room, staffId, limit = HISTORY_PAGE }: { room?: string; staffId?: number; limit?: number } = {}) {
+export async function workHistory({ department, room, staffId, limit = HISTORY_PAGE }: { department?: string; room?: string; staffId?: number; limit?: number } = {}) {
   const session = await getSession();
-  const workspace = typeof department === "string" ? workspaceForDepartment(department) : undefined;
-  if (!session || session.mustChangePassword || !workspace || !can(session.rights, workspace.capability)) return NOT_ALLOWED;
-  const me = await getOwnStaff();
-  const member = me && isTeamMember(me, workspace) ? me : null;
-  const lead = session.role === "admin" || Boolean(member?.isSupervisor);
-  if (!lead && !member) return NOT_ALLOWED;
-  const person = lead ? staffId : member!.id;
+  if (!session || session.mustChangePassword) return NOT_ALLOWED;
+  const scope = await historyScope(session);
+  if (!scope) return NOT_ALLOWED;
+  const nothing = ok({ tickets: [] as Reclamation[], more: false });
+  if (scope.sees === "own" && scope.staffId === null) return nothing;
+  const person = scope.sees === "own" ? scope.staffId! : staffId;
   if (person !== undefined && !Number.isSafeInteger(person)) return refuse("Personne non valide.");
+  const service = scope.sees === "services" ? department : scope.department;
   const count = Math.min(Math.max(Math.trunc(Number(limit)) || HISTORY_PAGE, 1), HISTORY_MAX);
 
   const supabase = await db();
-  let query = supabase.from("reclamations").select(TICKET_SELECT).eq("department", department).eq("status", "RESOLVED").not("resolved_at", "is", null);
+  let query = supabase.from("reclamations").select(TICKET_SELECT).eq("status", "RESOLVED").not("resolved_at", "is", null);
+  if (service) query = query.eq("department", String(service));
   if (room) {
     const { data: found, error } = await supabase.from("rooms").select("id").eq("room_number", String(room)).maybeSingle();
     if (error) return failed("read room", error);
-    if (!found) return ok({ tickets: [] as Reclamation[], more: false });
+    if (!found) return nothing;
     query = query.eq("room_id", found.id);
   }
   // whoever had it did the work; else whoever marked it resolved (lib/tickets.ts doneBy)

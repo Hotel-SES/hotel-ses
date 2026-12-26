@@ -91,8 +91,8 @@ describe("routes", () => {
     expect(ROLES.filter((role) => canOpenPath(defaultRights(role), "/housekeeping"))).toEqual(["housekeeping", "admin"]);
     for (const role of ["maintenance", "housekeeping"] as const) {
       const workspace = role === "maintenance" ? "/maintenance" : "/housekeeping";
-      expect(navFor(defaultRights(role)).map((r) => r.path)).toEqual([workspace]);
-      expect(navFor(defaultRights(role), true).map((r) => r.path)).toEqual(role === "maintenance" ? [workspace, "/maintenance/accounts", "/planning"] : [workspace, "/planning"]);
+      expect(navFor(defaultRights(role)).map((r) => r.path)).toEqual([workspace, "/historique"]);
+      expect(navFor(defaultRights(role), true).map((r) => r.path)).toEqual(role === "maintenance" ? [workspace, "/historique", "/maintenance/accounts", "/planning"] : [workspace, "/historique", "/planning"]);
       for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics", "/admin/accounts", "/admin/activity"]) expect(canOpenPath(defaultRights(role), path)).toBe(false);
     }
     expect(homeFor(defaultRights("maintenance"))).toBe("/maintenance");
@@ -100,9 +100,13 @@ describe("routes", () => {
   });
 
   it("gives the basic role the page of its service when that service receives requests; the admin has every request already", () => {
-    expect(navFor(defaultRights("staff"), true).map((r) => r.path)).toEqual(["/service", "/planning"]);
+    expect(navFor(defaultRights("staff"), true).map((r) => r.path)).toEqual(["/service", "/historique", "/planning"]);
     expect(homeFor(defaultRights("staff"))).toBe("/service");
     expect(ROLES.filter((role) => canOpenPath(defaultRights(role), "/service"))).toEqual(["staff"]);
+  });
+
+  it("opens « Historique » to whoever resolves or follows requests", () => {
+    expect(ROLES.filter((role) => canOpenPath(defaultRights(role), "/historique"))).toEqual(ROLES.filter((role) => role !== "it" && role !== "marketing"));
   });
 
   it("gives the basic role its messages and its calendar (its hours there), nothing else, in the other services", () => {
@@ -193,7 +197,7 @@ describe("editable rights", () => {
     expect(can(staffWithRooms, "rooms.view")).toBe(true);
     expect(canOpenPath(staffWithRooms, "/rooms/12")).toBe(true);
     expect(homeFor(staffWithRooms)).toBe("/rooms");
-    expect(navFor(staffWithRooms).map((r) => r.path)).toEqual(["/rooms", "/service"]);
+    expect(navFor(staffWithRooms).map((r) => r.path)).toEqual(["/rooms", "/service", "/historique"]);
     const receptionWithout = { role: "reception" as const, capabilities: defaultCapabilities("reception").filter((c) => c !== "requests.delete") };
     expect(can(receptionWithout, "requests.delete")).toBe(false);
     // the admin has everything whatever is stored
@@ -277,13 +281,13 @@ describe("navSections", () => {
     expect(sections("admin")).toEqual([
       ["", ["/dashboard", "/rooms", "/reclamations", "/interventions", "/demandes", "/maintenance", "/housekeeping"]],
       ["Équipe", ["/staff", "/planning"]],
-      ["Pilotage", ["/analytics"]],
+      ["Pilotage", ["/analytics", "/historique"]],
       ["Administration", ["/admin/accounts", "/admin/config", "/admin/access", "/admin/activity"]],
     ]);
     expect(sections("rh")[0]).toEqual(["", ["/staff", "/planning"]]);
   });
   it("keeps a short menu one list", () => {
-    expect(sections("housekeeping", true)).toEqual([["", ["/housekeeping", "/planning"]]]);
-    expect(sections("staff")).toEqual([["", ["/service"]]]);
+    expect(sections("housekeeping", true)).toEqual([["", ["/housekeeping", "/historique", "/planning"]]]);
+    expect(sections("staff")).toEqual([["", ["/service", "/historique"]]]);
   });
 });

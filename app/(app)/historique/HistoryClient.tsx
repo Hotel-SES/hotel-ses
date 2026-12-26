@@ -1,22 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { useProblems } from "@/components/app/HotelLists";
 import { TicketTrail } from "@/components/features/detail/TicketTrail";
 import { FilterBar, SearchAndFilters, SearchInput, SelectField } from "@/components/features/Filters";
 import { Line, Lines, Section, ShowMore } from "@/components/features/PageParts";
-import { EmptyState } from "@/components/features/Panel";
+import { EmptyState, PageStack } from "@/components/features/Panel";
 import { RequestPhotos } from "@/components/features/RequestPhotos";
 import { Button } from "@/components/ui/button";
+import { TabBar } from "@/components/ui/tab-bar";
+import { useActions } from "@/hooks/useActions";
 import { formatDayTitle } from "@/lib/calendar";
 import { formatTime, toHotelDateTimeValue } from "@/lib/datetime";
 import { formatIncidentDate } from "@/lib/format";
 import { kindWords } from "@/lib/request-kinds";
 import { HISTORY_PAGE, doneBy, reopenable, roomNameOf, roomNumberOf } from "@/lib/tickets";
-import type { TeamMember } from "@/lib/server/workspace";
 import type { Reclamation } from "@/utils/roomsData";
-import { serviceHistory } from "@/app/work-actions";
+import { reopenRequest } from "@/app/actions";
+import { workHistory } from "@/app/work-actions";
 
 /** « Aujourd’hui », « Hier », then « Lundi 21 décembre », with the year when it is another one. */
 function dayTitle(resolvedAt: string): string {
@@ -38,29 +40,38 @@ function byDay(tickets: readonly Reclamation[]): { title: string; tickets: Recla
   return days;
 }
 
+export type HistoryPerson = { id: number; full_name: string; department: string };
+
+/** The tab with every service. */
+const ALL = "";
+
 /**
- * What the service resolved, newest first, with the note left each time. An employee sees
- * their own work; the chef sees the whole team's and can reopen a recent one.
- * `version` changes when the page's data does: the list is then read again.
+ * What was resolved, newest first, with the note left each time (app/work-actions.ts
+ * workHistory decides whose). `services`: a tab for each listed one, given to whoever sees
+ * them all; `people`: the filter by person, empty for someone who sees their own work.
  */
-export function WorkHistory({ department, lead, team, version, pending, onReopen }: { department: string; lead: boolean; team: readonly TeamMember[]; version: unknown; pending: boolean; onReopen: (ticket: Reclamation) => void }) {
+export function HistoryClient({ services, people, mayReopen }: { services: readonly { code: string; name: string; listed: boolean }[]; people: readonly HistoryPerson[]; mayReopen: boolean }) {
+  const { run, refused, flash, isPending } = useActions();
   const catalog = useProblems();
-  const words = kindWords(department);
+  const [service, setService] = useState(ALL);
   const [room, setRoom] = useState("");
-  /** 0: the whole team. */
+  /** 0: everyone. */
   const [person, setPerson] = useState(0);
   const [limit, setLimit] = useState(HISTORY_PAGE);
   const [loaded, setLoaded] = useState<{ tickets: Reclamation[]; more: boolean } | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<Reclamation | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const names = useMemo(() => new Map(services.map((s) => [s.code, s.name])), [services]);
+  const listed = services.filter((s) => s.listed);
+  const choices = service === ALL ? people : people.filter((p) => p.department === service);
 
   useEffect(() => {
     let current = true;
     // a room number being typed: one read once it is there
     const timer = setTimeout(
       () =>
-        serviceHistory(department, { room: room.trim(), staffId: person || undefined, limit })
+        workHistory({ department: service || undefined, room: room.trim(), staffId: person || undefined, limit })
           .then((res) => current && setLoaded(res.success ? res.data : "failed"))
           .catch(() => current && setLoaded("failed")),
       room ? 300 : 0
@@ -69,7 +80,8 @@ export function WorkHistory({ department, lead, team, version, pending, onReopen
       current = false;
       clearTimeout(timer);
     };
-  }, [department, room, person, limit, version, attempt]);
+    // `people` is new each time the page's data is: the list is then read again
+  }, [service, room, person, limit, people, attempt]);
 
   const search = (
     <SearchInput
@@ -87,10 +99,33 @@ export function WorkHistory({ department, lead, team, version, pending, onReopen
     setOpened(ticket);
   };
 
+  const reopen = (ticket: Reclamation) =>
+    run(async () => {
+      const words = kindWords(ticket.department);
+      const res = await reopenRequest(ticket.id);
+      if (!res.success) return refused(res, res.error || `Impossible de rouvrir ${words.the}.`);
+      setLoaded((now) => (now && now !== "failed" ? { ...now, tickets: now.tickets.filter((t) => t.id !== ticket.id) } : now));
+      flash("success", `${roomNameOf(ticket)} : ${words.one} rouverte, elle revient « À prendre ».`);
+    });
+
   return (
-    <div className="flex flex-col gap-5">
-      {lead ? (
-        <SearchAndFilters search={search} active={person ? 1 : 0}>
+    <PageStack>
+      {listed.length > 0 && (
+        <TabBar
+          label="Services"
+          tabs={[{ id: ALL, label: "Tous" }, ...listed.map((s) => ({ id: s.code, label: s.name }))]}
+          value={service}
+          onChange={(code) => {
+            if (code === service) return;
+            setService(code);
+            setPerson(0);
+            setLimit(HISTORY_PAGE);
+            setLoaded(null);
+          }}
+        />
+      )}
+      {people.length > 0 ? (
+        <SearchAndFilters key={service} search={search} active={person ? 1 : 0}>
           <SelectField
             label="Personne"
             value={person}
@@ -98,7 +133,7 @@ export function WorkHistory({ department, lead, team, version, pending, onReopen
               setPerson(value);
               setLimit(HISTORY_PAGE);
             }}
-            options={[{ value: 0, label: "Toute l’équipe" }, ...team.map((m) => ({ value: m.id, label: m.full_name }))]}
+            options={[{ value: 0, label: service === ALL && listed.length ? "Tout le personnel" : "Toute l’équipe" }, ...choices.map((m) => ({ value: m.id, label: m.full_name }))]}
           />
         </SearchAndFilters>
       ) : (
@@ -120,7 +155,7 @@ export function WorkHistory({ department, lead, team, version, pending, onReopen
           </Button>
         </div>
       ) : loaded.tickets.length === 0 ? (
-        <EmptyState title={room.trim() ? `Rien pour la chambre ${room.trim()}` : `Aucune ${words.one} résolue`} />
+        <EmptyState title={room.trim() ? `Rien pour la chambre ${room.trim()}` : "Rien de résolu pour l’instant"} />
       ) : (
         <>
           {byDay(loaded.tickets).map((day) => (
@@ -135,7 +170,7 @@ export function WorkHistory({ department, lead, team, version, pending, onReopen
                     detail={
                       <>
                         {ticket.resolution_note && <span className="line-clamp-2 text-fg-secondary">{ticket.resolution_note}</span>}
-                        <span className="block">{[formatTime(ticket.resolved_at!), lead && doneBy(ticket)].filter(Boolean).join(" · ")}</span>
+                        <span className="block">{[formatTime(ticket.resolved_at!), service === ALL && names.get(ticket.department), people.length > 0 && doneBy(ticket)].filter(Boolean).join(" · ")}</span>
                       </>
                     }
                   />
@@ -153,16 +188,16 @@ export function WorkHistory({ department, lead, team, version, pending, onReopen
             {opened.description && <p className="whitespace-pre-line text-sm">{opened.description}</p>}
             <TicketTrail ticket={opened} />
             <RequestPhotos requestId={opened.id} />
-            {lead && reopenable(opened) && (
+            {mayReopen && reopenable(opened) && (
               <Button
                 variant={confirming ? "primary" : "outline"}
                 size="lg"
                 className="w-full justify-center"
-                disabled={pending}
+                disabled={isPending}
                 onClick={() => {
                   if (!confirming) return setConfirming(true);
                   setOpened(null);
-                  onReopen(opened);
+                  reopen(opened);
                 }}
               >
                 {confirming ? "Confirmer : rouvrir" : "Rouvrir"}
@@ -171,6 +206,6 @@ export function WorkHistory({ department, lead, team, version, pending, onReopen
           </div>
         )}
       </ResponsiveSheet>
-    </div>
+    </PageStack>
   );
 }

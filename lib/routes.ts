@@ -9,7 +9,7 @@ import type { Role } from "./roles";
  * account (lib/permissions.ts Rights), read per request.
  */
 
-export type NavIcon = "dashboard" | "rooms" | RequestKind | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists" | "editorial";
+export type NavIcon = "dashboard" | "rooms" | RequestKind | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists" | "editorial" | "history";
 
 /** Menu sections, in order; a route without one is daily work (« Exploitation »). */
 export type NavGroup = "marketing" | "work" | "team" | "insight" | "admin";
@@ -26,6 +26,8 @@ const SECTIONED_FROM = 5;
 export interface AppRoute {
   path: string;
   capability: Capability;
+  /** Also open to whoever has one of these. */
+  orCan?: readonly Capability[];
   /** False for a page everyone has but nobody works from (messages, the calendar): a role lands there only if it has nothing else (the calendar, then). */
   home?: false;
   /**
@@ -51,17 +53,19 @@ export const ROUTES: AppRoute[] = [
   // one request, or the three types together: reached by a link, never from the menu
   { path: "/requests", capability: "requests.view", title: "À suivre" },
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
-  // the administrator has every account in /admin/accounts
-  { path: "/maintenance/accounts", capability: "maintenance.work", home: false, nav: { label: "Comptes de l’équipe", icon: "accounts", group: "team", forChef: true } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },
   { path: "/service", capability: "service.work", ownService: true, nav: { label: "Mon service", icon: "service" } },
+  { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics", group: "insight" } },
+  // whose work it shows: lib/server/history.ts
+  { path: "/historique", capability: "requests.view", orCan: ["maintenance.work", "housekeeping.work", "service.work"], home: false, nav: { label: "Historique", icon: "history", group: "insight" } },
+  // the administrator has every account in /admin/accounts
+  { path: "/maintenance/accounts", capability: "maintenance.work", home: false, nav: { label: "Comptes de l’équipe", icon: "accounts", group: "team", forChef: true } },
   { path: "/staff", capability: "staff.manage", nav: { label: "Personnel", icon: "staff", group: "team" } },
   { path: "/planning", capability: "planning.view", home: false, orChef: true, nav: { label: "Emploi du temps", icon: "planning", group: "team" } },
   { path: "/messages", capability: "messages.use", home: false, nav: { label: "Messages", icon: "messages", badge: "messages", bar: true } },
   // meetings: reached from a conversation or the calendar, never from the menu
   { path: "/meetings", capability: "messages.use", home: false },
   { path: "/calendar", capability: "calendar.view", home: false, nav: { label: "Calendrier", icon: "calendar", badge: "calendar", bar: true } },
-  { path: "/analytics", capability: "analytics.view", nav: { label: "Analyses", icon: "analytics", group: "insight" } },
   { path: "/admin/accounts", capability: "accounts.manage", nav: { label: "Comptes", icon: "accounts", group: "admin" } },
   // rooms and blocks (rooms.inventory: the admin) are tabs of it; the admin has lists.manage too
   { path: "/admin/config", capability: "lists.manage", nav: { label: "Configuration", shortLabel: "Config.", icon: "lists", group: "admin" } },
@@ -88,7 +92,7 @@ export function routeFor(pathname: string): AppRoute | undefined {
 
 /** Whether these rights open a route; `chef`: the person is a chef de service (staff.is_supervisor). */
 const opens = (rights: Rights, route: AppRoute, chef: boolean) =>
-  !(route.ownService && rights.role === "admin") && (can(rights, route.capability) || (route.orChef === true && chef));
+  !(route.ownService && rights.role === "admin") && (can(rights, route.capability) || route.orCan?.some((c) => can(rights, c)) === true || (route.orChef === true && chef));
 
 /**
  * Whether a signed-in account may open a path; unknown paths are left to Next (404).
