@@ -3,11 +3,6 @@
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * An on/off switch (WAI-ARIA switch pattern): a button with role="switch" and
- * aria-checked, toggled by click, Space or Enter. Name it with aria-label or
- * aria-labelledby. The hit area is 44 px tall around a smaller track.
- */
 export function Switch({ checked, onCheckedChange, className, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange" | "role"> & { checked: boolean; onCheckedChange: (checked: boolean) => void }) {
   return (
     <button

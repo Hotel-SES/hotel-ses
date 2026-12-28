@@ -3,17 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { LIGHT_QUERY, THEME_STORAGE_KEY } from "@/lib/theme-script";
 
-/** On <html> while a report prints (set by components/features/PrintReport.tsx); AppBadge leaves the title alone. */
 export const PRINTING = "data-printing";
-
-/**
- * Theme preference: "system" (default) follows the device's light/dark setting live;
- * "light" / "dark" pin one. Stored per device in localStorage; the applied theme is
- * the `data-theme` attribute on <html>, which the CSS tokens read.
- *
- * The first paint is set by THEME_INIT_SCRIPT (lib/theme-script) in the root layout (no flash);
- * `watchTheme` (mounted once in ThemeProvider) keeps it current afterwards.
- */
 
 export type ThemePreference = "system" | "light" | "dark";
 
@@ -37,7 +27,6 @@ function readPreference(): ThemePreference {
 const resolve = (p: ThemePreference): "light" | "dark" =>
   p === "system" ? (window.matchMedia(LIGHT_QUERY).matches ? "light" : "dark") : p;
 
-/** The theme to show now ("light" | "dark"), from the stored preference and the device. */
 export const resolvedTheme = () => resolve(readPreference());
 
 function apply(): void {
@@ -49,13 +38,11 @@ export function setThemePreference(p: ThemePreference): void {
     if (p === "system") localStorage.removeItem(THEME_STORAGE_KEY);
     else localStorage.setItem(THEME_STORAGE_KEY, p);
   } catch {
-    // storage blocked: still apply for this page
   }
   apply();
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-/** Re-applies on device theme changes (when "system") and on changes from other tabs. */
 export function watchTheme(): () => void {
   const mql = window.matchMedia(LIGHT_QUERY);
   const onStorage = (e: StorageEvent) => {
@@ -76,7 +63,6 @@ const subscribe = (onChange: () => void) => {
   return () => window.removeEventListener(CHANGE_EVENT, onChange);
 };
 
-/** The stored preference (not the resolved theme), for the settings control. */
 export function useThemePreference(): ThemePreference {
   return useSyncExternalStore(subscribe, readPreference, () => "system");
 }

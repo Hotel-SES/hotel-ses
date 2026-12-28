@@ -28,7 +28,6 @@ import { EventSheet, channelName } from "./EventSheet";
 
 export type AgendaViewId = "week" | "month";
 
-/** The event as this screen shows it: a change or delete is refused if it no longer is (app/event-actions.ts). */
 const eventSeen = (e: CalendarEvent): EventSeen => ({
   layer: e.layer,
   department: e.department,
@@ -45,12 +44,9 @@ const eventSeen = (e: CalendarEvent): EventSeen => ({
   rappels: e.rappels,
 });
 
-/** « Moi » and a video meeting beside the shared layers: what an item of the calendar is marked with. */
 type Mark = "mine" | CalendarEvent["layer"];
 
-/** Each layer's own hue, not a status colour (app/globals.css --layer-*); « Moi » is the brand. */
 const MARK_DOT: Record<Mark, string> = { mine: "bg-brand", hotel: "bg-layer-hotel", service: "bg-layer-service", marketing: "bg-layer-marketing", meeting: "bg-layer-meeting" };
-// the hue mixed into the text colour stays readable on its own tint, light or dark
 const MARK_BADGE: Record<Mark, string> = {
   mine: "bg-surface-hover text-fg-secondary",
   hotel: "bg-layer-hotel/15 text-[color-mix(in_srgb,var(--layer-hotel)_60%,var(--text-primary))]",
@@ -59,24 +55,20 @@ const MARK_BADGE: Record<Mark, string> = {
   meeting: "bg-layer-meeting/15 text-[color-mix(in_srgb,var(--layer-meeting)_60%,var(--text-primary))]",
 };
 
-/** One thing on one day: work time, an event or a reminder, ready to show as a card or a line. */
 interface Item {
   key: string;
   mark: Mark;
   badge: string;
   title: string;
-  /** "07:00–15:00", "11:00", "Journée". */
   when: string;
   detail: string;
   done?: boolean;
   repeats?: boolean;
   people?: CalendarEvent["people"];
   onOpen?: () => void;
-  /** The card's one button. */
   action?: { label: string; run: () => void };
 }
 
-/** What « Me le rappeler » opens: a reminder about one occurrence of an event. */
 interface ReminderForm {
   reminder: Reminder | null;
   at: string;
@@ -89,14 +81,6 @@ const VIEW_OPTIONS: { id: AgendaViewId; label: string }[] = [
   { id: "month", label: "Mois" },
 ];
 
-/**
- * The calendar, for everyone, by week or month, in layers one switches on and off:
- * « Moi » (one's own work time, as the service's planning has it, and reminders, one's
- * own, left by a colleague or left for one), « Services » (events of one's service;
- * every service for HR and direction), « Hôtel » (events for everyone) and, for
- * direction, « Marketing ». A reminder becomes a notification when it falls due; an
- * event, at each of its rappels (each occurrence of a recurring one).
- */
 export function AgendaView({
   view,
   date,
@@ -116,18 +100,12 @@ export function AgendaView({
   dates: string[];
   today: string;
   agenda: { staffId: number | null; reminders: Reminder[]; events: CalendarEvent[]; work: Record<string, DayPlan> };
-  /** Colleagues one may leave a reminder for; empty when the role may not. */
   people: { id: number; full_name: string }[];
-  /** Colleagues an event may concern; empty when one may write no event. */
   colleagues: { id: number; full_name: string }[];
-  /** Channels of marketing events; empty for those who do not see that layer. */
   channels: ChannelItem[];
-  /** The layers shown (URL `layers`). */
   layers: CalendarLayer[];
   rights: EventRights;
-  /** An event to open (from a notification's link). */
   openEvent: number | null;
-  /** The editorial calendar: marketing events only, called publications; no reminders, no layers. */
   editorial?: boolean;
 }) {
   const router = useRouter();
@@ -136,12 +114,9 @@ export function AgendaView({
   const { run, flash, refused, isPending } = useActions();
   const [loading, startLoading] = useTransition();
   const [form, setForm] = useState<ReminderForm | null>(null);
-  /** The reminder whose details are open. */
   const [reminderId, setReminderId] = useState<number | null>(null);
-  /** The day looked at: its items come first in the week, and under the grid of a phone's month. */
   const [picked, setPicked] = useState<string | null>(null);
   const [eventForm, setEventForm] = useState<{ event: CalendarEvent | null; day: string } | null>(() => {
-    // a notification's link: that event, its occurrence on the date given when it repeats
     const matching = openEvent ? agenda.events.filter((e) => e.id === openEvent) : [];
     const event = matching.find((e) => eventDays(e).includes(date)) ?? matching[0];
     return event ? { event, day: date } : null;
@@ -177,7 +152,6 @@ export function AgendaView({
   const step = (direction: 1 | -1) => go({ date: view === "week" ? addDays(date, 7 * direction) : addMonths(date, direction) });
   const title = view === "week" ? formatSpan(dates[0], dates[6]) : `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
 
-  // a layer on or off; all of them on: no parameter. At least one stays on.
   const toggleLayer = (layer: CalendarLayer) => {
     const next = layers.includes(layer) ? layers.filter((l) => l !== layer) : [...layers, layer];
     if (!next.length) return;
@@ -188,8 +162,6 @@ export function AgendaView({
     run(async () => {
       const res = await action();
       if (!res.success) {
-        // out of date: the sheet holds the old version, and saving it again would be refused
-        // again; it closes so the calendar, reloaded, shows the current one to open anew
         if (res.stale) {
           setForm(null);
           setEventForm(null);
@@ -204,12 +176,10 @@ export function AgendaView({
       router.refresh();
     });
 
-  // a new reminder: on the day looked at, at the next round hour (9:00 on another day)
   const newAt = (day: string) => {
     const hour = day === today ? Math.min(Number(formatTime(Date.now()).slice(0, 2)) + 1, 23) : 9;
     return `${day}T${String(hour).padStart(2, "0")}:00`;
   };
-  // « Me le rappeler »: an hour before (8:00 that day for an all-day event); once that has passed, the next round hour
   const remindMe = (e: CalendarEvent) => {
     const at = rappelAt(e.starts_at, e.all_day, e.all_day ? 0 : 60);
     setEventForm(null);
@@ -252,14 +222,12 @@ export function AgendaView({
     when: plan.absence ? "Journée" : plan.planned ? workHours(plan) : "Repos",
     detail: [plan.changed && !plan.absence && "modifié", plan.note].filter(Boolean).join(" · "),
   });
-  /** Everything of a day: work time, then events and reminders by time. */
   const itemsOf = (day: string): Item[] => {
     const work = mine ? agenda.work[day] : undefined;
     const events = (eventsByDay.get(day) ?? []).map((e) => ({ at: e.all_day || eventDays(e)[0] !== day ? "" : formatTime(e.starts_at), item: eventItem(e, day) }));
     const reminders = (mine ? (byDay.get(day) ?? []) : []).map((r) => ({ at: formatTime(r.remind_at), item: reminderItem(r) }));
     return [...(work ? [workItem(work)] : []), ...[...events, ...reminders].sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.item)];
   };
-  /** The other days of the week without the work time (the strip has it); an event of several days once. */
   const others = (days: string[], seen: Set<string>) =>
     days.flatMap((day) =>
       itemsOf(day).flatMap((item) => {
@@ -396,7 +364,6 @@ export function AgendaView({
         <HotelTimeNote />
       </div>
 
-        {/* another period or view on its way: a bar along the top, the current one dims */}
         <div className="relative" aria-busy={loading}>
           {loading && (
             <span className="pointer-events-none absolute inset-x-0 -top-2 z-10 h-0.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden>
@@ -419,7 +386,6 @@ export function AgendaView({
               onPick={(day) => go({ view: "week", date: day })}
               onSelect={setPicked}
             />
-            {/* narrow: the chosen day's items, under the grid */}
             <div className="mt-6 @xl:hidden" aria-live="polite">
               <Section title={dayTitle(pickedDay)}>
                 {itemsOf(pickedDay).length ? (
@@ -573,7 +539,6 @@ function ItemCard({ item, pending }: { item: Item; pending: boolean }) {
   );
 }
 
-/** A reminder and what can be done with it: tick it, change one's own, delete it. */
 function ReminderDetails({
   reminder: r,
   me,
@@ -588,7 +553,6 @@ function ReminderDetails({
   reminder: Reminder;
   me: number | null;
   pending: boolean;
-  /** The event it is about (« Me le rappeler »), when shown this period. */
   event?: CalendarEvent;
   onClose: () => void;
   onToggle: () => void;
@@ -601,7 +565,6 @@ function ReminderDetails({
   const mine = r.created_by_staff_id === me;
   const about = [
     forMe && !mine && `De la part de ${r.by_name ?? "un ancien collaborateur"}`,
-    // left for a colleague: they tick it, the author sees whether they did
     !forMe && `Pour ${r.for_name ?? "un ancien collaborateur"}, ${done ? "c’est fait" : "pas encore fait"}`,
     r.notified_at && !done && "Rappel envoyé",
   ].filter(Boolean);
@@ -652,15 +615,11 @@ function MonthGrid({
   eventsOf: (day: string) => CalendarEvent[];
   remindersOf: (day: string) => Reminder[];
   workOf: (day: string) => DayPlan | undefined;
-  /** Wide: a day opens its week. */
   onPick: (day: string) => void;
-  /** The day listed under the grid on a narrow screen. */
   picked: string;
-  /** Narrow (under 36rem): a day is chosen and listed under the grid instead. */
   onSelect: (day: string) => void;
 }) {
   const grid = useRef<HTMLDivElement>(null);
-  // same width as the @xl container query that swaps the cells' lines for dots
   const narrow = () => (grid.current?.clientWidth ?? 0) < 576;
   return (
     <div ref={grid}>
@@ -677,7 +636,6 @@ function MonthGrid({
           const open = remindersOf(day).filter((r) => !r.done_at);
           const events = eventsOf(day);
           const work = workOf(day);
-          // events first, then reminders: two lines at most, then « +n »
           const lines = [
             ...events.map((e) => ({ key: `e${occurrenceKey(e)}`, text: e.title, mark: e.layer as Mark })),
             ...open.map((r) => ({ key: `r${r.id}`, text: r.title, mark: "mine" as Mark })),
@@ -739,7 +697,6 @@ function ReminderSheet({
 }: {
   reminder: Reminder | null;
   at: string;
-  /** « Me le rappeler »: the event's title. */
   initialTitle?: string;
   aboutEvent?: boolean;
   me: number | null;

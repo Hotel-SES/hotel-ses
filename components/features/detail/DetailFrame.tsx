@@ -8,11 +8,6 @@ import { cn } from "@/lib/utils";
 
 export type DetailFrameKind = "sheet" | "page";
 
-/**
- * Where a room or a request shows: a modal over the list (`sheet`), or a full page after
- * a refresh or from a link. `view` names what is inside: when it changes (the form in
- * place of the details), the focus goes to the new content.
- */
 export function DetailFrame({
   frame,
   view,
@@ -27,9 +22,7 @@ export function DetailFrame({
   view: string;
   title: string;
   description?: string;
-  /** Two columns side by side on a computer; a form stays narrow. */
   wide?: boolean;
-  /** The buttons at the bottom: side by side, sharing the width on a phone. */
   footer?: ReactNode;
   onClose: () => void;
   children: ReactNode;
@@ -48,7 +41,6 @@ export function DetailFrame({
       {children}
     </div>
   );
-  // new buttons per view: a reused one would become the form's submit button during its own click
   const buttons = footer && <div key={view} className="flex w-full gap-2 max-sm:[&>*]:flex-1 sm:justify-end [&>*]:justify-center">{footer}</div>;
 
   if (frame === "page")

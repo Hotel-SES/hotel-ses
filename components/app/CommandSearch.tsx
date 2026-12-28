@@ -15,7 +15,6 @@ import { cn } from "@/lib/utils";
 import { useProblems, useServices } from "./HotelLists";
 import type { NavTabItem } from "./nav";
 
-/** One line of the results: what it is, where it goes. */
 interface Hit {
   id: string;
   group: string;
@@ -27,19 +26,11 @@ interface Hit {
 
 const EMPTY: SearchHits = { rooms: [], requests: [], people: [] };
 const TOUR_HREF = "#tour";
-/** Wait this long after the last key before asking the server. */
 const DEBOUNCE_MS = 180;
 
-/** Whether the keyboard is in a field: « / » types there, it does not open the search. */
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
-/**
- * The search of the top bar: pages, rooms, requests and people, each only for those
- * who may open them (app/search-actions.ts). Opens with the button, ⌘K / Ctrl+K, or
- * « / ». The arrows move through the results, Entrée opens one (the WAI-ARIA combobox
- * pattern: the focus stays in the field, the active option is announced).
- */
 export function CommandSearch({ pages, tour }: { pages: NavTabItem[]; tour: boolean }) {
   const [open, setOpen] = useState(false);
 
@@ -90,7 +81,6 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
   const [active, setActive] = useState(0);
   const asked = useRef(0);
 
-  // ask the server once typing pauses; an answer to an older query is dropped
   useEffect(() => {
     const q = query.trim();
     if (!q) return;
@@ -110,12 +100,10 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
     const allPages = [
       ...pages,
       { id: "/settings", label: "Paramètres", icon: <Settings aria-hidden /> } as NavTabItem,
-      // not a page: starts the guided tour again (go() below), when the tour is on
       ...(tour ? [{ id: TOUR_HREF, label: "Visite guidée", icon: <MapIcon aria-hidden /> } as NavTabItem] : []),
     ];
     const pageHits: Hit[] = (q ? allPages.filter((p) => matchesWords(p.label, q)) : allPages).map((p) => ({ id: `page:${p.id}`, group: "Pages", icon: p.icon, title: p.label, href: p.id }));
     if (!q) return pageHits;
-    // results of the query on screen only: while the next answer comes, the earlier one stays if it still applies
     const server = found.query && q.startsWith(found.query) ? found.hits : EMPTY;
     return [
       ...pageHits,
@@ -149,10 +137,8 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
   const current = Math.min(active, Math.max(hits.length - 1, 0));
   const optionId = (i: number) => `${uid}-option-${i}`;
 
-  // keep the active option in view as the arrows move
   useEffect(() => {
     list.current?.querySelector(`[id="${optionId(current)}"]`)?.scrollIntoView({ block: "nearest" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current]);
 
   const go = useCallback(

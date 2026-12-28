@@ -5,8 +5,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// easyui Alert (Surajmaurya1/easyui/alert), colours mapped to Maho theme tokens.
-
 export type AlertTone = "neutral" | "info" | "success" | "warning" | "danger";
 
 const tones: Record<AlertTone, { box: string; icon: string; Icon: LucideIcon }> = {
@@ -39,14 +37,10 @@ const tones: Record<AlertTone, { box: string; icon: string; Icon: LucideIcon }> 
 
 export interface AlertProps extends Omit<React.ComponentProps<"div">, "title"> {
   tone?: AlertTone;
-  /** Custom icon, or `false` for none. */
   icon?: React.ReactNode | false;
   dismissible?: boolean;
-  /** Fires after the collapse animation finishes. */
   onDismiss?: () => void;
-  /** Right-side slot, e.g. a button. */
   action?: React.ReactNode;
-  /** Put `action` on its own right-aligned row under the text (two buttons, narrow toasts). */
   actionsBelow?: boolean;
 }
 

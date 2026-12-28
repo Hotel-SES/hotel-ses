@@ -2,13 +2,6 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createSerwistRoute } from "@serwist/turbopack";
 
-/**
- * Builds and serves the service worker at /serwist/sw.js (statically, at build time).
- * The precache list is generated from this build, so every deploy ships a new,
- * versioned worker: no hand-maintained cache version.
- */
-
-// Revision for /offline (a page, so it has no content hash): the deployed commit.
 const revision =
   process.env.VERCEL_GIT_COMMIT_SHA ||
   process.env.GIT_COMMIT ||
@@ -19,8 +12,6 @@ export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } =
   swSrc: "app/sw.ts",
   useNativeEsbuild: true,
   additionalPrecacheEntries: [{ url: "/offline", revision }],
-  // App shell only: build output. Icons and launch screens come from /brand, fetched by the OS itself.
-  // Fonts: only the preloaded ("*.p.*") Latin files; other next/font subsets load on demand.
   globPatterns: [
     ".next/static/**/*.{js,css}",
     ".next/static/media/*.p.*.woff2",

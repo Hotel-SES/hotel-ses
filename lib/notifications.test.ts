@@ -28,7 +28,6 @@ describe("notifications", () => {
     expect(timeAgo("2026-11-30T15:00:00Z", now)).toBe("il y a 3 h");
     expect(timeAgo("2026-11-29T15:00:00Z", now)).toBe("hier");
     expect(timeAgo("2026-11-26T15:00:00Z", now)).toBe("il y a 4 j");
-    // a clock slightly ahead on the server never gives a negative time
     expect(timeAgo("2026-11-30T18:00:30Z", now)).toBe("à l’instant");
   });
 });

@@ -1,6 +1,3 @@
--- Service technique: the lamps under their local names, with the code printed on the box, and the bayonet lamp (B22).
--- A label the hotel changed itself is left alone. Re-runnable.
-
 update public.list_items i
 set label = v.label
 from (values

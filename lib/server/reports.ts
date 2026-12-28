@@ -1,7 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/utils/supabase/admin";
 
-/** Who the report can be sent to: the direction and HR, while their access opens Analyses. */
 const READERS = ["gm", "rh"];
 
 export type ReportReader = { id: number; full_name: string; username: string | null; app_role: string };

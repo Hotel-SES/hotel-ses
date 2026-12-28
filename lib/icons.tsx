@@ -37,7 +37,6 @@ import {
   Zap,
 } from "lucide-react";
 
-/** Single source of truth for domain icons (replaces emojis app-wide). */
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
   "A/C": Snowflake,
   HVAC: Snowflake,

@@ -1,20 +1,3 @@
--- =====================================================================
--- MIGRATION: services concerned by an event
---
---   calendar_event_departments   an event may list whole services, next to its people.
---                                Everyone in a listed service sees the event (read
---                                only, like a person concerned), is told when the
---                                service is added, and gets its rappels. Membership is
---                                read when it is needed: who joins the service later
---                                sees the event; who leaves it no longer does.
---
--- Rights stay those of 20261207100000: who may change an event decides its services.
--- calendar_event_save gains p_departments (last, default null: leave them as they are,
--- so the app deployed before this keeps saving) and returns the services added.
--- Re-runnable.
--- =====================================================================
-
--- 1. The table ------------------------------------------------------------------------
 create table if not exists public.calendar_event_departments (
   event_id bigint not null references public.calendar_events (id) on delete cascade,
   department text not null,
@@ -22,7 +5,6 @@ create table if not exists public.calendar_event_departments (
 );
 create index if not exists idx_calendar_event_departments_department on public.calendar_event_departments (department);
 
--- a service added to an event is an open service of the event's hotel
 create or replace function public.calendar_event_departments_guard()
 returns trigger
 language plpgsql
@@ -43,7 +25,6 @@ drop trigger if exists calendar_event_departments_guard on public.calendar_event
 create trigger calendar_event_departments_guard before insert on public.calendar_event_departments
   for each row execute function public.calendar_event_departments_guard();
 
--- 2. Who sees an event: also everyone in a listed service --------------------------------
 create or replace function public.calendar_event_visible(p_event bigint)
 returns boolean
 language sql
@@ -86,8 +67,6 @@ create policy calendar_event_departments_write on public.calendar_event_departme
 revoke all on public.calendar_event_departments from anon, authenticated;
 grant select, insert, delete on public.calendar_event_departments to authenticated;
 
--- 3. Saving: the services with the people ----------------------------------------------
--- The return type changes, so the function is replaced (one transaction: no gap).
 drop function if exists public.calendar_event_save(bigint, text, text, text, text, timestamptz, timestamptz, boolean, jsonb, bigint[], integer[], text, text, text, timestamptz);
 create or replace function public.calendar_event_save(
   p_id bigint,
@@ -130,7 +109,6 @@ begin
     if v_old is null then
       raise exception 'Événement introuvable, ou vous ne pouvez pas le modifier.' using errcode = '42501';
     end if;
-    -- (one occurrence changed: those already told about the series are not told again)
     select coalesce(array_agg(staff_id), '{}') into v_before from public.calendar_event_people where calendar_event_people.event_id = p_id;
     select coalesce(array_agg(department), '{}') into v_before_departments from public.calendar_event_departments where calendar_event_departments.event_id = p_id;
 
@@ -170,7 +148,6 @@ begin
   select v_id, s from unnest(coalesce(p_people, '{}')) as s
   on conflict do nothing;
 
-  -- null: the caller does not know about services (the app before this); leave them
   if p_departments is not null then
     delete from public.calendar_event_departments d where d.event_id = v_id and not (d.department = any (p_departments));
     insert into public.calendar_event_departments (event_id, department)
@@ -192,8 +169,6 @@ $$;
 revoke all on function public.calendar_event_save(bigint, text, text, text, text, timestamptz, timestamptz, boolean, jsonb, bigint[], integer[], text, text, text, timestamptz, text[]) from public, anon;
 grant execute on function public.calendar_event_save(bigint, text, text, text, text, timestamptz, timestamptz, boolean, jsonb, bigint[], integer[], text, text, text, timestamptz, text[]) to authenticated;
 
--- 4. Rappels: also to everyone (with an account) in a listed service ---------------------
--- To the people concerned and the services' members; to the author when nobody is listed.
 create or replace function public.send_due_event_rappels()
 returns integer
 language plpgsql

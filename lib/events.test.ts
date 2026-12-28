@@ -27,7 +27,6 @@ import {
 const timed: EventInput = { layer: "hotel", title: "Séminaire", allDay: false, start: "2026-12-20T10:00", end: "2026-12-20T12:00", recurrence: null, people: [], departments: [], rappels: [60] };
 const allDay: EventInput = { ...timed, allDay: true, start: "2026-12-30", end: "2027-01-02" };
 
-/** The hotel wall-clock starts of an event's occurrences in [from, to). */
 function starts(start: string, recurrence: Recurrence | null, from: string, to: string, exceptions: string[] = []) {
   const iso = (wall: string) => eventInstants({ allDay: false, start: wall, end: wall }).starts_at;
   const starts_at = iso(start);
@@ -42,14 +41,12 @@ describe("events", () => {
     expect(eventProblem({ ...timed, title: "  " })).not.toBeNull();
     expect(eventProblem({ ...timed, end: "2026-12-20T10:00" })).not.toBeNull();
     expect(eventProblem({ ...allDay, end: "2026-12-29" })).not.toBeNull();
-    // one day only is fine for an all-day event
     expect(eventProblem({ ...allDay, end: "2026-12-30" })).toBeNull();
     expect(eventProblem({ ...timed, layer: "service" })).not.toBeNull();
     expect(eventProblem({ ...timed, layer: "service", department: "HOUSEKEEPING" })).toBeNull();
     expect(eventProblem({ ...timed, rappels: [-5] })).not.toBeNull();
     expect(eventProblem({ ...timed, rappels: [600_000] })).not.toBeNull();
     expect(eventProblem({ ...timed, people: [0] })).not.toBeNull();
-    // status and channel belong to marketing events
     expect(eventProblem({ ...timed, status: "idea" })).not.toBeNull();
     expect(eventProblem({ ...timed, layer: "marketing", status: "idea", channel: "instagram" })).toBeNull();
     expect(eventProblem({ ...timed, layer: "marketing", status: "nope" as never })).not.toBeNull();
@@ -69,7 +66,6 @@ describe("events", () => {
   it("stores an all-day event from midnight to midnight after its last day (hotel time)", () => {
     expect(eventInstants(timed)).toEqual({ starts_at: "2026-12-20T09:00:00.000Z", ends_at: "2026-12-20T11:00:00.000Z" });
     expect(eventInstants(allDay)).toEqual({ starts_at: "2026-12-29T23:00:00.000Z", ends_at: "2027-01-02T23:00:00.000Z" });
-    // and gives the form back what it was given
     expect(eventFormValues({ ...eventInstants(allDay), all_day: true })).toEqual({ start: "2026-12-30", end: "2027-01-02" });
     expect(eventFormValues({ ...eventInstants(timed), all_day: false })).toEqual({ start: "2026-12-20T10:00", end: "2026-12-20T12:00" });
   });
@@ -82,7 +78,6 @@ describe("events", () => {
   });
 
   it("repeats on the chosen weekdays, every N weeks, never before the first day", () => {
-    // first day: Wednesday 2026-12-02; Mondays and Thursdays, every 2 weeks
     expect(starts("2026-12-02T09:00", { freq: "week", interval: 2, weekdays: [1, 4] }, "2026-11-30T00:00", "2027-01-01T00:00")).toEqual([
       "2026-12-03T09:00",
       "2026-12-14T09:00",
@@ -90,7 +85,6 @@ describe("events", () => {
       "2026-12-28T09:00",
       "2026-12-31T09:00",
     ]);
-    // no weekdays: the first day's
     expect(starts("2026-12-02T09:00", { freq: "week" }, "2026-12-01T00:00", "2026-12-20T00:00")).toEqual(["2026-12-02T09:00", "2026-12-09T09:00", "2026-12-16T09:00"]);
   });
 
@@ -108,9 +102,7 @@ describe("events", () => {
       "2026-12-07T08:00",
       "2026-12-10T08:00",
     ]);
-    // an exception still counts: 3 times = the 1st, (the 2nd, deleted), the 3rd
     expect(starts("2026-12-01T08:00", { freq: "day", count: 3 }, "2026-12-01T00:00", "2027-01-01T00:00", ["2026-12-02T08:00"])).toEqual(["2026-12-01T08:00", "2026-12-03T08:00"]);
-    // only what overlaps the range, and an event that does not repeat
     expect(starts("2026-12-01T08:00", { freq: "day" }, "2026-12-20T00:00", "2026-12-22T00:00")).toEqual(["2026-12-20T08:00", "2026-12-21T08:00"]);
     expect(starts("2026-12-01T08:00", null, "2026-12-01T00:00", "2026-12-02T00:00")).toEqual(["2026-12-01T08:00"]);
     expect(starts("2026-12-01T08:00", null, "2026-12-02T00:00", "2026-12-03T00:00")).toEqual([]);
@@ -145,7 +137,6 @@ describe("events", () => {
       expect(canCreateOn(r, "marketing", null)).toBe(true);
       expect(canEdit(r, { layer: "service", department: "TECHNICAL", created_by_staff_id: 99 })).toBe(true);
     }
-    // HR is not direction
     expect(canCreateEvents(eventRights(defaultRights("rh"), { id: 3, department: "HR", isSupervisor: false }))).toBe(false);
     const housekeepingChef = eventRights(defaultRights("housekeeping"), chef);
     expect(creatableLayers(housekeepingChef)).toEqual(["service"]);
@@ -176,7 +167,6 @@ describe("events", () => {
     expect(eventShown({ ...shoot, departments: [] }, ["mine", "hotel", "service"], reception)).toBe(false);
     expect(eventShown({ ...shoot, departments: [], people: [{ id: 9, full_name: "Ahmed" }] }, ["mine"], reception)).toBe(true);
     expect(eventShown({ layer: "hotel", people: [], departments: [] }, ["hotel"], reception)).toBe(true);
-    // a planned meeting reaches only its conversation's members (row rules): always theirs
     expect(eventShown({ layer: "meeting", conversation_id: 15, people: [], departments: [] }, ["mine"], reception)).toBe(true);
     expect(eventShown({ layer: "meeting", conversation_id: 15, people: [], departments: [] }, ["hotel", "service"], reception)).toBe(false);
   });

@@ -10,35 +10,13 @@ import { ABSENCE_LABEL, formatDay, formatDayList, paintLabel, type Paint } from 
 import { isDate, type AbsenceKind, type DayEntry, type Hours, type UsualDay } from "@/lib/calendar";
 import { parseTime } from "@/lib/hours";
 
-/**
- * Working hours and absences. HR and the admin plan every service (planning.edit); a
- * chef de service (staff.is_supervisor) the people of their own service. The database
- * applies the same rule (hours_write, app_chef_of). Each person sees their own hours in
- * their calendar, where the notifications lead.
- *   the usual week    work_schedule: a start and an end per weekday, no row = day off
- *   a dated day       shift_entries: other hours or a day off that day, and the hours worked
- *   absences          leave, sickness or other, over a range of days
- *   painting          one value on many days of many people at once (paintDays, the
- *                     database function planning_paint), each person told once
- * Times are the hotel's wall-clock "HH:MM"; an end before the start ends the next day.
- *
- * HR and a chef can plan the same people, and one person can plan from two devices: a
- * save that changes or removes planned hours states what the screen showed of them
- * (`seen`) and is applied only where that still holds, in the same statement or the same
- * database function (lib/server/clash.ts). Several days or people at once: those still
- * as seen change, the others are left as they are and counted; refused (`stale`) only
- * when none could change. Adding an absence adds a row and changes nothing: not checked.
- */
-
 const SAVED_NOTHING = "Rien n’a été enregistré : voici la version à jour.";
 const DAY_CHANGED = `Cette journée a été modifiée entre-temps. ${SAVED_NOTHING}`;
 
-/** "HH:MM", or "HH:MM:SS" as the database gives it. */
 const isTime = (value: unknown): value is string => typeof value === "string" && /^\d{2}:\d{2}(:\d{2})?$/.test(value);
 const isTimeOrNull = (value: unknown): value is string | null => value === null || isTime(value);
 const isSeenHours = (value: unknown): value is Hours | null => value === null || (typeof value === "object" && isTime((value as Hours).start) && isTime((value as Hours).end));
 
-/** The note under a save that left some days alone, as with rooms (lib/rooms skippedRoomsNote). */
 function skippedDaysNote(n: number): string {
   if (!n) return "";
   return n > 1 ? `${n} jours modifiés entre-temps sont restés tels quels.` : "1 jour modifié entre-temps est resté tel quel.";
@@ -47,11 +25,6 @@ function skippedDaysNote(n: number): string {
 const validHours = (hours: Hours | null | undefined): hours is Hours =>
   Boolean(hours) && parseTime(hours!.start) !== null && parseTime(hours!.end) !== null && hours!.start !== hours!.end;
 
-/**
- * Null when the signed-in person may plan all these employees, else the refusal to
- * return. Their services are read with the secret key: the check must not depend on
- * which staff rows the caller may read.
- */
 async function mayPlan(staffIds: number[]) {
   const session = await getSession();
   if (!session || session.mustChangePassword) return NOT_ALLOWED;
@@ -68,17 +41,11 @@ async function mayPlan(staffIds: number[]) {
 const BAD_HOURS = "Horaires non valides : une heure de début et une heure de fin différentes, au format HH:MM.";
 const ABSENCE_KINDS: readonly AbsenceKind[] = ["leave", "sick", "other"];
 
-/** One weekday of a usual week as the screen showed it: its hours, or null (a day off). */
 export interface UsualSeen {
   weekday: number;
   hours: Hours | null;
 }
 
-/**
- * Sets an employee's usual hours on one or several weekdays (1 = lundi … 7 = dimanche); `null`
- * makes them days off. `seen`: each of those weekdays as shown. A weekday changed since is
- * left as it is and counted in `skipped`; `weekdays` lists those saved.
- */
 export async function setUsualHours(staffId: number, weekdays: number[], hours: Hours | null, seen: UsualSeen[]) {
   const denied = await mayPlan([staffId]);
   if (denied) return denied;
@@ -90,20 +57,18 @@ export async function setUsualHours(staffId: number, weekdays: number[], hours: 
   const supabase = await db();
   const updated_at = new Date().toISOString();
 
-  // one statement per weekday (seven at most), each applied only if that day is still as shown
   const saved: number[] = [];
   for (const weekday of days) {
     const was = shown.get(weekday) ?? null;
     const row = supabase.from("work_schedule");
     if (!hours && !was) {
-      // a day off stays one; hours given to it since are not taken away
       const { data, error } = await row.select("weekday").eq("staff_id", staffId).eq("weekday", weekday);
       if (error) return failed("check usual hours", error);
       if (!data.length) saved.push(weekday);
       continue;
     }
     const { data, error } = !was
-      ? // a day off that gets hours: inserted only if it is still a day off (no row)
+      ?
         await row.upsert({ staff_id: staffId, weekday, start_time: hours!.start, end_time: hours!.end, updated_at }, { onConflict: "staff_id,weekday", ignoreDuplicates: true }).select("weekday")
       : hours
         ? await row.update({ start_time: hours.start, end_time: hours.end, updated_at }).eq("staff_id", staffId).eq("weekday", weekday).eq("start_time", was.start).eq("end_time", was.end).select("weekday")
@@ -123,12 +88,6 @@ export async function setUsualHours(staffId: number, weekdays: number[], hours: 
 const isUsualRow = (row: unknown): row is UsualDay =>
   typeof row === "object" && row !== null && Number.isInteger((row as UsualDay).staff_id) && Number.isInteger((row as UsualDay).weekday) && isTime((row as UsualDay).start_time) && isTime((row as UsualDay).end_time);
 
-/**
- * Gives other employees the same usual week as `fromStaffId` (their own is replaced).
- * `seen`: the usual weeks shown (work_schedule rows), of `fromStaffId` and of every target.
- * The week copied must still be the one shown, else nothing is copied; a target whose week
- * changed since keeps it and is counted in `skipped`. One transaction (planning_copy_week).
- */
 export async function copyUsualWeek(fromStaffId: number, toStaffIds: number[], seen: UsualDay[]) {
   const targets = [...new Set(toStaffIds)].filter((id) => Number.isInteger(id) && id !== fromStaffId);
   if (targets.length === 0) return refuse("Choisissez au moins un employé.");
@@ -164,14 +123,11 @@ export async function copyUsualWeek(fromStaffId: number, toStaffIds: number[], s
 }
 
 export interface DayInput {
-  /** "usual": follow the usual week · "off": a day off that day · hours: other hours that day. */
   plan: "usual" | "off" | Hours;
-  /** Hours really worked, or null when not entered. */
   actual: Hours | null;
   note: string;
 }
 
-/** A dated day (its shift_entries row) as the day editor showed it; null when the day had none. */
 export type DaySeen = Pick<DayEntry, "is_day_off" | "planned_start" | "planned_end" | "actual_start" | "actual_end" | "note">;
 
 const isDaySeen = (value: unknown): value is DaySeen | null => {
@@ -181,12 +137,6 @@ const isDaySeen = (value: unknown): value is DaySeen | null => {
   return typeof v.is_day_off === "boolean" && [v.planned_start, v.planned_end, v.actual_start, v.actual_end].every(isTimeOrNull) && (v.note === null || typeof v.note === "string");
 };
 
-/**
- * Saves one employee's dated day. A day with nothing to say (usual plan, no worked hours,
- * no note) is removed. `seen`: the day's row when the editor opened (null: none). The save
- * rewrites the whole row, so it applies only if the row is still exactly that: otherwise a
- * colleague's hours worked or note would go.
- */
 export async function setDay(staffId: number, date: string, input: DayInput, seen: DaySeen | null) {
   const denied = await mayPlan([staffId]);
   if (denied) return denied;
@@ -210,17 +160,14 @@ export async function setDay(staffId: number, date: string, input: DayInput, see
   };
   const day = supabase.from("shift_entries");
   if (seen) {
-    // the row as shown, in the same UPDATE / DELETE
     const { data, error } = await stillAs((nothing ? day.delete() : day.update(row)).eq("staff_id", staffId).eq("work_date", date), seen).select("id");
     if (error) return failed("save day", error);
     if (!data.length) return stale(DAY_CHANGED);
   } else if (nothing) {
-    // nothing shown, nothing saved: only a row added since says otherwise (left as it is)
     const { data, error } = await day.select("id").eq("staff_id", staffId).eq("work_date", date);
     if (error) return failed("check day", error);
     if (data.length) return stale(DAY_CHANGED);
   } else {
-    // no row shown: an INSERT, refused by the unique (staff_id, work_date) if one came since
     const { error } = await day.insert({ staff_id: staffId, work_date: date, ...row });
     if (error?.code === "23505") return stale(DAY_CHANGED);
     if (error) return failed("save day", error);
@@ -236,7 +183,6 @@ export async function setDay(staffId: number, date: string, input: DayInput, see
   return ok();
 }
 
-/** Declares an absence over a range of days (both included). */
 export async function addAbsence(staffId: number, input: { from: string; to: string; kind: AbsenceKind; note?: string }) {
   const denied = await mayPlan([staffId]);
   if (denied) return denied;
@@ -265,11 +211,6 @@ export async function addAbsence(staffId: number, input: { from: string; to: str
 
 const ABSENCE_CHANGED = `Cette absence a été modifiée ou supprimée entre-temps. ${SAVED_NOTHING}`;
 
-/**
- * Removes the absence shown. Its id is what was seen: an absence is never updated in place
- * (painting over some of its days deletes it and adds the days kept as new absences), so a
- * row with that id is still exactly the absence on screen, and the DELETE by id is the check.
- */
 export async function removeAbsence(absenceId: number) {
   if ((await getSession()) === null) return NOT_ALLOWED;
   const supabase = await db();
@@ -289,16 +230,10 @@ export async function removeAbsence(absenceId: number) {
 
 const MAX_PAINTED = 1000;
 
-/**
- * What a planning cell showed of what painting changes: the day's own plan (a day off, other
- * hours, or neither: the usual week) and the absences over it. Hours worked, the note and the
- * usual week are not painted over, so they are not part of it.
- */
 export interface CellSeen {
   off: boolean;
   start: string | null;
   end: string | null;
-  /** Ids of the absences over that day, [] when none. */
   absences: number[];
 }
 
@@ -314,12 +249,6 @@ const isCellSeen = (value: unknown): value is CellSeen => {
   return typeof v.off === "boolean" && isTimeOrNull(v.start) && isTimeOrNull(v.end) && Array.isArray(v.absences) && v.absences.every((id) => Number.isInteger(id) && id > 0);
 };
 
-/**
- * Puts one value on many days at once (the planning's paint palette): hours, a day off,
- * back to the usual week, or an absence. One transaction (planning_paint): each cell takes
- * the value only if it still shows what `seen` says; the others are left as they are and
- * counted in `skipped`. Then one notification per person listing their days, not one per day.
- */
 export async function paintDays(cells: PaintCell[], paint: Paint) {
   const unique = [...new Map(cells.map((c) => [`${c.staffId}:${c.date}`, c])).values()];
   if (unique.length === 0) return refuse("Choisissez au moins un jour.");
@@ -346,7 +275,6 @@ export async function paintDays(cells: PaintCell[], paint: Paint) {
     if (error.code === "42501") return NOT_ALLOWED;
     return failed("paint the planning", error);
   }
-  // the cells left alone: changed since the screen showed them
   const left = new Set(((data ?? []) as { skipped_staff: number; skipped_date: string }[]).map((r) => `${r.skipped_staff}:${r.skipped_date}`));
   const painted = unique.filter((c) => !left.has(`${c.staffId}:${c.date}`));
   const skipped = unique.length - painted.length;

@@ -9,8 +9,7 @@ import { isIOS } from "@/components/app/install";
 import { useFlash } from "@/components/app/notice";
 import type { WorkbookSheet } from "@/lib/requests-workbook";
 
-/** « Exporter »: the page's requests as a workbook, or its report through the print dialog (« Enregistrer en PDF »). */
-export function ExportMenu({ fileName, sheets, onSend }: { /** Without its extension. */ fileName: string; sheets: () => WorkbookSheet[]; /** « Envoyer »: to the direction or HR, inside the app. */ onSend?: () => void }) {
+export function ExportMenu({ fileName, sheets, onSend }: { fileName: string; sheets: () => WorkbookSheet[]; onSend?: () => void }) {
   const flash = useFlash();
   const [busy, setBusy] = useState(false);
 
@@ -59,7 +58,6 @@ export function ExportMenu({ fileName, sheets, onSend }: { /** Without its exten
 }
 
 async function save(file: File) {
-  // an installed iPhone app opens a download in a page with no way back: the share sheet saves it instead
   if (isIOS() && navigator.canShare?.({ files: [file] })) {
     try {
       return await navigator.share({ files: [file] });

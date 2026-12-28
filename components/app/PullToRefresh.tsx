@@ -6,13 +6,10 @@ import { ArrowDown, Loader2 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 
-/** Pulled this far (px, after resistance), letting go reloads the page's data. */
 const TRIGGER = 72;
 const MAX = 110;
-/** Resistance: the indicator moves less than the finger, more so as it goes. */
 const resist = (dy: number) => MAX * (1 - Math.exp(-dy / (MAX * 1.6)));
 
-/** Whether something between the touch and the page is scrolled (a list, a sheet): its own scroll comes first. */
 function insideScrolled(target: EventTarget | null): boolean {
   for (let el = target instanceof Element ? target : null; el && el !== document.body; el = el.parentElement) {
     if (el.closest("[role=dialog]")) return true;
@@ -21,12 +18,6 @@ function insideScrolled(target: EventTarget | null): boolean {
   return false;
 }
 
-/**
- * Pull down from the top to reload the page's data, in the installed app only: a
- * phone's browser already does it, but the app opened from the home screen has no
- * address bar and no gesture of its own (iOS), or has it turned off (Android).
- * Reloads with the router (the server's data, the page stays), not the whole app.
- */
 export function PullToRefresh() {
   const standalone = useMediaQuery("(display-mode: standalone)");
   const touch = useMediaQuery("(pointer: coarse)");
@@ -45,7 +36,6 @@ export function PullToRefresh() {
       if (!start.current) return;
       const dy = e.touches[0].clientY - start.current.y;
       const dx = Math.abs(e.touches[0].clientX - start.current.x);
-      // a sideways swipe, or going up: not a pull
       if (dy <= 0 || dx > dy) {
         if (distance.current) setPull((distance.current = 0));
         if (dy < 0 || dx > 12) start.current = null;

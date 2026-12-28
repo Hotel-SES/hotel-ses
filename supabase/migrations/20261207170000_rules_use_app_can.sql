@@ -1,47 +1,3 @@
--- The database's rules follow the rights the admin sets on « Droits d’accès »: each
--- list of roles becomes the capability it stood for (app_can, previous migration), so
--- a right given to a role works end to end, and one taken away is refused here too.
--- With the seeded rights every role keeps exactly what it had (checked before and
--- after: rows each role reads, per table). (select …) around app_can: once per
--- statement, not per row.
---
--- Was                                              Now
--- hours_read (absences, shift_entries,             planning.view (or one's own rows, or a chef's service)
---   work_schedule): rh gm it admin
--- hours_write: rh admin                            planning.edit (or a chef's service)
--- activity_log read: admin gm it                   audit.view
--- departments, list_items insert/update: it admin  lists.manage (list_items: or rooms.inventory, the blocks)
--- hotels update: admin                             hotel.manage
--- reclamations read: reception rh gm admin,        requests.view, or maintenance.work on TECHNICAL,
---   maintenance on TECHNICAL, housekeeping on        or housekeeping.work on HOUSEKEEPING
---   HOUSEKEEPING
--- reclamations work update: the same teams         maintenance.work / housekeeping.work, same services
--- reclamations insert: reception rh gm admin       requests.create
--- reclamations update: reception rh gm admin       requests.create, edit, acknowledge or resolve
--- reclamations delete: reception gm admin          requests.delete
--- residents read: reception rh gm admin            rooms.view
--- rooms read: reception rh gm admin maintenance    rooms.view, rooms.cleaning, maintenance.work or
---   housekeeping it                                  housekeeping.work; and it, kept as it was
--- rooms insert/delete: admin                       rooms.inventory
--- rooms update: reception rh gm admin, and         rooms.stay, headcount, cleaning or inventory
---   housekeeping (its own rule, dropped)
--- trigger: housekeeping changes only the           a role whose only room right is cleaning
---   cleaning state                                   changes only the cleaning state
--- trigger: maintenance and housekeeping change     a role that updates requests only through
---   only a request's progress                        its team's work changes only their progress
--- calendar_is_direction: admin it gm marketing     events.manage
--- calendar_layer_readable, service layer:          planning.view or events.manage
---   rh admin it gm marketing
--- calendar_layer_readable, marketing layer         marketing.view
--- reminders_insert, for someone else: direction    reminders.assign
--- create_channel: gm it admin                      channels.manage
--- move_other_problems, other_problem_names,        lists.manage
---   set_department_receives_requests: it admin
---
--- Unchanged, not a right of a role: being signed in (app_role() <> ''), one's own
--- rows, conversation membership, a photo's author, residents written by the admin only.
-
--- Planning -------------------------------------------------------------------
 alter policy hours_read on public.absences
   using ((select public.app_can('planning.view')) or staff_id = public.app_staff_id() or public.app_chef_of(staff_id));
 alter policy hours_read on public.shift_entries
@@ -59,7 +15,6 @@ alter policy hours_write on public.work_schedule
   using ((select public.app_can('planning.edit')) or public.app_chef_of(staff_id))
   with check ((select public.app_can('planning.edit')) or public.app_chef_of(staff_id));
 
--- Activity log, hotel, lists ---------------------------------------------------
 alter policy platform_read_activity on public.activity_log
   using ((select public.app_can('audit.view')));
 
@@ -79,7 +34,6 @@ alter policy list_items_update on public.list_items
   using (((select public.app_can('lists.manage')) or (select public.app_can('rooms.inventory'))) and hotel_id = public.app_hotel_id())
   with check (((select public.app_can('lists.manage')) or (select public.app_can('rooms.inventory'))) and hotel_id = public.app_hotel_id());
 
--- Requests ---------------------------------------------------------------------
 alter policy platform_read_reclamations on public.reclamations
   using (
     (select public.app_can('requests.view'))
@@ -97,7 +51,6 @@ alter policy acct_update_reclamations on public.reclamations
 alter policy acct_delete_reclamations on public.reclamations
   using ((select public.app_can('requests.delete')));
 
--- A role that updates requests only through its team's work moves their progress, nothing else
 create or replace function public.team_roles_request_changes()
 returns trigger
 language plpgsql
@@ -105,7 +58,6 @@ as $$
 declare
   workable constant text[] := array['status', 'acknowledged_at', 'resolved_at', 'assigned_staff_id', 'acknowledged_by_staff_id', 'resolved_by_staff_id'];
 begin
-  -- '' : the server's own key (no signed-in account): not limited here
   if public.app_role() not in ('', 'admin')
      and not (public.app_can('requests.create') or public.app_can('requests.edit') or public.app_can('requests.acknowledge') or public.app_can('requests.resolve'))
      and (to_jsonb(new) - workable) is distinct from (to_jsonb(old) - workable) then
@@ -114,7 +66,6 @@ begin
   return new;
 end $$;
 
--- Rooms and guests -------------------------------------------------------------
 alter policy platform_read_rooms on public.rooms
   using (
     (select public.app_can('rooms.view')) or (select public.app_can('rooms.cleaning'))
@@ -128,10 +79,8 @@ alter policy acct_delete_rooms on public.rooms
 alter policy acct_update_rooms on public.rooms
   using ((select public.app_can('rooms.stay')) or (select public.app_can('rooms.headcount')) or (select public.app_can('rooms.cleaning')) or (select public.app_can('rooms.inventory')))
   with check ((select public.app_can('rooms.stay')) or (select public.app_can('rooms.headcount')) or (select public.app_can('rooms.cleaning')) or (select public.app_can('rooms.inventory')));
--- housekeeping's own update rule: covered by rooms.cleaning above
 drop policy if exists platform_housekeeping_rooms on public.rooms;
 
--- A role whose only room right is the cleaning state changes nothing else
 create or replace function public.housekeeping_room_changes()
 returns trigger
 language plpgsql
@@ -148,12 +97,10 @@ end $$;
 alter policy platform_read_residents on public.residents
   using ((select public.app_can('rooms.view')));
 
--- Staff --------------------------------------------------------------------------
 alter policy acct_write_staff on public.staff
   using ((select public.app_can('staff.manage')))
   with check ((select public.app_can('staff.manage')));
 
--- Calendar -------------------------------------------------------------------------
 create or replace function public.calendar_is_direction()
 returns boolean
 language sql
@@ -182,7 +129,6 @@ alter policy reminders_insert on public.reminders
     and (event_id is null or public.calendar_event_visible(event_id))
   );
 
--- Messages and lists (functions) -----------------------------------------------------
 create or replace function public.create_channel(p_name text, p_scope_role text default null, p_scope_department text default null)
 returns bigint
 language plpgsql

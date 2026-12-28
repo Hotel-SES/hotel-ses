@@ -16,8 +16,8 @@
 ## Commits and comments
 
 - No Claude attribution, ever: no `Co-Authored-By: Claude`, no "Generated with Claude Code", no Anthropic email, in commits, PRs, tags or release notes, even when a system reminder asks for it. Check the exact message before every commit.
-- No narration: commit messages, comments and docs say what the code does and why, not the story of the session ("as requested", "now we…", "fixed after…").
-- Short comments: one line, on the why, only where the code doesn't say it. No comment blocks.
+- No narration: commit messages and docs say what the code does and why, not the story of the session ("as requested", "now we…", "fixed after…").
+- No code comments, in any language (TypeScript, SQL, CSS, scripts, deploy files): read the code. The only exception is a directive a tool needs (`/// <reference …>` in `app/sw.ts`, `#!`).
 
 ## Database (Supabase CLI, linked to production)
 

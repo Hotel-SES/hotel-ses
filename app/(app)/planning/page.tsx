@@ -11,13 +11,6 @@ export const metadata: Metadata = { title: "Emploi du temps" };
 
 const VIEWS: readonly CalendarViewId[] = ["day", "week", "month"];
 
-/**
- * Work time at /planning?view=day|week|month&date=YYYY-MM-DD: who is working, who
- * is available and who is away, one planning with a service filter. Every service for
- * HR, management, the IT manager and the admin; a chef de service sees and plans their
- * own. HR (and the admin) plan every service; management and IT only read. Everyone's
- * own hours are in their calendar (/calendar). Without `view`: the day on a phone, else the week.
- */
 export default async function PlanningPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireRoute("/planning");
   const params = await searchParams;

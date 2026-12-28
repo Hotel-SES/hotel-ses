@@ -3,12 +3,6 @@
 import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * One series as columns (a value per day, per hour…), in the app's neutral ink: thin
- * columns with rounded tops on a baseline, two recessive grid lines, sparse axis
- * labels, a tooltip on hover or keyboard focus, and the full table for screen
- * readers. One series, so no legend: the panel's title names it.
- */
 export function ColumnChart({
   values,
   labels,
@@ -19,29 +13,22 @@ export function ColumnChart({
   highlight,
 }: {
   values: readonly number[];
-  /** What each column is, in full ("lundi 1 décembre", "14 h"): tooltip and table. */
   labels: readonly string[];
-  /** Short axis text per column; empty strings are skipped (keep it sparse). */
   ticks: readonly string[];
   format: (value: number) => string;
-  /** Top of the scale; defaults to the largest value. */
   max?: number;
-  /** What the chart shows, for screen readers and the table's caption. */
   label: string;
-  /** A column to mark (the busiest hour…). */
   highlight?: number;
 }) {
   const id = useId();
   const [active, setActive] = useState<number | null>(null);
   const largest = Math.max(max ?? 0, ...values, 1);
-  // counts get an even top, so the middle grid line is a whole number too
   const top = max === undefined && values.every(Number.isInteger) ? largest + (largest % 2) : largest;
   const pct = (v: number) => `${Math.max(0, Math.min(1, v / top)) * 100}%`;
 
   return (
     <figure className="flex flex-col gap-2">
       <div className="relative" role="img" aria-labelledby={`${id}-caption`}>
-        {/* grid: the top and the middle of the scale, quiet */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-40" aria-hidden>
           {[0, 0.5].map((f) => (
             <div key={f} className="absolute inset-x-0 border-t border-dashed border-border" style={{ top: `${f * 100}%` }}>
@@ -94,8 +81,6 @@ export function ColumnChart({
       <figcaption id={`${id}-caption`} className="sr-only">
         {label}
       </figcaption>
-      {/* sr-only on a wrapper, not on the <table>: a table ignores width: 1px and keeps
-          its full width, which widened the whole page on a phone */}
       <div className="sr-only">
         <table>
           <caption>{label}</caption>

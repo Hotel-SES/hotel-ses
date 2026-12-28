@@ -14,7 +14,6 @@ import { formatSpan } from "@/lib/calendar";
 import { ROLE_BADGE, isRole } from "@/lib/roles";
 import type { ReportReader } from "@/lib/server/reports";
 
-/** « Envoyer le rapport »: who gets it, among the direction and HR. */
 export function SendReportSheet({ open, onOpenChange, period, readers }: { open: boolean; onOpenChange: (open: boolean) => void; period: { from: string; to: string }; readers: readonly ReportReader[] }) {
   const { runForResult, refused, flash, isPending } = useActions();
   const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set(readers.length === 1 ? [readers[0].id] : []));

@@ -4,7 +4,6 @@ import { hotelShortName } from "@/lib/hotel";
 import { ICON_SIZES, MASKABLE_SIZES, appImageUrl } from "@/lib/app-icons";
 import { loadHotelIdentity } from "@/lib/server/hotel";
 
-/** The installed app (served at /manifest.webmanifest): the hotel's name and logo, as in the menu. */
 export const dynamic = "force-dynamic";
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {

@@ -10,24 +10,16 @@ import { formatDate, formatTime } from "@/lib/datetime";
 import { useHotel } from "@/components/app/HotelLists";
 import { APP_NAME } from "@/lib/brand";
 
-/** What a new or reset account hands over to its person. */
 export interface HandOver {
   fullName: string;
   username: string;
   password: string;
-  /** Deadline of the temporary password. */
   expiresAt: string;
-  /** The account opens once HR approves it; the deadline then counts from there. */
   awaitsApproval?: boolean;
 }
 
 const deadline = (iso: string) => `${formatDate(iso)} à ${formatTime(iso)}`;
 
-/**
- * Shows a temporary password once, right after creating an account or resetting
- * it, and prints it as a slip for the person. Nothing keeps it: once this closes,
- * only a new reset can show another.
- */
 export function TemporaryPasswordSheet({ credentials, onClose }: { credentials: HandOver | null; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const address = typeof window === "undefined" ? "" : window.location.origin;
@@ -95,7 +87,6 @@ export function TemporaryPasswordSheet({ credentials, onClose }: { credentials: 
   );
 }
 
-/** The paper slip: hidden on screen, the only thing printed while it exists (globals.css). */
 function Slip({ credentials, address }: { credentials: HandOver; address: string }) {
   const hotel = useHotel();
   return (

@@ -1,12 +1,3 @@
--- =====================================================================
--- MIGRATION: rename_group
---
--- Renaming a group, by whoever manages it (can_manage_group: groups.manage, or the
--- chef of the group's service). The journal line is written here, with the old name,
--- so no rename goes unrecorded. The members' screens follow through the existing
--- chat_conversation_event trigger (after update of name).
--- =====================================================================
-
 create or replace function public.rename_group(p_conversation bigint, p_name text)
 returns void
 language plpgsql

@@ -8,12 +8,8 @@ import type { useStaffDirectory } from "@/hooks/useStaffDirectory";
 import type { StaffServices } from "@/app/(app)/staff/StaffProvider";
 import { DirectoryView, type DutyTab } from "./DirectoryView";
 
-/* The staff screen, wired to the hooks the staff layout holds. */
-
-/** In the URL (/staff?q=…&service=…&duty=ON|OFF|ALL). Kept here, not in the layout's hook: the roster page has its own `q`. */
 const DIRECTORY_FILTERS = { q: "", service: "ALL", duty: "ON" };
 
-/** The staff directory: the layout's staff state plus this page's search and service filter. */
 export function StaffDirectoryPanel({
   people,
   services,

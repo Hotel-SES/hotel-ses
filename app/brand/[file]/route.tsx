@@ -4,12 +4,11 @@ import { appImageVersion, parseAppImageFile, type AppImage } from "@/lib/app-ico
 import { hotelInitial, hotelLogoUrl, type HotelIdentity } from "@/lib/hotel";
 import { loadHotelIdentity } from "@/lib/server/hotel";
 
-/** The app's icons and launch screens, drawn from the hotel's logo (lib/app-icons.ts). */
 export const dynamic = "force-dynamic";
 
-const SCREEN = "#111113"; // the app's dark surface, as the manifest's background_color
+const SCREEN = "#111113";
 const INK = "#fafafa";
-const TILE = "#26262b"; // the initial's tile, set off from the launch screen behind it
+const TILE = "#26262b";
 
 export async function GET(request: Request, { params }: { params: Promise<{ file: string }> }) {
   const image = parseAppImageFile((await params).file);
@@ -18,7 +17,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   const hotel = await loadHotelIdentity();
   const current = new URL(request.url).searchParams.get("v") === appImageVersion(hotel, image);
   const logo = await loadLogo(hotel);
-  // a versioned address never changes content; anything else may, once the logo changes
   const cacheControl = current && logo.ok ? "public, max-age=31536000, s-maxage=31536000, immutable" : "public, max-age=300, s-maxage=300";
 
   if (image.kind === "splash" || !logo.bytes) return drawn(image, hotel, logo.bytes, cacheControl);
@@ -26,7 +24,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": cacheControl } });
 }
 
-/** The logo's bytes; `ok` false when it exists but could not be read (the image then falls back, briefly cached). */
 async function loadLogo(hotel: HotelIdentity): Promise<{ bytes: Buffer | null; ok: boolean }> {
   const url = hotelLogoUrl(hotel);
   if (!url) return { bytes: null, ok: true };
@@ -48,7 +45,6 @@ async function fromLogo(image: Exclude<AppImage, { kind: "splash" }>, logo: Buff
   if (image.kind === "icon") {
     return sharp(logo).resize(size, size, { fit: "cover" }).composite([{ input: roundedMask(size), blend: "dest-in" }]).png().toBuffer();
   }
-  // maskable and iOS: square and opaque, the logo inside the 80% safe zone on its own corner colour
   const [r, g, b, alpha] = await sharp(logo).ensureAlpha().extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer();
   const background = alpha === 255 ? { r, g, b, alpha: 1 } : { r: 255, g: 255, b: 255, alpha: 1 };
   const inner = Math.round(size * 0.8);
@@ -60,7 +56,6 @@ async function fromLogo(image: Exclude<AppImage, { kind: "splash" }>, logo: Buff
     .toBuffer();
 }
 
-/** Drawn rather than cut from the logo: launch screens (the logo alone, centred) and any icon without a logo (the hotel's initial). */
 async function drawn(image: AppImage, hotel: HotelIdentity, logo: Buffer | null, cacheControl: string) {
   const [width, height] = image.kind === "splash" ? [image.width, image.height] : [image.size, image.size];
   const mark = image.kind === "splash" ? Math.round(Math.min(width, height) * 0.36) : image.kind === "icon" ? width : Math.round(width * 0.8);
@@ -68,7 +63,6 @@ async function drawn(image: AppImage, hotel: HotelIdentity, logo: Buffer | null,
   const logoSrc = logo ? `data:image/png;base64,${(await sharp(logo).resize(mark, mark, { fit: "cover" }).png().toBuffer()).toString("base64")}` : null;
 
   const tile = logoSrc ? (
-    // eslint-disable-next-line @next/next/no-img-element
     <img src={logoSrc} width={mark} height={mark} style={{ borderRadius: radius }} alt="" />
   ) : (
     <div style={{ width: mark, height: mark, borderRadius: radius, background: image.kind === "splash" ? TILE : SCREEN, color: INK, display: "flex", alignItems: "center", justifyContent: "center", fontSize: Math.round(mark * 0.55), fontWeight: 700 }}>

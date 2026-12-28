@@ -1,12 +1,5 @@
 "use client";
 
-/*
- * easyui SmallFloatingDock (Surajmaurya1/easyui/small-floating-dock), adapted for Maho:
- * - placed by its parent (not fixed to a corner), so the call and its floating view share it
- * - items can be toggles (`pressed`, announced with aria-pressed) or a red `danger` action
- * - theme tokens instead of fixed colours, so it follows light and dark
- * - the tooltip shows on hover or keyboard focus only (touch screens skip it)
- */
 import { useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { motionTransitions } from "@/lib/motion-tokens";
@@ -15,15 +8,11 @@ import { cn } from "@/lib/utils";
 export interface FloatingDockItem {
   id: string;
   icon: ReactNode;
-  /** Said by screen readers and shown as the tooltip. */
   label: string;
   action: () => void;
-  /** A toggle that is off (micro coupé…): drawn filled, announced as pressed. */
   pressed?: boolean;
-  /** Hanging up, leaving: red, a little wider. */
   danger?: boolean;
   disabled?: boolean;
-  /** Something new behind it (unread messages). */
   badge?: number;
 }
 

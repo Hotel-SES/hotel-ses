@@ -1,32 +1,5 @@
--- =====================================================================
--- MIGRATION: groups replace channels (decided 08/12/2026)
---
--- Messages keeps two kinds of conversation: direct (two people) and group. Channels
--- go: a group is what a channel was, without self-joining. Who manages groups:
---
---   groups.manage (direction, RH; the admin always)   every group: create, add and
---                                                      remove anyone
---   chef de service (staff.is_supervisor)             the groups of their own service
---                                                      only, with people of that
---                                                      service only
---   everyone else                                      writes in the groups they are
---                                                      in, and may leave one
---
--- A group may belong to a service (conversations.department): its chef manages it.
--- The 3 channels become groups, members and messages kept: « Annonces » (public)
--- belongs to no service; the two service channels belong to their service. Their
--- members no longer follow the staff list by themselves: the chef or RH add people.
---
--- The app still deployed calls create_channel(), join_channel() and the 2-argument
--- create_group_conversation(): they stay until the next migration, the first two
--- refusing. channels.manage stays allowed in role_capabilities for the same reason
--- (no role holds it any more).
--- =====================================================================
-
--- 1. a group's service
 alter table public.conversations add column if not exists department text;
 
--- 2. the right
 alter table public.role_capabilities drop constraint if exists role_capabilities_capability_check;
 alter table public.role_capabilities add constraint role_capabilities_capability_check check (capability in (
     'dashboard.view', 'analytics.view', 'analytics.rooms', 'analytics.staff', 'rooms.view', 'rooms.stay', 'rooms.headcount', 'rooms.cleaning', 'rooms.inventory', 'hotel.manage', 'requests.view', 'requests.create', 'requests.dispatch', 'requests.acknowledge', 'requests.resolve', 'requests.edit', 'requests.delete', 'maintenance.work', 'housekeeping.work', 'calendar.view', 'reminders.assign', 'events.manage', 'marketing.view', 'planning.view', 'planning.edit', 'messages.use', 'groups.manage', 'channels.manage', 'staff.manage', 'accounts.manage', 'access.view', 'access.manage', 'audit.view', 'lists.manage'
@@ -38,7 +11,6 @@ select h.id, v.role, 'groups.manage'
 from public.hotels h, (values ('gm'), ('rh')) as v (role)
 on conflict do nothing;
 
--- 3. channels become groups
 drop trigger if exists staff_scoped_channels on public.staff;
 drop function if exists public.staff_scoped_channels();
 drop function if exists public.sync_scoped_channel(bigint);
@@ -52,12 +24,10 @@ alter table public.conversations add constraint conversations_kind_check check (
 alter table public.conversations drop constraint if exists conversations_group_department;
 alter table public.conversations add constraint conversations_group_department check (kind = 'group' or department is null);
 
--- nothing is public any more: a conversation is read by its members only
 drop policy if exists chat_read_conversations on public.conversations;
 create policy chat_read_conversations on public.conversations for select to authenticated
   using (public.is_conversation_member(id));
 
--- 4. who manages a group of this service (null: a group of no service)
 create or replace function public.can_manage_group(p_department text)
 returns boolean
 language sql
@@ -71,8 +41,6 @@ $$;
 revoke all on function public.can_manage_group(text) from public;
 grant execute on function public.can_manage_group(text) to authenticated;
 
--- Refuses unless the caller may put these people in (or take them out of) a group of
--- this service: anyone for groups.manage, else people of that service only.
 create or replace function public.group_people_check(p_department text, p_people bigint[])
 returns void
 language plpgsql
@@ -92,7 +60,6 @@ begin
 end $$;
 revoke all on function public.group_people_check(text, bigint[]) from public;
 
--- 5. creating a group: its service (optional for groups.manage), its people
 create or replace function public.create_group_conversation(p_name text, p_members bigint[], p_department text)
 returns bigint
 language plpgsql
@@ -122,7 +89,6 @@ end $$;
 revoke all on function public.create_group_conversation(text, bigint[], text) from public;
 grant execute on function public.create_group_conversation(text, bigint[], text) to authenticated;
 
--- the deployed app's call: a group of no service, so groups.manage only (dropped next)
 create or replace function public.create_group_conversation(p_name text, p_members bigint[])
 returns bigint
 language sql
@@ -132,7 +98,6 @@ as $$
   select public.create_group_conversation(p_name, p_members, null)
 $$;
 
--- 6. members: added or removed by whoever manages the group
 create or replace function public.add_conversation_members(p_conversation bigint, p_members bigint[])
 returns void
 language plpgsql
@@ -169,7 +134,6 @@ end $$;
 revoke all on function public.remove_conversation_member(bigint, bigint) from public;
 grant execute on function public.remove_conversation_member(bigint, bigint) to authenticated;
 
--- anyone may leave a group they are in
 create or replace function public.leave_conversation(p_conversation bigint)
 returns void
 language plpgsql
@@ -183,7 +147,6 @@ begin
   delete from public.conversation_members where conversation_id = p_conversation and staff_id = public.app_staff_id();
 end $$;
 
--- 7. channels: refused until dropped (the deployed app may still call them)
 create or replace function public.create_channel(p_name text, p_scope_role text default null, p_scope_department text default null)
 returns bigint
 language plpgsql
@@ -204,7 +167,6 @@ begin
   raise exception 'Les canaux sont devenus des groupes : rechargez la page.' using errcode = '0A000';
 end $$;
 
--- 8. my conversations, with a group's service (the old columns stay for the deployed app)
 drop function if exists public.my_conversations();
 create function public.my_conversations()
 returns table (
@@ -258,6 +220,3 @@ $$;
 revoke all on function public.my_conversations() from public;
 grant execute on function public.my_conversations() to authenticated;
 
--- Check after running:
---   select kind, department, count(*) from public.conversations group by 1, 2;  -- no 'channel'
---   select role from public.role_capabilities where capability = 'groups.manage';  -- gm, rh

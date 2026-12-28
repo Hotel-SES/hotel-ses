@@ -7,7 +7,6 @@ import { useAccounts } from "@/hooks/useAccounts";
 import { useActions } from "@/hooks/useActions";
 import { useConfirm } from "@/hooks/useConfirm";
 
-/** Accounts: change the username or access, reset the password, disable / re-enable. People are added in Personnel. */
 export function AccountsClient({
   accounts,
   currentUserId,

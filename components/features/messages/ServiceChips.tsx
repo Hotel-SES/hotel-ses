@@ -6,11 +6,6 @@ import { servicePicked, servicesOf, toggleService, type ChatPerson } from "@/lib
 import { ToggleChip } from "@/components/ui/toggle-chip";
 import { cn } from "@/lib/utils";
 
-/**
- * One chip per service among the people a group may take, as in an event's « Services
- * concernés »: a tap picks all of that service's people, a second tap takes them back
- * out. The people stay ticked one by one in the list below, so one can still be left out.
- */
 export function ServiceChips({ people, chosen, onChange, className }: { people: readonly ChatPerson[]; chosen: number[]; onChange: (next: number[]) => void; className?: string }) {
   const services = useServices();
   const groups = useMemo(() => servicesOf(people, services.name), [people, services]);

@@ -12,15 +12,6 @@ import { Field, Select, TextInput } from "@/components/features/Forms";
 import { chefOf, staffDepartment, type NewStaffInput } from "./staff";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 
-/**
- * Create or edit an employee record: one form for both. Pass `member` to edit it.
- * The service comes first, then one of its fonctions (« Configuration »); the fonction
- * gives the access, shown read-only. « Administrateur » is offered to an administrator
- * only. Creating a person also creates their account: the form shows the username and
- * access it will get before anything is saved.
- * Owns its form state (typing never re-renders the portal); render it with
- * `key={member?.id ?? "new"}` so each record opens with its own values.
- */
 export function StaffFormSheet({
   open,
   onOpenChange,
@@ -35,19 +26,13 @@ export function StaffFormSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The employee being edited; null or omitted to create one. */
   member?: Staff | null;
-  /** The person filling the form is an administrator: they may give the « Administrateur » fonction. */
   isAdmin: boolean;
-  /** Everyone, to say whom a new chef replaces. */
   staff: readonly Staff[];
-  /** Usernames in use, to preview the one a new person gets (the server decides). */
   takenUsernames?: readonly string[];
-  /** Filled by a chef for their own service: the service is set, only fonctions with this access, no chef. */
   team?: { department: string; role: Role };
   pending: boolean;
   onSubmit: (input: NewStaffInput) => Promise<boolean>;
-  /** Edit mode: anonymise the record (asks for confirmation). */
   onAnonymize?: (member: Staff) => void;
 }) {
   const id = useId();
@@ -57,8 +42,6 @@ export function StaffFormSheet({
   const services = useServices();
   const serviceOptions = services.staffOptions(member ? staffDepartment(member) : undefined);
   const [department, setDepartment] = useState(team?.department ?? (member ? staffDepartment(member) : (serviceOptions[0]?.value ?? "")));
-  // the service's fonctions; « Administrateur » for an administrator only; an employee
-  // keeps their own (archived, or of another service) while it stays chosen
   const keep = member && staffDepartment(member) === department ? member.role : undefined;
   const jobOptions = jobs.of(department, keep).filter((o) => isAdmin || o.value === keep || jobs.access(o.value) !== "admin").filter((o) => !team || jobs.access(o.value) === team.role);
   const [chosenRole, setRole] = useState(member?.role ?? "");
@@ -69,7 +52,6 @@ export function StaffFormSheet({
   const [chef, setChef] = useState(member?.is_supervisor === true);
   const currentChef = chefOf(staff, department);
   const replaced = chef && currentChef && currentChef.id !== member?.id ? currentChef : undefined;
-  // chef of one service only: another service starts unticked
   const changeDepartment = (code: string) => {
     setDepartment(code);
     setChef(Boolean(member?.is_supervisor && staffDepartment(member) === code));

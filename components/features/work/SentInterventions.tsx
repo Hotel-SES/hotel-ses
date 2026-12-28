@@ -7,7 +7,6 @@ import { RequestPhotosDisclosure } from "@/components/features/RequestPhotos";
 import { useProblems } from "@/components/app/HotelLists";
 import { formatIncidentDate } from "@/lib/format";
 
-/** The interventions someone of housekeeping sent to maintenance, and where each stands. Read-only: maintenance does them. */
 export function SentInterventions({ tickets }: { tickets: readonly Reclamation[] }) {
   const catalog = useProblems();
   if (!tickets.length)

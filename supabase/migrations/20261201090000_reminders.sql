@@ -1,15 +1,3 @@
--- =====================================================================
--- MIGRATION: reminders (the personal agenda, /calendar)
---
---   reminders   what a person asked to be reminded of, and when
---
--- A person sees, adds, changes and removes only their own reminders. When one falls
--- due, send_due_reminders() turns it into a notification (the bell, live), once; a
--- scheduled job runs it every minute (next migration). Changing the time of a
--- reminder arms it again.
--- Only adds; re-runnable.
--- =====================================================================
-
 create table if not exists public.reminders (
   id bigint generated always as identity primary key,
   hotel_id bigint not null default public.app_hotel_id() references public.hotels (id),
@@ -39,13 +27,11 @@ create policy reminders_own_update on public.reminders for update to authenticat
 create policy reminders_own_delete on public.reminders for delete to authenticated
   using (staff_id = public.app_staff_id());
 
--- the browser writes the reminder itself; whose it is and whether it was sent are not its to set
 revoke all on public.reminders from anon, authenticated;
 grant select, delete on public.reminders to authenticated;
 grant insert (title, note, remind_at) on public.reminders to authenticated;
 grant update (title, note, remind_at, done_at) on public.reminders to authenticated;
 
--- a new time arms the reminder again
 create or replace function public.reminders_rearm()
 returns trigger
 language plpgsql
@@ -62,7 +48,6 @@ drop trigger if exists reminders_rearm on public.reminders;
 create trigger reminders_rearm before update on public.reminders
   for each row execute function public.reminders_rearm();
 
--- Due reminders become notifications, each once. Returns how many were sent.
 create or replace function public.send_due_reminders()
 returns integer
 language plpgsql

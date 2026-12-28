@@ -7,15 +7,6 @@ import { cn } from "@/lib/utils";
 import { motionTransitions } from "@/lib/motion-tokens";
 import { AnchoredPopover } from "./anchored-popover";
 
-/*
- * easyui SpringSelect (Surajmaurya1/easyui/spring-select), adapted for Maho:
- * - list rendered in a portal (never clipped by sheets or tables), flips/clamps to the viewport
- * - WAI-ARIA select-only combobox: focus stays on the trigger, arrows / Home / End /
- *   type-ahead move the active option, Enter / Space pick, Escape closes without closing the sheet
- * - 44px trigger, 16px text on phones (no iOS zoom), 40px options, token colours
- * - generic values (string or number), optional leading icon
- */
-
 export interface SpringSelectOption<V extends string | number = string> {
   value: V;
   label: string;
@@ -29,19 +20,15 @@ export interface SpringSelectProps<V extends string | number = string> {
   defaultValue?: V;
   onChange?: (value: V) => void;
   placeholder?: string;
-  /** Visible label above the trigger. Use `aria-label` or an external <label htmlFor={id}> otherwise. */
   label?: string;
   id?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
-  /** Leading icon inside the trigger. */
   icon?: React.ReactNode;
   disabled?: boolean;
   error?: string;
   className?: string;
   triggerClassName?: string;
-  /** `sm`: compact chip for dense grids (e.g. a weekly roster): no arrow, tight padding,
-   *  so the label keeps the room. */
   size?: "md" | "sm";
 }
 
@@ -98,10 +85,8 @@ export function SpringSelect<V extends string | number = string>({
     triggerRef.current?.focus();
   };
 
-  // keep the active option visible while navigating
   React.useEffect(() => {
     if (open && active >= 0) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, active]);
 
   const typeAhead = (key: string) => {
@@ -174,7 +159,6 @@ export function SpringSelect<V extends string | number = string>({
         onKeyDown={onKeyDown}
         className={cn(
           "focus-ring relative flex w-full min-w-0 items-center gap-2 rounded-lg border bg-surface text-left transition-colors",
-          // a button, not a text field: no iOS zoom on focus, so the body size on a phone too
           sm ? "h-9 pr-2.5 text-sm" : "h-11 pr-9 text-sm",
           sm && !icon && "justify-center",
           icon ? (sm ? "pl-8" : "pl-9") : sm ? "pl-2.5" : "pl-3",
@@ -215,7 +199,6 @@ export function SpringSelect<V extends string | number = string>({
         aria-labelledby={ariaLabelledBy ?? (label || !ariaLabel ? triggerId : undefined)}
         aria-label={ariaLabelledBy || label ? undefined : ariaLabel}
         className="max-w-[calc(100vw-1rem)] p-1"
-        // keep focus on the trigger when clicking an option
         onMouseDown={(e) => e.preventDefault()}
       >
         {options.map((opt, i) => {

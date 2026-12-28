@@ -11,20 +11,17 @@ export interface CurrentCall {
   startedAt: string;
 }
 
-/** A planned meeting's occurrence: its meeting opens when the first member joins. */
 export interface PlannedOccurrence {
   eventId: number;
   occurrence: string;
 }
 
-/** The meeting being prepared: a live one, or a planned one not opened yet (meetingId null). */
 export interface Preparing {
   meetingId: number | null;
   conversationId: number;
   plan?: PlannedOccurrence;
 }
 
-/** What one comes in with, chosen before joining (PreJoin). */
 export interface JoinChoice {
   mic: boolean;
   camera: boolean;
@@ -32,36 +29,23 @@ export interface JoinChoice {
 
 type CallState = {
   call: CurrentCall | null;
-  /** Connecting, in, leaving (the server ends it when one was the last), or why it failed. */
   status: "idle" | "connecting" | "connected" | "leaving" | "failed";
   error: string;
-  /** Camera or microphone refused: still in the call, without them. */
   deviceError: string;
   join: (meetingId: number, choice?: JoinChoice) => Promise<void>;
   leave: () => void;
-  /** The meeting being prepared (PreJoin, drawn in its conversation), before joining. */
   preparing: Preparing | null;
   prepare: (target: Preparing) => void;
-  /** Joins the meeting prepared, opening a planned one first. */
   joinPrepared: (choice: JoinChoice) => Promise<void>;
-  /** Not joining after all: a meeting nobody is in ends (one just started and dropped). */
   cancelPrepare: () => void;
-  /** « Réduire » in the conversation: the floating view stays even there. */
   minimized: boolean;
   setMinimized: (minimized: boolean) => void;
 };
 
 const CallContext = createContext<CallState>({ call: null, status: "idle", error: "", deviceError: "", join: async () => {}, leave: () => {}, minimized: false, setMinimized: () => {}, preparing: null, prepare: () => {}, joinPrepared: async () => {}, cancelPrepare: () => {} });
 
-/** This device's call, wherever the app is (CallProvider). */
 export const useCall = () => useContext(CallContext);
 
-/**
- * Holds this device's meeting call above the pages (app layout): moving to another page
- * keeps the connection; its conversation draws the call (ConversationCall), other pages its floating view
- * (MiniCall). Always the same element tree, in a call or not, so nothing else remounts.
- * The others are heard on every page (RoomAudioRenderer).
- */
 export function CallProvider({ children }: { children: ReactNode }) {
   const [room, setRoom] = useState<Room | undefined>(undefined);
   const [call, setCall] = useState<CurrentCall | null>(null);
@@ -97,7 +81,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const leave = useCallback(() => {
     const c = current.current;
     if (!c) return;
-    // Disconnected (below) cleans up
     void c.room.disconnect();
   }, []);
 
@@ -166,7 +149,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
     [preparing, join]
   );
 
-  // reloading or closing the tab ends the call: the browser asks first
   useEffect(() => {
     if (!call) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();

@@ -10,26 +10,18 @@ import { formatDay } from "@/lib/calendar";
 import { REQUEST_KINDS, type RequestKind } from "@/lib/request-kinds";
 import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
 
-/** How many problems the ranking shows. */
 const TOP = 8;
 
-/** The requests of a type over the period, on its page; with `problem` (a problemKey), those of one problem. */
 export function requestsFor(kind: RequestKind, period: { from: string; to: string }, problem?: string): string {
   return `${REQUEST_KINDS[kind].path}?${new URLSearchParams({ ...(problem && { problem }), from: period.from, to: period.to }).toString()}`;
 }
 
-/** The most reported problems, each with its share of the requests. */
 export function topProblems(tickets: readonly Reclamation[], limit: number): ProblemBar[] {
   return countProblems(tickets)
     .slice(0, limit)
     .map((c) => ({ ...c, percentage: (c.count / tickets.length) * 100 }));
 }
 
-/**
- * Analyses: what was reported over the period, for one type of request. The most reported problems, each
- * « Autre » name on its own; then every « Autre » name, the problems the list does not
- * have yet. Each line opens the requests behind it.
- */
 export const ProblemsReport = memo(function ProblemsReport({
   kind,
   tickets,
@@ -37,7 +29,6 @@ export const ProblemsReport = memo(function ProblemsReport({
   departmentName,
 }: {
   kind: RequestKind;
-  /** The requests of this type received over the period. */
   tickets: readonly Reclamation[];
   period: { from: string; to: string };
   departmentName: (code: string) => string;

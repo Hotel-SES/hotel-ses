@@ -8,16 +8,8 @@ import { notifyRequestResolved, withdrawRequestResolved } from "@/lib/server/not
 import { BULK_MAX, NOTE_NEEDED, ROOMS_BULK_MAX, REQUEST_STATUS_COLUMNS, cleanResolutionNote, undoRefusal, type RequestStatusFields } from "@/lib/tickets";
 import { CLEANING_LABEL, skippedRoomsNote } from "@/lib/rooms";
 
-/**
- * Many requests or rooms at once (a selection), and « Annuler » right after a change.
- * Every change returns what it replaced, so the toast can offer to put it back; the
- * undo is checked here, not trusted from the browser (lib/tickets.ts undoRefusal), and
- * the row rules decide, as for any write.
- */
-
 const cleanIds = (ids: readonly number[]) => [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))];
 
-/** Takes several requests in charge (the open ones among them). */
 export async function acknowledgeRequests(ids: number[]) {
   const denied = await deny("requests.acknowledge");
   if (denied) return denied;
@@ -42,7 +34,6 @@ export async function acknowledgeRequests(ids: number[]) {
   return ok({ before: changed });
 }
 
-/** Resolves several requests (the unresolved ones among them) with one note on what was done; whoever created each is told. */
 export async function resolveRequests(ids: number[], note: string) {
   const denied = await deny("requests.resolve");
   if (denied) return denied;
@@ -68,11 +59,6 @@ export async function resolveRequests(ids: number[], note: string) {
   return ok({ before: changed });
 }
 
-/**
- * « Annuler » after taking or resolving requests: puts back their status as it was,
- * only for one's own change of the last minutes (undoRefusal). Works for every screen
- * that changes a status (the requests list, a room, a team's workspace).
- */
 export async function undoRequestStatus(before: RequestStatusFields[]) {
   const session = await getSession();
   if (!session || session.mustChangePassword) return NOT_ALLOWED;
@@ -100,15 +86,14 @@ export async function undoRequestStatus(before: RequestStatusFields[]) {
         assigned_staff_id: b.assigned_staff_id ?? null,
         resolved_at: b.resolved_at,
         resolved_by_staff_id: b.resolved_by_staff_id ?? null,
-        resolution_note: null, // `before` is never resolved (undoRefusal)
+        resolution_note: null,
       })
       .eq("id", b.id)
-      .eq("status", current.get(b.id)!.status) // still the change undoRefusal checked
+      .eq("status", current.get(b.id)!.status)
       .select("id");
     if (error) return failed("undo request status", error);
     if (!undone?.length) return stale("Cette requête a été modifiée entre-temps : ce changement ne peut plus être annulé.");
     await record("request.undo", b.id, { status: b.status });
-    // a resolve taken back: its « résolue » notification is no longer true
     const was = current.get(b.id);
     if (was?.status === "RESOLVED" && b.status !== "RESOLVED") await withdrawRequestResolved(b.id);
   }
@@ -119,16 +104,10 @@ export async function undoRequestStatus(before: RequestStatusFields[]) {
 type Cleaning = HotelRoom["cleaning_status"];
 const CLEANING = Object.keys(CLEANING_LABEL) as Cleaning[];
 
-/** One room as the screen showed it, for a change that applies only if it still is. */
 type RoomCleaningSeen = { id: number; cleaning_status: Cleaning };
 const isSeenList = (seen: unknown, max: number): seen is RoomCleaningSeen[] =>
   Array.isArray(seen) && seen.length > 0 && seen.length <= max && seen.every((s) => Number.isInteger(s?.id) && s.id > 0 && CLEANING.includes(s?.cleaning_status));
 
-/**
- * Several rooms to one cleaning state; returns each changed room's state before, for
- * « Annuler ». `seen`: each room's state on screen. A room changed since (a departure
- * made it dirty, a colleague cleaned it) is left as it is and counted in `skipped`.
- */
 export async function setRoomsCleaning(seen: RoomCleaningSeen[], status: Cleaning) {
   const denied = await deny("rooms.cleaning");
   if (denied) return denied;
@@ -139,7 +118,7 @@ export async function setRoomsCleaning(seen: RoomCleaningSeen[], status: Cleanin
   const changed: RoomCleaningSeen[] = [];
   let skipped = 0;
   for (const from of CLEANING) {
-    if (from === status) continue; // already in that state: nothing to do
+    if (from === status) continue;
     const ids = cleanIds(seen.filter((s) => s.cleaning_status === from).map((s) => s.id));
     if (!ids.length) continue;
     const { data, error } = await supabase.from("rooms").update({ cleaning_status: status }).in("id", ids).eq("cleaning_status", from).select("id");
@@ -156,7 +135,6 @@ export async function setRoomsCleaning(seen: RoomCleaningSeen[], status: Cleanin
   return ok({ before: changed, skipped });
 }
 
-/** « Annuler » after changing rooms' cleaning state to `from`: each room still in that state goes back to its state before. */
 export async function undoRoomsCleaning(before: RoomCleaningSeen[], from: Cleaning) {
   const denied = await deny("rooms.cleaning");
   if (denied) return denied;

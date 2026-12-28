@@ -1,11 +1,3 @@
--- Overdue requests: a deadline that follows the priority, and an escalation when it passes.
---   * resolve within: Urgente 15 min, Haute 1 h, Normale 4 h (lib/tickets.ts RESOLVE_WITHIN_MINUTES);
---     counted from creation, from a reopen, or again when the priority changes;
---   * once past it, the head of the service is alerted (the direction when the service has none);
---     one hour later, the direction. Each level once (escalation_level, escalated_at);
---   * the alerts are notifications (the bell, live) and phone alerts (push_outbox).
--- Re-runnable.
-
 alter table public.reclamations add column if not exists escalation_level smallint not null default 0;
 alter table public.reclamations add column if not exists escalated_at timestamptz;
 
@@ -18,8 +10,6 @@ as $$
   select case p_priority when 'EMERGENCY' then interval '15 minutes' when 'HIGH' then interval '1 hour' else interval '4 hours' end;
 $$;
 
--- Open requests get the new deadlines; those already late count as escalated (no burst of old
--- alerts). Done without the trigger below, which keeps both as they are.
 drop trigger if exists with_deadline on public.reclamations;
 update public.reclamations
    set sla_deadline = coalesce(reopened_at, created_at) + public.request_resolve_within(priority)
@@ -28,7 +18,6 @@ update public.reclamations
    set escalation_level = 2, escalated_at = now()
  where status <> 'RESOLVED' and sla_deadline <= now() and escalation_level < 2;
 
--- The deadline and the escalation are the database's: whatever a client sends for them is ignored.
 create or replace function public.request_deadline()
 returns trigger
 language plpgsql
@@ -51,7 +40,6 @@ begin
     new.escalated_at := case when new.sla_deadline > now() then null else old.escalated_at end;
   else
     new.sla_deadline := old.sla_deadline;
-    -- '' : the database's own job (no signed-in account) moves the escalation on
     if public.app_role() <> '' then
       new.escalation_level := old.escalation_level;
       new.escalated_at := old.escalated_at;
@@ -60,8 +48,6 @@ begin
   return new;
 end $$;
 
--- Named to run after team_roles_request_changes (triggers fire in name order): the columns it
--- sets are not a team member's change.
 drop trigger if exists with_deadline on public.reclamations;
 create trigger with_deadline before insert or update on public.reclamations
   for each row execute function public.request_deadline();
@@ -115,7 +101,6 @@ begin
       select r.hotel_id, t, 'request.overdue',
              case when r.escalation_level = 0 then 'Demande en retard' else 'Demande toujours en retard' end,
              v_body,
-             -- a head of service opens their team page; the direction, the request
              case when v_level = 1 and r.department = 'TECHNICAL' then '/maintenance'
                   when v_level = 1 and r.department = 'HOUSEKEEPING' then '/housekeeping'
                   else '/requests/' || r.id end
@@ -129,7 +114,6 @@ begin
 end $$;
 revoke all on function public.escalate_overdue_requests() from public, anon, authenticated;
 
--- Overdue alerts also go to the phone, one per request (the others as 20261210170000).
 create or replace function public.notification_to_push()
 returns trigger
 language plpgsql
@@ -150,6 +134,3 @@ end $$;
 
 select cron.schedule('escalate-overdue-requests', '* * * * *', 'select public.escalate_overdue_requests()');
 
--- Check after running:
---   select priority, sla_deadline - created_at from reclamations where status <> 'RESOLVED' and reopened_at is null;  -- 4 h / 1 h / 15 min
---   select jobname from cron.job where jobname = 'escalate-overdue-requests';                                         -- 1 row

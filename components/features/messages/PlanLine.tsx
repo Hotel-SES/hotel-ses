@@ -10,7 +10,6 @@ import { toHotelDateTimeValue } from "@/lib/datetime";
 import { planOccurrence, type Message, type PlanInfo } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
-/** A plan's occurrence as the calendar's sheet reads it (PlannedMeetingSheet). */
 export function planEvent(plan: PlanInfo, conversationId: number, byName: string, occurrence: { start: string; end: string }): CalendarEvent {
   return {
     id: plan.id,
@@ -37,11 +36,6 @@ export function planEvent(plan: PlanInfo, conversationId: number, byName: string
   };
 }
 
-/**
- * A planned meeting in the conversation, one slim centred line: « Réunion prévue · Point
- * hebdo · jeu. 12/12 · 14:00–14:30 », « Rejoindre » from 10 minutes before, « Réunion
- * annulée » once cancelled. Opens its sheet (join, change, cancel).
- */
 export function PlanLine({ message, mine, group, canJoin, onOpen }: { message: Message; mine: boolean; group: boolean; canJoin: boolean; onOpen: (event: CalendarEvent) => void }) {
   const { call, preparing, prepare } = useCall();
   const now = useNow();

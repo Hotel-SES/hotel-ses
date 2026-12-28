@@ -25,7 +25,6 @@ describe("permissions", () => {
     expect(allowed("staff.manage")).toEqual(["rh", "admin"]);
     expect(allowed("requests.delete")).toEqual(["reception", "gm", "admin"]);
     expect(allowed("rooms.inventory")).toEqual(["admin"]);
-    // housekeeping moves a room's cleaning state from its workspace, without the room pages
     expect(allowed("rooms.cleaning")).toEqual(["reception", "rh", "gm", "housekeeping", "admin"]);
     expect(can(defaultRights("housekeeping"), "rooms.view")).toBe(false);
   });
@@ -61,7 +60,6 @@ describe("sections", () => {
   it("lists every capability once, each with a label", () => {
     expect(new Set(listed).size).toBe(listed.length);
     for (const capability of listed) expect(capabilityLabel(capability)).not.toBe("");
-    // a capability missing from the sections would not show on the access page
     const every = ROUTES.map((r) => r.capability);
     for (const capability of every) expect(listed).toContain(capability);
   });
@@ -78,10 +76,8 @@ describe("routes", () => {
     for (const path of ["/admin/access", "/admin/activity"]) {
       for (const role of ROLES) expect(canOpenPath(defaultRights(role), path)).toBe(role === "admin" || role === "it" || role === "gm");
     }
-    // one « Configuration » page: services, fonctions and problems for IT and the admin; rooms and blocks are the admin's tabs
     for (const role of ROLES) expect(canOpenPath(defaultRights(role), "/admin/config")).toBe(role === "admin" || role === "it");
     expect(ROLES.filter((role) => can(defaultRights(role), "rooms.inventory"))).toEqual(["admin"]);
-    // HR adds people but no longer edits the services
     expect(ROLES.filter((role) => can(defaultRights(role), "lists.manage"))).not.toContain("rh");
     for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics"]) expect(canOpenPath(defaultRights("it"), path)).toBe(false);
   });
@@ -125,19 +121,14 @@ describe("routes", () => {
     for (const role of ROLES) {
       expect(canOpenPath(defaultRights(role), "/planning")).toBe(everyService.includes(role));
       expect(navFor(defaultRights(role)).some((r) => r.path === "/planning")).toBe(everyService.includes(role));
-      // a chef de service, whatever the access: their own service's planning
       expect(canOpenPath(defaultRights(role), "/planning", true)).toBe(true);
       expect(navFor(defaultRights(role), true).some((r) => r.path === "/planning")).toBe(true);
     }
-    // HR plans every service; management and IT only read it
     expect(ROLES.filter((role) => can(defaultRights(role), "planning.edit"))).toEqual(["rh", "admin"]);
-    // direction (gm, it, marketing, admin) leaves reminders for colleagues and manages every event,
-    // as the database (reminders_insert, calendar_is_direction); HR is not direction
     const direction = ["gm", "it", "marketing", "admin"];
     expect(ROLES.filter((role) => can(defaultRights(role), "reminders.assign"))).toEqual(direction);
     expect(ROLES.filter((role) => can(defaultRights(role), "events.manage"))).toEqual(direction);
     expect(ROLES.filter((role) => can(defaultRights(role), "marketing.view"))).toEqual(direction);
-    // nobody lands on the planning, nor on the calendar everyone has
     for (const role of ROLES) expect(homeFor(defaultRights(role))).not.toBe("/planning");
     for (const role of ROLES) expect(homeFor(defaultRights(role))).not.toBe("/calendar");
   });
@@ -181,7 +172,6 @@ describe("routes", () => {
     expect(homeFor(defaultRights("it"))).toBe("/admin/accounts");
     for (const role of ROLES) {
       const menu = navFor(defaultRights(role)).map((r) => r.path);
-      // the basic role has no menu: its home (the calendar) is in the top bar
       if (menu.length) expect(menu[0]).toBe(homeFor(defaultRights(role)));
       else expect(barFor(defaultRights(role)).map((r) => r.path)).toContain(homeFor(defaultRights(role)));
       for (const path of menu) expect(canOpenPath(defaultRights(role), path)).toBe(true);
@@ -200,7 +190,6 @@ describe("editable rights", () => {
     expect(navFor(staffWithRooms).map((r) => r.path)).toEqual(["/rooms", "/service", "/historique"]);
     const receptionWithout = { role: "reception" as const, capabilities: defaultCapabilities("reception").filter((c) => c !== "requests.delete") };
     expect(can(receptionWithout, "requests.delete")).toBe(false);
-    // the admin has everything whatever is stored
     expect(can({ role: "admin", capabilities: [] }, "access.manage")).toBe(true);
   });
 
@@ -237,20 +226,14 @@ describe("editable rights", () => {
   it("are seeded in the database with exactly these defaults", () => {
     const sql = readFileSync(new URL("../supabase/migrations/20261207160000_role_capabilities.sql", import.meta.url), "utf8");
     const seeded = [...sql.matchAll(/^\s+\('([a-z]+)', '([a-z.]+)'\),?$/gm)].map(([, role, capability]) => `${role} ${capability}`);
-    // then groups replaced channels: channels.manage taken from every role, groups.manage given
     const groups = readFileSync(new URL("../supabase/migrations/20261208130000_groups_replace_channels.sql", import.meta.url), "utf8");
     const dropped = [...groups.matchAll(/^delete from public\.role_capabilities where capability = '([a-z.]+)';$/gm)].map(([, capability]) => capability);
-    // and the message history was given (20261209130000_message_history.sql)
     const history = readFileSync(new URL("../supabase/migrations/20261209130000_message_history.sql", import.meta.url), "utf8");
     const grant = /^select h\.id, v\.role, '([a-z.]+)'\nfrom public\.hotels h, \(values (.+)\) as v \(role\)$/m;
-    // and « Défaut constaté » (20261211100000_report_fault.sql)
     const report = readFileSync(new URL("../supabase/migrations/20261211100000_report_fault.sql", import.meta.url), "utf8");
-    // and one's own service's requests (20261222210000_one_chef_service_work.sql)
     const work = readFileSync(new URL("../supabase/migrations/20261222210000_one_chef_service_work.sql", import.meta.url), "utf8");
-    // and « Chambres » in Analyses for HR (20261226100000_rh_room_analytics.sql)
     const rh = readFileSync(new URL("../supabase/migrations/20261226100000_rh_room_analytics.sql", import.meta.url), "utf8");
     const service = [...`${work}\n${rh}`.matchAll(/^select h\.id, '([a-z]+)', '([a-z.]+)' from public\.hotels h$/gm)].map(([, role, capability]) => `${role} ${capability}`);
-    // and rooms out of service, réclamations from reviews (20261225160000_out_of_service_reviews_approval.sql)
     const latest = readFileSync(new URL("../supabase/migrations/20261225160000_out_of_service_reviews_approval.sql", import.meta.url), "utf8");
     const pairs = [...latest.match(/^from public\.hotels h, \(values (.+)\) as v \(role, capability\)$/m)![1].matchAll(/\('([a-z]+)', '([a-z.]+)'\)/g)].map(([, role, capability]) => `${role} ${capability}`);
     const given = [groups.match(grant), history.match(grant), report.match(grant)];

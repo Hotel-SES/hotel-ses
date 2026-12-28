@@ -1,6 +1,3 @@
--- Groups Maho keeps by itself: one per service of two people or more, « Annonces » for all
--- staff, « Chefs de service » for the chefs, HR and the direction. Their people follow
--- Personnel; nobody deletes or renames them, nor leaves the one they belong to.
 alter table public.conversations
   add column if not exists automatic text check (automatic in ('service', 'everyone', 'chefs')),
   add constraint conversations_automatic_shape check (automatic is null or (kind = 'group' and (automatic = 'service') = (department is not null)));
@@ -15,7 +12,6 @@ returns boolean language sql immutable set search_path = '' as $$
   end, false)
 $$;
 
--- « Annonces »: read by all, written by the direction, HR, the admin and the chefs
 create or replace function public.can_write_in(p_automatic text)
 returns boolean language sql stable security definer set search_path = '' as $$
   select p_automatic is distinct from 'everyone' or public.app_can('groups.manage') or public.app_is_supervisor()
@@ -33,7 +29,6 @@ begin
        and not (c.hotel_id = new.hotel_id and public.belongs_to_group(c.automatic, c.department, new));
   end if;
 
-  -- a service gets its group with its second person
   if public.belongs_to_group('service', new.department, new)
      and (select count(*) from public.staff s where s.hotel_id = new.hotel_id and public.belongs_to_group('service', new.department, s)) >= 2 then
     insert into public.conversations (hotel_id, kind, name, department, automatic)
@@ -82,7 +77,6 @@ drop trigger if exists automatic_group_stays on public.conversations;
 create trigger automatic_group_stays before delete or update of automatic on public.conversations
   for each row when (old.automatic is not null) execute function public.automatic_group_stays();
 
--- messages, new meetings and plans all write a line: one check for the three (a planned meeting's start is open to every member)
 create or replace function public.message_may_write()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -112,7 +106,6 @@ begin
   delete from public.conversation_members where conversation_id = p_conversation and staff_id = public.app_staff_id();
 end $$;
 
--- the chef of a service adds guests of any service to its automatic group: its own people are already in it
 create or replace function public.add_conversation_members(p_conversation bigint, p_members bigint[])
 returns void language plpgsql security definer set search_path = '' as $$
 declare
@@ -170,7 +163,6 @@ begin
           jsonb_build_object('name', v_name, 'previous_name', v_previous));
 end $$;
 
--- the people an automatic group keeps: the others in it are guests, who may be removed
 create or replace function public.automatic_members(p_conversation bigint)
 returns setof bigint language sql stable security definer set search_path = '' as $$
   select s.id from public.conversations c
@@ -243,7 +235,6 @@ revoke all on function public.belongs_to_group(text, text, public.staff), public
   public.automatic_group_stays(), public.message_may_write(), public.automatic_members(bigint), public.my_conversations() from public, anon, authenticated;
 grant execute on function public.my_conversations(), public.automatic_members(bigint) to authenticated, service_role;
 
--- the groups that existed keep their messages and members
 update public.conversations c set automatic = 'everyone'
  where c.id in (select min(x.id) from public.conversations x where x.kind = 'group' and x.department is null and x.name = 'Annonces' group by x.hotel_id);
 update public.conversations c set automatic = 'service'

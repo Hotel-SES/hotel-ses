@@ -4,11 +4,6 @@ import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/**
- * Primary floating action. Sits above the mobile bottom nav and safe area. It covers
- * the bottom-right corner of the page, so while one is shown the page gets room to
- * scroll its last row clear of it (app/globals.css, `[data-fab]`).
- */
 export function Fab({
   label,
   onClick,

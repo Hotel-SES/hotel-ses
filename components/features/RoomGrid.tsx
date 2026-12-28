@@ -26,15 +26,6 @@ const LEGEND: { tone: Tone; label: string }[] = [
   { tone: "special", label: "Hors service" },
 ];
 
-/**
- * Room plan shared by every portal, laid out as the hotel is built: each floor shows
- * its blocks side by side (stacked on narrow screens), and each block its two corridor
- * sides (even numbers left, odd right) in number order. Off-screen floors use
- * content-visibility, so they cost nothing to render.
- *
- * With `picked` the plan is in select mode: a tap ticks or unticks a room (onSelect),
- * and each tile shows a tick box in place of its state dot.
- */
 export const RoomGrid = memo(function RoomGrid({
   rooms,
   tickets,
@@ -44,7 +35,6 @@ export const RoomGrid = memo(function RoomGrid({
   rooms: readonly HotelRoom[];
   tickets: readonly Reclamation[];
   onSelect: (room: HotelRoom) => void;
-  /** Select mode: the ticked rooms' ids. */
   picked?: ReadonlySet<number>;
 }) {
   const stats = useMemo(() => ticketStatsByRoom(tickets), [tickets]);
@@ -71,7 +61,6 @@ export const RoomGrid = memo(function RoomGrid({
             {floorLabel(f.floor)}
             <span className="text-xs font-normal text-fg-muted">{plural(f.rooms.length, "chambre")}</span>
           </h3>
-          {/* one block fills the row; two sit side by side once each has 28rem (laptop widths) */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))] gap-3">
             {f.blocks.map((b) => (
               <BlockCard key={b.block} block={b} stats={stats} onSelect={onSelect} picked={picked} />
@@ -145,7 +134,6 @@ const RoomTile = memo(function RoomTile({
   room: HotelRoom;
   stats?: RoomTicketStats;
   onSelect: (room: HotelRoom) => void;
-  /** Select mode only: whether this room is ticked. */
   picked?: boolean;
 }) {
   const blocks = useBlocks();

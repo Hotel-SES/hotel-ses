@@ -20,7 +20,6 @@ import { can } from "@/lib/permissions";
 import { firstServiceOf } from "@/lib/request-kinds";
 import { isOpenTicket, roomNameOf } from "@/lib/tickets";
 
-/** The réclamations noted from guest reviews: those still open, then the resolved ones. */
 export function ReviewsView({ tickets }: { tickets: Reclamation[] }) {
   const router = useRouter();
   const catalog = useProblems();

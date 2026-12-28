@@ -1,21 +1,3 @@
--- =====================================================================
--- MIGRATION: shared events in the calendar (layers « Hôtel » and « Services »)
---
--- The calendar (/calendar) was personal only: one's hours and reminders. An event is
--- shared: on the hotel layer everyone sees it; on a service layer its service sees it
--- (and HR, management, the admin). The people concerned by an event always see it and
--- receive its alerts: 1 month, 1 week, 1 day before or the same day (8:00, hotel
--- time), sent by send_due_event_alerts() (next migration schedules it).
---
--- Who writes: hotel events, management, HR and the admin (capability events.hotel);
--- service events, the chef of that service, or management, HR and the admin
--- (events.services). lib/permissions.ts and lib/events.ts say the same.
---
--- An event is saved in one call (calendar_event_save): the event, its people and its
--- alerts in one transaction, under the caller's rules. Only adds; re-runnable.
--- =====================================================================
-
--- 1. Tables -------------------------------------------------------------------
 create table if not exists public.calendar_events (
   id bigint generated always as identity primary key,
   hotel_id bigint not null default public.app_hotel_id() references public.hotels (id),
@@ -24,7 +6,6 @@ create table if not exists public.calendar_events (
   title text not null check (char_length(btrim(title)) between 1 and 200),
   note text check (note is null or char_length(note) <= 2000),
   starts_at timestamptz not null,
-  -- exclusive: an all-day event ends at midnight after its last day
   ends_at timestamptz not null,
   all_day boolean not null default false,
   created_by_staff_id bigint default public.app_staff_id(),
@@ -51,9 +32,6 @@ create table if not exists public.calendar_event_alerts (
 );
 create index if not exists idx_calendar_event_alerts_due on public.calendar_event_alerts (event_id) where sent_at is null;
 
--- 2. Rules, as functions (used by the row rules and by the save function) -------
--- When an alert goes out: 8:00 hotel time, days_before days ahead of the event's
--- first day; « le jour même » for an event before 9:00, one hour before it starts.
 create or replace function public.calendar_alert_at(p_starts timestamptz, p_all_day boolean, p_days smallint)
 returns timestamptz
 language sql
@@ -68,7 +46,6 @@ as $$
   end
 $$;
 
--- May the signed-in account write events on this layer (and service)?
 create or replace function public.calendar_layer_writable(p_layer text, p_department text)
 returns boolean
 language sql
@@ -83,8 +60,6 @@ as $$
   end
 $$;
 
--- May the signed-in account see this event? `security definer`: it reads the event and
--- its people whatever the row rules, so the rules of all three tables can use it.
 create or replace function public.calendar_event_visible(p_event bigint)
 returns boolean
 language sql
@@ -104,7 +79,6 @@ as $$
   )
 $$;
 
--- an employee of the signed-in account's hotel (people concerned are picked among them)
 create or replace function public.calendar_staff_in_hotel(p_staff bigint)
 returns boolean
 language sql
@@ -130,7 +104,6 @@ as $$
   )
 $$;
 
--- 3. Row rules -------------------------------------------------------------------
 alter table public.calendar_events enable row level security;
 alter table public.calendar_event_people enable row level security;
 alter table public.calendar_event_alerts enable row level security;
@@ -143,7 +116,6 @@ create policy calendar_events_read on public.calendar_events for select to authe
   using (public.calendar_event_visible(id));
 create policy calendar_events_insert on public.calendar_events for insert to authenticated
   with check (hotel_id = public.app_hotel_id() and created_by_staff_id = public.app_staff_id() and public.calendar_layer_writable(layer, department));
--- moving an event to another layer or service needs the right on both
 create policy calendar_events_update on public.calendar_events for update to authenticated
   using (hotel_id = public.app_hotel_id() and public.calendar_layer_writable(layer, department))
   with check (hotel_id = public.app_hotel_id() and public.calendar_layer_writable(layer, department));
@@ -166,7 +138,6 @@ create policy calendar_event_alerts_write on public.calendar_event_alerts for al
   using (public.calendar_event_writable(event_id))
   with check (public.calendar_event_writable(event_id));
 
--- the browser never sets whose event it is, the hotel, or whether an alert was sent
 revoke all on public.calendar_events, public.calendar_event_people, public.calendar_event_alerts from anon, authenticated;
 grant select, delete on public.calendar_events to authenticated;
 grant insert (layer, department, title, note, starts_at, ends_at, all_day) on public.calendar_events to authenticated;
@@ -174,8 +145,6 @@ grant update (layer, department, title, note, starts_at, ends_at, all_day) on pu
 grant select, insert, delete on public.calendar_event_people to authenticated;
 grant select, insert (event_id, days_before), delete on public.calendar_event_alerts to authenticated;
 
--- 4. Triggers --------------------------------------------------------------------
--- a service event belongs to an open service of the hotel
 create or replace function public.calendar_events_guard()
 returns trigger
 language plpgsql
@@ -195,7 +164,6 @@ drop trigger if exists calendar_events_guard on public.calendar_events;
 create trigger calendar_events_guard before insert or update on public.calendar_events
   for each row execute function public.calendar_events_guard();
 
--- an alert whose moment has already passed is never sent (« 1 mois avant » an event in 3 days)
 create or replace function public.calendar_event_alerts_arm()
 returns trigger
 language plpgsql
@@ -214,7 +182,6 @@ drop trigger if exists calendar_event_alerts_arm on public.calendar_event_alerts
 create trigger calendar_event_alerts_arm before insert on public.calendar_event_alerts
   for each row execute function public.calendar_event_alerts_arm();
 
--- a new date arms the alerts again (those still ahead)
 create or replace function public.calendar_events_rearm()
 returns trigger
 language plpgsql
@@ -234,9 +201,6 @@ drop trigger if exists calendar_events_rearm on public.calendar_events;
 create trigger calendar_events_rearm after update on public.calendar_events
   for each row execute function public.calendar_events_rearm();
 
--- 5. Saving an event: the event, its people and its alerts, in one transaction -------
--- Runs as the caller (row rules apply). p_id null: a new event. Returns the event and
--- the people added by this call (to tell them).
 create or replace function public.calendar_event_save(
   p_id bigint,
   p_layer text,
@@ -281,7 +245,6 @@ begin
   select v_id, s from unnest(coalesce(p_people, '{}')) as s
   on conflict do nothing;
 
-  -- alerts kept as they are (sent or not); new ones armed by their trigger
   delete from public.calendar_event_alerts a where a.event_id = v_id and not (a.days_before = any (coalesce(p_alerts, '{}')));
   insert into public.calendar_event_alerts (event_id, days_before)
   select v_id, d from unnest(coalesce(p_alerts, '{}')) as d
@@ -294,8 +257,6 @@ $$;
 revoke all on function public.calendar_event_save(bigint, text, text, text, text, timestamptz, timestamptz, boolean, bigint[], smallint[]) from public, anon;
 grant execute on function public.calendar_event_save(bigint, text, text, text, text, timestamptz, timestamptz, boolean, bigint[], smallint[]) to authenticated;
 
--- 6. Due alerts become notifications, each once. Returns how many were written. ----
--- To the people concerned; to the author when nobody is listed.
 create or replace function public.send_due_event_alerts()
 returns integer
 language plpgsql
@@ -334,7 +295,6 @@ end;
 $$;
 revoke all on function public.send_due_event_alerts() from public, anon, authenticated;
 
--- 7. Live updates: an open calendar shows a new event at once ----------------------
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
@@ -343,6 +303,3 @@ begin
   end if;
 end $$;
 
--- Check after running:
---   select count(*) from public.calendar_events;                                   -- 0
---   select public.calendar_alert_at('2026-12-20 10:00+01', false, 7::smallint);     -- 2026-12-13 08:00 +01

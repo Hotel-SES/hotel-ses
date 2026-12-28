@@ -6,11 +6,6 @@ import { Avatar } from "./avatar";
 
 const SIZE = { xs: "size-6 text-xs", sm: "size-8 text-xs" } as const;
 
-/**
- * A few people as overlapping avatars, then « +N » (after the easyui avatar stack). A
- * surface ring separates the faces. The names are the accessible text (`label`), so the
- * stack can stand alone in a line; the first name is listed first.
- */
 export function AvatarStack({
   people,
   max = 4,
@@ -21,7 +16,6 @@ export function AvatarStack({
   people: readonly { id: number; full_name: string; username?: string | null }[];
   max?: number;
   size?: keyof typeof SIZE;
-  /** What the people are (« Personnes concernées »), read before their names. */
   label: string;
   className?: string;
 }) {

@@ -10,7 +10,6 @@ import type { Role } from "@/lib/roles";
 
 const PAD = 6;
 const CARD_W = 340;
-/** The element a step points at, if it is on screen now. */
 function targetOf(step: TourStep): HTMLElement | null {
   if (!step.target) return null;
   const all = [...document.querySelectorAll<HTMLElement>(`[data-tour="${step.target}"]`)];
@@ -20,18 +19,11 @@ function targetOf(step: TourStep): HTMLElement | null {
   }) ?? null;
 }
 
-/**
- * The guided tour (after the easyui product tour): shown once to each person on
- * their first visit, and again from the search (« Visite guidée »). A spotlight
- * cut out of a dimmed screen around each part of the shell, with a card beside it.
- * Arrows or the buttons move through it, Échap or « Passer » ends it.
- */
 export function ProductTour({ role, name }: { role: Role; name: string }) {
   const [steps, setSteps] = useState<TourStep[] | null>(null);
   const [index, setIndex] = useState(0);
 
   const start = useCallback(() => {
-    // only the steps whose part is on screen (the phone's menu, the + button for some roles)
     setSteps(tourSteps(role, name).filter((s) => !s.target || targetOf(s)));
     setIndex(0);
   }, [role, name]);
@@ -41,7 +33,6 @@ export function ProductTour({ role, name }: { role: Role; name: string }) {
     try {
       localStorage.setItem(tourKey(name), new Date().toISOString());
     } catch {
-      // private mode: it shows again next time, nothing worse
     }
   }, [name]);
 
@@ -50,7 +41,6 @@ export function ProductTour({ role, name }: { role: Role; name: string }) {
     try {
       seen = localStorage.getItem(tourKey(name)) !== null;
     } catch {}
-    // after the page has settled, so every part is where it will stay
     const first = seen ? undefined : setTimeout(start, 900);
     window.addEventListener(TOUR_EVENT, start);
     return () => {
@@ -71,10 +61,8 @@ function TourStepView({ steps, index, setIndex, end }: { steps: TourStep[]; inde
   const last = index === steps.length - 1;
   const [rect, setRect] = useState<TourRect | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
-  // the card's real height (its text differs by step and by screen width)
   const [cardHeight, setCardHeight] = useState(200);
 
-  // where the part is, followed through scrolling and resizing
   useLayoutEffect(() => {
     const el = targetOf(step);
     el?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
@@ -84,7 +72,6 @@ function TourStepView({ steps, index, setIndex, end }: { steps: TourStep[]; inde
       frame = requestAnimationFrame(() => {
         setViewport({ width: window.innerWidth, height: window.innerHeight });
         const r = el?.getBoundingClientRect();
-        // the lit part, kept on screen (a part longer than the screen is cut at its edges)
         const top = r ? Math.max(r.top - PAD, 4) : 0;
         const bottom = r ? Math.min(r.bottom + PAD, window.innerHeight - 4) : 0;
         setRect(r ? { top, left: r.left - PAD, width: r.width + 2 * PAD, height: Math.max(bottom - top, 0) } : null);
@@ -129,7 +116,6 @@ function TourStepView({ steps, index, setIndex, end }: { steps: TourStep[]; inde
 
   return (
     <div className="fixed inset-0 z-[70]" aria-live="polite">
-      {/* the dimmed screen, with the part cut out of it */}
       {rect ? (
         <motion.div
           aria-hidden

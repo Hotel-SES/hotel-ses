@@ -32,27 +32,17 @@ import { FAULT_SERVICE } from "@/lib/workspaces";
 
 const NO_ROOMS: never[] = [];
 
-/** Closes the request: Back from the modal, the list from the full page. */
 function useClose(frame: DetailFrameKind) {
   const router = useRouter();
   return () => (frame === "sheet" ? router.back() : router.push("/requests"));
 }
 
-/**
- * One request at /requests/<id>: a modal over the list (`frame="sheet"`, closed with
- * Back) or a full page after a refresh or from a link. It opens to read, with the next
- * step as a button; « Modifier » (`requests.edit`) puts the form in its place. A save or
- * delete applies only if the request is still as shown (useTicketMutations, lib/server/clash.ts).
- */
 export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Reclamation; staff: Staff[]; linked: LinkedRequest[]; frame: DetailFrameKind }) {
   const rights = useRights();
   const formId = useId();
   const p = useHotelState({ rooms: NO_ROOMS, reclamations: useMemo(() => [ticket], [ticket]) });
   const { editTicket, deleteTicket, reopen, acknowledge, resolve } = useTicketMutations(p);
   const close = useClose(frame);
-  // The request as it was when « Modifier » was pressed: the form keeps that draft while live
-  // updates refresh `ticket`, so this is what a save says it saw. A colleague's change
-  // meanwhile then refuses the save instead of being overwritten.
   const [editing, setEditing] = useState<Reclamation | null>(null);
   const [creating, setCreating] = useState(false);
   const [resolving, setResolving] = useState(false);
@@ -212,7 +202,6 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
   );
 }
 
-/** The room, how long is left, the problem and what was said about it. */
 function RequestHead({ ticket, room }: { ticket: Reclamation; room: string }) {
   return (
     <div>
@@ -232,7 +221,6 @@ function RequestHead({ ticket, room }: { ticket: Reclamation; room: string }) {
   );
 }
 
-/** Who has it, its service, its priority and deadline, its photos. */
 function RequestFacts({ ticket, staff }: { ticket: Reclamation; staff: readonly Staff[] }) {
   const now = useNow();
   const services = useServices();
@@ -258,7 +246,6 @@ function RequestFacts({ ticket, staff }: { ticket: Reclamation; staff: readonly 
   );
 }
 
-/** « Rouvrir », in two steps, while a resolved request can still be reopened. */
 function Reopen({ ticket, pending, onReopen }: { ticket: Reclamation; pending: boolean; onReopen: () => void }) {
   const [asked, setAsked] = useState(false);
   if (!reopenable(ticket)) return null;
@@ -284,10 +271,6 @@ function Reopen({ ticket, pending, onReopen }: { ticket: Reclamation; pending: b
   );
 }
 
-/**
- * A request that was deleted, where it was open (a colleague deleted it meanwhile) or
- * linked: says so, in the same frame, instead of the 404 page meant for wrong links.
- */
 export function RequestGone({ frame }: { frame: DetailFrameKind }) {
   const close = useClose(frame);
   return (

@@ -1,5 +1,3 @@
--- Réclamation, intervention, demande: the kind of a request follows from its service (lib/request-kinds.ts).
--- An intervention can be made from a client's réclamation: it keeps which one.
 alter table public.reclamations
   add column if not exists complaint_id bigint references public.reclamations(id) on delete set null;
 create index if not exists reclamations_complaint_id_idx on public.reclamations (complaint_id) where complaint_id is not null;
@@ -14,7 +12,6 @@ begin
   if new.complaint_id is null then
     return new;
   end if;
-  -- moved to another service, it is no longer the intervention of that réclamation
   if new.department <> 'TECHNICAL' then
     new.complaint_id := null;
     return new;
@@ -34,7 +31,6 @@ drop trigger if exists request_complaint_check on public.reclamations;
 create trigger request_complaint_check before insert or update of complaint_id, department on public.reclamations
   for each row execute function public.request_complaint_check();
 
--- requests.report alone sends an intervention, without a link to a réclamation it cannot read
 alter policy acct_insert_reclamations on public.reclamations with check (
   (select public.app_can('requests.create'))
   or (
@@ -49,7 +45,6 @@ alter policy acct_insert_reclamations on public.reclamations with check (
   )
 );
 
--- a client complains about a breakdown: the réclamation has a name for it
 insert into public.list_items (hotel_id, list, department, code, label, position)
 select h.id, 'problem', 'RECEPTION', 'BrokenEquipment', 'Équipement en panne dans la chambre', 5
 from public.hotels h
@@ -59,7 +54,6 @@ where not exists (
 )
 on conflict on constraint list_items_code_unique do nothing;
 
--- the alerts name the kind
 create or replace function public.escalate_overdue_requests()
 returns integer
 language plpgsql
@@ -109,7 +103,6 @@ begin
       select r.hotel_id, t, 'request.overdue',
              case when r.escalation_level = 0 then v_kind || ' en retard' else v_kind || ' toujours en retard' end,
              v_body,
-             -- a head of service opens their team page; the direction, the request
              case when v_level = 1 and r.department = 'TECHNICAL' then '/maintenance'
                   when v_level = 1 and r.department = 'HOUSEKEEPING' then '/housekeeping'
                   when v_level = 1 and r.department <> 'RECEPTION' then '/service'

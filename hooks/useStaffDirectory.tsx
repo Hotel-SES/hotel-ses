@@ -18,29 +18,19 @@ import { plural } from "@/lib/format";
 import { useSyncedState } from "./useActions";
 import type { ConfirmRequest, PortalRunner } from "./useConfirm";
 
-/** What an edit, a removal or an anonymisation saw of a record: what the list and form show (app/actions.ts StaffSeen). */
 const staffSeen = (m: Staff) => ({ full_name: m.full_name, role: m.role, department: m.department, phone_number: m.phone_number ?? null, is_supervisor: m.is_supervisor === true });
 
-/**
- * The staff directory: list, search and service filter, shift (undo), absence
- * (confirm + undo), removal, anonymisation and the add / edit form. A new employee
- * comes with their account: its temporary password is shown once after adding. Shared by the
- * RH and Administration portals. Render `formElement` once.
- */
 export function useStaffDirectory(
   p: PortalRunner,
   staffList: Staff[],
   ask: (r: ConfirmRequest) => void,
-  /** The signed-in person is an administrator (may give the « Administrateur » fonction). */
   isAdmin: boolean
 ) {
   const { run, runForResult, refused, flash, isPending } = p;
   const [staff, setStaff] = useSyncedState<Staff[]>(staffList);
 
-  /* ───────────── list ───────────── */
   const onShiftCount = useMemo(() => staff.filter((s) => s.shift_status === "ON_SHIFT").length, [staff]);
 
-  /* ───────────── shift: one click, reversible, so no confirmation, an undo instead ───────────── */
   const toggleShift = useCallback(
     (member: Staff) => {
       const apply = (m: Staff, undoable: boolean) =>
@@ -61,7 +51,6 @@ export function useStaffDirectory(
     [run, setStaff, flash]
   );
 
-  /* ───────────── absence: confirmed, requests go back to the service, undo restores both ───────────── */
   const markAbsent = useCallback(
     async (member: Staff) => {
       const res = await markStaffAbsent(member.id);
@@ -117,7 +106,6 @@ export function useStaffDirectory(
     [ask, setStaff, flash, refused]
   );
 
-  /* ───────────── add / edit (one form) + anonymise ───────────── */
   const [form, setForm] = useState<{ open: boolean; member: Staff | null }>({ open: false, member: null });
   const [credentials, setCredentials] = useState<HandOver | null>(null);
   const takenUsernames = useMemo(() => staff.flatMap((s) => (s.username ? [s.username] : [])), [staff]);
@@ -125,7 +113,6 @@ export function useStaffDirectory(
   const openEdit = useCallback((member: Staff) => setForm({ open: true, member }), []);
   const setFormOpen = useCallback((open: boolean) => setForm((f) => ({ ...f, open })), []);
 
-  // Privacy policy: a former employee's record can be anonymised from the staff space.
   const askAnonymize = useCallback(
     (member: Staff) => {
       setForm((f) => ({ ...f, open: false }));
@@ -138,7 +125,6 @@ export function useStaffDirectory(
         action: async () => {
           const res = await anonymizeStaffRecord(member.id, staffSeen(member));
           if (res.success) {
-            // as stored, so a later change to this record says what it saw truthfully
             setStaff((prev) =>
               prev.map((s) => (s.id === member.id ? { ...s, full_name: "Ancien collaborateur", phone_number: undefined, skill_tags: [], shift_status: "OFF_SHIFT", is_present: false, is_supervisor: false, username: null, app_role: null, user_id: null } : s))
             );
@@ -166,7 +152,6 @@ export function useStaffDirectory(
           setFormOpen(false);
           flash("success", `La fiche de ${input.full_name} a été mise à jour.`);
         } else {
-          // a stale form is closed: the list reloads with the current record
           if ("stale" in res) setFormOpen(false);
           refused(res, res.error || `Impossible de mettre à jour la fiche de ${member.full_name}.`);
         }
@@ -175,7 +160,6 @@ export function useStaffDirectory(
       const res = await createStaffMember({ ...input, shift_status: "ON_SHIFT" });
       if (res.success) {
         setFormOpen(false);
-        // the person's account exists already: its sign-in is shown once, to hand over
         setCredentials({ fullName: res.data.fullName, username: res.data.username, password: res.data.temporaryPassword, expiresAt: res.data.expiresAt });
       } else flash("danger", res.error || "Impossible d’ajouter l’employé.");
       return Boolean(res.success);

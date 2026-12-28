@@ -8,7 +8,6 @@ import { formatIncidentDate } from "@/lib/format";
 import { kindWords } from "@/lib/request-kinds";
 import { isOpenTicket, isUrgentOpenTicket, roomNumberOf, TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
 
-/** One request on one line, for a phone: the room, the problem, where it stands. A tap opens it. */
 export function RequestLine({ ticket, onOpen, showKind = false }: { ticket: Reclamation; onOpen: (ticket: Reclamation) => void; showKind?: boolean }) {
   const catalog = useProblems();
   const open = isOpenTicket(ticket);

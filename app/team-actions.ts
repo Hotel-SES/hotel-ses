@@ -9,12 +9,6 @@ import { getOwnStaff, getSession, NOT_ALLOWED } from "@/lib/server/session";
 import { mayRenewPassword, teamAccountRole } from "@/lib/workspaces";
 import { createAdminClient } from "@/utils/supabase/admin";
 
-/**
- * The accounts of a service, managed by its own chef (lib/workspaces.ts CHEF_ACCOUNTS says
- * which services) or the admin: add a person, renew a password. Accounts are written with
- * the secret key, so these checks are the only guard: the service must be the caller's own,
- * and the access given or touched the service's ordinary one, never more.
- */
 async function guard(department: string): Promise<{ role: Role; staffId: number | null; admin: boolean } | null> {
   const [session, me] = await Promise.all([getSession(), getOwnStaff()]);
   if (!session || session.mustChangePassword) return null;
@@ -22,7 +16,6 @@ async function guard(department: string): Promise<{ role: Role; staffId: number 
   return role ? { role, staffId: me?.id ?? null, admin: session.role === "admin" } : null;
 }
 
-/** Adds a person to the service, with their account: ordinary access, never chef. Added by the chef, it opens once HR approves it. */
 export async function addTeamMember(department: string, data: { full_name: string; role: string; phone_number?: string }) {
   const allowed = await guard(department);
   if (!allowed) return NOT_ALLOWED;
@@ -42,7 +35,6 @@ export async function addTeamMember(department: string, data: { full_name: strin
   return ok({ fullName: row.full_name, username: row.username, temporaryPassword: created.temporaryPassword, expiresAt: created.expiresAt, awaitsApproval: !allowed.admin });
 }
 
-/** A new temporary password for someone of the service: not oneself, not the chef, not a wider access. */
 export async function renewTeamPassword(department: string, staffId: number) {
   const allowed = await guard(department);
   if (!allowed) return NOT_ALLOWED;

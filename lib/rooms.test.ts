@@ -6,7 +6,6 @@ import type { HotelRoom } from "@/utils/roomsData";
 const room = (id: number, room_number: string, floor: number, block: string): HotelRoom => ({ id, room_number, floor, block, is_occupied: false, cleaning_status: "CLEAN" });
 const item = (code: string, label: string, position: number, archived = false): BlockItem => ({ id: position, code, label, department: null, position, archived_at: archived ? "2026-12-04T10:00:00Z" : null });
 
-// the list puts « Annexe » before « Bloc A »: the plan follows the list, not the codes
 const blocks = blockCatalog([item("BLOCK_A", "Bloc A", 20), item("ANNEXE", "Annexe", 10), item("OLD", "Ancien", 30, true)]);
 const options = (sidesByParity: boolean): LayoutOptions => ({ blockName: blocks.label, blockOrder: blocks.order, sidesByParity });
 

@@ -10,10 +10,6 @@ import { PushServiceOff, disablePush, enablePush, isBrave, pushState, type PushS
 
 type State = "checking" | PushState;
 
-/**
- * Alerts on this device (web push), on or off by hand; PushAuto asks on the first tap
- * in the app. On an iPhone they exist only for the app on the Home Screen (iOS 16.4+).
- */
 export function PushLine() {
   const flash = useFlash();
   const [state, setState] = useState<State>("checking");

@@ -18,10 +18,6 @@ import { useJobs } from "@/components/app/HotelLists";
 
 export type DutyTab = "ON" | "OFF" | "ALL";
 
-/**
- * The staff, by service: a card per person, a tap opens what can be done. Search, tab
- * and service filter are controlled by the caller (kept in the URL).
- */
 export const DirectoryView = memo(function DirectoryView({
   staff,
   rows,
@@ -42,17 +38,14 @@ export const DirectoryView = memo(function DirectoryView({
   onAdd,
 }: {
   staff: readonly Staff[];
-  /** `staff` after search, tab and department filter. */
   rows: Staff[];
   onShiftCount: number;
-  /** Undefined while searching: a search looks at everyone. */
   tab: DutyTab | undefined;
   onTabChange: (tab: DutyTab) => void;
   search: string;
   onSearchChange: (value: string) => void;
   department: string;
   onDepartmentChange: (value: string) => void;
-  /** In the hotel's order: the groups follow it. */
   departmentOptions: readonly { value: string; label: string }[];
   departmentName: (code?: string | null) => string;
   pending: boolean;

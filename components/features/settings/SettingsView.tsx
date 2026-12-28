@@ -22,7 +22,6 @@ const THEME_ICONS: Record<ThemePreference, ReactNode> = {
   dark: <Moon className="size-4" aria-hidden />,
 };
 
-/** Settings: this device, the signed-in account, and for the admin the hotel's identity. */
 export function SettingsView({
   role,
   home,
@@ -32,12 +31,10 @@ export function SettingsView({
   hotel,
 }: {
   role: Role;
-  /** Where « Retour à l’application » goes: the account's home page (lib/routes.ts homeFor). */
   home: string;
   username: string;
   displayName: string;
   avatar: string | null;
-  /** Given to whoever may change the hotel's identity (hotel.manage). */
   hotel: HotelIdentity | null;
 }) {
   return (

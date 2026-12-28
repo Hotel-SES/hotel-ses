@@ -12,10 +12,8 @@ import { createClient } from "@/utils/supabase/server";
 
 export const metadata: Metadata = { title: "Journal d’activité" };
 
-/** How many lines the page shows: the most recent ones. */
 const LIMIT = 500;
 
-/** What a line is about, in words, and where to open it when it still exists. */
 function subject(line: ActivityLine, roomNumbers: Map<string, string>, staffNames: Map<string, string>): { text: string; href?: string } {
   const id = line.entity_id ?? "";
   const d = line.details ?? {};
@@ -38,7 +36,6 @@ function subject(line: ActivityLine, roomNumbers: Map<string, string>, staffName
     case "group":
       return { text: named(d.name) || `Groupe n° ${id}` };
     case "message":
-      // the text stays out of the log: it is in the message's history (messages.history)
       return { text: named(d.conversation) || "discussion privée" };
     case "report":
       return { text: Array.isArray(d.to_names) ? d.to_names.map(String).join(", ") : "", href: `/analytics?period=custom&from=${named(d.from)}&to=${named(d.to)}` };
@@ -49,10 +46,6 @@ function subject(line: ActivityLine, roomNumbers: Map<string, string>, staffName
   }
 }
 
-/**
- * The activity log: who did what, when, and on whose behalf. Read-only, for whoever
- * has `audit.view`; the database lets nobody change or remove a line.
- */
 export default async function ActivityPage() {
   await requireRoute("/admin/activity");
   const supabase = createClient(await cookies());

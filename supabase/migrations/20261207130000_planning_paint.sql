@@ -1,21 +1,3 @@
--- =====================================================================
--- MIGRATION: paint the planning — one value on many days, in one transaction
---
---   planning_paint(p_staff, p_dates, p_kind, p_start, p_end, p_absence)
---     p_staff[i], p_dates[i]  the cells painted (a person, a day)
---     p_kind  'hours'    those hours that day (p_start, p_end, "HH:MM")
---             'off'      a day off that day
---             'usual'    back to the usual week (the day's own hours are cleared)
---             'absence'  an absence (p_absence: leave, sick or other)
---   Each cell takes the value painted: an absence covering a painted day is cut
---   around it (the days before and after keep it), and an absence painted over
---   days is stored as one absence per run of consecutive days. Hours worked and
---   notes on a day are kept.
---
--- Runs as the caller: the row rules of 20261204180000 decide (HR and the admin
--- every service, a chef their own). Re-runnable.
--- =====================================================================
-
 create or replace function public.planning_paint(
   p_staff bigint[],
   p_dates date[],
@@ -53,7 +35,6 @@ begin
   insert into planning_paint_cells select distinct s, d from unnest(p_staff, p_dates) as c(s, d);
   select count(*) into v_cells from planning_paint_cells;
 
-  -- 1. absences over painted days: cut around them (the rest of each keeps its kind and note)
   with hit as (
     select a.id, a.staff_id, a.starts_on, a.ends_on, a.kind, a.note from public.absences a
      where exists (select 1 from planning_paint_cells c where c.staff_id = a.staff_id and c.d between a.starts_on and a.ends_on)
@@ -74,7 +55,6 @@ begin
   insert into public.absences (staff_id, starts_on, ends_on, kind, note)
   select staff_id, starts_on, ends_on, kind, note from runs;
 
-  -- 2. the value painted
   if p_kind in ('hours', 'off') then
     insert into public.shift_entries (staff_id, work_date, is_day_off, planned_start, planned_end, updated_at)
     select c.staff_id, c.d, p_kind = 'off',
@@ -88,7 +68,6 @@ begin
        set is_day_off = false, planned_start = null, planned_end = null, updated_at = now()
       from planning_paint_cells c
      where e.staff_id = c.staff_id and e.work_date = c.d;
-    -- a day left with nothing of its own goes
     delete from public.shift_entries e
      using planning_paint_cells c
      where e.staff_id = c.staff_id and e.work_date = c.d

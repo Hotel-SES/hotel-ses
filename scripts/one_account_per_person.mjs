@@ -1,18 +1,3 @@
-/**
- * Brings existing data to the rule "every person has one account, under their own
- * name". Safe to run again: each step only touches what still needs it.
- *
- *   1. A placeholder name (« Démo … ») becomes a real name.
- *   2. An employee without an account gets one: username prenom.nom, the access role
- *      of their service, and a random password nobody knows. The IT manager hands one
- *      over with Comptes → Réinitialiser when the person first needs to sign in.
- *   3. A username that is not the person's (demo.…) becomes prenom.nom.
- *
- *   node scripts/one_account_per_person.mjs
- *
- * If demo-accounts.local.txt exists (gitignored), it is rewritten with the new
- * usernames beside the passwords it already held. Needs SUPABASE_SECRET_KEY in .env.local.
- */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { adminClient, authEmail, giveSignIn, jobAccess, proposeUsername } from "./accounts_lib.mjs";
 import { FIRST_NAMES, LAST_NAMES } from "./tunisian_names_data.mjs";
@@ -34,12 +19,10 @@ const setAuth = async (userId, change) => {
   if (writeError) throw new Error(`update sign-in ${userId}: ${writeError.message}`);
 };
 
-// 1. real names
 let staff = await read();
 const names = new Set(staff.map((s) => s.full_name));
 let renamed = 0;
 for (const person of staff.filter((s) => PLACEHOLDER.test(s.full_name))) {
-  // the first combination nobody has, walking the two lists at different steps
   let name = "";
   for (let i = 0; i < FIRST_NAMES.length * LAST_NAMES.length && !name; i++) {
     const candidate = `${FIRST_NAMES[(person.id * 7 + i) % FIRST_NAMES.length]} ${LAST_NAMES[(person.id * 11 + i * 3) % LAST_NAMES.length]}`;
@@ -53,7 +36,6 @@ for (const person of staff.filter((s) => PLACEHOLDER.test(s.full_name))) {
   console.log(`name: "${person.full_name}" -> "${name}"`);
 }
 
-// 2. an account for everyone
 staff = await read();
 const taken = new Set(staff.map((s) => s.username).filter(Boolean));
 let created = 0;
@@ -65,7 +47,6 @@ for (const person of staff.filter((s) => !s.user_id && s.full_name !== GONE)) {
   created++;
 }
 
-// 3. usernames that are the person's
 staff = await read();
 const moved = new Map();
 for (const person of staff.filter((s) => s.user_id && NOT_A_NAME.test(s.username ?? ""))) {
@@ -80,7 +61,6 @@ for (const person of staff.filter((s) => s.user_id && NOT_A_NAME.test(s.username
   console.log(`username: ${person.username} -> ${username} (${person.full_name})`);
 }
 
-// the local file of known sign-ins follows
 const FILE = "demo-accounts.local.txt";
 if (existsSync(FILE)) {
   staff = await read();
@@ -93,7 +73,7 @@ if (existsSync(FILE)) {
     const password = parts[parts.length - 1];
     const username = moved.get(old) ?? old;
     const person = byUsername.get(username);
-    if (!person) continue; // an account that no longer exists
+    if (!person) continue;
     lines.push(`${username}\t${person.app_role}\t${person.full_name}\t${password}`);
   }
   writeFileSync(FILE, lines.join("\n") + "\n");

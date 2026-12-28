@@ -7,7 +7,6 @@ import { useServices } from "@/components/app/HotelLists";
 import { plural } from "@/lib/format";
 import { chefOf, staffDepartment } from "./staff";
 
-/** Each service with its chef and how many people work under them. */
 export function ServiceTeams({ staff }: { staff: readonly Staff[] }) {
   const services = useServices();
   const teams = useMemo(

@@ -9,15 +9,8 @@ import { createRoom, createRoomRange, deleteRoom, setRoomSidesByParity, updateRo
 import { plural } from "@/lib/format";
 import type { ConfirmRequest, PortalRunner } from "./useConfirm";
 
-/** What an edit or a deletion saw of a room: what the inventory shows of it. */
 const roomSeen = (room: HotelRoom) => ({ room_number: room.room_number, floor: room.floor, block: room.block });
 
-/**
- * Room inventory for the Administration portal: add one room or a series, edit,
- * delete, and how the plan draws corridors. Rooms come from the server page, so after
- * a change the page data is refreshed: the room plan, counts and every portal see the
- * same inventory. Render `formElement` once.
- */
 export function useRoomInventory(p: PortalRunner, ask: (r: ConfirmRequest) => void) {
   const { run, runForResult, refused, flash, isPending } = p;
   const router = useRouter();
@@ -36,14 +29,12 @@ export function useRoomInventory(p: PortalRunner, ask: (r: ConfirmRequest) => vo
   const save = (input: RoomFormInput) =>
     runForResult(async () => {
       const room = form.room;
-      // an edit says what the list showed of the room: refused if it changed since
       const res = room ? await updateRoom(room.id, input, roomSeen(room)) : await createRoom(input);
       if (res.success) {
         setFormOpen(false);
         router.refresh();
         flash("success", room ? `La chambre ${input.room_number} a été mise à jour.` : `La chambre ${input.room_number} a été ajoutée.`);
       } else {
-        // a stale form is closed: the list reloads with the current room
         if ("stale" in res) setFormOpen(false);
         refused(res, res.error || "Impossible d’enregistrer la chambre.");
       }

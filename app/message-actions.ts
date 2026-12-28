@@ -10,25 +10,12 @@ import { ATTACHMENTS_PER_MESSAGE, ATTACHMENT_MAX_BYTES, EDIT_WINDOW_MINUTES, IMA
 import { findMentions } from "@/lib/mentions";
 import { createAdminClient } from "@/utils/supabase/admin";
 
-/**
- * Messaging (capability messages.use: everyone). The database decides who is in a
- * conversation and lets only its members read and write, so each action runs as the
- * signed-in person. The secret key is used for two things a person cannot do
- * themselves: handing out upload and download links for attachments (after checking
- * membership), and alerting the other members' phones.
- *
- * Messages are not written to the activity log: who said what is in the conversation
- * itself, and its members only may read it.
- */
-
 export interface AttachmentInput {
   path: string;
   name: string;
   mimeType: string;
   size: number;
-  /** A voice message's length, as recorded. */
   durationMs?: number;
-  /** A voice message's waveform (lib/voice.ts). */
   waveform?: number[];
 }
 
@@ -38,7 +25,6 @@ async function isMember(conversationId: number): Promise<boolean> {
   return data === true;
 }
 
-/** Where an attachment of this conversation may be uploaded: a link valid for a short time. */
 export async function prepareAttachment(conversationId: number, file: { name: string; mimeType: string; size: number }) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -57,12 +43,10 @@ export async function prepareAttachment(conversationId: number, file: { name: st
   return ok({ path, token: data.token, name });
 }
 
-// a length only on a voice message, and within what the recorder allows
 const durationOk = (a: AttachmentInput) =>
   (a.durationMs === undefined || (isVoice(a.mimeType) && Number.isInteger(a.durationMs) && a.durationMs >= 0 && a.durationMs <= VOICE_MAX_SECONDS * 1000 + 5000)) &&
   (a.waveform === undefined || (isVoice(a.mimeType) && isVoiceWaveform(a.waveform)));
 
-/** The tags of a text, as asked of the database, which keeps those allowed (message_mentions_check). */
 async function mentionsIn(conversationId: number, body: string): Promise<{ mentions: number[]; mentions_all: boolean }> {
   if (!body.includes("@")) return { mentions: [], mentions_all: false };
   const supabase = await db();
@@ -75,10 +59,6 @@ async function mentionsIn(conversationId: number, body: string): Promise<{ menti
 
 type Audience = { staffId: number; muted: boolean };
 
-/**
- * Alerts the people a message tags, muted conversation or not: on their phone and under
- * the bell. The bell names the group only: its line stays after the message is changed or deleted.
- */
 async function notifyMentioned(to: readonly number[], message: { id: number; conversationId: number; everyone: boolean; body: string }, sender: string, group: string) {
   const title = message.everyone ? `${sender} a mentionné tout le groupe` : `${sender} vous a mentionné`;
   await notify(
@@ -93,7 +73,6 @@ async function notifyMentioned(to: readonly number[], message: { id: number; con
   );
 }
 
-/** The other members, without those who have the conversation open on screen right now (conversation_viewers). */
 async function awayMembers(conversationId: number, meId: number): Promise<Audience[]> {
   const admin = createAdminClient();
   const [{ data: others }, { data: viewing, error: viewingError }] = await Promise.all([
@@ -105,7 +84,6 @@ async function awayMembers(conversationId: number, meId: number): Promise<Audien
   return (others ?? []).map((o) => ({ staffId: o.staff_id as number, muted: o.muted as boolean })).filter((o) => !onScreen.has(o.staffId));
 }
 
-/** Sends a message, with the files uploaded for it. */
 export async function sendMessage(conversationId: number, input: { body: string; replyToId?: number | null; attachments?: AttachmentInput[] }) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -114,14 +92,12 @@ export async function sendMessage(conversationId: number, input: { body: string;
   if (!body && attachments.length === 0) return refuse("Écrivez un message ou joignez un fichier.");
   if (body.length > MESSAGE_MAX_LENGTH) return refuse(`Message trop long : ${MESSAGE_MAX_LENGTH} caractères au plus.`);
   if (attachments.length > ATTACHMENTS_PER_MESSAGE) return refuse(`${ATTACHMENTS_PER_MESSAGE} fichiers au plus par message.`);
-  // a file belongs to this conversation's folder, and to nothing else
   if (attachments.some((a) => !a.path.startsWith(`${conversationId}/`) || a.path.includes("..") || !isAllowedAttachment(a.mimeType) || !(a.size > 0) || a.size > ATTACHMENT_MAX_BYTES || !durationOk(a)))
     return refuse("Pièce jointe non valide.");
 
   const me = await getOwnStaff();
   if (!me) return refuse("Votre compte n’a pas de fiche d’employé.");
   const supabase = await db();
-  // the database refuses this insert unless I am a member of the conversation
   const { data: message, error } = await supabase
     .from("messages")
     .insert({ conversation_id: conversationId, body, reply_to_id: input.replyToId ?? null, ...(await mentionsIn(conversationId, body)) })
@@ -138,8 +114,6 @@ export async function sendMessage(conversationId: number, input: { body: string;
   }
   await supabase.from("conversation_members").update({ last_read_at: message.created_at }).eq("conversation_id", conversationId).eq("staff_id", me.id);
 
-  // people tagged are alerted even in a conversation they muted; the others by a phone
-  // alert alone (the conversation list already counts what is unread)
   const [away, { data: conversation }] = await Promise.all([awayMembers(conversationId, me.id), admin.from("conversations").select("kind, name").eq("id", conversationId).maybeSingle()]);
   const tagged = (o: Audience) => message.mentions_all || (message.mentions as number[]).includes(o.staffId);
   const everyone = message.mentions_all === true;
@@ -157,8 +131,6 @@ export async function sendMessage(conversationId: number, input: { body: string;
   return ok({ id: message.id });
 }
 
-/** The page of messages just before one (scrolling up); the database shows only conversations I may read. */
-// a time goes into a database filter as is (microseconds kept): a timestamp, nothing else
 const TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)$/;
 
 export async function loadOlderMessages(conversationId: number, before: { created_at: string; id: number }) {
@@ -172,7 +144,6 @@ export async function loadOlderMessages(conversationId: number, before: { create
   }
 }
 
-/** The messages I may read with these words, everywhere or in one conversation. */
 export async function findMessages(query: string, conversationId?: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -186,7 +157,6 @@ export async function findMessages(query: string, conversationId?: number) {
   }
 }
 
-/** A found message and what surrounds it, to show it in its conversation. */
 export async function loadAroundMessage(conversationId: number, messageId: number, before?: { created_at: string; id: number }) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -200,7 +170,6 @@ export async function loadAroundMessage(conversationId: number, messageId: numbe
   }
 }
 
-/** One message as it is now, when a live event names it. */
 export async function loadOneMessage(conversationId: number, messageId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -212,7 +181,6 @@ export async function loadOneMessage(conversationId: number, messageId: number) 
   }
 }
 
-/** My conversation list as it is now, when my inbox says it changed. */
 export async function myConversations() {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -223,7 +191,6 @@ export async function myConversations() {
   }
 }
 
-/** Changes the text of my own message. */
 export async function editMessage(messageId: number, body: string) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -238,7 +205,6 @@ export async function editMessage(messageId: number, body: string) {
   if (error) return failed("edit message", error);
   if (!data.length) return refuse("Ce message ne peut pas être modifié.");
 
-  // someone the change tags for the first time is alerted; nobody is told twice
   const [after] = data;
   const added = (after.mentions as number[]).filter((id) => !(before.mentions as number[]).includes(id));
   const me = await getOwnStaff();
@@ -251,10 +217,6 @@ export async function editMessage(messageId: number, body: string) {
   return ok();
 }
 
-/**
- * My reaction to a message: an emoji sets it (replacing the one I had), null takes it
- * back. The database checks I am in the conversation and the message is not deleted.
- */
 export async function reactToMessage(messageId: number, emoji: string | null) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -267,10 +229,6 @@ export async function reactToMessage(messageId: number, emoji: string | null) {
   return ok();
 }
 
-/**
- * Removes my own message for the conversation (« Message supprimé »). The database keeps
- * its text and files in the message's history (message_guard, message_revisions).
- */
 export async function deleteMessage(messageId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -282,7 +240,6 @@ export async function deleteMessage(messageId: number) {
   return ok();
 }
 
-/** What an edited or deleted message said before (messages.history, in a conversation I may read). */
 export async function messageHistory(messageId: number) {
   const denied = await deny("messages.history");
   if (denied) return denied;
@@ -294,7 +251,6 @@ export async function messageHistory(messageId: number) {
   }
 }
 
-/** A short-lived link to a file a deletion removed, read through the history's own rules. */
 export async function revisionFileLink(revisionId: number, index: number) {
   const denied = await deny("messages.history");
   if (denied) return denied;
@@ -309,7 +265,6 @@ export async function revisionFileLink(revisionId: number, index: number) {
   return ok({ url: link.signedUrl });
 }
 
-/** Marks a conversation read up to now. */
 export async function markConversationRead(conversationId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -318,13 +273,11 @@ export async function markConversationRead(conversationId: number) {
   const supabase = await db();
   const { error } = await supabase.from("conversation_members").update({ last_read_at: new Date().toISOString() }).eq("conversation_id", conversationId).eq("staff_id", me.id);
   if (error) return failed("mark conversation read", error);
-  // what tagged me here has been seen
   const { error: bellError } = await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("kind", "message.mention").like("link", `/messages/${Number(conversationId)}?m=%`).is("read_at", null);
   if (bellError) console.error("Could not mark the mentions read:", bellError);
   return ok();
 }
 
-/** Mutes or unmutes a conversation for me: no phone alert, no count on the menu. */
 export async function setConversationMuted(conversationId: number, muted: boolean) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -337,13 +290,11 @@ export async function setConversationMuted(conversationId: number, muted: boolea
   return ok();
 }
 
-/** A link to play a voice message in the page, valid an hour. Only for those who may read its conversation. */
 export async function voiceLink(attachmentId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
   if (!Number.isInteger(attachmentId)) return refuse("Message vocal introuvable.");
   const supabase = await db();
-  // the database returns the row only to someone who may read the conversation
   const { data: attachment } = await supabase.from("message_attachments").select("path, mime_type").eq("id", attachmentId).maybeSingle();
   if (!attachment || !isVoice(attachment.mime_type as string)) return refuse("Message vocal introuvable.");
   const { data, error } = await createAdminClient().storage.from(MESSAGES_BUCKET).createSignedUrl(attachment.path as string, 3600);
@@ -351,12 +302,10 @@ export async function voiceLink(attachmentId: number) {
   return ok({ url: data.signedUrl });
 }
 
-/** A link to open an attachment, valid five minutes. Only for a member of its conversation. */
 export async function attachmentLink(attachmentId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
   const supabase = await db();
-  // the database returns the row only to a member of the conversation
   const { data: attachment } = await supabase.from("message_attachments").select("path, name").eq("id", attachmentId).maybeSingle();
   if (!attachment) return refuse("Fichier introuvable.");
   const { data, error } = await createAdminClient().storage.from(MESSAGES_BUCKET).createSignedUrl(attachment.path, 300, { download: attachment.name });
@@ -364,11 +313,6 @@ export async function attachmentLink(attachmentId: number) {
   return ok({ url: data.signedUrl });
 }
 
-/**
- * Links to show pictures in the thread, valid an hour: id → url. Only the images of
- * the given ones that the database lets me read (a member of their conversation).
- * Shown, not downloaded: no download name on the link.
- */
 export async function imageLinks(attachmentIds: number[]) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -390,9 +334,6 @@ export async function imageLinks(attachmentIds: number[]) {
   return ok({ urls });
 }
 
-/* ───────────── conversations ───────────── */
-
-/** The direct conversation with someone: the existing one, or a new one. */
 export async function openDirectConversation(staffId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -403,11 +344,6 @@ export async function openDirectConversation(staffId: number) {
   return ok({ id: data });
 }
 
-/**
- * A group with the people chosen, of a service or of several (null); they are told.
- * Direction, HR and the admin create any group; a chef de service, groups of their own
- * service with its people only (the database checks it: group_people_check).
- */
 export async function createGroup(name: string, memberIds: number[], department: string | null) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -423,7 +359,6 @@ export async function createGroup(name: string, memberIds: number[], department:
   return ok({ id: data });
 }
 
-/** People added to a group by whoever manages it; they are told. */
 export async function addGroupMembers(conversationId: number, memberIds: number[]) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -438,8 +373,6 @@ export async function addGroupMembers(conversationId: number, memberIds: number[
   return ok();
 }
 
-/** Someone taken out of a group by whoever manages it. */
-/** Renames a group (whoever manages it; the database checks and writes the journal line). */
 export async function renameGroup(conversationId: number, name: string) {
   const denied = await deny("messages.use");
   if (denied) return denied;

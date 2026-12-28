@@ -9,7 +9,6 @@ export async function generateMetadata({ params }: PageProps<"/rooms/[number]">)
   return { title: `Chambre ${number}` };
 }
 
-/** A room as a full page (refresh, shared link); from inside the app it opens as a modal instead. */
 export default async function RoomPage({ params }: PageProps<"/rooms/[number]">) {
   await requireRoute("/rooms");
   const detail = await loadRoomDetail((await params).number);

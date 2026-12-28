@@ -6,16 +6,9 @@ import { WEEKDAY_NAMES } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 
 const LEVELS = 4;
-/** One hue, light to dark (the app's ink): more requests, darker. Level 0 is an empty cell. */
 const SHADE = ["", "18%", "38%", "62%", "88%"];
 const shade = (level: number) => (level ? { background: `color-mix(in oklab, var(--color-fg) ${SHADE[level]}, transparent)` } : undefined);
 
-/**
- * When requests arrive across the week: a row per weekday (Monday first), a column
- * per hour (hotel time), darker where more came in. Under 36rem of room the hours go
- * by two, so a phone keeps every column readable. A line above says what the pointer
- * is on; the busiest moment is named under it; the full table is there for screen readers.
- */
 export function HourHeatmap({ grid, label, unit }: { grid: number[][]; label: string; unit: [string, string] }) {
   const id = useId();
   const [active, setActive] = useState<{ day: number; from: number; to: number; count: number } | null>(null);
@@ -87,8 +80,6 @@ export function HourHeatmap({ grid, label, unit }: { grid: number[][]; label: st
       <figcaption id={`${id}-caption`} className="sr-only">
         {label}
       </figcaption>
-      {/* sr-only on a wrapper, not on the <table>: a table ignores width: 1px and keeps
-          its full width, which widened the whole page on a phone */}
       <div className="sr-only">
         <table>
           <caption>{label}</caption>

@@ -14,10 +14,6 @@ import { reportFault } from "@/app/actions";
 import { FAULT_SERVICE } from "@/lib/workspaces";
 import type { Reclamation } from "@/utils/roomsData";
 
-/**
- * « Nouvelle intervention »: a fault found in a room goes to the service technique as a new
- * request. Once sent, the same sheet offers to add photos of it.
- */
 export function ReportFaultSheet({ open, onOpenChange, room }: { open: boolean; onOpenChange: (open: boolean) => void; room?: string }) {
   const [sent, setSent] = useState<{ id: number; roomNumber: string; outOfService: boolean } | null>(null);
   const close = (isOpen: boolean) => {
@@ -43,7 +39,6 @@ export function ReportFaultSheet({ open, onOpenChange, room }: { open: boolean; 
           </Button>
         </div>
       ) : (
-        // keyed by room: opening it from another room starts a fresh form
         <FaultForm key={room ?? ""} room={room} onSent={setSent} />
       )}
     </ResponsiveSheet>
@@ -70,7 +65,6 @@ function FaultForm({ room: initialRoom, onSent }: { room?: string; onSent: (sent
 
 type InterventionInput = { category: string; otherProblem: string | null; description: string; priority: Reclamation["priority"]; outOfService: boolean };
 
-/** What to send to maintenance. `children`: fields above (the room, when it isn't known); `from`: what the réclamation already says; `outOfService`: a switch to stop giving the room to clients, or always. */
 export function InterventionForm({
   send: submit,
   from,

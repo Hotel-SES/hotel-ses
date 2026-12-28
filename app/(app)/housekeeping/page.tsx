@@ -5,7 +5,6 @@ import { WORKSPACES } from "@/lib/workspaces";
 
 export const metadata: Metadata = { title: "Gouvernance" };
 
-/** Housekeeping's workspace: the service's requests, the interventions sent to maintenance, and the rooms to clean. */
 export default async function HousekeepingPage() {
   const workspace = WORKSPACES.housekeeping;
   const data = await loadWorkspace(workspace);

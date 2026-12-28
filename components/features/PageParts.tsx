@@ -8,12 +8,6 @@ import { ButtonLink } from "@/components/ui/button-link";
 import { cn } from "@/lib/utils";
 import type { Tone } from "@/lib/rooms";
 
-/*
- * What every page is made of, after « Gouvernance »: a summary line, tabs, a search with
- * its filters, big cards for what needs doing, then simple lines for the rest.
- */
-
-/** The first line of a page: where things stand, and the page's action on the right. */
 export function SummaryLine({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex min-h-10 items-center justify-between gap-3">
@@ -23,7 +17,6 @@ export function SummaryLine({ children, action }: { children: ReactNode; action?
   );
 }
 
-/** A titled part of a page, « Ouvertes (7) », with its action on the right. */
 export function Section({ title, count, action, className, children }: { title: string; count?: number; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section aria-label={title} className={cn("min-w-0", className)}>
@@ -38,13 +31,11 @@ export function Section({ title, count, action, className, children }: { title: 
   );
 }
 
-/** Cards side by side: one column on a phone, up to three on a computer. */
 export function CardGrid({ className, children }: { className?: string; children: ReactNode }) {
   return <ul className={cn("grid gap-3 sm:grid-cols-2 xl:grid-cols-3", className)}>{children}</ul>;
 }
 
-/** A card: a tap opens the rest; `footer` holds its one button. */
-export function Card({ label, onClick, pressed, footer, className, children }: { label?: string; onClick?: () => void; /** Ticked or not, while selecting. */ pressed?: boolean; footer?: ReactNode; className?: string; children: ReactNode }) {
+export function Card({ label, onClick, pressed, footer, className, children }: { label?: string; onClick?: () => void; pressed?: boolean; footer?: ReactNode; className?: string; children: ReactNode }) {
   const body = cn("flex flex-1 flex-col rounded-xl px-4 pb-3 pt-3.5 text-left", className);
   return (
     <li className={cn("flex min-w-0 flex-col rounded-xl border bg-surface shadow-card", pressed ? "border-brand ring-1 ring-brand" : "border-border")}>
@@ -60,7 +51,6 @@ export function Card({ label, onClick, pressed, footer, className, children }: {
   );
 }
 
-/** A person's card or line: avatar, name, what they do, and a badge. */
 export function PersonRow({ avatar, name, detail, trailing }: { avatar: ReactNode; name: ReactNode; detail?: ReactNode; trailing?: ReactNode }) {
   return (
     <span className="flex w-full min-w-0 items-center gap-3">
@@ -74,12 +64,10 @@ export function PersonRow({ avatar, name, detail, trailing }: { avatar: ReactNod
   );
 }
 
-/** Simple lines, one under the other. */
 export function Lines({ children, className }: { children: ReactNode; className?: string }) {
   return <ul className={cn("divide-y divide-border border-b border-border", className)}>{children}</ul>;
 }
 
-/** One line: a title, a detail under it, something on the right; it opens when it has `onClick` or `href`. */
 export function Line({
   lead,
   title,
@@ -98,11 +86,8 @@ export function Line({
   trailing?: ReactNode;
   onClick?: () => void;
   href?: string;
-  /** Shows › at the end: the line leads somewhere. */
   chevron?: boolean;
-  /** Open or closed, for a line that unfolds what is under it: its › turns down. */
   expanded?: boolean;
-  /** A button at the end, apart from the line's own tap. */
   action?: ReactNode;
   label?: string;
 }) {
@@ -139,12 +124,10 @@ export function Line({
 
 const FIGURE_TONE: Record<Tone, string> = { neutral: "text-fg", info: "text-fg", special: "text-special", success: "text-success", warning: "text-warning", danger: "text-danger" };
 
-/** Four numbers in a row, two by two on a phone. */
 export function Figures({ children }: { children: ReactNode }) {
   return <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">{children}</ul>;
 }
 
-/** One number and what it counts; with `href`, it opens the list behind it. */
 export function Figure({ value, label, hint, tone = "neutral", href }: { value: ReactNode; label: string; hint?: ReactNode; tone?: Tone; href?: string }) {
   const body = (
     <>
@@ -167,8 +150,7 @@ export function Figure({ value, label, hint, tone = "neutral", href }: { value: 
   );
 }
 
-/** « ‹ 21 – 27 décembre › », then « Aujourd’hui » when the period shown is another one. */
-export function PeriodNav({ title, onStep, onToday }: { title: string; onStep: (direction: 1 | -1) => void; /** Given away from today. */ onToday?: () => void }) {
+export function PeriodNav({ title, onStep, onToday }: { title: string; onStep: (direction: 1 | -1) => void; onToday?: () => void }) {
   return (
     <div className="flex min-w-0 items-center gap-0.5">
       <Button variant="ghost" size="touch" onClick={() => onStep(-1)} aria-label="Période précédente" className="-ml-2 px-1.5">
@@ -192,7 +174,6 @@ export function PeriodNav({ title, onStep, onToday }: { title: string; onStep: (
   );
 }
 
-/** « Afficher plus », under a list shown page by page. */
 export function ShowMore({ left, onClick }: { left: number; onClick: () => void }) {
   if (left <= 0) return null;
   return (
@@ -202,7 +183,6 @@ export function ShowMore({ left, onClick }: { left: number; onClick: () => void 
   );
 }
 
-/** The way back from a page's detail, « ‹ Analyses ». */
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <ButtonLink href={href} variant="ghost" size="touch" className="-ml-2 self-start px-2" leftIcon={<ChevronLeft className="size-4" aria-hidden />}>
@@ -211,7 +191,6 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
   );
 }
 
-/** A row of an OriginDropdown menu. `checked` makes it a tick to turn on and off. */
 export function MenuItem({ icon, checked, onClick, children }: { icon?: ReactNode; checked?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -228,7 +207,6 @@ export function MenuItem({ icon, checked, onClick, children }: { icon?: ReactNod
   );
 }
 
-/** Archived items, folded under their list, each with « Rétablir ». */
 export function Archived<T>({ items, name, id, pending, onRestore }: { items: readonly T[]; name: (item: T) => string; id: (item: T) => string | number; pending: boolean; onRestore: (item: T) => void }) {
   if (!items.length) return null;
   return (

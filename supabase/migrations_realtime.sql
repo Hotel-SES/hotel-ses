@@ -1,13 +1,3 @@
--- =====================================================================
--- MIGRATION: live updates (Supabase Realtime)
---
--- The portals refresh when rooms, requests, staff or services change. Supabase only
--- streams changes of tables in the `supabase_realtime` publication; on 2026-11-26
--- none of these four were in it (no event reached any subscriber, even with the
--- secret key). Re-runnable: adds only the tables that are missing.
--- Each subscriber still only receives rows its role may read (migrations_accounts.sql).
--- =====================================================================
-
 do $$
 declare t text;
 begin

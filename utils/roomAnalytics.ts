@@ -5,15 +5,14 @@ import { isTicketForRoom } from "@/lib/rooms";
 import { countProblems } from "@/lib/problems";
 
 export interface RoomRushHour {
-  hour: number; // 0-23
-  hourRange: string; // e.g. "14:00 – 15:00"
-  date: string; // e.g. "25/09/2026" (hotel calendar day)
+  hour: number;
+  hourRange: string;
+  date: string;
   count: number;
-  totalForHourOfDay: number; // Total reclamations across all days at this hour
+  totalForHourOfDay: number;
 }
 
 export interface TopProblem {
-  /** `problemKey`: the code, or « Autre » and its words (each unlisted problem on its own). */
   key: string;
   category: string;
   other_problem: string | null;
@@ -35,16 +34,10 @@ export interface RoomAnalyticsSummary {
   lastReclamationDate: string | null;
 }
 
-/**
- * Formats a 24-hour integer into "HH:00 – HH:00"
- */
 export function formatHourRange(hour: number): string {
   return `${pad2(hour)}:00 – ${pad2((hour + 1) % 24)}:00`;
 }
 
-/**
- * Computes analytics for a specific room given the full list of reclamations
- */
 export function computeRoomAnalytics(
   room: HotelRoom,
   allReclamations: Reclamation[]
@@ -60,9 +53,7 @@ export function computeRoomAnalytics(
   let resolvedWithDurationCount = 0;
   let lastReclamationDate: string | null = null;
 
-  // Track counts by specific day+hour bucket (e.g., "2026-09-25 14")
   const dayHourCounts = new Map<string, { date: string; hour: number; count: number }>();
-  // Track counts by hour of day (0-23)
   const hourOfDayCounts = new Array<number>(24).fill(0);
 
   for (const rec of roomReclamations) {
@@ -80,13 +71,11 @@ export function computeRoomAnalytics(
       if (rec.priority === "HIGH") hasHighPriority = true;
     }
 
-    // Timestamps for rush hour
     if (rec.created_at) {
       const d = new Date(rec.created_at);
       if (!isNaN(d.getTime())) {
-        // bucket by the hotel's calendar day and hour, not the device's
         const wall = hotelParts(d);
-        const dateStr = formatWallDate(wall); // dd/MM/yyyy
+        const dateStr = formatWallDate(wall);
         const hour = wall.hour;
 
         hourOfDayCounts[hour]++;
@@ -106,8 +95,6 @@ export function computeRoomAnalytics(
     }
   }
 
-  // Calculate Rush Hour:
-  // Find the single date + hour slot with maximum incidents
   let rushHour: RoomRushHour | null = null;
   if (dayHourCounts.size > 0) {
     let maxSlot: { date: string; hour: number; count: number } | null = null;
@@ -128,7 +115,6 @@ export function computeRoomAnalytics(
     }
   }
 
-  // Top problems: most reported first, « Autre » counted per name
   const topProblems: TopProblem[] = countProblems(roomReclamations)
     .slice(0, 3)
     .map(({ key, category, other_problem, count }) => ({
@@ -159,9 +145,6 @@ export function computeRoomAnalytics(
   };
 }
 
-/**
- * Computes analytics for all rooms
- */
 export function computeAllRoomsAnalytics(
   rooms: HotelRoom[],
   reclamations: Reclamation[]
@@ -173,7 +156,6 @@ export function computeAllRoomsAnalytics(
   return map;
 }
 
-/** The rooms with requests, most first; `repeated`: those with two or more. */
 export function summarizeRooms(rooms: readonly HotelRoom[], tickets: readonly Reclamation[]) {
   const reported = rooms
     .map((room) => ({ room, count: tickets.filter((t) => isTicketForRoom(t, room)).length }))

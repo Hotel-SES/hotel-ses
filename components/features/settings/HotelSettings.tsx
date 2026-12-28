@@ -14,14 +14,6 @@ import { isOffline, OFFLINE_MESSAGE } from "@/lib/connection";
 import { HOTEL_BUCKET, HOTEL_DESCRIPTION_MAX, HOTEL_NAME_MAX, HOTEL_PLACE_MAX, LOGO_TYPES, logoProblem, type HotelIdentity } from "@/lib/hotel";
 import { createClient } from "@/utils/supabase/client";
 
-/**
- * Paramètres › Hôtel (the admin): the hotel's name, description, city and country, and
- * its logo. They show on the sign-in page, in the menu, on printed slips and reports,
- * and in the privacy and terms pages. The product's name (lib/brand.ts) stays as it is.
- * Render with a key from the saved values, so a save shows them as stored. Each save
- * sends `hotel` as what it replaces: refused if someone changed it since, and the
- * current values are then loaded (useActions `refused`).
- */
 export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
   const id = useId();
   const router = useRouter();

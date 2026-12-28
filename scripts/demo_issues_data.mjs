@@ -1,4 +1,3 @@
-/** Demo requests by service: [problem code of the hotel's list (list_items, list 'problem'), [descriptions]]. */
 export const ISSUES = {
   TECHNICAL: [
     ["A/C", ["La climatisation souffle de l’air chaud", "Climatiseur très bruyant la nuit", "Le thermostat ne répond pas"]],
@@ -14,7 +13,6 @@ export const ISSUES = {
     ["Cleaning", ["Café renversé sur la moquette", "Balcon à nettoyer", "Sable dans la chambre au retour de la plage"]],
     ["Minibar", ["Réassort du minibar", "Le minibar ne refroidit pas", "Bouteilles d’eau demandées"]],
   ],
-  // Restauration: complaints only (no orders)
   FOOD_AND_BEVERAGE: [
     ["Room Service", ["Dîner livré avec 45 minutes de retard", "Erreur dans la commande livrée", "Plat manquant dans la commande room service"]],
     ["Breakfast", ["Petit-déjeuner en chambre arrivé froid", "Petit-déjeuner sans gluten oublié", "Plateau du petit-déjeuner incomplet"]],

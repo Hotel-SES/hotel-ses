@@ -1,18 +1,5 @@
 "use client";
 
-/**
- * NotificationBell, from the easyui registry (easyui.site/components/notification-bell):
- * a bell with an animated badge, a shake when something new arrives, and a panel that
- * opens from it. Adapted to this app:
- *
- *  - the theme tokens instead of fixed colours (light and dark);
- *  - a row opens its notification (onSelect); the tick beside it only marks it read;
- *  - Escape closes the panel and focus goes back to the bell;
- *  - the shake reacts to each new arrival, not only the first (the original kept the
- *    old count while the count rose);
- *  - `renderTrigger` lets another button open the same panel (the phone's tab bar), and
- *    `panelClassName` places the panel for it.
- */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bell, BellOff, CheckCheck, X } from "lucide-react";
@@ -23,7 +10,6 @@ export interface BellNotification {
   id: string | number;
   title: string;
   body?: string | null;
-  /** Shown as given, e.g. « il y a 5 min ». */
   timestamp: string;
   read: boolean;
 }
@@ -38,24 +24,19 @@ export interface BellTriggerProps {
 
 export interface NotificationBellProps {
   notifications: BellNotification[];
-  /** A row was chosen: open it (and mark it read). The panel closes. */
   onSelect: (id: BellNotification["id"]) => void;
   onMarkAsRead: (id: BellNotification["id"]) => void;
   onMarkAllAsRead?: () => void;
   onOpenChange?: (open: boolean) => void;
-  /** Replaces the default bell button; it must call `toggle`. */
   renderTrigger?: (props: BellTriggerProps) => ReactNode;
   className?: string;
-  /** Where the panel sits; by default under the bell, aligned on its right edge. */
   panelClassName?: string;
-  /** Data attribute for the guided tour, on the default trigger. */
   tour?: string;
 }
 
 export const unreadText = (n: number) => `${n} non lue${n > 1 ? "s" : ""}`;
 export const bellLabel = (n: number) => (n ? `Notifications : ${unreadText(n)}` : "Notifications");
 
-/** The shake, for whichever trigger is used. */
 export const bellShake = { rotate: [0, -12, 10, -8, 6, -2, 0] };
 
 export function NotificationBell({ notifications, onSelect, onMarkAsRead, onMarkAllAsRead, onOpenChange, renderTrigger, className, panelClassName, tour }: NotificationBellProps) {
@@ -74,7 +55,6 @@ export function NotificationBell({ notifications, onSelect, onMarkAsRead, onMark
   );
   const toggle = useCallback(() => setOpen(!open), [open, setOpen]);
 
-  // shake when the count rises: a new notification arrived
   const prevUnread = useRef(unread);
   useEffect(() => {
     const rose = unread > prevUnread.current;
@@ -85,7 +65,6 @@ export function NotificationBell({ notifications, onSelect, onMarkAsRead, onMark
     return () => clearTimeout(timer);
   }, [unread]);
 
-  // a click outside or Escape closes it
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
@@ -215,7 +194,6 @@ export function NotificationBell({ notifications, onSelect, onMarkAsRead, onMark
   );
 }
 
-/** The red counter, springing in and out. */
 export function BellBadge({ unread, className }: { unread: number; className?: string }) {
   return (
     <AnimatePresence>

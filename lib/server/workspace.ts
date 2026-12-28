@@ -10,7 +10,6 @@ import { can } from "@/lib/permissions";
 import { FAULT_SERVICE, teamAccountRole, type Workspace } from "@/lib/workspaces";
 import { getOwnStaff, requireRoute } from "./session";
 
-/** How long an intervention stays in the list of whoever sent it once it is done. */
 const SENT_DAYS = 7;
 
 export interface TeamMember {
@@ -18,14 +17,12 @@ export interface TeamMember {
   full_name: string;
   role: string;
   is_present: boolean;
-  /** The chef de service; one per service. */
   is_supervisor: boolean;
   username: string | null;
   app_role: string | null;
   approval_requested_at: string | null;
 }
 
-/** Of these rooms, those with an intervention still open. Read with the secret key: housekeeping reads only the interventions it sent. */
 async function roomsUnderRepair(roomIds: number[]): Promise<number[]> {
   if (!roomIds.length) return [];
   const { data, error } = await createAdminClient().from("reclamations").select("room_id").eq("department", FAULT_SERVICE).neq("status", "RESOLVED").in("room_id", roomIds);
@@ -33,11 +30,6 @@ async function roomsUnderRepair(roomIds: number[]): Promise<number[]> {
   return [...new Set(data.map((t) => t.room_id as number))];
 }
 
-/**
- * What a team workspace shows: the service's open requests, its members, and (housekeeping) the rooms not clean or out of service and the
- * interventions this person sent to maintenance. Throws when
- * a source fails, so the page shows its error state instead of an empty list.
- */
 export async function loadWorkspace(workspace: Workspace) {
   const session = await requireRoute(workspace.path);
   const supabase = createClient(await cookies());
@@ -62,17 +54,13 @@ export async function loadWorkspace(workspace: Workspace) {
     tickets: (tickets.data ?? []) as unknown as Reclamation[],
     sent: (sent?.data ?? []) as unknown as Reclamation[],
     team: people.filter((m) => !m.approval_requested_at),
-    /** Added by the chef, not approved by HR yet. */
     awaiting: people.filter((m) => m.approval_requested_at),
     rooms: roomRows,
     underRepair: await roomsUnderRepair(roomRows.filter(isOutOfService).map((r) => r.id)),
     me: {
-      /** The signed-in employee when they are a member of this team, else null (the admin). */
       staffId: inTeam ? me!.id : null,
-      /** May act on behalf of team members: a team lead, or the admin. */
       lead: session.role === "admin" || Boolean(inTeam && me!.isSupervisor),
     },
-    /** Set when they manage the team's accounts: the service, and the access they may give. */
     accounts: accountRole ? { department: workspace.department, role: accountRole } : null,
   };
 }

@@ -9,12 +9,6 @@ import { db, record } from "@/lib/server/actions-kit";
 import { getSession } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 
-/**
- * Sign-in, sign-out and password change for personal accounts (Supabase Auth).
- * Form actions (useActionState): they work before hydration, and the password
- * never ends up in a URL.
- */
-
 export type FormState = { error: string } | null;
 
 const WRONG_CREDENTIALS = "Identifiant ou mot de passe incorrect.";
@@ -27,7 +21,6 @@ export async function signInWithForm(_prev: FormState, formData: FormData): Prom
   const supabase = await db();
   const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail(username), password });
   if (error || !data.user) {
-    // same answer for unknown user and wrong password; a disabled account says so
     if (error?.code !== "user_banned") return { error: WRONG_CREDENTIALS };
     const { data: waiting } = await createAdminClient().from("staff").select("id").eq("username", username).not("approval_requested_at", "is", null).maybeSingle();
     return { error: waiting ? "Ce compte attend la validation des RH." : "Ce compte est désactivé. Contactez l’administrateur." };
@@ -42,7 +35,6 @@ export async function signInWithForm(_prev: FormState, formData: FormData): Prom
     return { error: "Ce mot de passe temporaire a expiré. Demandez-en un nouveau au responsable informatique." };
   }
   revalidatePath("/", "layout");
-  // the page they were opening (?next=), else the root, which sends the account home
   redirect(app.must_change_password === true ? PASSWORD_PATH : (afterSignIn(formData.get("next")) ?? "/"));
 }
 
@@ -53,10 +45,6 @@ export async function signOut() {
   return { success: true as const };
 }
 
-/**
- * Changes the signed-in account's password. A temporary password (first sign-in,
- * reset by the admin) needs no current password; a voluntary change does.
- */
 export async function changePassword(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await getSession();
   if (!session) redirect("/login");
@@ -84,7 +72,6 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
   }
 
   if (session.mustChangePassword) {
-    // clear the flag where only the server can write it, then refresh the session's claims
     const admin = createAdminClient();
     const { data: user, error: readError } = await admin.auth.admin.getUserById(session.userId);
     if (readError || !user.user) return { error: "Mot de passe changé, mais le compte n’a pas pu être mis à jour." };

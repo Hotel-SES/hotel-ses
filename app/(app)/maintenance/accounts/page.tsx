@@ -6,7 +6,6 @@ import { WORKSPACES } from "@/lib/workspaces";
 
 export const metadata: Metadata = { title: "Comptes de l’équipe" };
 
-/** The service technique's accounts, for its chef (and the administrator). */
 export default async function TeamAccountsPage() {
   const workspace = WORKSPACES.maintenance;
   const { accounts, team, awaiting, me } = await loadWorkspace(workspace);

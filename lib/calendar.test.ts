@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths, dayPlan, formatDayList, formatDayTitle, formatLongDay, formatSpan, shiftPart, shortHours, paintLabel, indexCalendar, isDate, monthDates, onShift, totals, usualWeekMinutes, weekDates, weekStart, weekdayOf, type CalendarData } from "./calendar";
 
-// 2026-11-30 is a Monday.
 const MONDAY = "2026-11-30";
 
 const data: CalendarData = {
@@ -45,7 +44,7 @@ describe("dates", () => {
     expect(december[0]).toBe("2026-11-30");
     expect(december.at(-1)).toBe("2027-01-03");
     expect(december.length % 7).toBe(0);
-    expect(monthDates("2027-02-10")).toHaveLength(28); // 1 February 2027 is a Monday
+    expect(monthDates("2027-02-10")).toHaveLength(28);
   });
 
   it("writes a day in words", () => {
@@ -101,7 +100,6 @@ describe("dayPlan", () => {
 
 describe("totals", () => {
   it("adds planned time, night shifts included, and leaves absence days out", () => {
-    // Monday 8 h; Tuesday night 8 h; Wednesday to Friday absent (nothing planned anyway)
     expect(totals(index, 1, weekDates(MONDAY)).planned).toBe(16 * 60);
     expect(usualWeekMinutes(index, 1)).toBe(16 * 60);
     expect(usualWeekMinutes(index, 2)).toBe(8 * 60 + 45);
@@ -135,7 +133,6 @@ describe("onShift", () => {
   });
 
   it("is false for someone absent, even during their hours", () => {
-    // absent from 2 December: the night that started on the 1st is cut at midnight
     expect(onShift(index, 1, "2026-12-02", "06:30")).toBe(false);
   });
 

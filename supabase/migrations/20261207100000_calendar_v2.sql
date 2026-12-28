@@ -1,31 +1,3 @@
--- =====================================================================
--- MIGRATION: calendar v2 — direction, recurring events, rappels, Marketing layer
---
---   role marketing           a new access (« Accès marketing »), given by a fonction
---   direction                admin, it, gm, marketing: create and edit every event, on
---                            every layer, and leave a reminder for a colleague. HR is
---                            not direction (it keeps reading every service's events)
---   chef de service          creates events on their own service; edits or deletes only
---                            those they created. Everyone else creates none
---   layer marketing          seen by marketing and direction (and the people concerned,
---                            and the author). A marketing event has a status (idée →
---                            publié) and a channel (list_items list 'channel')
---   recurrence               an event repeats every N days, weeks (chosen weekdays),
---                            months or years, until a date or N times
---                            (calendar_occurrences(), same rules as lib/events.ts)
---   one occurrence           changed: a detached event (series_id, original_start) plus
---                            an exception on the series; deleted: an exception only
---   rappels                  any number per event, minutes before (free timing). Replace
---                            the 4 fixed alerts, which are converted. Sent once per
---                            occurrence by send_due_event_rappels() (same cron job)
---   reminders.event_id       « Me le rappeler »: a personal reminder linked to an event
---
--- Rights are decided from the row's own columns, never by looking the event up again
--- (see 20261207090000). Only adds: the old alerts are converted here and dropped by
--- the next migration, once the app no longer uses them. Re-runnable.
--- =====================================================================
-
--- 1. The marketing role ------------------------------------------------------------
 alter table public.staff drop constraint if exists staff_app_role_check;
 alter table public.staff add constraint staff_app_role_check
   check (app_role in ('reception', 'rh', 'gm', 'admin', 'it', 'maintenance', 'housekeeping', 'staff', 'marketing'));
@@ -34,7 +6,6 @@ alter table public.list_items drop constraint if exists list_items_access_role_c
 alter table public.list_items add constraint list_items_access_role_check
   check (access_role is null or access_role in ('reception', 'rh', 'gm', 'maintenance', 'housekeeping', 'staff', 'it', 'admin', 'marketing'));
 
--- 2. Channels of marketing events: one more list, managed in Configuration -----------
 alter table public.list_items drop constraint if exists list_items_list_check;
 alter table public.list_items add constraint list_items_list_check check (list in ('problem', 'job', 'block', 'channel'));
 
@@ -45,9 +16,6 @@ select h.id, 'channel', null, c.code, c.label, c.position
                      ('newsletter', 'Newsletter', 40), ('presse', 'Presse', 50), ('autre', 'Autre', 60)) as c (code, label, position)
 on conflict on constraint list_items_code_unique do nothing;
 
--- 3. Events: layer marketing, recurrence, detached occurrences, status and channel ----
--- A recurrence: {"freq": "day"|"week"|"month"|"year", "interval": 1-99,
--- "weekdays": [1-7] (ISO, Monday = 1; week only), "until": "YYYY-MM-DD" | "count": 1-999}
 create or replace function public.calendar_recurrence_ok(p jsonb)
 returns boolean
 language plpgsql
@@ -73,7 +41,6 @@ begin
   ) then
     return false;
   end if;
-  -- a real date (2027-02-30 is refused)
   if p ? 'until' then perform (p ->> 'until')::date; end if;
   return true;
 exception when others then
@@ -93,35 +60,30 @@ alter table public.calendar_events
 
 alter table public.calendar_events drop constraint if exists calendar_events_recurrence_ok;
 alter table public.calendar_events add constraint calendar_events_recurrence_ok check (public.calendar_recurrence_ok(recurrence));
--- a detached occurrence knows which occurrence it replaces, and does not repeat itself
 alter table public.calendar_events drop constraint if exists calendar_events_detached;
 alter table public.calendar_events add constraint calendar_events_detached
   check ((series_id is null) = (original_start is null) and (series_id is null or recurrence is null));
 alter table public.calendar_events drop constraint if exists calendar_events_status_check;
 alter table public.calendar_events add constraint calendar_events_status_check
   check (status is null or status in ('idea', 'preparing', 'ready', 'published'));
--- status and channel only on the marketing layer
 alter table public.calendar_events drop constraint if exists calendar_events_marketing_fields;
 alter table public.calendar_events add constraint calendar_events_marketing_fields
   check (layer = 'marketing' or (status is null and channel is null));
 create index if not exists idx_calendar_events_series on public.calendar_events (series_id) where series_id is not null;
 create index if not exists idx_calendar_events_recurring on public.calendar_events (hotel_id) where recurrence is not null;
 
--- occurrences removed from a series: deleted, or replaced by a detached event
 create table if not exists public.calendar_event_exceptions (
   event_id bigint not null references public.calendar_events (id) on delete cascade,
   occurrence_start timestamptz not null,
   primary key (event_id, occurrence_start)
 );
 
--- rappels: minutes before each occurrence (all-day: 8:00 hotel time, that many days before)
 create table if not exists public.calendar_event_rappels (
   event_id bigint not null references public.calendar_events (id) on delete cascade,
   minutes_before integer not null check (minutes_before between 0 and 525600),
   primary key (event_id, minutes_before)
 );
 
--- which rappel went out for which occurrence (each once); written by the sender only
 create table if not exists public.calendar_rappel_sends (
   event_id bigint not null references public.calendar_events (id) on delete cascade,
   minutes_before integer not null,
@@ -130,7 +92,6 @@ create table if not exists public.calendar_rappel_sends (
   primary key (event_id, minutes_before, occurrence_start)
 );
 
--- 4. Rules, as functions --------------------------------------------------------------
 create or replace function public.calendar_is_direction()
 returns boolean
 language sql
@@ -140,7 +101,6 @@ as $$
   select public.app_role() in ('admin', 'it', 'gm', 'marketing')
 $$;
 
--- May the signed-in account create an event on this layer (and service)?
 create or replace function public.calendar_layer_writable(p_layer text, p_department text)
 returns boolean
 language sql
@@ -154,8 +114,6 @@ as $$
   end
 $$;
 
--- May it change or delete an event with these columns? Direction: every event. A chef:
--- the events of their own service that they created.
 create or replace function public.calendar_can_edit(p_layer text, p_department text, p_author bigint)
 returns boolean
 language sql
@@ -167,7 +125,6 @@ as $$
           and p_author is not null and p_author = public.app_staff_id())
 $$;
 
--- May it see an event with these columns? (Its people are checked apart.)
 create or replace function public.calendar_layer_readable(p_layer text, p_department text, p_author bigint)
 returns boolean
 language sql
@@ -180,7 +137,6 @@ as $$
       or (p_author is not null and p_author = public.app_staff_id())
 $$;
 
--- by id, for the tables written after the event (people, rappels, exceptions)
 create or replace function public.calendar_event_visible(p_event bigint)
 returns boolean
 language sql
@@ -214,7 +170,6 @@ as $$
   )
 $$;
 
--- When a rappel goes out for one occurrence
 create or replace function public.calendar_rappel_at(p_start timestamptz, p_all_day boolean, p_minutes integer)
 returns timestamptz
 language sql
@@ -227,14 +182,6 @@ as $$
   end
 $$;
 
--- The occurrences of an event that overlap [p_from, p_to). Exceptions are not removed
--- here (the caller does). Same rules as expandOccurrences() in lib/events.ts:
---   in hotel wall time, from the first day D0 at the start's time;
---   day: every `interval` days; week: the chosen weekdays (D0's by default) of every
---   `interval`-th week counted from D0's week, never before D0; month and year: D0's
---   day of the month, months without it skipped (the 31st, 29 February);
---   until: inclusive; count: counts every occurrence from D0, exceptions included;
---   at most 1000 steps (days, weeks, months or years).
 create or replace function public.calendar_occurrences(
   p_starts timestamptz, p_ends timestamptz, p_recurrence jsonb, p_from timestamptz, p_to timestamptz
 )
@@ -288,7 +235,6 @@ as $$
    order by o.s
 $$;
 
--- 5. Row rules ---------------------------------------------------------------------------
 alter table public.calendar_event_exceptions enable row level security;
 alter table public.calendar_event_rappels enable row level security;
 alter table public.calendar_rappel_sends enable row level security;
@@ -305,8 +251,6 @@ create policy calendar_events_read on public.calendar_events for select to authe
       or exists (select 1 from public.calendar_event_people p where p.event_id = calendar_events.id and p.staff_id = public.app_staff_id())
     )
   );
--- a new event is the caller's; a detached occurrence keeps its series' author (trigger)
--- and needs the right to change that series
 create policy calendar_events_insert on public.calendar_events for insert to authenticated
   with check (
     hotel_id = public.app_hotel_id()
@@ -314,7 +258,6 @@ create policy calendar_events_insert on public.calendar_events for insert to aut
     and case when series_id is null then created_by_staff_id = public.app_staff_id()
              else public.calendar_event_writable(series_id) end
   );
--- moving an event to another layer or service needs the right on both
 create policy calendar_events_update on public.calendar_events for update to authenticated
   using (hotel_id = public.app_hotel_id() and public.calendar_can_edit(layer, department, created_by_staff_id))
   with check (hotel_id = public.app_hotel_id() and public.calendar_can_edit(layer, department, created_by_staff_id)
@@ -337,7 +280,6 @@ create policy calendar_event_rappels_read on public.calendar_event_rappels for s
 create policy calendar_event_rappels_write on public.calendar_event_rappels for all to authenticated
   using (public.calendar_event_writable(event_id))
   with check (public.calendar_event_writable(event_id));
--- calendar_rappel_sends: no rule, no grant: only the sender (security definer) touches it
 
 revoke all on public.calendar_events, public.calendar_event_exceptions, public.calendar_event_rappels, public.calendar_rappel_sends from anon, authenticated;
 grant select, delete on public.calendar_events to authenticated;
@@ -346,10 +288,6 @@ grant update (layer, department, title, note, starts_at, ends_at, all_day, recur
 grant select, insert, delete on public.calendar_event_exceptions to authenticated;
 grant select, insert, delete on public.calendar_event_rappels to authenticated;
 
--- 6. Triggers ---------------------------------------------------------------------------
--- A service event belongs to an open service; a channel to the hotel's list; a detached
--- occurrence to a series of the same hotel, whose author it keeps. `security definer`
--- reads the series and the lists whatever the row rules; it decides nothing else.
 create or replace function public.calendar_events_guard()
 returns trigger
 language plpgsql
@@ -384,11 +322,6 @@ drop trigger if exists calendar_events_guard on public.calendar_events;
 create trigger calendar_events_guard before insert or update on public.calendar_events
   for each row execute function public.calendar_events_guard();
 
--- 7. The old alerts become rappels, then go ------------------------------------------------
--- (old alerts saved between this migration and the new app are converted by the next one)
--- 1 mois / 1 semaine / la veille: the same number of days (all-day: 8:00, as before;
--- timed: that many days before, at the event's time). « Le jour même »: 8:00 for an
--- all-day event, 1 hour before a timed one. Alerts already sent stay sent.
 do $$
 begin
   if to_regclass('public.calendar_event_alerts') is not null then
@@ -404,16 +337,6 @@ begin
   end if;
 end $$;
 
--- The old table and its functions stay until the app that uses them is replaced: the
--- app running now keeps working while this migration is ahead of it. They are dropped
--- by the next migration, written once the new app is live.
-
--- 8. Saving an event: the event, its people and its rappels, in one transaction ----------
--- Runs as the caller (row rules apply). p_id null: a new event. On a recurring event,
--- p_scope 'one' with p_occurrence (that occurrence's start) changes that occurrence only:
--- a detached event plus an exception. 'series' changes the event; when its date, time
--- or recurrence changes, earlier per-occurrence changes are dropped (they no longer
--- match an occurrence). Returns the event written and the people to tell.
 create or replace function public.calendar_event_save(
   p_id bigint,
   p_layer text,
@@ -502,9 +425,6 @@ $$;
 revoke all on function public.calendar_event_save(bigint, text, text, text, text, timestamptz, timestamptz, boolean, jsonb, bigint[], integer[], text, text, text, timestamptz) from public, anon;
 grant execute on function public.calendar_event_save(bigint, text, text, text, text, timestamptz, timestamptz, boolean, jsonb, bigint[], integer[], text, text, text, timestamptz) to authenticated;
 
--- 9. Due rappels become notifications, each once per occurrence ---------------------------
--- To the people concerned; to the author when nobody is listed. A rappel whose moment
--- passed more than 15 minutes ago is never sent (a rappel added too late, a missed run).
 create or replace function public.calendar_rappel_title(p_minutes integer, p_all_day boolean)
 returns text
 language sql
@@ -574,17 +494,14 @@ end;
 $$;
 revoke all on function public.send_due_event_rappels() from public, anon, authenticated;
 
--- the same job, now sending rappels (cron.schedule with an existing name replaces its command)
 create extension if not exists pg_cron;
 select cron.schedule('send-due-event-alerts', '*/5 * * * *', 'select public.send_due_event_rappels()');
 
--- 10. « Me le rappeler »: a personal reminder may point at an event (one occurrence) -------
 alter table public.reminders
   add column if not exists event_id bigint references public.calendar_events (id) on delete set null,
   add column if not exists occurrence_start timestamptz;
 
 drop policy if exists reminders_insert on public.reminders;
--- for oneself, or for a colleague by direction; linked only to an event one can see
 create policy reminders_insert on public.reminders for insert to authenticated
   with check (
     created_by_staff_id = public.app_staff_id()
@@ -593,9 +510,6 @@ create policy reminders_insert on public.reminders for insert to authenticated
   );
 grant insert (staff_id, title, note, remind_at, event_id, occurrence_start) on public.reminders to authenticated;
 
--- 11. Live updates: an occurrence deleted on its own shows at once ---------------------------
--- (it only writes an exception). Before the app subscribes to it: a table missing from
--- the publication refuses the whole channel.
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
@@ -604,7 +518,3 @@ begin
   end if;
 end $$;
 
--- Check after running:
---   select occurrence_start from public.calendar_occurrences('2027-01-31 10:00+01', '2027-01-31 11:00+01',
---     '{"freq":"month","count":4}', '2027-01-01', '2028-01-01');     -- 31/01, 31/03, 31/05, 31/07 (no 31 in Feb, Apr, Jun)
---   select public.calendar_rappel_at('2026-12-20 00:00+01', true, 4320);   -- 2026-12-17 08:00 +01

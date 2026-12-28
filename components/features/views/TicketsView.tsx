@@ -20,17 +20,10 @@ import { hotelDay } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";
 import { countProblems, problemKey } from "@/lib/problems";
 
-// `problem` (a problemKey), `from` and `to` (hotel days) come from the links of /analytics.
 const REQUEST_FILTERS = { q: "", service: "ALL", status: "ALL", range: "ALL", problem: "", from: "", to: "" };
 
-/** How many resolved requests a page of the list adds. */
 const PAGE = 25;
 
-/**
- * The requests of one type, with a tab to each of the three pages; without `kind`, all of
- * them. What is open first, as cards by urgency, then the last resolved as lines. A link
- * from /analytics adds a problem and its dates, shown as one line with « Tout afficher ».
- */
 export const TicketsView = memo(function TicketsView({
   kind,
   tickets,
@@ -41,20 +34,14 @@ export const TicketsView = memo(function TicketsView({
 }: {
   kind?: RequestKind;
   tickets: readonly Reclamation[];
-  /** Buttons for the selected requests (take, resolve); given, « Sélectionner » ticks open requests. Must be stable. */
   bulkActions?: (ids: number[], clear: () => void) => ReactNode;
-  /** Department codes to list even with no tickets. */
   departments?: readonly string[];
-  /** Label for a department code. Must be stable. */
   departmentName?: (code: string) => string;
-  /** A tap opens the request (its detail page or modal). Must be stable. */
   onOpenTicket: (ticket: Reclamation) => void;
 }) {
   const problems = useProblems();
-  // the hotel's service names (« Configuration ») unless the page gives its own
   const services = useServices();
   const departmentName = nameProp ?? services.name;
-  // Filters live in the URL (`/requests?status=OPEN&service=TECHNICAL`): refresh, Back and links keep them.
   const [filters, setFilters] = useUrlFilters(REQUEST_FILTERS);
   const router = useRouter();
   const department = filters.service;
@@ -100,7 +87,6 @@ export const TicketsView = memo(function TicketsView({
     );
   }, [ofKind, department, status, range, problem, from, to, query, problems, departmentName]);
 
-  // the problem as the requests name it (« Autre · … » spelled as last written)
   const problemName = useMemo(() => {
     if (!problem) return "";
     const seen = countProblems(tickets.filter((t) => problemKey(t) === problem))[0];
@@ -110,7 +96,6 @@ export const TicketsView = memo(function TicketsView({
   const open = useMemo(() => filtered.filter(isOpenTicket).sort(byUrgency), [filtered]);
   const resolved = useMemo(() => filtered.filter((t) => !isOpenTicket(t)).sort((a, b) => (b.resolved_at ?? "").localeCompare(a.resolved_at ?? "")), [filtered]);
   const [shown, setShown] = useState(PAGE);
-  /** The ticked requests while selecting, else null. */
   const [picked, setPicked] = useState<ReadonlySet<number> | null>(null);
   const toggle = (t: Reclamation) =>
     setPicked((prev) => {
@@ -118,7 +103,6 @@ export const TicketsView = memo(function TicketsView({
       if (!next.delete(t.id)) next.add(t.id);
       return next;
     });
-  // requests resolved or filtered out meanwhile are not counted or sent
   const chosen = open.filter((t) => picked?.has(t.id)).map((t) => t.id);
   const person = (t: Reclamation) => [!kind && kindWords(t.department).label, t.assigned_to?.full_name ?? "À prendre"].filter(Boolean).join(" · ");
 
@@ -203,7 +187,6 @@ export const TicketsView = memo(function TicketsView({
   );
 });
 
-/** Received between two hotel days (either may be empty: open-ended). */
 function inDays(ticket: Pick<Reclamation, "created_at">, from: string, to: string): boolean {
   if (!from && !to) return true;
   if (!ticket.created_at) return false;

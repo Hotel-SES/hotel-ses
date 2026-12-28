@@ -6,12 +6,6 @@ import { House, RotateCw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusScreen } from "@/components/app/StatusScreen";
 
-/**
- * Error page for every route under the root layout (portals, settings, login...).
- * "Try again" re-fetches and re-renders the failed segment (Next 16 `retry`).
- * Server errors arrive with a generic message and a `digest` that matches the
- * server log, so details never leak to the browser.
- */
 export default function RouteError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error(error);

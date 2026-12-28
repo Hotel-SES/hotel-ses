@@ -1,28 +1,21 @@
 import { formatDate, formatTime, hotelDayNumber } from "@/lib/datetime";
 
-// Date primitives live in lib/datetime; re-exported for existing imports.
 export { DAY_MS, pad2 } from "@/lib/datetime";
 
 export interface IncidentDate {
-  /** e.g. "12/10/2026" (dd/MM/yyyy, hotel time) */
   formatted: string;
-  /** e.g. "20:42" (hotel time) */
   time: string;
-  /** e.g. "Aujourd’hui", "Hier", "il y a 3 j", "il y a 2 mois", "il y a 1 an", "Planifiée" */
   relative: string;
-  /** e.g. "12/10/2026 • 20:42" */
   full: string;
 }
 
 const RECENT: IncidentDate = { formatted: "Récent", time: "", relative: "À l’instant", full: "Récent" };
 
-/** Formats a reclamation timestamp for lists, cards and timelines. */
 export function formatIncidentDate(dateStr?: string | null): IncidentDate {
   if (!dateStr) return RECENT;
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return RECENT;
 
-  // calendar days in hotel time, so "Today" flips at the hotel's midnight
   const diffDays = hotelDayNumber(Date.now()) - hotelDayNumber(d);
   let relative = "Aujourd’hui";
   if (diffDays < 0) relative = "Planifiée";
@@ -40,10 +33,6 @@ export function formatIncidentDate(dateStr?: string | null): IncidentDate {
   return { formatted, time, relative, full: `${formatted} • ${time}` };
 }
 
-/**
- * "1 demande", "3 demandes"; French rule: 0 and 1 are singular.
- * Pass `pluralForm` for irregular nouns.
- */
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${Math.abs(count) < 2 ? singular : pluralForm}`;
 }
@@ -62,7 +51,6 @@ const DEPARTMENT_LABELS: Record<string, string> = {
   HUMAN_RESOURCES: "Ressources humaines",
 };
 
-/** "FOOD_AND_BEVERAGE" -> "Restauration"; unknown codes are title-cased. */
 export function departmentLabel(code?: string | null): string {
   if (!code) return "Non assignée";
   return (
@@ -75,7 +63,6 @@ export function departmentLabel(code?: string | null): string {
   );
 }
 
-/** "42 %" of a whole; "<1 %" for a non-zero sliver (never a misleading "0 %"); "–" with no whole. */
 export function percent(part: number, total: number): string {
   if (!total) return "–";
   const pct = (part / total) * 100;

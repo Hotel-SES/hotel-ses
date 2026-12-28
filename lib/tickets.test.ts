@@ -39,7 +39,7 @@ describe("requestSeen / isRequestSeen", () => {
     expect(isRequestSeen(requestSeen(ticket))).toBe(true);
     expect(isRequestSeen({ ...requestSeen(ticket), assigned_staff_id: 3 })).toBe(true);
     expect(isRequestSeen(null)).toBe(false);
-    expect(isRequestSeen({ ...requestSeen(ticket), status: "OPEN" })).toBe(false); // an extra field
+    expect(isRequestSeen({ ...requestSeen(ticket), status: "OPEN" })).toBe(false);
     expect(isRequestSeen({ ...requestSeen(ticket), assigned_staff_id: "3" })).toBe(false);
     expect(isRequestSeen({ ...requestSeen(ticket), other_problem: undefined })).toBe(false);
   });
@@ -75,7 +75,6 @@ describe("minutesLate", () => {
 });
 
 describe("deadlineState", () => {
-  // a 4 h window: created 60 min ago, due in 180 min
   const normal = { status: "OPEN" as const, created_at: minutesAgo(60), reopened_at: null, sla_deadline: minutesAgo(-180) };
   it("has time left, then is soon in the last quarter of its window, then late", () => {
     expect(deadlineState(normal, at)).toEqual({ kind: "ok", minutesLeft: 180 });

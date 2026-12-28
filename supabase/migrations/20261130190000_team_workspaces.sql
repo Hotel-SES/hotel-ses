@@ -1,16 +1,3 @@
--- =====================================================================
--- MIGRATION: team workspaces (Maintenance and Gouvernance)
---
--- Two access roles for the people who do the work, each on its own service:
---   maintenance  -> requests of the service TECHNICAL
---   housekeeping -> requests of the service HOUSEKEEPING, and the rooms' cleaning state
---
--- They may take a request in charge, hand it to a colleague of the team and resolve
--- it; nothing else about a request or a room. The rules below hold whatever screen
--- or tool is used. Only adds; re-runnable.
--- =====================================================================
-
--- 1. Requests of their own service ------------------------------------------
 drop policy if exists platform_work_reclamations on public.reclamations;
 create policy platform_work_reclamations on public.reclamations for update to authenticated
   using (
@@ -22,8 +9,6 @@ create policy platform_work_reclamations on public.reclamations for update to au
     or (public.app_role() = 'housekeeping' and department = 'HOUSEKEEPING')
   );
 
--- Only the fields of taking, handing over and resolving. Written as "everything
--- else must be unchanged", so a column added later is protected without a change here.
 create or replace function public.team_roles_request_changes()
 returns trigger
 language plpgsql
@@ -43,7 +28,6 @@ create trigger team_roles_request_changes
   before update on public.reclamations
   for each row execute function public.team_roles_request_changes();
 
--- 2. Rooms: housekeeping moves the cleaning state, nothing else ---------------
 drop policy if exists platform_housekeeping_rooms on public.rooms;
 create policy platform_housekeeping_rooms on public.rooms for update to authenticated
   using (public.app_role() = 'housekeeping')

@@ -16,16 +16,12 @@ import { ICON_BUTTON, PersonCheckRow, PersonLine } from "./parts";
 export type NewChatStep = "start" | "group";
 type Outcome = { success: boolean; error?: string; data?: { id: number } };
 
-/** The value of « Service du groupe » for a group of several services. */
 const SEVERAL = "";
 
-/** First letter for the A–Z headings, accents removed ("Émna" under E). */
 const letterOf = (name: string) => fold(name).charAt(0).toLocaleUpperCase("fr") || "#";
 
-/** Runs a create/open action and opens the conversation it returns. */
 function useOpener(onOpened: (conversationId: number) => void, reset: () => void) {
   const { run, flash, isPending } = useActions();
-  // which row or button started it, to spin there
   const [busy, setBusy] = useState<string | null>(null);
   const go = (action: () => Promise<Outcome>, fallback: string, key = "form") => {
     setBusy(key);
@@ -40,12 +36,6 @@ function useOpener(onOpened: (conversationId: number) => void, reset: () => void
   return { go, isPending, busy: isPending ? busy : null };
 }
 
-/**
- * Starting a conversation, in the list's place like a messenger: everyone A–Z (a tap
- * opens the direct conversation), or a new group for whoever manages groups: direction,
- * HR and the admin, for any service or several; a chef de service, for their own
- * service with its people (lib/messages.ts GroupRights).
- */
 export function NewChatPanel({
   step,
   onStep,
@@ -62,7 +52,6 @@ export function NewChatPanel({
   meId: number;
   people: ChatPerson[];
   groupRights: GroupRights;
-  /** The services a group may belong to (direction, HR, the admin choose). */
   departments: { value: string; label: string }[];
   onOpened: (conversationId: number) => void;
 }) {
@@ -72,7 +61,6 @@ export function NewChatPanel({
   const [search, setSearch] = useState("");
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<number[]>([]);
-  // a chef's group is of their service; direction, HR and the admin pick one, or several
   const firstDepartment = groupRights.all ? SEVERAL : (groupRights.department ?? SEVERAL);
   const [department, setDepartment] = useState<string>(firstDepartment);
   const groupDepartment = department || null;
@@ -88,7 +76,6 @@ export function NewChatPanel({
     () => everyoneElse.filter((p) => personMatches(p, search, services.name, jobs.label)).sort((a, b) => a.full_name.localeCompare(b.full_name, "fr")),
     [everyoneElse, search, jobs, services]
   );
-  // who may be in the group being made: anyone, or the chef's own service (the chips ignore the search)
   const mayPick = (p: ChatPerson) => canPickForGroup(groupRights, groupDepartment, p);
   const pickable = others.filter(mayPick);
   const pickableAll = everyoneElse.filter(mayPick);
@@ -152,7 +139,6 @@ export function NewChatPanel({
                     options={[{ value: SEVERAL, label: "Plusieurs services" }, ...departments]}
                     onChange={(value) => {
                       setDepartment(value);
-                      // nobody chosen stays out of sight: the list shows only who may be in it
                       setChosen((prev) => prev.filter((pid) => canPickForGroup(groupRights, value || null, others.find((p) => p.id === pid) ?? { department: "" })));
                     }}
                   />
@@ -191,7 +177,6 @@ function ActionRow({ icon, label, onClick }: { icon: ReactNode; label: string; o
   );
 }
 
-/** Everyone, under a letter heading per initial. */
 function PeopleAZ({ people, empty, children }: { people: ChatPerson[]; empty: string; children: (p: ChatPerson) => ReactNode }) {
   if (people.length === 0) return <p className="px-6 py-8 text-center text-sm text-fg-muted">{empty}</p>;
   let previous = "";

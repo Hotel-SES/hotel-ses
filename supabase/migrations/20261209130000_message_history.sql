@@ -1,19 +1,3 @@
--- =====================================================================
--- MIGRATION: message_history (decided 09/12/2026)
---
--- Everyone stays accountable for what they wrote:
---   edit      within 15 minutes of sending; the text before is kept
---   delete    within 1 hour of sending; the text and the files are kept
---   history   message_revisions, insert-only: nobody changes or removes a line,
---             the secret key included. Read with messages.history (direction, RH,
---             the admin), in the conversations that person may read.
---   journal   each edit or deletion is a line of the activity log, without the text
---             (the IT manager reads the log, not the messages).
--- The windows are lib/messages.ts EDIT_WINDOW_MINUTES and DELETE_WINDOW_MINUTES
--- (checked by lib/messages.test.ts).
--- =====================================================================
-
--- 1. the right
 alter table public.role_capabilities drop constraint if exists role_capabilities_capability_check;
 alter table public.role_capabilities add constraint role_capabilities_capability_check check (capability in (
     'dashboard.view', 'analytics.view', 'analytics.rooms', 'analytics.staff', 'rooms.view', 'rooms.stay', 'rooms.headcount', 'rooms.cleaning', 'rooms.inventory', 'hotel.manage', 'requests.view', 'requests.create', 'requests.dispatch', 'requests.acknowledge', 'requests.resolve', 'requests.edit', 'requests.delete', 'maintenance.work', 'housekeeping.work', 'calendar.view', 'reminders.assign', 'events.manage', 'marketing.view', 'planning.view', 'planning.edit', 'messages.use', 'messages.history', 'groups.manage', 'channels.manage', 'staff.manage', 'accounts.manage', 'access.view', 'access.manage', 'audit.view', 'lists.manage'
@@ -24,15 +8,13 @@ select h.id, v.role, 'messages.history'
 from public.hotels h, (values ('gm'), ('rh')) as v (role)
 on conflict do nothing;
 
--- 2. the history
--- No cascade: a message with a history cannot be removed (nothing in the app removes one).
 create table if not exists public.message_revisions (
   id bigint generated always as identity primary key,
   message_id bigint not null references public.messages (id),
   conversation_id bigint not null,
   kind text not null check (kind in ('edit', 'delete')),
   body text not null,
-  attachments jsonb not null default '[]'::jsonb,  -- [{path, name, mime_type, size_bytes}]
+  attachments jsonb not null default '[]'::jsonb,
   changed_at timestamptz not null default now(),
   changed_by bigint
 );
@@ -62,7 +44,6 @@ create trigger message_revisions_no_truncate
   before truncate on public.message_revisions
   for each statement execute function public.message_revisions_insert_only();
 
--- 3. the guard: windows, history, journal
 create or replace function public.message_guard()
 returns trigger
 language plpgsql
@@ -86,7 +67,6 @@ begin
   if old.deleted_at is not null then
     raise exception 'A deleted message cannot be changed' using errcode = '42501';
   end if;
-  -- what was written stays put
   new.sender_staff_id := old.sender_staff_id;
   new.sender_name := old.sender_name;
   new.conversation_id := old.conversation_id;
@@ -103,7 +83,6 @@ begin
       into v_files from public.message_attachments a where a.message_id = old.id;
     insert into public.message_revisions (message_id, conversation_id, kind, body, attachments, changed_by)
       values (old.id, old.conversation_id, 'delete', old.body, v_files, public.app_staff_id());
-    -- members lose the files; the stored objects stay, for the history
     delete from public.message_attachments where message_id = old.id;
     new.deleted_at := now();
     new.body := '';

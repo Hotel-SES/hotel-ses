@@ -2,15 +2,6 @@
 
 import { useSyncExternalStore } from "react";
 
-/**
- * Connection state shared by the whole app, so staff never act on data that
- * silently stopped updating.
- *
- * - `useOnline`: the browser's network state. `false` is reliable; `true` only
- *   means "has a network", so realtime state is tracked separately.
- * - `useRealtimeState`: the Supabase realtime channel of the open portal.
- */
-
 const subscribeOnline = (onChange: () => void) => {
   window.addEventListener("online", onChange);
   window.addEventListener("offline", onChange);
@@ -24,7 +15,6 @@ export function useOnline(): boolean {
   return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 }
 
-/** Read outside React (action guards). */
 export const isOffline = () => typeof navigator !== "undefined" && !navigator.onLine;
 
 export type RealtimeState = "idle" | "live" | "reconnecting";

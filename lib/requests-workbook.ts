@@ -7,8 +7,6 @@ import { kindWords } from "@/lib/request-kinds";
 import { TICKET_PRIORITY, TICKET_STATUS, resolutionMs } from "@/lib/tickets";
 import { countProblems, type ProblemSubject } from "@/lib/problems";
 
-/** The requests of a period as an Excel workbook: its sheets, ready for write-excel-file. */
-
 const TECHNICAL = "TECHNICAL";
 const DATE_FORMAT = "dd/mm/yyyy hh:mm";
 const HOURS_FORMAT = "0.00";
@@ -29,7 +27,6 @@ export interface WorkbookSheet {
   autoFilter: { from: { row: number; column: number }; to: { row: number; column: number } };
 }
 
-/** Excel dates carry no time zone: the hotel's wall time goes in as if it were UTC. */
 function excelDate(instant?: string | null): Date | null {
   if (!instant) return null;
   const w = hotelParts(instant);
@@ -38,7 +35,6 @@ function excelDate(instant?: string | null): Date | null {
 
 const hours = (ms: number | null) => (ms === null ? null : Math.round(ms / 36_000) / 100);
 
-/** From « Prendre en charge » to « Résolue », in ms; null when either is missing. */
 function handlingMs(t: Reclamation): number | null {
   if (t.status !== "RESOLVED" || !t.acknowledged_at || !t.resolved_at) return null;
   const ms = Date.parse(t.resolved_at) - Date.parse(t.acknowledged_at);
@@ -71,12 +67,10 @@ export function requestsWorkbook({
   problemLabel,
   staff,
 }: {
-  /** The requests received over the period. */
   tickets: readonly Reclamation[];
   departments: readonly DepartmentRow[];
   departmentName: (code: string) => string;
   problemLabel: (subject: ProblemSubject) => string;
-  /** Given to those who may see the headcount: adds the « Équipes » sheet. */
   staff?: readonly Staff[];
 }): WorkbookSheet[] {
   const requestColumns: Column<Reclamation>[] = [

@@ -1,12 +1,6 @@
 import { addDays, isDate, weekdayOf } from "./calendar";
 import { toHotelDateTimeValue } from "./datetime";
 
-/**
- * Analytics over a period (/analytics): which days, what happened in them, and how
- * that compares with the period just before. Days are hotel days (Africa/Tunis).
- * Plain module: the page, the server and the tests.
- */
-
 export type PeriodId = "7" | "30" | "month" | "custom";
 
 export const PERIOD_OPTIONS: { value: PeriodId; label: string }[] = [
@@ -16,26 +10,21 @@ export const PERIOD_OPTIONS: { value: PeriodId; label: string }[] = [
   { value: "custom", label: "Dates" },
 ];
 
-/** Custom ranges are capped: a chart of every day stays readable. */
 export const MAX_PERIOD_DAYS = 366;
 
 export interface Period {
   id: PeriodId;
-  /** First and last hotel day, both included ("YYYY-MM-DD"). */
   from: string;
   to: string;
-  /** The same number of days just before. */
   prevFrom: string;
   prevTo: string;
   days: string[];
 }
 
-/** The hotel day of an instant. */
 export const hotelDay = (instant: string | number | Date) => toHotelDateTimeValue(instant).slice(0, 10);
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5) + 1;
 
-/** The period asked for in the address, read safely; anything odd falls back to 30 days. */
 export function resolvePeriod(params: { period?: string | null; from?: string | null; to?: string | null }, today: string): Period {
   let id: PeriodId = params.period === "7" || params.period === "30" || params.period === "month" || params.period === "custom" ? params.period : "30";
   let from: string;
@@ -63,7 +52,6 @@ export function resolvePeriod(params: { period?: string | null; from?: string | 
 
 const within = (day: string, from: string, to: string) => day >= from && day <= to;
 
-/** What the request numbers need from a request. */
 export interface RequestFacts {
   created_at?: string | null;
   resolved_at?: string | null;
@@ -74,11 +62,9 @@ export interface RequestFacts {
 export interface RequestSummary {
   received: number;
   resolved: number;
-  /** Mean minutes from creation to resolution, for those resolved in the period; null when none. */
   avgResolutionMinutes: number | null;
 }
 
-/** Requests received and resolved between two days, and how long resolving took. */
 export function summarize(tickets: readonly RequestFacts[], from: string, to: string): RequestSummary {
   let received = 0;
   let resolved = 0;
@@ -93,13 +79,11 @@ export function summarize(tickets: readonly RequestFacts[], from: string, to: st
   return { received, resolved, avgResolutionMinutes: resolved ? minutes / resolved : null };
 }
 
-/** Change from the previous value, in percent (rounded); null when there was nothing to compare with. */
 export function change(current: number | null, previous: number | null): number | null {
   if (current === null || previous === null || previous === 0) return null;
   return Math.round(((current - previous) / previous) * 100);
 }
 
-/** Requests received on each day of the period. */
 export function receivedByDay(tickets: readonly RequestFacts[], days: readonly string[]): number[] {
   const index = new Map(days.map((d, i) => [d, i]));
   const counts = days.map(() => 0);
@@ -111,7 +95,6 @@ export function receivedByDay(tickets: readonly RequestFacts[], days: readonly s
   return counts;
 }
 
-/** Requests received at each hour of the day (0–23, hotel time), over the period. */
 export function receivedByHour(tickets: readonly RequestFacts[], from: string, to: string): number[] {
   const counts = Array.from({ length: 24 }, () => 0);
   for (const t of tickets) {
@@ -122,11 +105,6 @@ export function receivedByHour(tickets: readonly RequestFacts[], from: string, t
   return counts;
 }
 
-/**
- * Requests received by weekday (rows, Monday first) and hour (columns, 0–23, hotel
- * time) over the period; `department`: one service only. The busiest moments of the
- * week, to staff them.
- */
 export function receivedByWeekdayHour(tickets: readonly RequestFacts[], from: string, to: string, department?: string): number[][] {
   const grid = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0));
   for (const t of tickets) {
@@ -138,11 +116,6 @@ export function receivedByWeekdayHour(tickets: readonly RequestFacts[], from: st
   return grid;
 }
 
-/**
- * Splits counts into `levels` steps of colour (0: none). Steps follow the largest
- * count, so one busy hour does not wash the rest out to one shade: a count gets the
- * step of its share of the largest, rounded up.
- */
 export function heatLevel(count: number, largest: number, levels = 4): number {
   if (count <= 0 || largest <= 0) return 0;
   return Math.min(levels, Math.ceil((count / largest) * levels));
@@ -156,7 +129,6 @@ export interface DepartmentRow {
   avgResolutionMinutes: number | null;
 }
 
-/** Per department: received now and before, resolved, time to resolve; busiest first. */
 export function byDepartment(tickets: readonly RequestFacts[], period: Pick<Period, "from" | "to" | "prevFrom" | "prevTo">): DepartmentRow[] {
   const groups = new Map<string, RequestFacts[]>();
   for (const t of tickets) groups.set(t.department, [...(groups.get(t.department) ?? []), t]);
@@ -169,17 +141,12 @@ export function byDepartment(tickets: readonly RequestFacts[], period: Pick<Peri
     .sort((a, b) => b.received - a.received || b.resolved - a.resolved);
 }
 
-/** What occupancy needs from a guest stay. */
 export interface StayFacts {
   room_id: number;
   check_in_date: string;
   check_out_date?: string | null;
 }
 
-/**
- * Share of rooms occupied on each day (0–1): a room counts on a day when a stay
- * covers that night (arrived that day or before, leaves after it, or has not left).
- */
 export function occupancyByDay(stays: readonly StayFacts[], totalRooms: number, days: readonly string[]): number[] {
   if (totalRooms <= 0) return days.map(() => 0);
   const spans = stays.map((s) => ({ room: s.room_id, in: hotelDay(s.check_in_date), out: s.check_out_date ? hotelDay(s.check_out_date) : null }));
@@ -190,7 +157,6 @@ export function occupancyByDay(stays: readonly StayFacts[], totalRooms: number, 
   });
 }
 
-/** "1 h 05", "45 min", "2 j 3 h". */
 export function formatDuration(minutes: number | null): string {
   if (minutes === null) return "–";
   const m = Math.round(minutes);

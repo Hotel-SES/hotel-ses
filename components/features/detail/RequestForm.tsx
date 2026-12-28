@@ -9,10 +9,6 @@ import { useServices } from "@/components/app/HotelLists";
 
 type Assignee = Pick<Staff, "id" | "full_name" | "role">;
 
-/**
- * The fields of a request: service, problem, priority, assignee and details, starting from
- * `ticket`. Its save button is in the frame's footer (`form={id}`).
- */
 export function RequestForm({ id, ticket, staff, onSave }: { id: string; ticket: Reclamation; staff: readonly Staff[]; onSave: (input: TicketEditInput, assignee: Assignee | null) => void }) {
   const serviceName = useServices().name;
   const subject = useTicketSubject(ticket.department, { category: ticket.category, otherProblem: ticket.other_problem });
@@ -20,8 +16,6 @@ export function RequestForm({ id, ticket, staff, onSave }: { id: string; ticket:
   const [details, setDetails] = useState(ticket.description ?? "");
   const [assigneeId, setAssigneeId] = useState(ticket.assigned_staff_id ? String(ticket.assigned_staff_id) : "");
 
-  // Staff of the chosen service, on-shift first; the current assignee stays listed even
-  // when they belong to another service, so opening and saving never drops them.
   const assigneeOptions = useMemo(() => {
     const inDept = staff
       .filter((s) => staffDepartment(s) === subject.department)

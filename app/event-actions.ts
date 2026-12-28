@@ -9,33 +9,15 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { notify } from "@/lib/server/notify";
 import { deny, getOwnStaff, getSession } from "@/lib/server/session";
 
-/**
- * Shared events of the calendar (/calendar): on the hotel layer, a service's, or
- * marketing. Saved through calendar_event_save (the event, its people and its rappels
- * in one transaction, under the caller's row rules); the database refuses whoever may
- * not, as eventRights says here first. On a recurring event, `scope` says whether one
- * occurrence (`occurrence`, its start, ISO) or the whole series changes. A change or
- * delete applies only to the event as the screen showed it (EventSeen, below).
- */
-
 const NOT_YOURS = "Votre rôle ne permet pas d’ajouter un événement ici.";
 const NOT_EDITABLE = "Vous ne pouvez pas modifier cet événement.";
 
 interface Target {
   id: number;
   scope: EventScope;
-  /** The occurrence's start (ISO), for scope "one". */
   occurrence?: string | null;
 }
 
-/**
- * What the screen showed of the event, column by column (the event's own instants, not
- * the occurrence's), and its people, services and rappels: all that the editor rewrites.
- * A change or delete sends it; the database applies it only if the event still holds
- * exactly that (calendar_event_as_seen, migration 20261208110000), else nothing is
- * written and the screen gets the latest version (lib/server/clash.ts). Why every field:
- * a save writes them all, so any of them changed since would be silently overwritten.
- */
 export type EventSeen = {
   layer: CalendarEvent["layer"];
   department: string | null;
@@ -52,7 +34,6 @@ export type EventSeen = {
   rappels: number[];
 };
 
-/** Checks an EventSeen sent by a client (shape only; the database compares the values). */
 function isEventSeen(v: unknown): v is EventSeen {
   if (typeof v !== "object" || v === null) return false;
   const s = v as Record<string, unknown>;
@@ -82,16 +63,11 @@ function isEventSeen(v: unknown): v is EventSeen {
 
 const SAVED_NOTHING = "Rien n’a été enregistré";
 
-/**
- * Why a change or delete of an event touched nothing: on a series, the occurrence was
- * deleted or changed on its own since; otherwise the event was deleted or changed.
- */
 async function eventClash(supabase: Db, id: number, occurrence?: string | null) {
   if (occurrence) {
     const at = new Date(occurrence).toISOString();
     const { data: skipped } = await supabase.from("calendar_event_exceptions").select("event_id").eq("event_id", id).eq("occurrence_start", at).limit(1);
     if (skipped?.length) {
-      // a changed occurrence is a detached event in place of the one skipped
       const { data: moved } = await supabase.from("calendar_events").select("id").eq("series_id", id).eq("original_start", at).limit(1);
       return moved?.length
         ? stale(`Cette occurrence a été modifiée entre-temps. ${SAVED_NOTHING} : voici sa version à jour.`)
@@ -103,18 +79,11 @@ async function eventClash(supabase: Db, id: number, occurrence?: string | null) 
 
 type Stored = { layer: EventLayer; department: string | null; created_by_staff_id: number | null; recurrence: unknown; title: string };
 
-/** The event as stored, read under the row rules: null when it is gone or not seen. */
 async function stored(supabase: Db, id: number): Promise<Stored | null> {
   const { data } = await supabase.from("calendar_events").select("layer, department, created_by_staff_id, recurrence, title").eq("id", id).maybeSingle();
   return (data as Stored | null) ?? null;
 }
 
-/**
- * Everyone with an account in these services, in the event's hotel: told that their
- * service was added. Read with the secret key, like notify(): a chef may not read
- * another service's staff, and only ids leave this function.
- */
-/** The people of each added service (with an account), by the service's name. */
 async function membersOf(eventId: number, departments: readonly string[]): Promise<{ service: string; ids: number[] }[]> {
   if (!departments.length) return [];
   const admin = createAdminClient();
@@ -147,7 +116,6 @@ async function save(target: Target | null, input: EventInput, seen: EventSeen | 
     const before = await stored(supabase, target.id);
     if (!before) return eventClash(supabase, target.id);
     if (!canEdit(rights, before)) return refuse(NOT_EDITABLE);
-    // « cet événement » only means something on a series
     scope = target.scope === "one" && before.recurrence ? "one" : "series";
     if (scope === "one" && !target.occurrence) return refuse("Choisissez l’occurrence à modifier.");
   }
@@ -166,7 +134,6 @@ async function save(target: Target | null, input: EventInput, seen: EventSeen | 
       p_starts: starts_at,
       p_ends: ends_at,
       p_all_day: input.allDay,
-      // one occurrence of a series does not repeat on its own
       p_recurrence: scope === "one" ? null : cleanRecurrence(input.recurrence),
       p_people: people,
       p_departments: departments,
@@ -175,13 +142,11 @@ async function save(target: Target | null, input: EventInput, seen: EventSeen | 
       p_channel: marketing ? (input.channel ?? null) : null,
       p_scope: scope,
       p_occurrence: scope === "one" ? (target?.occurrence ?? null) : null,
-      // a change applies only to the event as it was seen; no row back when it is not so any more
       p_seen: target ? seen : null,
     })
     .maybeSingle<{ event_id: number; added: number[]; added_departments: string[] }>();
   if (error) {
     if (error.code === "42501") return refuse(target ? NOT_EDITABLE : NOT_YOURS);
-    // the service or channel was archived meanwhile, the occurrence is gone (calendar_events_guard, calendar_event_save)
     if (error.code === "23514" && /^(Ce service|Ce canal|Cette occurrence|Cette série)/.test(error.message)) return refuse(error.message);
     return failed(target ? "update event" : "add event", error);
   }
@@ -189,7 +154,6 @@ async function save(target: Target | null, input: EventInput, seen: EventSeen | 
 
   const day = input.start.slice(0, 10);
   const title = input.title.trim();
-  // named people first; the people of an added service are told which service brought them in
   const named = (data.added ?? []).filter((staffId) => staffId !== me.id);
   const when = {
     body: `Calendrier · le ${formatDay(day)}${input.allDay ? "" : ` à ${input.start.slice(11, 16)}`}`,
@@ -218,17 +182,10 @@ export async function addEvent(input: EventInput) {
   return save(null, input, null);
 }
 
-/** `seen`: the event as the editor loaded it; refused (`stale`) if it changed since. */
 export async function updateEvent(target: Target, input: EventInput, seen: EventSeen) {
   return save(target, input, seen);
 }
 
-/**
- * Removes an event (its people, rappels and changed occurrences go with it), or on a
- * series one occurrence only (an exception). Direction, or the chef who created it.
- * `seen`: the event as on screen; one changed since, or an occurrence already deleted or
- * changed on its own, is kept and the refusal says so (calendar_event_delete).
- */
 export async function deleteEvent(target: Target, seen: EventSeen) {
   const denied = await deny("calendar.view");
   if (denied) return denied;
@@ -240,10 +197,8 @@ export async function deleteEvent(target: Target, seen: EventSeen) {
   if (!before) return eventClash(supabase, target.id);
   if (!canEdit(eventRights(session.rights, me), before)) return refuse("Vous ne pouvez pas supprimer cet événement.");
 
-  // « cette occurrence » only means something on a series
   const occurrence = target.scope === "one" && before.recurrence ? (target.occurrence ?? "") : null;
   if (occurrence !== null && Number.isNaN(Date.parse(occurrence))) return refuse("Choisissez l’occurrence à supprimer.");
-  // the check and the delete (or the exception) in one call, under the event's lock
   const { data: deleted, error } = await supabase.rpc("calendar_event_delete", {
     p_id: target.id,
     p_seen: seen,

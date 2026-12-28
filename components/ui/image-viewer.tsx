@@ -1,14 +1,5 @@
 "use client";
 
-/**
- * A picture that opens full screen, morphing from where it sits: the technique of
- * easyui's MorphingDialog (easyui.site/components/morphing-dialog), one shared
- * `layoutId` between the thumbnail and the open view, moved with its springMorph
- * token. easyui has no image viewer, so this is that dialog with an image in it
- * instead of a card. Modal like the app's Sheet: focus goes in and comes back, Tab
- * stays inside, Escape and a tap on the backdrop close it, the page does not scroll
- * behind it.
- */
 import {
   useCallback,
   useEffect,
@@ -25,15 +16,10 @@ import { motionTransitions } from "@/lib/motion-tokens";
 
 export interface ImageViewerProps {
   src: string;
-  /** Says what the picture is, for screen readers (the file name, the sender). */
   alt: string;
-  /** Shown over the open picture, e.g. the sender and the time. */
   caption?: ReactNode;
-  /** « Télécharger » in the open view. */
   onDownload?: () => void;
-  /** The thumbnail's box: size and corners. */
   className?: string;
-  /** The picture could not be drawn: show something else instead. */
   onError?: () => void;
 }
 
@@ -185,7 +171,6 @@ function Viewer({
           exit={{ backgroundColor: "rgba(0,0,0,0)" }}
           className="fixed inset-0 z-[90] flex items-center justify-center p-3 pb-[calc(0.75rem+var(--safe-bottom))] pt-[calc(4rem+var(--safe-top))] outline-none sm:p-8 sm:pt-20"
         >
-          {/* a tap on the picture or the bar does not close it; on the dark around it does */}
           <div className="contents" onClick={(e) => e.stopPropagation()}>
             {children}
           </div>

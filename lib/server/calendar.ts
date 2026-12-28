@@ -15,10 +15,8 @@ export interface CalendarPerson {
   is_supervisor: boolean;
 }
 
-/** Whose planning an account sees: every service, or a chef's own service. */
 export type CalendarScope = "hotel" | "service";
 
-/** Every employee's usual week, for the HR hours screen (the database returns only what the role may read). */
 export async function loadUsualWeek(): Promise<UsualDay[]> {
   const supabase = createClient(await cookies());
   const { data, error } = await supabase.from("work_schedule").select("staff_id, weekday, start_time, end_time");
@@ -26,13 +24,6 @@ export async function loadUsualWeek(): Promise<UsualDay[]> {
   return (data ?? []) as UsualDay[];
 }
 
-/**
- * The planning between two dates (both included), for the signed-in account: HR,
- * management, the IT manager and the admin see every service, a chef de service their
- * own (the page is open to no one else: requireRoute). The database applies the same
- * rule to the hours and absences; the list of people is cut here to match, so nobody
- * is shown as "nothing planned" by mistake.
- */
 export async function loadCalendar(session: Session, from: string, to: string) {
   const supabase = createClient(await cookies());
   const me = await getOwnStaff();
@@ -44,7 +35,6 @@ export async function loadCalendar(session: Session, from: string, to: string) {
   const [staff, usual, entries, absences] = await Promise.all([
     people,
     supabase.from("work_schedule").select("staff_id, weekday, start_time, end_time"),
-    // the day before too: a night shift that started then runs into the first date
     supabase.from("shift_entries").select("staff_id, work_date, is_day_off, planned_start, planned_end, actual_start, actual_end, note").gte("work_date", addDays(from, -1)).lte("work_date", to),
     supabase.from("absences").select("id, staff_id, starts_on, ends_on, kind, note").lte("starts_on", to).gte("ends_on", addDays(from, -1)),
   ]);

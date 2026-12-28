@@ -14,7 +14,6 @@ import { computeAllRoomsAnalytics, type RoomAnalyticsSummary } from "@/utils/roo
 
 const ANALYTICS_FILTERS = { q: "", floor: "ALL", block: "ALL", sort: "MOST_TICKETS" };
 
-/** Cards shown at first, and added by « Afficher plus ». */
 const PAGE = 12;
 
 type AnalyticsSort = "MOST_TICKETS" | "OPEN_TICKETS" | "RUSH_HOUR" | "ROOM_NUMBER";
@@ -26,11 +25,6 @@ const SORT_OPTIONS = [
   { value: "ROOM_NUMBER", label: "Numéro de chambre" },
 ] as const satisfies readonly { value: AnalyticsSort; label: string }[];
 
-/**
- * Room trends on /analytics: peak hours and repeated problems per room, over the
- * requests it is given (the page passes the chosen period). Computed only while
- * `active`; filters persist in the address.
- */
 export const AnalyticsView = memo(function AnalyticsView({
   active,
   rooms,
@@ -42,7 +36,6 @@ export const AnalyticsView = memo(function AnalyticsView({
   tickets: Reclamation[];
   onOpenRoom: (room: HotelRoom) => void;
 }) {
-  // In the URL (/analytics?q=…&floor=…&block=…&sort=…): kept on refresh, Back and shared links.
   const [filters, setFilters] = useUrlFilters(ANALYTICS_FILTERS);
   const search = filters.q;
   const setSearch = (q: string) => setFilters({ q });

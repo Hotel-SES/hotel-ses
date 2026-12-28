@@ -1,5 +1,3 @@
--- Run by scripts/hotel_defaults.mjs, inside its transaction; `maho.keep` holds the usernames that stay.
--- Empties what people did and removes the accounts. Kept: the hotel, rooms, services, lists, rights and automatic groups.
 create temp table kept on commit drop as
   select id, user_id from public.staff where username = any (string_to_array(current_setting('maho.keep'), ','));
 
@@ -23,7 +21,6 @@ create temp table setup on commit drop as
 
 alter table public.activity_log disable trigger activity_log_no_truncate;
 alter table public.message_revisions disable trigger message_revisions_no_truncate;
--- no `cascade`: a table added later that refers to one of these stops the reset until it is listed
 truncate public.absences, public.activity_log, public.calendar_event_departments, public.calendar_event_exceptions, public.calendar_event_people,
   public.calendar_event_rappels, public.calendar_events, public.calendar_rappel_sends, public.conversation_viewers, public.meeting_people,
   public.meeting_rings, public.meetings, public.message_attachments, public.message_reactions, public.message_revisions, public.messages,

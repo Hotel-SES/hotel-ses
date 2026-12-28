@@ -1,17 +1,3 @@
-/**
- * The hotel's setup, kept apart from what people do in the app.
- *
- *   node scripts/hotel_defaults.mjs save
- *     writes supabase/defaults.sql from the database: the hotel and its deadlines, services, lists (problems, jobs,
- *     blocks, channels), rights, rooms and hotel-wide groups. Safe to run on any database: it only adds.
- *
- *   node scripts/hotel_defaults.mjs reset --keep=<username,…>
- *     tries the reset (scripts/reset_for_production.sql) and undoes it: shows what would be left.
- *   node scripts/hotel_defaults.mjs reset --keep=<username,…> --confirm="<hotel name>"
- *     does it. Every request, message, guest, schedule and log line goes, with every account not kept. No undo.
- *
- * Needs SUPABASE_SECRET_KEY in .env.local and the Supabase CLI linked to the project.
- */
 import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { adminClient } from "./accounts_lib.mjs";
@@ -36,7 +22,6 @@ async function rows(table, columns, ...order) {
 const literal = (v) => (v === null ? "null" : typeof v === "string" ? `'${v.replaceAll("'", "''")}'` : String(v));
 const HOTEL_COLUMNS = "name, description, city, country, room_sides_by_parity, deadline_emergency, deadline_high, deadline_standard, deadline_direction";
 const HOTEL = "(select min(id) from public.hotels)";
-/** One insert per table; the hotel is whichever this database has. */
 const insert = (table, columns, list) =>
   `insert into public.${table} (hotel_id, ${columns.join(", ")}) values\n${list.map((r) => `  (${[HOTEL, ...columns.map((c) => literal(r[c]))].join(", ")})`).join(",\n")}\non conflict do nothing;\n`;
 
@@ -45,7 +30,7 @@ async function save() {
   const table = async (name, columns, ...order) => insert(name, columns, await rows(name, columns.join(", "), ...order));
   const groups = (await rows("conversations", "name, automatic, department", "id")).filter((g) => g.automatic && !g.department);
   const parts = [
-    "-- Written by `node scripts/hotel_defaults.mjs save`: the hotel's setup. Only adds what is missing.\nbegin;\n",
+    "begin;\n",
     `insert into public.hotels (${HOTEL_COLUMNS})\n  select ${Object.values(hotel).map(literal).join(", ")} where not exists (select 1 from public.hotels);\n`,
     await table("departments", ["code", "name", "description", "receives_requests", "system", "archived_at"], "code"),
     await table("list_items", ["list", "department", "code", "label", "position", "access_role", "locked", "archived_at", "resolve_minutes"], "list", "department", "position", "code"),
@@ -80,7 +65,6 @@ async function reset() {
   const [hotel] = await rows("hotels", "name", "id");
   if (confirm !== undefined && confirm !== hotel.name) fail(`--confirm must be the hotel's name: "${hotel.name}"`);
 
-  // read first: the rows that name the files go with the reset
   const files = confirm === undefined ? [] : sql("select bucket_id, name from storage.objects where bucket_id <> 'hotel-public';", "--read-only");
   const [left] = sql(
     `begin;\nselect set_config('maho.keep', '${keep.join(",")}', true);\n${readFileSync("scripts/reset_for_production.sql", "utf8")}\n${confirm === undefined ? "rollback" : "commit"};\n`,

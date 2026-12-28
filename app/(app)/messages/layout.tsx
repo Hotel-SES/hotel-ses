@@ -6,13 +6,6 @@ import { loadChatPeople, loadConversations } from "@/lib/server/messages";
 import { getOwnStaff, requireRoute } from "@/lib/server/session";
 import { loadServices } from "@/lib/server/lists";
 
-/**
- * Messaging (/messages and /messages/<id>). The layout holds what stays while one
- * moves between conversations: the list, loaded once and kept current
- * by the live updates. Each conversation is its own page, the only part that loads
- * again (/messages/[id]). Everything comes from the database as the signed-in person.
- * While it loads, the app's loading state draws the messenger's shape ((app)/loading.tsx).
- */
 export default async function MessagesLayout({ children }: { children: ReactNode }) {
   const session = await requireRoute("/messages");
   const me = await getOwnStaff();

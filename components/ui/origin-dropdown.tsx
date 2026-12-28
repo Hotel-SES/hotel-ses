@@ -1,19 +1,5 @@
 "use client";
 
-/**
- * OriginDropdown, from the easyui registry (easyui.site/components/origin-dropdown): a
- * panel that grows out of the edge of its trigger (a slight scale and a move toward
- * it) instead of just appearing. Adapted:
- *
- *  - any trigger (`trigger` gets the open state and the toggle), not only the
- *    registry's labelled button;
- *  - `align` places it on the trigger's left or right edge, and the transform origin
- *    follows, so it grows from the corner the trigger is in;
- *  - Escape returns focus to the trigger; choosing inside closes it (`close` is given
- *    to the content);
- *  - `panelRole` stays « menu » for a list of actions, « region » for navigation
- *    (links are not menu items).
- */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";

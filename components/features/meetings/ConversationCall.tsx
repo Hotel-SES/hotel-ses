@@ -16,25 +16,14 @@ const watchPhone = (change: () => void) => {
   query.addEventListener("change", change);
   return () => query.removeEventListener("change", change);
 };
-/** A phone-sized screen (below Tailwind's md), followed as the window changes. */
 export const useIsPhone = () => useSyncExternalStore(watchPhone, () => window.matchMedia(PHONE).matches, () => false);
 
-/** Screen sharing needs a computer's browser: phones have no getDisplayMedia. */
 const canShare = () => !!navigator.mediaDevices?.getDisplayMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const noSubscribe = () => () => {};
 
 const ICON = "focus-ring grid size-9 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg [&>svg]:size-[18px]";
 const MIN_HEIGHT = 220;
 
-/**
- * The call of this conversation, inside it (ThreadPane), above the messages:
- * - first its preparation (PreJoin), in place: no page of its own;
- * - computer: a band whose height the handle sets; « Plein écran » gives it the page,
- *   « Réduire » sends it to the floating view (MiniCall);
- * - phone: the full screen, or a strip over the messages after « Discussion » (minimized).
- * `incoming`: messages from the others so far, for the badge on « Discussion ».
- * `?join=<meeting>` (a shared link, a phone alert: /meetings/<id> sends here) opens the preparation.
- */
 export function ConversationCall({ conversationId, title, me, incoming }: { conversationId: number; title: string; me: { name: string; username: string }; incoming: number }) {
   const room = useMaybeRoomContext();
   const { call, status, error, joinPrepared, preparing, prepare, cancelPrepare } = useCall();
@@ -81,7 +70,6 @@ function DockedCall({ incoming }: { incoming: number }) {
   const [full, setFull] = useState(false);
   const [height, setHeight] = useState(360);
   const drag = useRef<{ y: number; h: number } | null>(null);
-  // messages read while the messages were in view; the rest make the badge
   const [seen, setSeen] = useState(incoming);
   if (phone && minimized && seen !== incoming) setSeen(incoming);
 
@@ -202,7 +190,6 @@ function DockedCall({ incoming }: { incoming: number }) {
   );
 }
 
-/** Everyone's tiles: the shared screen first; two people, the other large and oneself in a corner. */
 function Tiles({ strip = false }: { strip?: boolean }) {
   const tracks = useTracks(
     [

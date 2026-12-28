@@ -15,13 +15,6 @@ import { cn } from "@/lib/utils";
 import { useOnline } from "@/components/app/LiveBadges";
 import { ServiceChips } from "./ServiceChips";
 
-/**
- * A group's members, for everyone in it; whoever manages the group (lib/messages.ts
- * canManageGroup) adds people and takes them out here. A chef de service sees only
- * the people of their service to add, and removes only them. They also rename it
- * (`renaming`: the sheet opens on that, from the ⋮ menu). An automatic group keeps its
- * name and its people (`stays`): only guests are added and removed.
- */
 export function GroupMembers({
   open,
   onClose,
@@ -51,7 +44,6 @@ export function GroupMembers({
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(conversation.name ?? "");
   const [openedAt, setOpenedAt] = useState(open);
-  // each opening starts from the group's current name, on the view it was opened for
   if (open !== openedAt) {
     setOpenedAt(open);
     if (open) {
@@ -63,7 +55,6 @@ export function GroupMembers({
   const online = useOnline();
 
   const sorted = useMemo(() => [...members].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : a.full_name.localeCompare(b.full_name, "fr"))), [members, meId]);
-  // who may still be added; the chips pick from all of them, whatever the search
   const addable = useMemo(() => {
     const inGroup = new Set(members.map((m) => m.id));
     return people.filter((p) => !inGroup.has(p.id) && canPickForGroup(rights, conversation.department, p, conversation.automatic));

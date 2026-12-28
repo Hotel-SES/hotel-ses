@@ -10,10 +10,6 @@ import { getOwnStaff, requireRoute } from "@/lib/server/session";
 
 export const metadata: Metadata = { title: "Calendrier éditorial" };
 
-/**
- * The editorial calendar at /marketing/calendar?view=month|week&date=YYYY-MM-DD: the Marketing
- * layer of the calendar on its own page, each publication with its channel and status.
- */
 export default async function EditorialCalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireRoute("/marketing/calendar");
   const params = await searchParams;

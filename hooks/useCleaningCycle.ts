@@ -6,7 +6,6 @@ import type { Flash } from "@/components/app/notice";
 import { CLEANING_LABEL, NEXT_CLEANING } from "@/lib/rooms";
 import { cycleRoomCleaning } from "@/app/actions";
 
-/** Moves a room to its next cleaning state, with « Annuler ». Applies only if the room is still in the state shown. */
 export function useCleaningCycle({
   run,
   refused,

@@ -28,7 +28,6 @@ describe("requestsWorkbook", () => {
   });
 
   it("gives hotel times and durations in hours, empty while unresolved", () => {
-    // 23:30 UTC is 00:30 the next day in Tunis
     expect(cell("Requêtes", 1, "Reçue le")).toEqual(new Date("2026-12-21T00:30:00Z"));
     expect(cell("Requêtes", 1, "Délai de résolution (h)")).toBe(1.5);
     expect(cell("Requêtes", 1, "Prise en charge → résolution (h)")).toBe(1);

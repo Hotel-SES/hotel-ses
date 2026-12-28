@@ -1,5 +1,3 @@
-/** Tunisian first and last names for demo data (seed_demo_data.mjs, tunisian_names.mjs). */
-
 export const FIRST_NAMES = [
   "Mohamed", "Amira", "Ahmed", "Salma", "Youssef", "Ines", "Mehdi", "Nour", "Karim", "Leila",
   "Hamza", "Rania", "Omar", "Yasmine", "Sami", "Mariem", "Anis", "Sarra", "Walid", "Hela",

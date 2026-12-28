@@ -28,7 +28,6 @@ describe("edit and delete windows", () => {
   });
 
   it("are the database's windows", () => {
-    // the latest definition of message_guard
     const sql = readFileSync(new URL("../supabase/migrations/20261209140000_message_history_where.sql", import.meta.url), "utf8");
     expect(sql).toContain(`old.created_at + interval '${EDIT_WINDOW_MINUTES} minutes'`);
     expect(sql).toContain(`old.created_at + interval '${DELETE_WINDOW_MINUTES} minutes'`);
@@ -63,7 +62,6 @@ describe("conversations", () => {
     expect(canPickForGroup(all, "HOUSEKEEPING", { department: "MANAGEMENT" })).toBe(true);
     expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "HOUSEKEEPING" })).toBe(true);
     expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "MANAGEMENT" })).toBe(false);
-    // guests of an automatic group, by the chef of that service only
     expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "MANAGEMENT" }, "service")).toBe(true);
     expect(canPickForGroup(chef, "TECHNICAL", { department: "MANAGEMENT" }, "service")).toBe(false);
     expect(canPickForGroup(chef, null, { department: "HOUSEKEEPING" }, "chefs")).toBe(false);
@@ -100,7 +98,6 @@ describe("attachments", () => {
 
   it("draws in the thread only the images every browser can show", () => {
     for (const type of ["image/png", "image/jpeg", "image/webp", "image/gif"]) expect(isViewableImage(type)).toBe(true);
-    // HEIC (iPhone) only Safari draws; svg is not even accepted
     for (const type of ["image/heic", "image/heif", "image/svg+xml", "application/pdf", "image/pngx"]) expect(isViewableImage(type)).toBe(false);
   });
 

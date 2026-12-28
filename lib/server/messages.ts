@@ -3,10 +3,8 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { MESSAGES_PAGE, type Attachment, type ChatPerson, type ConversationSummary, type MeetingInfo, type Message, type MessageHit, type MessageRevision, type PlanInfo, type Reaction } from "@/lib/messages";
 
-/** The private bucket that holds message attachments; reached only through the server. */
 export const MESSAGES_BUCKET = "messages";
 
-/** My conversations, most recent first: those I am in, and for the admin every group (is_member false when not in it). */
 export async function loadConversations(): Promise<ConversationSummary[]> {
   const supabase = createClient(await cookies());
   const { data, error } = await supabase.rpc("my_conversations");
@@ -14,7 +12,6 @@ export async function loadConversations(): Promise<ConversationSummary[]> {
   return ((data ?? []) as ConversationSummary[]).map((c) => ({ ...c, unread: Number(c.unread), member_count: Number(c.member_count) }));
 }
 
-/** Total of unread messages for the menu badge; a failure shows no badge rather than breaking every page. */
 export async function loadUnreadMessages(): Promise<number> {
   try {
     return (await loadConversations()).reduce((sum, c) => sum + (c.muted ? 0 : c.unread), 0);
@@ -24,10 +21,6 @@ export async function loadUnreadMessages(): Promise<number> {
   }
 }
 
-/**
- * A page of a conversation's messages, oldest first, with their attachments and reactions:
- * the newest, or those just before `before`. `more`: older ones remain.
- */
 export async function loadMessagePage(conversationId: number, before?: Pick<Message, "created_at" | "id">) {
   const supabase = createClient(await cookies());
   let query = supabase.from("messages").select(MESSAGE_FIELDS).eq("conversation_id", conversationId);
@@ -38,7 +31,6 @@ export async function loadMessagePage(conversationId: number, before?: Pick<Mess
   return { messages: rows.slice(0, MESSAGES_PAGE).map(toMessage).reverse(), more: rows.length > MESSAGES_PAGE };
 }
 
-/** One message of a conversation, as it is now (a live event names it); null when I may not see it. */
 export async function loadMessage(conversationId: number, messageId: number): Promise<Message | null> {
   const supabase = createClient(await cookies());
   const { data, error } = await supabase.from("messages").select(MESSAGE_FIELDS).eq("conversation_id", conversationId).eq("id", messageId).maybeSingle();
@@ -46,18 +38,12 @@ export async function loadMessage(conversationId: number, messageId: number): Pr
   return data ? toMessage(data as unknown as MessageRow) : null;
 }
 
-/**
- * A found message with what surrounds it: the 10 messages before it and every message
- * from it up to `before` (the oldest one already on screen), so the thread stays one
- * unbroken run. Null when I may not see it. `more`: older ones remain.
- */
 export async function loadMessagesAround(conversationId: number, messageId: number, before?: Pick<Message, "created_at" | "id">) {
   const supabase = createClient(await cookies());
   const { data: target, error } = await supabase.from("messages").select("id, created_at").eq("conversation_id", conversationId).eq("id", messageId).maybeSingle();
   if (error) throw new Error(`Could not find message ${messageId}: ${error.message}`);
   if (!target) return null;
   const at = `created_at.lt."${target.created_at}",and(created_at.eq."${target.created_at}",id.lt.${target.id})`;
-  // from the found message on (one with the same time but a lower number is older: dropped below)
   let newer = supabase.from("messages").select(MESSAGE_FIELDS).eq("conversation_id", conversationId).gte("created_at", target.created_at);
   if (before) newer = newer.or(`created_at.lt."${before.created_at}",and(created_at.eq."${before.created_at}",id.lt.${before.id})`);
   const [older, from] = await Promise.all([
@@ -76,7 +62,6 @@ export async function loadMessagesAround(conversationId: number, messageId: numb
 }
 const AROUND = 10;
 
-/** The messages I may read that contain these words (search_messages), newest first. */
 export async function searchMessages(query: string, conversationId?: number): Promise<MessageHit[]> {
   const supabase = createClient(await cookies());
   const { data, error } = await supabase.rpc("search_messages", { p_query: query, p_conversation: conversationId ?? null, p_limit: 40 });
@@ -84,7 +69,6 @@ export async function searchMessages(query: string, conversationId?: number): Pr
   return (data ?? []) as MessageHit[];
 }
 
-/** A message's earlier states, oldest first; empty when I may not read its history. */
 export async function loadMessageHistory(messageId: number): Promise<MessageRevision[]> {
   const supabase = createClient(await cookies());
   const { data, error } = await supabase.from("message_revisions").select("id, kind, body, attachments, changed_at").eq("message_id", messageId).order("changed_at").order("id");
@@ -114,10 +98,6 @@ const toMessage = ({ meeting, plan, ...m }: MessageRow): Message => ({
   plan: plan && { ...plan, exceptions: plan.exceptions.map((x) => x.occurrence_start), rappels: plan.rappels.map((r) => r.minutes_before).sort((a, b) => b - a) },
 });
 
-/**
- * One conversation: its newest messages (loadMessagePage) and its members. Null when I
- * may not see it, or it does not exist. The admin reads every group, including one they are not in.
- */
 export async function loadThread(conversationId: number) {
   const supabase = createClient(await cookies());
   const [page, members, automatic] = await Promise.all([
@@ -128,7 +108,7 @@ export async function loadThread(conversationId: number) {
   const failure = members.error ?? automatic.error;
   if (failure) throw new Error(`Could not load conversation ${conversationId}: ${failure.message}`);
   const stays = new Set((automatic.data ?? []) as number[]);
-  if (!members.data?.length) return null; // the database shows me nothing of it
+  if (!members.data?.length) return null;
 
   return {
     ...page,
@@ -138,7 +118,6 @@ export async function loadThread(conversationId: number) {
   };
 }
 
-/** Everyone I can write to: the hotel's directory (people with an account), by name. */
 export async function loadChatPeople(): Promise<ChatPerson[]> {
   const supabase = createClient(await cookies());
   const { data, error } = await supabase.from("staff").select("id, full_name, username, department, role").not("user_id", "is", null).eq("is_active", true).order("full_name");

@@ -1,4 +1,3 @@
-/** Button look (variants, sizes) as plain classes: usable by server and client components. */
 import { cn } from "@/lib/utils";
 
 export type ButtonVariant =
@@ -17,7 +16,6 @@ export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon' | 'icon-sm' | 'touch';
 export const variantStyles: Record<ButtonVariant, string> = {
   default:
     'bg-[var(--text-primary)] text-[var(--bg)] hover:opacity-90 shadow-xs border border-transparent font-medium cursor-pointer',
-  // Maho: primary actions use the brand tokens (easyui monochrome: black/white).
   primary:
     'bg-[var(--brand)] text-[var(--brand-foreground)] hover:bg-[var(--brand-hover)] shadow-xs border border-transparent font-semibold cursor-pointer',
   secondary:
@@ -41,16 +39,12 @@ export const sizeStyles: Record<ButtonSize, string> = {
   md: 'h-10 px-4.5 text-sm rounded-lg gap-2',
   lg: 'h-12 px-6 text-base rounded-lg gap-2.5',
   icon: 'h-10 w-10 p-0 rounded-lg justify-center shrink-0',
-  /** Square 32px icon button, the height of `sm`: edit / delete in list rows. */
   'icon-sm': 'h-8 w-8 p-0 rounded-md justify-center shrink-0',
-  /** Compact 40px action for rows, cards and tickets. */
   touch: 'h-10 px-3 text-sm rounded-lg gap-1.5',
 };
 
-/** Maho: Button's look as classes, shared with ButtonLink (links styled as buttons). */
 export function buttonClasses({ variant = 'primary', size = 'md', fullWidth = false, className }: { variant?: ButtonVariant; size?: ButtonSize; fullWidth?: boolean; className?: string } = {}) {
   return cn(
-    // whitespace-nowrap: a label never wraps onto several lines (rows stay one line tall).
     'relative inline-flex items-center justify-center whitespace-nowrap font-medium select-none focus-ring transition-colors duration-150',
     variantStyles[variant],
     variant !== 'link' && sizeStyles[size],

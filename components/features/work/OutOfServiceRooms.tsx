@@ -6,9 +6,7 @@ import { Card, CardGrid, Section } from "@/components/features/PageParts";
 import { ToneBadge } from "@/components/features/StatusBadges";
 import { Button } from "@/components/ui/button";
 
-/** The rooms out of service: the repaired ones first, to check and put back. */
-export function OutOfServiceRooms({ rooms, underRepair, pending, onReturn }: { rooms: readonly HotelRoom[]; /** Rooms with an intervention still open. */ underRepair: ReadonlySet<number>; pending: boolean; onReturn: (room: HotelRoom) => void }) {
-  /** Not repaired yet: « Remettre en service » asks for a second click. */
+export function OutOfServiceRooms({ rooms, underRepair, pending, onReturn }: { rooms: readonly HotelRoom[]; underRepair: ReadonlySet<number>; pending: boolean; onReturn: (room: HotelRoom) => void }) {
   const [confirming, setConfirming] = useState<number | null>(null);
   if (!rooms.length) return null;
   const sorted = [...rooms].sort((a, b) => Number(underRepair.has(a.id)) - Number(underRepair.has(b.id)));

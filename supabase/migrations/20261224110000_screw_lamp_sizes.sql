@@ -1,6 +1,3 @@
--- Service technique: the screw lamp by size, large (E27) or small (E14): the bulb to bring differs.
--- A label the hotel changed itself is left alone. Re-runnable.
-
 update public.list_items
 set label = 'Lampe grosse vis (E27)'
 where list = 'problem' and department = 'TECHNICAL' and code = 'ScrewLamp' and label = 'Lampe à vis';

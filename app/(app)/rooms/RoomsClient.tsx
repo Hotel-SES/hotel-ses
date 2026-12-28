@@ -16,11 +16,6 @@ import { plural } from "@/lib/format";
 
 type Cleaning = HotelRoom["cleaning_status"];
 
-/**
- * The room plan; a room opens at /rooms/<number> (a modal over the plan). Whoever may
- * change the cleaning state (rooms.cleaning) can also select rooms and set it for all
- * of them at once, with « Annuler » (app/bulk-actions.ts, at most ROOMS_BULK_MAX rooms).
- */
 export function RoomsClient({ rooms, tickets }: { rooms: HotelRoom[]; tickets: Reclamation[] }) {
   const router = useRouter();
   const rights = useRights();
@@ -50,19 +45,17 @@ export function RoomsClient({ rooms, tickets }: { rooms: HotelRoom[]; tickets: R
     if (!on) setPicked(new Set());
   };
 
-  // rooms that left the plan (refresh) are not counted or sent
   const chosen = rooms.filter((r) => picked.has(r.id));
   const tooMany = chosen.length > ROOMS_BULK_MAX;
 
   const setCleaning = (status: Cleaning) =>
     run(async () => {
-      // only rooms still in the state shown change (lib/server/clash.ts)
       const res = await setRoomsCleaning(chosen.map((r) => ({ id: r.id, cleaning_status: r.cleaning_status })), status);
       if (!res.success) return refused(res, res.error || "Impossible de mettre à jour ces chambres.");
       setPicked(new Set());
       const before = res.data.before;
       const count = chosen.length - res.data.skipped;
-      if (res.data.skipped) router.refresh(); // show what those rooms are now
+      if (res.data.skipped) router.refresh();
       flash(
         "success",
         `${plural(count, "chambre")} : ${CLEANING_LABEL[status].toLowerCase()}. ${skippedRoomsNote(res.data.skipped)}`.trim(),

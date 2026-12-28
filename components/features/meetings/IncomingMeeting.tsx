@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 import { JOIN_LOOK } from "./CallParts";
 import { useCall } from "./CallProvider";
 
-/** Two soft notes every few seconds; silent where the browser has not allowed sound yet. */
 function useRingTone(active: boolean) {
   useEffect(() => {
     if (!active) return;
@@ -39,11 +38,6 @@ function useRingTone(active: boolean) {
   }, [active]);
 }
 
-/**
- * A meeting started in one of my conversations, or a planned one at its start, rings on
- * every page: who started it (or its title), « Rejoindre » or « Ignorer ». Not while I am
- * already in that conversation's call or preparing it.
- */
 export function IncomingMeeting() {
   const { ringing, dismiss } = useRinging();
   const { call, preparing, prepare } = useCall();

@@ -9,11 +9,6 @@ import { createClient } from "@/utils/supabase/server";
 
 export const metadata: Metadata = { title: "Droits d’accès" };
 
-/**
- * What each access role can see and do (components/features/AccessMatrix.tsx), from
- * the rights stored in role_capabilities; the admin edits them here. With them, how
- * many active accounts have each access, for the confirmation before saving.
- */
 export default async function AccessPage() {
   const session = await requireRoute("/admin/access");
   const supabase = createClient(await cookies());
@@ -21,7 +16,6 @@ export default async function AccessPage() {
     supabase.from("role_capabilities").select("role, capability"),
     supabase.from("staff").select("app_role").not("user_id", "is", null).eq("is_active", true),
   ]);
-  // a page that edits the rights: a failed read shows the error page, never empty rights that could be saved over the real ones
   if (rights.error) throw new Error(`Could not load the rights: ${rights.error.message}`);
   if (accounts.error) console.error("Failed to count the accounts per access:", accounts.error);
 

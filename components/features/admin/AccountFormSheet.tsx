@@ -12,13 +12,6 @@ import { INPUT_ICON } from "@/lib/styles";
 
 export type AccountFormInput = { username: string; role: Role };
 
-/**
- * An account's sign-in: its username and access. People are added in Personnel (HR),
- * where the access follows from their service; this is where the IT manager and the
- * admin change it (Direction, RH, IT, admin…) or rename the username. Records point to
- * the employee's number, so a new username only changes what the person types to sign
- * in. Whether someone is chef de service is set in Personnel. Render with `key={account.id}`.
- */
 export function AccountFormSheet({
   open,
   onOpenChange,
@@ -30,7 +23,6 @@ export function AccountFormSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   account: Account | null;
-  /** Only an administrator gives the administrator access. */
   canMakeAdmin: boolean;
   pending: boolean;
   onSubmit: (input: AccountFormInput) => Promise<boolean>;

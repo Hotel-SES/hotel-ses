@@ -2,24 +2,13 @@ const fs = require('fs');
 const path = require('path');
 const { hotelRooms } = require('./room_layout');
 
-const rooms = hotelRooms(); // one layout for every script: see room_layout.js
+const rooms = hotelRooms();
 
-const sqlContent = `-- =====================================================================
--- HOTEL MANAGEMENT DATABASE SCHEMA (ERD) & ROOM SEED
--- Tables: ROOMS, RESIDENTS, STAFF, RECLAMATIONS
--- Price column has been removed.
--- Total Rooms: ${rooms.length} (Skipping all rooms ending with 13)
--- =====================================================================
-
--- 0. Clean old tables in reverse dependency order
-drop table if exists public.reclamations cascade;
+const sqlContent = `drop table if exists public.reclamations cascade;
 drop table if exists public.residents cascade;
 drop table if exists public.staff cascade;
 drop table if exists public.rooms cascade;
 
--- =====================================================================
--- 1. TABLE: ROOMS
--- =====================================================================
 create table public.rooms (
   id bigint generated always as identity primary key,
   room_number text not null unique,
@@ -36,9 +25,6 @@ create index idx_rooms_floor on public.rooms (floor);
 create index idx_rooms_occupied on public.rooms (is_occupied);
 create index idx_rooms_cleaning on public.rooms (cleaning_status);
 
--- =====================================================================
--- 2. TABLE: RESIDENTS (ROOM <-> RESIDENT : 1-to-Many)
--- =====================================================================
 create table public.residents (
   id bigint generated always as identity primary key,
   room_id bigint not null references public.rooms(id) on delete cascade,
@@ -54,9 +40,6 @@ create table public.residents (
 create index idx_residents_room_id on public.residents (room_id);
 create index idx_residents_status on public.residents (status);
 
--- =====================================================================
--- 3. TABLE: STAFF
--- =====================================================================
 create table public.staff (
   id bigint generated always as identity primary key,
   full_name text not null,
@@ -72,9 +55,6 @@ create index idx_staff_role on public.staff (role);
 create index idx_staff_department on public.staff (department);
 create index idx_staff_shift on public.staff (shift_status);
 
--- =====================================================================
--- 4. TABLE: RECLAMATIONS (Dual Staff links, Room link, Resident link)
--- =====================================================================
 create table public.reclamations (
   id bigint generated always as identity primary key,
   room_id bigint not null references public.rooms(id) on delete cascade,
@@ -99,29 +79,21 @@ create index idx_reclamations_status on public.reclamations (status);
 create index idx_reclamations_priority on public.reclamations (priority);
 create index idx_reclamations_department on public.reclamations (department);
 
--- =====================================================================
--- 5. ROW LEVEL SECURITY (RLS) POLICIES
--- =====================================================================
 alter table public.rooms enable row level security;
 alter table public.residents enable row level security;
 alter table public.staff enable row level security;
 alter table public.reclamations enable row level security;
 
--- Read policies for public / anon
 create policy "Allow read access to rooms" on public.rooms for select using (true);
 create policy "Allow read access to residents" on public.residents for select using (true);
 create policy "Allow read access to staff" on public.staff for select using (true);
 create policy "Allow read access to reclamations" on public.reclamations for select using (true);
 
--- Insert / Update policies for authenticated & anon clients
 create policy "Allow all access to rooms" on public.rooms for all using (true) with check (true);
 create policy "Allow all access to residents" on public.residents for all using (true) with check (true);
 create policy "Allow all access to staff" on public.staff for all using (true) with check (true);
 create policy "Allow all access to reclamations" on public.reclamations for all using (true) with check (true);
 
--- =====================================================================
--- 6. SEED DATA: INSERT ALL ${rooms.length} ROOMS (No Price Column)
--- =====================================================================
 insert into public.rooms (room_number, floor, block, is_occupied, cleaning_status, qr_code_hash)
 values
 ` + rooms.map(r => `  ('${r.room_number}', ${r.floor}, '${r.block}', ${r.is_occupied}, '${r.cleaning_status}', '${r.qr_code_hash}')`).join(',\n') + `
@@ -132,9 +104,6 @@ on conflict (room_number) do update set
   cleaning_status = excluded.cleaning_status,
   qr_code_hash = excluded.qr_code_hash;
 
--- =====================================================================
--- 7. SEED DATA: SAMPLE STAFF MEMBERS
--- =====================================================================
 insert into public.staff (full_name, role, department, phone_number, shift_status)
 values
   ('Amira Trabelsi', 'manager', 'MANAGEMENT', '+216 22 345 678', 'ON_SHIFT'),
@@ -143,9 +112,6 @@ values
   ('Walid Haddad', 'maintenance', 'TECHNICAL', '+216 25 678 901', 'ON_SHIFT'),
   ('Samira Mansouri', 'master', 'MANAGEMENT', '+216 26 789 012', 'OFF_SHIFT');
 
--- =====================================================================
--- 8. SEED DATA: SAMPLE RESIDENTS & RECLAMATIONS (Connected by Foreign Keys)
--- =====================================================================
 do $$
 declare
   v_room_id bigint;

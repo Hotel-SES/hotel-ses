@@ -10,7 +10,6 @@ import type { RoomControls } from "@/hooks/useRoomControls";
 import { plural } from "@/lib/format";
 import { CLEANING_LABEL, NEXT_CLEANING, isOutOfService, nextStay } from "@/lib/rooms";
 
-/** Button label per target cleaning status. */
 const CLEANING_ACTION: Record<HotelRoom["cleaning_status"], string> = {
   DIRTY: "Marquer à nettoyer",
   CLEANING: "Passer en nettoyage",
@@ -18,7 +17,6 @@ const CLEANING_ACTION: Record<HotelRoom["cleaning_status"], string> = {
   CLEAN: "Marquer propre",
 };
 
-/** « Séjour »: occupied or free, how clean the room is, whether it is out of service (`onTakeOut` opens the form), each with its next step for whoever may do it. */
 export function RoomStay({ room, controls, onTakeOut }: { room: HotelRoom; controls: RoomControls; onTakeOut?: () => void }) {
   const { pending, onStay, onHeadcount, onClean, onReturn } = controls;
   const out = isOutOfService(room);
@@ -97,7 +95,6 @@ export function RoomStay({ room, controls, onTakeOut }: { room: HotelRoom; contr
   );
 }
 
-/** − value + stepper for a guest count. */
 function GuestStepper({ label, value, min, disabled, onChange }: { label: string; value: number; min: number; disabled: boolean; onChange: (value: number) => void }) {
   return (
     <div className="flex items-center justify-between gap-3">

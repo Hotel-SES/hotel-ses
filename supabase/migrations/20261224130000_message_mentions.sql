@@ -1,5 +1,3 @@
--- Who a group message tags (« @Sarra Bouslama », « @tous »). The app reads the names in the
--- text; the database keeps only members of the group, and « @tous » only from whoever manages it.
 alter table public.messages
   add column if not exists mentions bigint[] not null default '{}',
   add column if not exists mentions_all boolean not null default false;
@@ -16,7 +14,6 @@ declare
   v_department text;
 begin
   if new.kind = 'text' and new.deleted_at is null then
-    -- the tags change only with the text
     if tg_op = 'UPDATE' and new.body is not distinct from old.body then
       new.mentions := old.mentions;
       new.mentions_all := old.mentions_all;
@@ -38,7 +35,6 @@ begin
 end $$;
 revoke all on function public.message_mentions_check() from public, anon, authenticated;
 
--- after message_guard (triggers run by name), which settles the conversation and the sender
 drop trigger if exists message_mentions_check on public.messages;
 create trigger message_mentions_check before insert or update on public.messages
   for each row execute function public.message_mentions_check();

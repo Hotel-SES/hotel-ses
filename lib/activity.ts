@@ -1,9 +1,3 @@
-/**
- * The activity log's vocabulary: every action the app records (table activity_log),
- * as what the person did on the « Journal d’activité » page; `%s` is what it was done to.
- * Plain module: used by the server actions and by the page.
- */
-
 export const ACTIVITY_PHRASE = {
   "request.create": "a créé la requête %s",
   "request.create_past": "a enregistré un incident passé, la requête %s",
@@ -93,7 +87,6 @@ export const ACTIVITY_PHRASE = {
 
 export type ActivityAction = keyof typeof ACTIVITY_PHRASE;
 
-/** What an action is about: the part before the dot. */
 export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group" | "meeting" | "report";
 
 export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
@@ -114,15 +107,12 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
 
 export const activityEntity = (action: string) => action.slice(0, action.indexOf(".")) as ActivityEntity;
 
-/** « a résolu la requête 508 »; an action this version does not know is shown as stored. */
 export function activityPhrase(action: string, subject: string): string {
   const phrase = (ACTIVITY_PHRASE as Record<string, string>)[action];
   if (!phrase) return action;
-  // « de Ahmed » is written « d’Ahmed »
   return (/^[aeiouyàâéèêëîïôûh]/i.test(subject) ? phrase.replace("de %s", "d’%s") : phrase).replace("%s", () => subject);
 }
 
-/** One line of the log, as the page reads it. */
 export interface ActivityLine {
   id: number;
   occurred_at: string;

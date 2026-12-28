@@ -14,12 +14,10 @@ import { formatDayTitle } from "@/lib/calendar";
 import { formatTime } from "@/lib/datetime";
 import { matchesWords } from "@/lib/search";
 
-/** A line of the log, ready to show (built by the page). */
 export interface ActivityRow {
   id: number;
   occurred_at: string;
   actor_staff_id: number | null;
-  /** The actor's username today, for their avatar (empty once the account is gone). */
   actor_username: string | null;
   actor_name: string;
   on_behalf_of_name: string | null;
@@ -28,15 +26,12 @@ export interface ActivityRow {
   detail: string;
 }
 
-/** In the URL (/admin/activity?q=…&about=…): kept on refresh, Back and shared links. */
 const ACTIVITY_FILTERS = { q: "", about: "ALL" };
 
 const ABOUT_FILTER = [{ value: "ALL", label: "Toutes les rubriques" }, ...Object.entries(ACTIVITY_ENTITY_LABEL).map(([value, label]) => ({ value, label }))];
 
-/** Lines shown at first, and added by « Afficher plus ». */
 const PAGE = 50;
 
-/** The activity log by day, most recent first, searchable by person, action or subject. */
 export const ActivityView = memo(function ActivityView({ rows }: { rows: readonly ActivityRow[] }) {
   const [filters, setFilters] = useUrlFilters(ACTIVITY_FILTERS);
   const [limit, setLimit] = useState(PAGE);

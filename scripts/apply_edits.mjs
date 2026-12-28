@@ -1,17 +1,3 @@
-/**
- * Applies many exact-text replacements across files in one run, for large mechanical
- * edits (an agent's tool, or yours).
- *
- *   node scripts/apply_edits.mjs <root> <edits.mjs>
- *
- * edits.mjs default-exports { "path/from/root": [[oldText, newText], ...], ... }.
- * oldText is a string (first match replaced) or a RegExp. Line endings are kept (CRLF
- * files stay CRLF). Every oldText that is not found is reported, and the exit code is 1.
- *
- * newText is inserted as is: `$$`, `$&` and `$1` are not special (a function replacer is
- * used), so SQL dollar quotes survive. Never use String.replace with a string replacement
- * for such edits: `$$` collapses to `$`.
- */
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";

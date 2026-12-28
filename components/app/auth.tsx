@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 import { VERSION_LABEL } from "@/lib/version";
 import { APP_NAME } from "@/lib/brand";
 
-/** Centred card under the hotel's logo and name: the sign-in and password pages. */
 export function AuthLayout({ hotel, title, description, children }: { hotel: HotelIdentity; title: string; description: string; children: ReactNode }) {
   return (
     <main id="main" className="flex min-h-dvh flex-col items-center justify-center px-4 py-10 pt-[calc(2.5rem+var(--safe-top))]">
@@ -18,7 +17,6 @@ export function AuthLayout({ hotel, title, description, children }: { hotel: Hot
         <header className="mb-8 flex flex-col items-center text-center">
           <HotelLogo hotel={hotel} className="mb-4 size-16 rounded-2xl text-2xl shadow-float" />
           <h1 className="text-2xl font-semibold tracking-tight">{hotel.name}</h1>
-          {/* the same signature as the sidebar's (AppShell Brand) */}
           <p className="mt-1 text-sm text-fg-muted">
             Propulsé par <span className="uppercase">{APP_NAME}</span>
           </p>
@@ -54,7 +52,6 @@ const fieldClass = (invalid: boolean) =>
     invalid ? "border-danger" : "border-border-strong"
   );
 
-/** Labelled text field with a leading icon (16px text: no zoom on iOS). */
 export function AuthField({
   id,
   label,
@@ -78,7 +75,6 @@ export function AuthField({
   );
 }
 
-/** Password field with a show / hide toggle. */
 export function PasswordField({
   id,
   label,

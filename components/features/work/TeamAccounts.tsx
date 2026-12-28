@@ -16,12 +16,10 @@ import type { Role } from "@/lib/roles";
 import type { TeamMember } from "@/lib/server/workspace";
 import { mayRenewPassword } from "@/lib/workspaces";
 
-/** The accounts of a service, for its chef: who is in it, a new password for one of them, a new person. */
-export function TeamAccounts({ department, role, team, awaiting, staffId }: { department: string; role: Role; team: TeamMember[]; /** Added, not approved by HR yet. */ awaiting: TeamMember[]; staffId: number | null }) {
+export function TeamAccounts({ department, role, team, awaiting, staffId }: { department: string; role: Role; team: TeamMember[]; awaiting: TeamMember[]; staffId: number | null }) {
   const jobs = useJobs();
   const { runForResult, refused, isPending } = useActions();
   const [adding, setAdding] = useState(false);
-  /** The person whose « Nouveau mot de passe » asks for a second click. */
   const [confirming, setConfirming] = useState<number | null>(null);
   const [credentials, setCredentials] = useState<HandOver | null>(null);
 

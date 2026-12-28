@@ -1,7 +1,3 @@
-# Checks every push and pull request: types, tests, production build.
-# On main, once the VPS is live (repository variable DEPLOY_ENABLED = true), it then
-# deploys: builds the app image here and loads it on the VPS (deploy/README.md).
-# Until then Vercel deploys main on its own.
 name: CI
 
 on:
@@ -30,15 +26,12 @@ jobs:
 
       - run: npm ci
 
-      # next typegen writes the route types (PageProps…) a fresh checkout lacks
       - name: Types
         run: npm run typecheck
 
       - name: Tests
         run: npm test
 
-      # No secret needed: every page renders on request, nothing reads the database
-      # while building. NEXT_TELEMETRY_DISABLED keeps the build from reporting usage.
       - name: Build
         run: npm run build
         env:
@@ -49,15 +42,12 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # one deploy at a time, and never cut one off halfway
     concurrency:
       group: deploy-production
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
 
-      # NEXT_PUBLIC_* are public by design (they end up in the browser code), so they
-      # are repository variables, not secrets.
       - name: Build the image
         run: >-
           docker build
@@ -67,8 +57,6 @@ jobs:
           --build-arg GIT_COMMIT="${{ github.sha }}"
           -t hotel-ses:${{ github.sha }} .
 
-      # No registry: the image goes straight to the VPS over SSH, so the VPS needs
-      # no registry credentials. Older images stay there for a rollback.
       - name: Ship and start it on the VPS
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -79,6 +67,4 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           docker save hotel-ses:${{ github.sha }} | gzip | ssh "$TARGET" 'gunzip | docker load'
-          # APP_TAG lives in /opt/hotel-ses/.env, so a reboot or a later `compose up`
-          # runs the same commit; images unused for 30 days are removed (rollback window)
           ssh "$TARGET" 'cd /opt/hotel-ses && sed -i "s/^APP_TAG=.*/APP_TAG=${{ github.sha }}/" .env && docker compose up -d app && docker image prune -af --filter "until=720h"'

@@ -20,13 +20,10 @@ type EventRow = Omit<CalendarEvent, "by_name" | "people" | "departments" | "rapp
 export interface Agenda {
   staffId: number | null;
   reminders: Reminder[];
-  /** Occurrences of the shared events of the period that the person may see (the hotel's, their service's, those they are concerned by), in order. */
   events: CalendarEvent[];
-  /** The person's own work time per day (from their service's planning); empty when nothing is planned for them at all. */
   work: Record<string, DayPlan>;
 }
 
-/** The person's own planning, day by day: hours, a day off, or an absence. */
 async function loadOwnWork(staffId: number, from: string, to: string): Promise<Record<string, DayPlan>> {
   const supabase = createClient(await cookies());
   const [usual, entries, absences] = await Promise.all([
@@ -36,7 +33,6 @@ async function loadOwnWork(staffId: number, from: string, to: string): Promise<R
   ]);
   const failed = usual.error ?? entries.error ?? absences.error;
   if (failed) throw new Error(`Could not load the work time: ${failed.message}`);
-  // nobody planned this person: say nothing rather than "day off" every day
   const rows = { usual: (usual.data ?? []) as UsualDay[], entries: (entries.data ?? []) as DayEntry[], absences: (absences.data ?? []) as Absence[] };
   if (!rows.usual.length && !rows.entries.length && !rows.absences.length) return {};
   const index = indexCalendar(rows);
@@ -45,12 +41,6 @@ async function loadOwnWork(staffId: number, from: string, to: string): Promise<R
   return work;
 }
 
-/**
- * The occurrences of shared events overlapping the hotel days from–to: events that do
- * not repeat and fall in the period, and every series begun before its end, expanded
- * (lib/events.ts, as the database's calendar_occurrences). The row rules keep the
- * events the person may not see.
- */
 async function loadEvents(from: string, to: string, layers: readonly CalendarEvent["layer"][] = [...EVENT_LAYERS, "meeting"]): Promise<CalendarEvent[]> {
   const supabase = createClient(await cookies());
   const start = hotelWallTimeToISO(`${from}T00:00`);
@@ -81,18 +71,11 @@ async function loadEvents(from: string, to: string, layers: readonly CalendarEve
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 }
 
-/** The marketing events between two hotel days (both included), for the editorial calendar. */
 export async function loadMarketingAgenda(from: string, to: string): Promise<Agenda> {
   const [me, events] = await Promise.all([getOwnStaff(), loadEvents(from, to, ["marketing"])]);
   return { staffId: me?.id ?? null, reminders: [], events, work: {} };
 }
 
-/**
- * The signed-in person's agenda between two hotel days (both included): their work
- * time (set by their chef de service or HR), the reminders they are to receive (their
- * own or left by a colleague) and those they left for others. The database returns
- * nothing else.
- */
 export async function loadAgenda(from: string, to: string): Promise<Agenda> {
   const me = await getOwnStaff();
   if (!me) return { staffId: null, reminders: [], events: [], work: {} };

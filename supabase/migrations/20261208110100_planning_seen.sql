@@ -1,30 +1,3 @@
--- =====================================================================
--- MIGRATION: the planning only changes what the person saw (stale saves)
---
--- Two people can plan the same days: HR and a chef de service, or one person on two
--- devices. A save states what its screen showed of what it changes, and is applied
--- only where that still holds, inside the same transaction as the write; the rest is
--- left as it is and returned, so the screen says so and loads the current planning
--- (lib/server/clash.ts, app/schedule-actions.ts). Nothing is overwritten silently.
---
---   planning_paint(…, p_seen)        the paint palette, with what each cell showed.
---     p_seen[i] (jsonb, one per cell, in the order of p_staff / p_dates):
---       off       the day's own plan was a day off
---       start/end the day's own other hours ("HH:MM"), or null
---       absences  the ids of the absences over that day, [] when none
---     Returns the cells left alone (skipped_staff, skipped_date). The cells still as
---     seen take the value painted, exactly as planning_paint without p_seen.
---   planning_copy_week(p_from, p_targets, p_seen)
---     gives p_targets the usual week of p_from. p_seen: the usual weeks shown, rows of
---     {staff_id, weekday, start, end} for p_from and every target. A target whose week
---     changed since is left alone and returned; when p_from's week changed, nothing is
---     copied and p_from alone is returned.
---
--- Only adds: planning_paint without p_seen stays for the app deployed now; drop it in a
--- later migration once this app is live. Both run as the caller: the row rules of
--- 20261207170000 decide (planning.edit, or a chef their own service). Re-runnable.
--- =====================================================================
-
 create or replace function public.planning_paint(
   p_staff bigint[],
   p_dates date[],
@@ -59,7 +32,6 @@ begin
     raise exception 'Motif non valide.' using errcode = '22023';
   end if;
 
-  -- its own name: planning_paint without p_seen keeps its table, of another shape
   create temp table if not exists planning_seen_cells (
     staff_id bigint, d date, seen_off boolean, seen_start time, seen_end time, seen_absences bigint[], stale boolean not null default false
   ) on commit drop;
@@ -71,14 +43,11 @@ begin
     join jsonb_array_elements(p_seen) with ordinality as j(v, i) on j.i = c.i
    order by c.s, c.d, c.i;
 
-  -- 1. lock what the cells show, so nobody changes it between the check and the write
   perform 1 from public.shift_entries e join planning_seen_cells c on e.staff_id = c.staff_id and e.work_date = c.d for update of e;
   perform 1 from public.absences a
    where exists (select 1 from planning_seen_cells c where c.staff_id = a.staff_id and c.d between a.starts_on and a.ends_on)
      for update;
 
-  -- 2. cells no longer as seen: the day's own plan (none = no row, or a row with only
-  --    hours worked or a note) or the absences over it changed since
   update planning_seen_cells c set stale = true
    where not coalesce(
            (select e.is_day_off = c.seen_off and e.planned_start is not distinct from c.seen_start and e.planned_end is not distinct from c.seen_end
@@ -88,8 +57,6 @@ begin
   return query select c.staff_id, c.d from planning_seen_cells c where c.stale;
   delete from planning_seen_cells where stale;
 
-  -- 3. the day's own plan. Rows that existed are locked; the conditions also hold back a
-  --    row created for a cell since the check, which is then left alone and returned.
   if p_kind in ('hours', 'off') then
     with done as (
       insert into public.shift_entries as e (staff_id, work_date, is_day_off, planned_start, planned_end, updated_at)
@@ -112,7 +79,6 @@ begin
       from planning_seen_cells c
      where e.staff_id = c.staff_id and e.work_date = c.d and e.is_day_off = c.seen_off
        and e.planned_start is not distinct from c.seen_start and e.planned_end is not distinct from c.seen_end;
-    -- a row still holding another plan came after the check: left alone
     update planning_seen_cells c set stale = true
      where exists (select 1 from public.shift_entries e where e.staff_id = c.staff_id and e.work_date = c.d and (e.is_day_off or e.planned_start is not null));
   end if;
@@ -120,7 +86,6 @@ begin
   delete from planning_seen_cells where stale;
 
   if p_kind = 'usual' then
-    -- a day left with nothing of its own goes
     delete from public.shift_entries e
      using planning_seen_cells c
      where e.staff_id = c.staff_id and e.work_date = c.d
@@ -128,8 +93,6 @@ begin
        and e.actual_start is null and e.actual_end is null and e.note is null;
   end if;
 
-  -- 4. absences over painted days, only those the screen showed: cut around them (the
-  --    rest of each keeps its kind and note)
   with hit as (
     select a.id, a.staff_id, a.starts_on, a.ends_on, a.kind, a.note from public.absences a
      where exists (select 1 from planning_seen_cells c where c.staff_id = a.staff_id and c.d between a.starts_on and a.ends_on and a.id = any(c.seen_absences))
@@ -150,7 +113,6 @@ begin
   insert into public.absences (staff_id, starts_on, ends_on, kind, note)
   select staff_id, starts_on, ends_on, kind, note from runs;
 
-  -- 5. an absence painted: one per run of consecutive days applied
   if p_kind = 'absence' then
     insert into public.absences (staff_id, starts_on, ends_on, kind)
     select x.staff_id, min(x.d), max(x.d), p_absence
@@ -182,12 +144,10 @@ begin
     raise exception 'Il manque ce que l’écran montrait.' using errcode = '22023';
   end if;
 
-  -- lock the weeks involved, so nobody changes them between the check and the write
   perform 1 from public.work_schedule w where w.staff_id = any(v_people) for update;
 
   create temp table if not exists planning_seen_week (staff_id bigint) on commit drop;
   truncate planning_seen_week;
-  -- the people whose week differs from what the screen showed (a day added, gone or other hours)
   insert into planning_seen_week
   select distinct coalesce(w.staff_id, s.staff_id)
     from (select * from public.work_schedule where staff_id = any(v_people)) w
@@ -195,7 +155,6 @@ begin
       on s.staff_id = w.staff_id and s.weekday = w.weekday
    where w.staff_id is null or s.staff_id is null or w.start_time <> s.start or w.end_time <> s."end";
 
-  -- the week copied is not the one shown: copy nothing
   if exists (select 1 from planning_seen_week where staff_id = p_from) then
     return query select p_from;
     return;

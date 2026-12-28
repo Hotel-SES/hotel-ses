@@ -8,13 +8,6 @@ import { db, failed, ok, refuse } from "@/lib/server/actions-kit";
 import { notify } from "@/lib/server/notify";
 import { deny, getOwnStaff } from "@/lib/server/session";
 
-/**
- * Reminders (the agenda, /calendar): for oneself or left for a colleague. They go
- * through the signed-in client: the database files them under their author, shows
- * them to the author and the person they are for only, lets only the author change
- * them, and turns them into a notification when due (send_due_reminders).
- */
-
 const fields = (input: ReminderInput) => ({
   title: input.title.trim(),
   note: input.note?.trim() || null,
@@ -37,7 +30,6 @@ export async function addReminder(input: ReminderInput) {
     .insert({
       ...fields(input),
       ...(forSomeoneElse ? { staff_id: input.forStaffId } : {}),
-      // the database checks the event is one this person sees (reminders_insert)
       ...(input.eventId ? { event_id: input.eventId, occurrence_start: input.occurrenceStart ?? null } : {}),
     })
     .select("id")
@@ -57,7 +49,6 @@ export async function addReminder(input: ReminderInput) {
   return ok({ id: data.id as number });
 }
 
-/** The author changes the text or the time (the database refuses anyone else). */
 export async function updateReminder(id: number, input: ReminderInput) {
   const denied = await deny("calendar.view");
   if (denied) return denied;
@@ -71,7 +62,6 @@ export async function updateReminder(id: number, input: ReminderInput) {
   return ok();
 }
 
-/** Ticks a reminder done (it will not be sent), or back to pending. */
 export async function setReminderDone(id: number, done: boolean) {
   const denied = await deny("calendar.view");
   if (denied) return denied;
@@ -83,7 +73,6 @@ export async function setReminderDone(id: number, done: boolean) {
   return ok();
 }
 
-/** Removes a reminder: its author or the person it is for. */
 export async function deleteReminder(id: number) {
   const denied = await deny("calendar.view");
   if (denied) return denied;

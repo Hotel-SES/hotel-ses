@@ -1,23 +1,6 @@
--- =====================================================================
--- MIGRATION: exact working hours, absences, and who is available
---
---   work_schedule  the usual week: per employee and weekday, a start and an end
---                  (no row = day off). An end before the start ends the next day.
---   shift_entries  one dated day when it differs from the usual week (other hours,
---                  or a day off), and the hours really worked. The later time clock
---                  (pointage) will write the same actual_* columns.
---   absences       leave, sickness or other, over a range of days.
---
--- Who reads: HR, management and the admin everything; an employee their own; a team
--- lead their service. HR and the admin write. Reception does not read any of it: it
--- gets "who can take this request" from first_available_staff(), which answers with
--- an employee number and nothing about why someone is away.
--- Only adds; re-runnable.
--- =====================================================================
-
 create table if not exists public.work_schedule (
   staff_id bigint not null references public.staff (id) on delete cascade,
-  weekday smallint not null check (weekday between 1 and 7), -- ISO: 1 = lundi
+  weekday smallint not null check (weekday between 1 and 7),
   start_time time not null,
   end_time time not null,
   hotel_id bigint not null default public.app_hotel_id() references public.hotels (id),
@@ -31,11 +14,9 @@ create table if not exists public.shift_entries (
   hotel_id bigint not null default public.app_hotel_id() references public.hotels (id),
   staff_id bigint not null references public.staff (id) on delete cascade,
   work_date date not null,
-  -- planned for that day, when it is not the usual week: other hours, or a day off
   is_day_off boolean not null default false,
   planned_start time,
   planned_end time,
-  -- really worked
   actual_start time,
   actual_end time,
   note text,
@@ -61,7 +42,6 @@ create table if not exists public.absences (
 create index if not exists idx_absences_staff on public.absences (staff_id, starts_on, ends_on);
 create index if not exists idx_absences_range on public.absences (hotel_id, starts_on, ends_on);
 
--- Rules: the same three for each table --------------------------------------
 do $$
 declare t text;
 begin
@@ -84,9 +64,6 @@ begin
   end loop;
 end $$;
 
--- Is this employee on shift at that moment (hotel wall-clock time)? ------------
--- The dated day wins over the usual week. A night shift that started the day before
--- still counts until its end.
 create or replace function public.staff_on_shift(p_staff bigint, p_at timestamp)
 returns boolean
 language plpgsql
@@ -118,15 +95,12 @@ begin
         return true;
       end if;
     elsif s > e and clock < e then
-      return true; -- yesterday's night shift, not over yet
+      return true;
     end if;
   end loop;
   return false;
 end $$;
 
--- The first employee of a service who can take a request now: present, not absent
--- today, and on shift. Someone with no hours on file yet counts on presence alone,
--- so a service whose hours are not entered keeps working as before.
 create or replace function public.first_available_staff(p_department text)
 returns bigint
 language sql
@@ -156,7 +130,6 @@ revoke all on function public.first_available_staff(text) from public, anon;
 grant execute on function public.staff_on_shift(bigint, timestamp) to authenticated, service_role;
 grant execute on function public.first_available_staff(text) to authenticated, service_role;
 
--- Live updates for the calendar
 do $$
 declare t text;
 begin

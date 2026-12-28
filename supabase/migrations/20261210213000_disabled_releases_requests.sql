@@ -1,7 +1,3 @@
--- A disabled account can no longer act on a request: its open requests go back to its
--- service, with nobody on them (« À prendre »), as for an absence. The rest is
--- unchanged from 20261210210000_access_from_staff.sql. Re-runnable.
-
 create or replace function public.staff_access_changed()
 returns trigger
 language plpgsql
@@ -22,5 +18,3 @@ begin
 end
 $$;
 
--- Check after running:
---   select prosrc like '%reclamations%' from pg_proc where proname = 'staff_access_changed';   -- true

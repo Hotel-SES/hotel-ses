@@ -4,12 +4,6 @@ import { useEffect } from "react";
 import { useFlash } from "@/components/app/notice";
 import { enablePush, offByHand, pushState, registerDevice } from "@/components/app/push";
 
-/**
- * Alerts on by default, as far as browsers allow: they need the person's « Autoriser »
- * once per device. Already allowed: the device is registered for whoever is signed in.
- * Not asked yet: the browser's own prompt opens on the first tap in the app (Safari and
- * Firefox only ask on a tap). Refused, or switched off in Paramètres: nothing more.
- */
 export function PushAuto() {
   const flash = useFlash();
 

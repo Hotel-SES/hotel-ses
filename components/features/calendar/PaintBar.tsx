@@ -12,7 +12,6 @@ type ChoiceId = "matin" | "soir" | "nuit" | "custom" | "off" | "usual" | Absence
 
 const ABSENCES: AbsenceKind[] = ["leave", "sick", "other"];
 
-/** The value a chip paints. */
 function paintFor(choice: ChoiceId, custom: { start: string; end: string }): Paint {
   switch (choice) {
     case "custom":
@@ -32,10 +31,6 @@ function paintFor(choice: ChoiceId, custom: { start: string; end: string }): Pai
   }
 }
 
-/**
- * The planning's paint palette: pick a value, then tap (or drag across) the days it goes
- * on, then « Appliquer ». Nothing is saved until then, and each person is told once.
- */
 export function PaintBar({
   paint,
   onPaint,
@@ -44,10 +39,8 @@ export function PaintBar({
   onApply,
   onClearSelection,
 }: {
-  /** The value chosen, or null: tapping a day opens it, as before. */
   paint: Paint | null;
   onPaint: (paint: Paint | null) => void;
-  /** Days chosen so far. */
   count: number;
   pending: boolean;
   onApply: () => void;
@@ -78,7 +71,6 @@ export function PaintBar({
   return (
     <div className={cn("rounded-xl border bg-surface p-3 shadow-card", paint ? "border-brand" : "border-border")}>
       <p className="mb-2 text-sm text-fg-muted">Choisissez, touchez les jours, puis appliquez.</p>
-      {/* phone: one row that scrolls sideways, so the planning starts right below */}
       <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Valeur à mettre">
         {chips.map((c) => {
           const on = choice === c.id;
@@ -118,8 +110,6 @@ export function PaintBar({
         <div
           className={cn(
             "mt-3 flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3",
-            // phone, with days chosen: pinned above the bottom bar (left of the round
-            // button), so « Appliquer » stays in reach while scrolling the days
             count > 0 &&
               "max-md:fixed max-md:bottom-[calc(5rem+var(--safe-bottom)+0.25rem)] max-md:left-4 max-md:right-[5.5rem] max-md:z-30 max-md:m-0 max-md:rounded-xl max-md:border max-md:border-brand max-md:bg-surface-raised max-md:p-2.5 max-md:shadow-float"
           )}

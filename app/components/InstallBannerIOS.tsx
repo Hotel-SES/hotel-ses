@@ -8,14 +8,12 @@ import { dismissedRecently, InstallCard, rememberDismissal } from "@/components/
 
 const KEY = "hotel-ios-pwa-dismissed";
 
-/** `appName`: the hotel's, as the installed app is named. */
 export default function InstallBannerIOS({ appName }: { appName: string }) {
   const state = useInstallState();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     if (state !== "ios" || dismissedRecently(KEY)) return;
-    // Wait a moment so it doesn't flash on page load.
     const timer = window.setTimeout(() => setVisible(true), 2000);
     return () => window.clearTimeout(timer);
   }, [state]);

@@ -8,11 +8,6 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { HotelIdentity } from "@/lib/hotel";
 
-/**
- * Personal sign-in: username + password. A real form action (POST + redirect), so
- * it works before hydration and password-manager autofill always counts.
- */
-/** `ended`: the previous session was closed because the account was disabled (app/signed-out). */
 export function LoginForm({ hotel, next, ended = false }: { hotel: HotelIdentity; next: string | null; ended?: boolean }) {
   const [state, action, pending] = useActionState(signInWithForm, null);
   const [dismissed, setDismissed] = useState<FormState>(null);

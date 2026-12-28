@@ -12,8 +12,6 @@ import { hotelShortName } from "@/lib/hotel";
 import { APPLE_ICON_SIZE, SPLASH_SCREENS, appImageUrl, type AppImage } from "@/lib/app-icons";
 import { loadHotelIdentity } from "@/lib/server/hotel";
 
-// Self-hosted by next/font; exposed as CSS variables consumed by the
-// Tailwind theme in globals.css (--font-sans / --font-mono).
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700", "800"],
@@ -30,7 +28,6 @@ const plexMono = IBM_Plex_Mono({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  // Pinch-zoom stays enabled (WCAG 1.4.4 Resize Text).
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#111113" },
@@ -39,11 +36,9 @@ export const viewport: Viewport = {
 };
 
 export async function generateMetadata(): Promise<Metadata> {
-  // icons and launch screens are drawn from the hotel's logo (Paramètres › Hôtel)
   const hotel = await loadHotelIdentity();
   const image = (i: AppImage) => appImageUrl(hotel, i);
   return {
-    // each page names itself; the tab reads « Chambres · Hôtel Méditerranée » (the product's name when the hotel can't be read)
     title: { default: hotel.name, template: `%s · ${hotel.name}` },
     description: appDescription(hotel.name),
     applicationName: hotel.name,
@@ -95,7 +90,6 @@ export default async function RootLayout({
           <PwaProvider>{children}</PwaProvider>
         </ThemeProvider>
 
-        {/* PWA install prompts */}
         <InstallBannerAndroid appName={hotel.name} />
         <InstallBannerIOS appName={hotel.name} />
       </body>

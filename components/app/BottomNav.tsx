@@ -13,31 +13,15 @@ import { PHONE_PANEL_ABOVE_TAB_BAR, PHONE_PANEL_BELOW_TOP_BAR } from "@/lib/styl
 import { useNotifications } from "./NotificationBell";
 import type { NavTabItem } from "./nav";
 
-/**
- * Phone tab bar (below md), what is used all day, in thumb reach:
- *
- *   Accueil · Messages · Calendrier · Notifications
- *
- * (Messages and the calendar when the account has them.) On a computer they are in
- * the top bar. « Accueil » is the role's home page (lib/routes.ts homeFor). The rest
- * of the role's pages are in « Menu », top right on a phone (MenuButton). easyui has
- * no bottom-nav component, so this one follows its conventions: neutral surfaces,
- * 44px+ targets; the open tab is marked by its colour. « Notifications » is easyui's
- * NotificationBell with this tab as its trigger; its panel opens above the bar.
- */
 export function BottomNav({
   home,
   bar,
   placement = "fixed",
   hidden = false,
 }: {
-  /** The role's home page. */
   home?: NavTabItem;
-  /** Messages and the calendar (lib/routes.ts barFor). */
   bar: NavTabItem[];
-  /** fixed: over the page's bottom (pages that scroll); static: the last row of a screen that does not (messages). */
   placement?: "fixed" | "static";
-  /** Out of sight but kept (an open conversation): the bell and the counts stay as they are. */
   hidden?: boolean;
 }) {
   const { bell } = useNotifications();
@@ -60,7 +44,6 @@ export function BottomNav({
                 onClick={item.onClick}
                 icon={item.icon}
                 label={item.shortLabel ?? item.label}
-                // « nouveau » fits both: unread messages, reminders not yet seen in the calendar
                 ariaLabel={count ? `${item.label} : ${count} nouveau${count > 1 ? "x" : ""}` : item.label}
                 badge={count}
                 tour={item.id.slice(1)}
@@ -71,7 +54,6 @@ export function BottomNav({
         <li>
           <NotificationBell
             {...bell}
-            // the whole width above the bar: a phone has no room for a panel beside the tab
             panelClassName={PHONE_PANEL_ABOVE_TAB_BAR}
             renderTrigger={({ open, toggle, unread, shaking, panelId }) => (
               <Tab
@@ -97,12 +79,6 @@ export function BottomNav({
   );
 }
 
-/**
- * « Menu », top right on a phone (md:hidden): easyui's HamburgerMenu opening an
- * OriginDropdown that grows from the button's corner, over the page instead of a
- * drawer covering it: the role's pages, the account's settings and sign-out. A dot on
- * the button when one of the pages has something to do.
- */
 export function MenuButton({
   menu,
   user,
@@ -111,17 +87,14 @@ export function MenuButton({
   settingsActive,
   className,
 }: {
-  /** The role's pages in their sections (messages and the calendar are tabs, not listed here). */
   menu: { title?: string; items: NavTabItem[] }[];
   user: { name: string; avatar: string | null };
-  /** Name and role, at the top of the menu. */
   who: ReactNode;
   onSignOut: () => void;
   settingsActive?: boolean;
   className?: string;
 }) {
   const router = useRouter();
-  // a dot, not a total: rooms and requests counted together would mean nothing
   const needsAttention = menu.flatMap((s) => s.items).some((i) => i.badgeTone === "alert" && !!i.badge);
 
   return (
@@ -130,7 +103,6 @@ export function MenuButton({
       panelRole="region"
       panelLabel="Menu"
       className={className}
-      // the same place as the notifications panel; scrolls between the two bars
       panelClassName={cn(PHONE_PANEL_BELOW_TOP_BAR, "flex flex-col overflow-hidden")}
       trigger={({ open, setOpen, panelId }) => (
         <span className="relative inline-grid">
@@ -153,7 +125,6 @@ export function MenuButton({
         };
         return (
           <>
-            {/* the account: opens Paramètres */}
             <button
               type="button"
               onClick={() => go(() => router.push("/settings"))}
@@ -245,13 +216,10 @@ function Tab({
   onClick: () => void;
   icon: ReactNode;
   label: string;
-  /** Says the count too, when there is one (the visible badge is then hidden from screen readers). */
   ariaLabel: string;
   badge?: number;
-  /** For a tab that opens a panel (Notifications) instead of a page. */
   expanded?: boolean;
   controls?: string;
-  /** Guided-tour target (lib/tour.ts); the tour points at whichever copy is on screen. */
   tour?: string;
 }) {
   return (

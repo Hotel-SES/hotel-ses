@@ -1,12 +1,3 @@
--- =====================================================================
--- MIGRATION: what channels left behind, once the app without them is live
---
--- Migration 47 turned channels into groups and kept, for the app deployed then:
--- create_channel(), join_channel(), the 2-argument create_group_conversation(),
--- the channels.manage right in the allowed list, and the channel columns of
--- conversations. The app live since commit 2e65337 uses none of them.
--- =====================================================================
-
 drop function if exists public.create_channel(text, text, text);
 drop function if exists public.join_channel(bigint);
 drop function if exists public.create_group_conversation(text, bigint[]);
@@ -16,7 +7,6 @@ alter table public.role_capabilities add constraint role_capabilities_capability
     'dashboard.view', 'analytics.view', 'analytics.rooms', 'analytics.staff', 'rooms.view', 'rooms.stay', 'rooms.headcount', 'rooms.cleaning', 'rooms.inventory', 'hotel.manage', 'requests.view', 'requests.create', 'requests.dispatch', 'requests.acknowledge', 'requests.resolve', 'requests.edit', 'requests.delete', 'maintenance.work', 'housekeeping.work', 'calendar.view', 'reminders.assign', 'events.manage', 'marketing.view', 'planning.view', 'planning.edit', 'messages.use', 'groups.manage', 'staff.manage', 'accounts.manage', 'access.view', 'access.manage', 'audit.view', 'lists.manage'
   ) and capability <> 'access.manage');
 
--- my conversations without the channel columns
 drop function if exists public.my_conversations();
 create function public.my_conversations()
 returns table (
@@ -67,7 +57,6 @@ $$;
 revoke all on function public.my_conversations() from public;
 grant execute on function public.my_conversations() to authenticated;
 
--- the channel columns (their checks and unique indexes go with them)
 alter table public.conversations drop constraint if exists conversations_check2;
 drop index if exists public.idx_conversations_scope_role;
 drop index if exists public.idx_conversations_scope_department;

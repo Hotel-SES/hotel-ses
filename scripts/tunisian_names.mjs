@@ -1,19 +1,8 @@
-/**
- * Gives every person in the database a Tunisian name, in place: staff, guests
- * (residents) and each service's head (one of that service's staff). Ids and links
- * (accounts, requests, rooms) are untouched. Deterministic: the same rows get the same
- * names on every run.
- *
- *   node scripts/tunisian_names.mjs
- *
- * Needs SUPABASE_SECRET_KEY in .env.local (see scripts/accounts_lib.mjs).
- */
 import { adminClient } from "./accounts_lib.mjs";
 import { FIRST_NAMES, LAST_NAMES } from "./tunisian_names_data.mjs";
 
 const db = adminClient();
 
-/** The i-th name of a fixed sequence that walks first and last names out of step, so names don't repeat until the lists run out. */
 function nameAt(i) {
   const first = FIRST_NAMES[i % FIRST_NAMES.length];
   const last = LAST_NAMES[(i * 7 + Math.floor(i / FIRST_NAMES.length)) % LAST_NAMES.length];
@@ -45,11 +34,10 @@ for (const s of staff) {
 
 const residents = await all("residents", "id");
 for (const [i, r] of residents.entries()) {
-  const name = nameAt(i * 3 + 11); // another walk through the lists than the staff's
+  const name = nameAt(i * 3 + 11);
   await update("residents", r.id, { first_name: name.first, last_name: name.last });
 }
 
-// Head of each service: its first staff member when it has one, a name of its own otherwise.
 const departments = await all("departments", "id, code");
 for (const [i, d] of departments.entries()) {
   const member = staff.find((s) => s.department === d.code);

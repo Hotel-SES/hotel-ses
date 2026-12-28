@@ -1,19 +1,3 @@
--- =====================================================================
--- MIGRATION: platform, step 2 (every account is an employee)
---
---   1. An employee record for each account that has none, so that every
---      account is on an employee.
---   2. While the previous release is still being served: whatever it writes to
---      `profiles` is copied onto the employee, so both stay the same.
---
--- From the release that goes with this file, the app reads and writes accounts on
--- `staff` only. `profiles` and the copying trigger are removed by step 3, once that
--- release is confirmed in service. Only adds; re-runnable.
--- =====================================================================
-
--- 1. An employee for each account without one --------------------------------
--- The job and service are a starting point taken from the access role; HR corrects
--- them in Personnel. Off shift and not present: the record is not a schedule.
 do $$
 declare
   p record;
@@ -44,7 +28,6 @@ from public.profiles p
 where p.staff_id = s.id
   and s.user_id is distinct from p.id;
 
--- 2. Keep the employee in step with `profiles` ---------------------------------
 create or replace function public.profiles_mirror_to_staff()
 returns trigger
 language plpgsql
@@ -58,7 +41,6 @@ begin
     return old;
   end if;
 
-  -- the account left another employee: that one has no sign-in any more
   update public.staff set user_id = null, username = null, app_role = null, is_supervisor = false
   where user_id = new.id and id is distinct from new.staff_id;
 
@@ -79,9 +61,3 @@ create trigger profiles_mirror
   after insert or update or delete on public.profiles
   for each row execute function public.profiles_mirror_to_staff();
 
--- =====================================================================
--- CHECKS (read-only; run after the migration)
---   select count(*) from public.profiles where staff_id is null;          -- 0
---   select count(*) from public.profiles;                                  -- = next line
---   select count(*) from public.staff where user_id is not null;
--- =====================================================================

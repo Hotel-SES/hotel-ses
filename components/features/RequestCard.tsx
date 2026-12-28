@@ -8,8 +8,7 @@ import { useProblems } from "@/components/app/HotelLists";
 import { roomNameOf, roomNumberOf } from "@/lib/tickets";
 import type { Reclamation } from "@/utils/roomsData";
 
-/** An open request as a card: the room, how long is left, the problem, the note, who has it. */
-export function RequestCard({ ticket, onOpen, person, pressed, footer }: { ticket: Reclamation; onOpen?: (ticket: Reclamation) => void; /** Under the note: who has it. */ person?: string; /** Ticked or not, while selecting. */ pressed?: boolean; footer?: ReactNode }) {
+export function RequestCard({ ticket, onOpen, person, pressed, footer }: { ticket: Reclamation; onOpen?: (ticket: Reclamation) => void; person?: string; pressed?: boolean; footer?: ReactNode }) {
   const problem = useProblems().label(ticket);
   const room = roomNumberOf(ticket);
   return (

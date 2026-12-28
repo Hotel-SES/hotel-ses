@@ -1,21 +1,3 @@
--- =====================================================================
--- MIGRATION: message_broadcast
---
--- Messaging goes live through Realtime Broadcast on private channels, instead of every
--- open screen reloading on any change. The database sends only ids; the app then reads
--- the row through the usual rules, so an event never reveals a message.
---
---   topic conversation:<id>   message  {message_id}               a message, its files or reactions changed
---                             read     {staff_id, last_read_at}   someone's read mark (read receipts)
---                             details  {}                         members or name changed
---   topic inbox:<staff id>    conversations {conversation_id}     my conversation list changed
---
--- Who may listen (realtime.messages, checked when a screen joins): a conversation's topic,
--- whoever can see it (can_see_conversation); an inbox, its owner only.
--- Only adds; the deployed app keeps its current live updates until it moves to these.
--- =====================================================================
-
--- My conversation list changed: every member's inbox (send_to_members) or one person's.
 create or replace function public.chat_inbox(p_conversation bigint, p_staff bigint default null)
 returns void
 language plpgsql
@@ -40,13 +22,11 @@ security definer
 set search_path = ''
 as $$
 declare
-  -- messages, message_attachments or message_reactions: read as json, the columns differ
   v_row jsonb := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
   v_conversation bigint := (v_row ->> 'conversation_id')::bigint;
   v_message bigint := coalesce(v_row ->> 'message_id', v_row ->> 'id')::bigint;
 begin
   perform realtime.send(jsonb_build_object('message_id', v_message), 'message', 'conversation:' || v_conversation, true);
-  -- the list shows each conversation's last message
   if tg_table_name = 'messages' then perform public.chat_inbox(v_conversation); end if;
   return null;
 end $$;
@@ -67,7 +47,6 @@ begin
     end if;
   else
     perform realtime.send('{}'::jsonb, 'details', 'conversation:' || v_conversation, true);
-    -- the person removed is no longer a member: their inbox is told directly
     if tg_op = 'DELETE' then
       perform realtime.send(jsonb_build_object('conversation_id', v_conversation), 'conversations', 'inbox:' || v_staff, true);
     end if;
@@ -106,7 +85,6 @@ drop trigger if exists chat_conversation_event on public.conversations;
 create trigger chat_conversation_event after update of name on public.conversations
   for each row when (new.name is distinct from old.name) execute function public.chat_conversation_event();
 
--- Who may listen ------------------------------------------------------------------
 drop policy if exists chat_receive on realtime.messages;
 create policy chat_receive on realtime.messages for select to authenticated
   using (

@@ -7,12 +7,6 @@ import { kindWords } from "@/lib/request-kinds";
 
 type Step = { label: string; did: string; at?: string | null; by?: { full_name: string; username?: string | null } | null; note?: string | null };
 
-/**
- * Who did what on a request, in order, each with the employee who clicked and the time,
- * and what was done to resolve it.
- * A step without a name was done before names were recorded, or by an account with no
- * employee record.
- */
 export function TicketTrail({ ticket }: { ticket: Reclamation }) {
   const all: Step[] = [
     { label: "Créée", did: `a créé ${kindWords(ticket.department).the}`, at: ticket.created_at, by: ticket.created_by },

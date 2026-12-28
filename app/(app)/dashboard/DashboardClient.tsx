@@ -22,14 +22,8 @@ import { cn } from "@/lib/utils";
 import { roomStatusCounts } from "@/lib/rooms";
 import { percent, plural } from "@/lib/format";
 
-/** The most late cards of the home page; the rest is behind « Voir les … ». */
 const LATE_CARDS = 3;
 
-/**
- * Home page. Front desk (Reception): create, what is late, the room counts. Management
- * (Direction, admin): what is late, the rooms, then each service. Every number links to
- * the matching filtered list.
- */
 export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: HotelRoom[]; tickets: Reclamation[] }) {
   const router = useRouter();
   const p = useHotelState({ rooms, reclamations: tickets });
@@ -114,7 +108,6 @@ const TILES: Record<RequestKind, { icon: ReactNode; tone: string }> = {
 };
 const LATE_SHOWN = 5;
 
-/** Reception's home: create in one tap, what is late, then the rooms. */
 function FrontDesk({
   p,
   counts,

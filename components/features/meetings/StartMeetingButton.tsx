@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 import { JOIN_LOOK } from "./CallParts";
 import { useCall } from "./CallProvider";
 
-/** A conversation's camera: a meeting with its members (the live one if there is one), or back to mine. */
 export function StartMeetingButton({ conversationId, className }: { conversationId: number; className: string }) {
   const { call, setMinimized, prepare } = useCall();
   const { flash } = useActions();

@@ -1,28 +1,11 @@
--- =====================================================================
--- MIGRATION: messaging
---
---   conversations          direct (two people), group (private, by invitation),
---                          channel (public: anyone joins; or kept for a role or a
---                          service: its members are whoever has that role or service)
---   conversation_members   who is in, since when, what they have read
---   messages               text, with an optional reply-to; edited and deleted marks
---   message_attachments    files of a message, stored in a private bucket
---
--- Only the members of a conversation read it and write in it. Nobody else does,
--- the admin and the IT manager included: there is no rule that lets a role in.
--- Conversations are created through functions that check everything (who may create
--- what, that a direct conversation has exactly two people, and so on).
--- Only adds; re-runnable.
--- =====================================================================
-
 create table if not exists public.conversations (
   id bigint generated always as identity primary key,
   hotel_id bigint not null default public.app_hotel_id() references public.hotels (id),
   kind text not null check (kind in ('direct', 'group', 'channel')),
   name text check (name is null or char_length(btrim(name)) between 1 and 80),
-  is_public boolean not null default false,          -- a channel anyone in the hotel may join
-  scope_role text,                                   -- a channel for everyone with this access role
-  scope_department text,                             -- a channel for everyone in this service
+  is_public boolean not null default false,
+  scope_role text,
+  scope_department text,
   created_by_staff_id bigint references public.staff (id) on delete set null,
   created_at timestamptz not null default now(),
   last_message_at timestamptz,
@@ -49,7 +32,7 @@ create table if not exists public.messages (
   hotel_id bigint not null default public.app_hotel_id() references public.hotels (id),
   conversation_id bigint not null references public.conversations (id) on delete cascade,
   sender_staff_id bigint default public.app_staff_id() references public.staff (id) on delete set null,
-  sender_name text not null,                         -- as it was when sent
+  sender_name text not null,
   body text not null default '' check (char_length(body) <= 4000),
   reply_to_id bigint references public.messages (id) on delete set null,
   created_at timestamptz not null default now(),
@@ -62,14 +45,13 @@ create table if not exists public.message_attachments (
   id bigint generated always as identity primary key,
   message_id bigint not null references public.messages (id) on delete cascade,
   conversation_id bigint not null references public.conversations (id) on delete cascade,
-  path text not null unique,                         -- in the private bucket: <conversation>/<random>/<name>
+  path text not null unique,
   name text not null check (char_length(name) between 1 and 200),
   mime_type text not null,
   size_bytes bigint not null check (size_bytes > 0 and size_bytes <= 10485760)
 );
 create index if not exists idx_message_attachments_message on public.message_attachments (message_id);
 
--- Membership, asked from inside the rules ---------------------------------------
 create or replace function public.is_conversation_member(p_conversation bigint)
 returns boolean
 language sql
@@ -83,7 +65,6 @@ as $$
   )
 $$;
 
--- Rules ---------------------------------------------------------------------
 alter table public.conversations enable row level security;
 alter table public.conversation_members enable row level security;
 alter table public.messages enable row level security;
@@ -116,14 +97,11 @@ drop policy if exists chat_read_attachments on public.message_attachments;
 create policy chat_read_attachments on public.message_attachments for select to authenticated
   using (public.is_conversation_member(conversation_id));
 
--- What the browser's role may write: a message, the marks on one's own message, and
--- one's own read mark. Everything else goes through the functions below or the server.
 revoke insert, update, delete on public.conversations, public.conversation_members, public.messages, public.message_attachments from authenticated, anon;
 grant insert (conversation_id, sender_name, body, reply_to_id) on public.messages to authenticated;
 grant update (body, edited_at, deleted_at) on public.messages to authenticated;
 grant update (last_read_at, muted) on public.conversation_members to authenticated;
 
--- A reply quotes a message of the same conversation.
 create or replace function public.message_reply_in_conversation()
 returns trigger
 language plpgsql
@@ -142,7 +120,6 @@ drop trigger if exists message_reply_in_conversation on public.messages;
 create trigger message_reply_in_conversation before insert on public.messages
   for each row execute function public.message_reply_in_conversation();
 
--- A new message moves its conversation to the top.
 create or replace function public.message_touches_conversation()
 returns trigger
 language plpgsql
@@ -157,8 +134,6 @@ drop trigger if exists message_touches_conversation on public.messages;
 create trigger message_touches_conversation after insert on public.messages
   for each row execute function public.message_touches_conversation();
 
--- Creating conversations ---------------------------------------------------------
--- The direct conversation with someone: the existing one, or a new one.
 create or replace function public.open_direct_conversation(p_other bigint)
 returns bigint
 language plpgsql
@@ -188,7 +163,6 @@ begin
   return found;
 end $$;
 
--- A private group with the people chosen. Its creator owns it.
 create or replace function public.create_group_conversation(p_name text, p_members bigint[])
 returns bigint
 language plpgsql
@@ -209,7 +183,6 @@ begin
   return created;
 end $$;
 
--- Who a channel kept for a role or a service is made of, right now.
 create or replace function public.sync_scoped_channel(p_conversation bigint)
 returns void
 language plpgsql
@@ -236,8 +209,6 @@ begin
   on conflict do nothing;
 end $$;
 
--- A channel: public, or kept for a role or a service. Management, the IT manager and
--- the admin create them.
 create or replace function public.create_channel(p_name text, p_scope_role text default null, p_scope_department text default null)
 returns bigint
 language plpgsql
@@ -277,8 +248,6 @@ begin
   insert into public.conversation_members (conversation_id, staff_id) values (p_conversation, me) on conflict do nothing;
 end $$;
 
--- Leaving a group or a public channel. A direct conversation and a role or service
--- channel are not left: they are who they are made of.
 create or replace function public.leave_conversation(p_conversation bigint)
 returns void
 language plpgsql
@@ -295,7 +264,6 @@ begin
   delete from public.conversation_members where conversation_id = p_conversation and staff_id = public.app_staff_id();
 end $$;
 
--- The owner of a group adds people to it.
 create or replace function public.add_conversation_members(p_conversation bigint, p_members bigint[])
 returns void
 language plpgsql
@@ -315,7 +283,6 @@ begin
   on conflict do nothing;
 end $$;
 
--- When someone's role, service or account changes, the role and service channels follow.
 create or replace function public.staff_scoped_channels()
 returns trigger
 language plpgsql
@@ -335,7 +302,6 @@ create trigger staff_scoped_channels
   after insert or update of app_role, department, user_id on public.staff
   for each statement execute function public.staff_scoped_channels();
 
--- My conversations, with the last message and what I have not read ------------------
 create or replace function public.my_conversations()
 returns table (
   id bigint,
@@ -396,11 +362,9 @@ begin
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated, service_role', f);
   end loop;
-  -- used by triggers and the functions above only
   revoke all on function public.sync_scoped_channel(bigint) from public, anon, authenticated;
 end $$;
 
--- Live delivery: a member receives the messages of their conversations only.
 do $$
 declare t text;
 begin

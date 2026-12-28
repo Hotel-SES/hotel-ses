@@ -1,15 +1,3 @@
--- =====================================================================
--- MIGRATION: message_search
---
--- Search in every message one may read, in French, accents ignored (« cafe » finds
--- « café »), each word matching the start of a word (« chamb » finds « chambres »).
---   fr_unaccent      the French configuration with unaccent before the stemmer
---   messages.search  the text's lexemes, kept by the database (generated), GIN-indexed
---   search_messages  security invoker: the row rules of messages apply, so a person
---                    only finds what they may read (can_see_conversation); deleted
---                    messages are never found. Newest first.
--- =====================================================================
-
 create extension if not exists unaccent with schema extensions;
 
 do $$
@@ -25,7 +13,6 @@ alter table public.messages
   add column if not exists search tsvector generated always as (to_tsvector('public.fr_unaccent'::regconfig, body)) stored;
 create index if not exists idx_messages_search on public.messages using gin (search);
 
--- the words typed, each as a prefix, all required; null when nothing searchable was typed
 create or replace function public.message_search_query(p_query text)
 returns tsquery
 language sql

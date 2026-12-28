@@ -1,11 +1,6 @@
 import { webhookEvent } from "@/lib/server/livekit";
 import { createAdminClient } from "@/utils/supabase/admin";
 
-/**
- * LiveKit's webhook (set in the LiveKit project: Settings → Webhooks, this address):
- * when a meeting's room closes, the meeting ends. Signed with our key pair; anything
- * else is refused.
- */
 export async function POST(request: Request) {
   const event = await webhookEvent(await request.text(), request.headers.get("authorization"));
   if (!event) return new Response("Invalid signature", { status: 401 });

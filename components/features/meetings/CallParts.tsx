@@ -10,12 +10,8 @@ import { FloatingDock, type FloatingDockItem } from "@/components/ui/floating-do
 import { avatarSrc } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 
-/* What the call in its conversation (ConversationCall) and its floating view (MiniCall) share. */
-
-/** « Rejoindre » and anything live: the success colour, on a Button or ButtonLink. */
 export const JOIN_LOOK = "bg-success text-bg hover:bg-success hover:brightness-110";
 
-/** « 03:12 », « 1:04:09 »: time since the meeting started, ticking. */
 export function useCallClock(startedAt: string | undefined): string {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -28,7 +24,6 @@ export function useCallClock(startedAt: string | undefined): string {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${two(Math.floor(s / 60))}:${two(s % 60)}`;
 }
 
-/** The username a person's pass carries (lib/server/livekit.ts), for their photo. */
 function usernameOf(participant: Participant): string | null {
   try {
     return (JSON.parse(participant.metadata ?? "{}") as { username?: string }).username || null;
@@ -37,8 +32,6 @@ function usernameOf(participant: Participant): string | null {
   }
 }
 
-/** One person, or a shared screen: the video when there is one, else their photo; a ring while they speak. */
-/** `compact`: no name chip (small views); `tiny`: also a small photo (the phone's strip). */
 export function CallTile({ trackRef, compact = false, tiny = false, className }: { trackRef: TrackReferenceOrPlaceholder; compact?: boolean; tiny?: boolean; className?: string }) {
   const participant = trackRef.participant;
   const speaking = useIsSpeaking(participant);
@@ -78,10 +71,6 @@ export function CallTile({ trackRef, compact = false, tiny = false, className }:
   );
 }
 
-/**
- * A shared screen, large, over the whole app (« Agrandir » or a double click on its tile):
- * never cropped; « Plein écran » gives it the screen; Échap or « Fermer » goes back.
- */
 function ShareLightbox({ trackRef, name, onClose }: { trackRef: TrackReferenceOrPlaceholder; name: string; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -95,10 +84,8 @@ function ShareLightbox({ trackRef, name, onClose }: { trackRef: TrackReferenceOr
   }, []);
   const [wide, setWide] = useState(false);
   const measure = (e: { currentTarget: HTMLVideoElement }) => setWide(e.currentTarget.videoWidth > e.currentTarget.videoHeight);
-  // a wide screen on an upright phone: a quarter turn uses the height, as video players do
   const turn = wide && room.h > room.w;
   useEffect(() => {
-    // in full screen the browser's own Échap leaves it first
     const key = (e: KeyboardEvent) => e.key === "Escape" && !document.fullscreenElement && onClose();
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -134,7 +121,6 @@ function ShareLightbox({ trackRef, name, onClose }: { trackRef: TrackReferenceOr
   );
 }
 
-/** Micro, caméra, (on a computer) partager l’écran, quitter: the shared dock (components/ui/floating-dock). */
 export function CallControls({ onHangUp, small = false, share = false, extra = [] }: { onHangUp?: () => void; small?: boolean; share?: boolean; extra?: FloatingDockItem[] }) {
   const mic = useTrackToggle({ source: Track.Source.Microphone });
   const camera = useTrackToggle({ source: Track.Source.Camera });

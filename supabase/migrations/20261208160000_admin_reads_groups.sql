@@ -1,12 +1,3 @@
--- =====================================================================
--- MIGRATION: the admin reads every group
---
--- Decided by Anas 2026-12-08, after migration 49: the admin reads a group's
--- messages (with their files and reactions) without being in it. Reading only:
--- writing, reacting and the read marks stay for members, so the admin is not
--- seen in a group they only read. Direct conversations stay private to their two people.
--- =====================================================================
-
 drop policy if exists chat_read_messages on public.messages;
 create policy chat_read_messages on public.messages
   for select to authenticated using (public.can_see_conversation(conversation_id));
@@ -19,7 +10,6 @@ drop policy if exists reactions_read on public.message_reactions;
 create policy reactions_read on public.message_reactions
   for select to authenticated using (public.can_see_conversation(conversation_id));
 
--- the groups the admin is not in now show their last message too
 create or replace function public.my_conversations()
 returns table (
   id bigint,

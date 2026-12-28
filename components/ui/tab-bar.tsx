@@ -3,10 +3,8 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
-/** From this many tabs, a phone scrolls them sideways instead of squeezing the labels. */
 const SCROLL_FROM = 5;
 
-/** Label and count, a longer label gets more room: four tabs fit a phone without scrolling sideways. */
 export function TabBar<T extends string>({
   label,
   tabs,
@@ -15,16 +13,13 @@ export function TabBar<T extends string>({
   className,
 }: {
   label: string;
-  /** `badge`: how many wait there (red; none at 0). `count`: how many there are (plain). */
   tabs: readonly { id: T; label: string; badge?: number; count?: number }[];
-  /** Undefined: none is open. */
   value: T | undefined;
   onChange: (id: T) => void;
   className?: string;
 }) {
   const scrolls = tabs.length >= SCROLL_FROM;
   const bar = useRef<HTMLDivElement>(null);
-  // the open tab stays in sight when the row is wider than the phone
   useEffect(() => {
     const row = bar.current;
     const open = row?.querySelector<HTMLElement>("[aria-selected=true]");

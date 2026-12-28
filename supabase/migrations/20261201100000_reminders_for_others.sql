@@ -1,15 +1,3 @@
--- =====================================================================
--- MIGRATION: reminders left for someone else
---
--- A reminder now has an author (created_by_staff_id) and a person it is for
--- (staff_id). Everyone writes reminders for themselves; management and HR (and the
--- admin) may also leave one for a colleague (capability reminders.assign in
--- lib/permissions.ts). Both of them see it; only the
--- author changes its text or time; the person it is for ticks it done; either of
--- them removes it. Nobody else sees it. The notification it becomes says who left it.
--- Only adds (one column) and replaces rules; re-runnable.
--- =====================================================================
-
 alter table public.reminders
   add column if not exists created_by_staff_id bigint references public.staff (id) on delete set null default public.app_staff_id();
 update public.reminders set created_by_staff_id = staff_id where created_by_staff_id is null;
@@ -26,7 +14,6 @@ drop policy if exists reminders_delete on public.reminders;
 
 create policy reminders_read on public.reminders for select to authenticated
   using (staff_id = public.app_staff_id() or created_by_staff_id = public.app_staff_id());
--- written in one's own name: for oneself, or for a colleague by the roles allowed to
 create policy reminders_insert on public.reminders for insert to authenticated
   with check (
     created_by_staff_id = public.app_staff_id()
@@ -43,8 +30,6 @@ grant select, delete on public.reminders to authenticated;
 grant insert (staff_id, title, note, remind_at) on public.reminders to authenticated;
 grant update (title, note, remind_at, done_at) on public.reminders to authenticated;
 
--- Only the author changes the text, the time or the person; the person it is for may
--- only tick it done. (The secret key, used by no browser, is not limited.)
 create or replace function public.reminders_guard()
 returns trigger
 language plpgsql
@@ -66,7 +51,6 @@ drop trigger if exists reminders_guard on public.reminders;
 create trigger reminders_guard before update on public.reminders
   for each row execute function public.reminders_guard();
 
--- Due reminders become notifications, each once, saying who left them.
 create or replace function public.send_due_reminders()
 returns integer
 language plpgsql

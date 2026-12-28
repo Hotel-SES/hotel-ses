@@ -8,8 +8,6 @@ import { WEEKDAY_NAMES, WEEKDAY_SHORT, weekdayOf } from "@/lib/calendar";
 import { EVENT_RAPPELS_MAX, RAPPEL_MAX_MINUTES, cleanRecurrence, eventInstants, rappelAt, rappelLabel, rappelUnits, recurrenceLabel, type Recurrence, type RappelUnit, type RecurrenceFreq } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
-/* What an event's form and a planned meeting's form share: when it repeats, its rappels. */
-
 type Repeat = "none" | RecurrenceFreq;
 const REPEAT_OPTIONS: { value: Repeat; label: string }[] = [
   { value: "none", label: "Jamais" },
@@ -25,8 +23,6 @@ const END_OPTIONS: { value: RepeatEnd; label: string }[] = [
   { value: "until", label: "Jusqu’au" },
   { value: "count", label: "Nombre de fois" },
 ];
-
-/* ───────────── repeat ───────────── */
 
 export interface RepeatState {
   freq: Repeat;
@@ -119,8 +115,6 @@ export function RepeatFields({ id, value: s, firstDay, onChange }: { id: string;
   );
 }
 
-/* ───────────── rappels ───────────── */
-
 export function RappelsField({
   id,
   value,
@@ -135,7 +129,6 @@ export function RappelsField({
   allDay: boolean;
   start: string;
   repeats: boolean;
-  /** Who receives them. */
   who?: string;
   onChange: (v: number[]) => void;
 }) {
@@ -145,7 +138,6 @@ export function RappelsField({
   const unit = units.find((u) => u.id === unitChoice) ?? units[0];
   const minutes = Math.trunc(Number(amount)) * unit.minutes;
   const addable = Number.isFinite(minutes) && minutes >= 0 && minutes <= RAPPEL_MAX_MINUTES && !value.includes(minutes) && value.length < EVENT_RAPPELS_MAX;
-  // a rappel whose moment has passed is not sent (an event that does not repeat)
   const startsAt = start ? eventInstants({ allDay, start, end: start }).starts_at : null;
   const passed = (m: number) => !repeats && startsAt !== null && rappelAt(startsAt, allDay, m) <= Date.now();
   const sorted = [...value].sort((a, b) => b - a);
@@ -184,7 +176,6 @@ export function RappelsField({
   );
 }
 
-/** One line of an event's details: an icon, a label, the value. */
 export function Detail({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-3">

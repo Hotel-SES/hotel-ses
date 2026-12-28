@@ -6,7 +6,6 @@ import { notify } from "@/lib/server/notify";
 import { loadReportReaders } from "@/lib/server/reports";
 import { deny, getOwnStaffId, getSession } from "@/lib/server/session";
 
-/** « Envoyer »: the direction or HR gets an alert that opens Analyses on this period. */
 export async function sendReport(input: { from: string; to: string; staffIds: number[] }) {
   const denied = await deny("analytics.view");
   if (denied) return denied;

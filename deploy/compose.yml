@@ -1,14 +1,10 @@
-# The app and its front door on the VPS, in /opt/hotel-ses (deploy/README.md).
-# Supabase runs as its own compose project ("supabase"); this joins its network so
-# Caddy reaches the gateway by name and nothing of Supabase is published.
 name: hotel-ses
 
 services:
   app:
-    # built by CI and loaded over SSH (.github/workflows/ci.yml); APP_TAG = the commit
     image: hotel-ses:${APP_TAG:?set APP_TAG to the commit to run}
     restart: unless-stopped
-    env_file: .env # server-only secrets, mode 600, never committed
+    env_file: .env
     expose: ["3000"]
     networks: [supabase]
 

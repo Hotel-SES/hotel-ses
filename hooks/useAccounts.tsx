@@ -8,12 +8,6 @@ import { resetAccountPassword, setAccountActive, updateAccount } from "@/app/adm
 import { useSyncedState } from "./useActions";
 import type { ConfirmRequest, PortalRunner } from "./useConfirm";
 
-/**
- * Account management: list, username and access, password reset, disable / enable.
- * A person is added and leaves in Personnel (HR): their account comes and goes with
- * their record. A new temporary password is shown once
- * in its own modal. Render `elements` once.
- */
 export function useAccounts(
   p: PortalRunner,
   accountList: Account[],
@@ -32,7 +26,6 @@ export function useAccounts(
     runForResult(async () => {
       const account = form.account;
       if (!account) return false;
-      // what the list showed: refused if someone changed the access or username since
       const res = await updateAccount(account.id, { role: input.role, username: input.username }, { app_role: account.role, username: account.username });
       if (res.success) {
         const username = res.data.username;
@@ -45,7 +38,6 @@ export function useAccounts(
             : `L’identifiant ${account.username} devient ${username} : prévenez ${account.display_name}, qui se connectera désormais avec le nouveau.`
         );
       } else {
-        // a stale form is closed: the list reloads with the current account
         if ("stale" in res) setFormOpen(false);
         refused(res, res.error || `Impossible de mettre à jour le compte ${account.username}.`);
       }
@@ -70,7 +62,6 @@ export function useAccounts(
     [ask, patch, flash]
   );
 
-  // Re-enabling is harmless and immediate; disabling blocks someone, so it confirms.
   const toggleActive = useCallback(
     (a: Account) => {
       const apply = async () => {

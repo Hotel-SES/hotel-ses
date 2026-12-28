@@ -114,24 +114,19 @@ import { matchesWords } from "@/lib/search";
 
 export interface Thread {
   conversation: ConversationSummary;
-  /** The newest page; `more`: older ones remain, loaded while scrolling up. */
   messages: Message[];
   more: boolean;
-  /** With when each one last read the conversation (read receipts, the « nouveaux messages » mark); `stays`: belongs to this automatic group, not a guest. */
   members: (ChatPerson & { is_owner: boolean; last_read_at: string; joined_at: string; stays: boolean })[];
 }
 
 type Me = { staffId: number; name: string; username: string | null };
 
-/** Filters above the list. */
 type Filter = "all" | "groups" | "meetings";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Toutes" },
   { id: "groups", label: "Groupes" },
-  // meetings sit beside the conversations, not in a tab of their own (MeetingsPane)
   { id: "meetings", label: "Réunions" },
 ];
-/** Who is signed in, every sender's username, the directory and what one may do with groups: shared by the list and the open conversation. */
 const MessengerContext = createContext<{ me: Me; usernames: Map<number, string | null>; people: ChatPerson[]; groupRights: GroupRights } | null>(null);
 const useMessenger = () => {
   const value = useContext(MessengerContext);
@@ -139,21 +134,11 @@ const useMessenger = () => {
   return value;
 };
 
-/** The conversation open in the address (/messages/<id>), or null. */
 const conversationInPath = (pathname: string) => {
   const m = pathname.match(/^\/messages\/(\d+)/);
   return m ? Number(m[1]) : null;
 };
 
-/**
- * Messaging, laid out like a messenger inside the app (AppShell keeps its menu and
- * bars; on a phone the tab bar steps aside while a conversation is open). This is the
- * part that stays (the messages layout renders it once): the conversations, with
- * « + » for a conversation, a group or a meeting. The open one is `children` (its own
- * page), the only part that changes from one conversation to the next; on a phone,
- * one screen at a time. Messages arrive live: the database sends each person only the
- * messages of their own conversations.
- */
 export function MessengerShell({
   me,
   conversations: initialConversations,
@@ -165,11 +150,8 @@ export function MessengerShell({
   me: Me;
   conversations: ConversationSummary[];
   people: ChatPerson[];
-  /** The services a new group may belong to. */
   departments: { value: string; label: string }[];
-  /** Who creates and manages which groups (lib/messages.ts). */
   groupRights: GroupRights;
-  /** The open conversation (or the welcome pane). */
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -181,22 +163,18 @@ export function MessengerShell({
   const activeId = conversationInPath(pathname);
   const [opening, startOpening] = useTransition();
   const [openingId, setOpeningId] = useState<number | null>(null);
-  /** Opens a conversation, keeping the current screen until it is ready. */
   const openConversation = (id: number) => {
     setOpeningId(id);
     startOpening(() => router.push(`/messages/${id}`));
   };
   const pendingId = opening ? openingId : null;
-  /** Opens a conversation at a found message. */
   const openMessage = (conversationId: number, messageId: number) => {
     setOpeningId(conversationId);
     startOpening(() => router.push(`/messages/${conversationId}?m=${messageId}`));
   };
-  // every sender's username, members or not (someone who left still wrote what they wrote)
   const usernames = useMemo(() => new Map(people.map((p) => [p.id, p.username])), [people]);
   const context = useMemo(() => ({ me, usernames, people, groupRights }), [me, usernames, people, groupRights]);
 
-  // Live: my inbox channel says the list changed (LiveBadges); only the list is read again
   const [conversations, setConversations] = useSyncedState(initialConversations);
   const { inbox } = useLiveCounts();
   useEffect(() => {
@@ -217,7 +195,6 @@ export function MessengerShell({
   const byConversation = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations]);
 
   const unread = shown.filter((c) => c.unread > 0);
-  // while searching, one list; otherwise what is waiting comes first
   const lists =
     found.hits !== null
       ? [{ label: "Discussions", count: undefined, rows: shown }]
@@ -225,8 +202,6 @@ export function MessengerShell({
           { label: "Non lues", count: unread.length, rows: unread },
           { label: unread.length ? "Lues" : null, count: undefined, rows: shown.filter((c) => c.unread === 0) },
         ];
-  // the same box on every filter, so nothing moves. « Réunions » has no list to search yet:
-  // typing there brings back all the discussions, where the results are
   const searchField = (
     <SearchField
       label="Rechercher une discussion ou un message"
@@ -241,8 +216,6 @@ export function MessengerShell({
   );
 
   return (
-    // on a phone the app's tab bar is under the list (AppShell) and steps aside in a conversation, whose composer then sits on the safe area
-    // side by side from xl (1280px): below it the app's menu leaves a conversation too little room, so the list and a conversation take turns as on a phone
     <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-bg pt-[var(--safe-top)] xl:grid-cols-[23.25rem_minmax(0,1fr)] md:pt-0", activeId !== null && "pb-[var(--safe-bottom)]")}>
       {planAny && <PlanMeetingSheet conversationId={null} conversations={conversations} event={null} onClose={() => setPlanAny(false)} />}
       <aside className={cn("flex min-h-0 flex-col border-border xl:border-r", activeId !== null && "hidden xl:flex")} aria-label="Discussions">
@@ -262,7 +235,6 @@ export function MessengerShell({
           />
         ) : (
           <>
-            {/* phone: the page's title (the app's top bar steps aside); computer: the top bar has it, so the search comes up beside « + » */}
             <div className="flex h-16 shrink-0 items-center gap-2 px-4 md:h-[4.5rem]">
               <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
               <div className="hidden min-w-0 flex-1 md:block">{searchField}</div>
@@ -321,7 +293,6 @@ export function MessengerShell({
         )}
       </aside>
 
-      {/* the open conversation: on a phone, in place of the list */}
       <section className={cn("relative min-h-0 flex-col", activeId === null ? "hidden xl:flex" : "flex")} aria-label="Discussion ouverte">
         <MessengerContext.Provider value={context}>{children}</MessengerContext.Provider>
       </section>
@@ -329,10 +300,6 @@ export function MessengerShell({
   );
 }
 
-/**
- * « + » above the list: a conversation, a group (for whoever manages groups), and
- * a planned meeting (« Bientôt »). A meeting now starts from a conversation's camera.
- */
 function NewMenu({ canGroup, onNew, onPlan }: { canGroup: boolean; onNew: (step: NewChatStep) => void; onPlan: () => void }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -352,12 +319,6 @@ function NewMenu({ canGroup, onNew, onPlan }: { canGroup: boolean; onNew: (step:
   );
 }
 
-/**
- * « Réunions », a filter of the list: meetings going on, those planned (next 60 days),
- * those held (last 30 days), each in its conversation. Read when shown and when the inbox
- * says something changed.
- */
-/** « 13:09 » today, else « Hier · 13:09 », « 05/12 · 13:09 ». */
 const pastDay = (at: string) => {
   const day = shortWhen(at);
   return day.includes(":") ? day : `${day} · ${formatTime(at)}`;
@@ -470,7 +431,6 @@ function ConversationRow({
 }: {
   conversation: ConversationSummary;
   active: boolean;
-  /** This conversation is on its way. */
   opening: boolean;
   onOpen: (id: number) => void;
   myName: string;
@@ -480,7 +440,6 @@ function ConversationRow({
     <Link
       href={`/messages/${c.id}`}
       onClick={(e) => {
-        // a plain click opens it here, keeping the screen until it is ready; ctrl/middle click opens a tab
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
         if (!active) onOpen(c.id);
@@ -518,7 +477,6 @@ function ConversationRow({
   );
 }
 
-/** « Non lues (2) »: the title of a part of the list. */
 function ListTitle({ count, children }: { count?: number; children: ReactNode }) {
   return (
     <h2 className="px-2 pb-1 pt-4 text-base font-semibold tracking-tight">
@@ -527,10 +485,6 @@ function ListTitle({ count, children }: { count?: number; children: ReactNode })
   );
 }
 
-/**
- * Messages found by their words (search_messages: only what I may read), asked once
- * typing pauses. `hits` is null while there is nothing to search.
- */
 function useMessageSearch(query: string, conversationId?: number) {
   const q = query.trim();
   const active = q.length >= SEARCH_MIN_LENGTH;
@@ -549,11 +503,9 @@ function useMessageSearch(query: string, conversationId?: number) {
     };
   }, [q, active, conversationId]);
   if (!active) return { hits: null, loading: false, failed: false };
-  // the previous answer stays on screen while the next one comes
   return { hits: result?.hits ?? [], loading: result?.q !== q, failed: result?.q === q && result.failed };
 }
 
-/** The found messages, newest first: where (or who), when, and the passage with the words marked. */
 function FoundMessages({ found, meId, titleOf, onOpen }: { found: ReturnType<typeof useMessageSearch>; meId: number; titleOf?: (hit: MessageHit) => string; onOpen: (hit: MessageHit) => void }) {
   const hits = found.hits ?? [];
   if (found.failed) return <li className="px-3 py-2 text-sm text-danger">La recherche n’a pas abouti. Réessayez.</li>;
@@ -600,7 +552,6 @@ function FoundMessages({ found, meId, titleOf, onOpen }: { found: ReturnType<typ
   );
 }
 
-/** "14:05" today, "Hier", else "28/11". */
 function shortWhen(instant: string): string {
   const day = formatDate(instant);
   if (day === formatDate(Date.now())) return formatTime(instant);
@@ -608,14 +559,12 @@ function shortWhen(instant: string): string {
   return day.slice(0, 5);
 }
 
-/** "Aujourd’hui", "Hier", else the date: the label between days. */
 function dayLabel(day: string): string {
   if (day === formatDate(Date.now())) return "Aujourd’hui";
   if (day === formatDate(Date.now() - 864e5)) return "Hier";
   return day;
 }
 
-/** A steady colour per person for their name in groups (hue from their number). */
 function nameColor(staffId: number | null): string {
   const hue = (((staffId ?? 0) * 137) % 360 + 360) % 360;
   return `hsl(${hue} 65% var(--chat-name-lightness))`;
@@ -627,7 +576,6 @@ function ConversationAvatar({ conversation, size }: { conversation: Conversation
   if (conversation.kind === "direct") {
     const here = conversation.other_staff_id !== null && online.has(conversation.other_staff_id);
     return (
-      // a box of its own (grid), so the dot sits on the avatar wherever it is placed
       <span className="relative grid shrink-0">
         <Avatar src={avatarSrc({ username: conversation.other_username })} name={conversationTitle(conversation)} size="md" className={box} />
         {here && <OnlineDot />}
@@ -641,7 +589,6 @@ function ConversationAvatar({ conversation, size }: { conversation: Conversation
   );
 }
 
-/** « écrit… » (a direct conversation), « Amira écrit… », « Amira et Sami écrivent… », « 3 personnes écrivent… ». */
 function typingLine(thread: Thread, typing: readonly number[]): string | null {
   const names = thread.members.filter((m) => typing.includes(m.id)).map((m) => m.full_name.split(" ")[0]);
   if (!names.length) return null;
@@ -650,21 +597,12 @@ function typingLine(thread: Thread, typing: readonly number[]): string | null {
   return names.length === 2 ? `${names[0]} et ${names[1]} écrivent…` : `${names.length} personnes écrivent…`;
 }
 
-/** The line under a conversation's name: a person's job and service, or how many a group has. */
 function headerLine({ conversation, members }: Thread, me: Me, jobLabel: (code: string) => string, serviceName: (code: string) => string): string {
   if (conversation.kind === "group") return plural(members.length, "membre");
   const other = members.find((m) => m.id !== me.staffId);
   return other ? `${jobLabel(other.role)} · ${serviceName(other.department)}` : conversationKindLabel(conversation, serviceName);
 }
 
-/* ───────────── the open conversation ───────────── */
-
-/**
- * The « I have this conversation open » writes, one after the other in the order
- * they were made: a « clear » from closing a view must never land after the « mark »
- * of the view that replaced it. A Supabase query only runs once awaited, so each one
- * is; a failure is only logged (at worst a phone alert arrives while it is open).
- */
 let viewingQueue: Promise<void> = Promise.resolve();
 function recordViewing(query: () => PromiseLike<{ error: { message: string } | null }>) {
   viewingQueue = viewingQueue
@@ -672,17 +610,14 @@ function recordViewing(query: () => PromiseLike<{ error: { message: string } | n
       const { error } = await query();
       if (error) console.error("Could not record the open conversation:", error.message);
     })
-    // offline or a dropped request: the queue carries on with the next write
     .catch((err) => console.error("Could not record the open conversation:", err));
 }
 
-/** The open conversation (the page /messages/<id>, inside the shell). */
 export function ThreadView({ thread }: { thread: Thread }) {
   const { me, usernames, people, groupRights } = useMessenger();
   return <ThreadPane key={thread.conversation.id} me={me} thread={thread} usernames={usernames} people={people} groupRights={groupRights} />;
 }
 
-/** No conversation open (/messages): an invitation, on a computer only. */
 export function NoConversation() {
   return (
     <div className="grid flex-1 place-items-center p-6">
@@ -697,13 +632,6 @@ export function NoConversation() {
   );
 }
 
-/**
- * Links to draw the thread's pictures (app/message-actions.ts imageLinks), asked for
- * the ones not asked yet, as messages arrive. A link lasts an hour: a picture that
- * stops loading asks once for a fresh one (`broken`), then shows as a file.
- */
-/** A picture in a bubble: one fixed box (cropped to fill), so the thread never jumps
- *  while pictures load; the whole picture is in the open view. */
 const IMAGE_BOX = "h-56 w-[min(16rem,65vw)] rounded-md";
 
 function useImageLinks(messages: Message[]) {
@@ -720,7 +648,7 @@ function useImageLinks(messages: Message[]) {
     void imageLinks(ids)
       .then((res) => {
         if (res.success) setUrls((u) => ({ ...u, ...res.data.urls }));
-        else ids.forEach((id) => asked.current.delete(id)); // asked again with the next message
+        else ids.forEach((id) => asked.current.delete(id));
       })
       .catch(() => ids.forEach((id) => asked.current.delete(id)));
   }, []);
@@ -752,7 +680,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const router = useRouter();
   const { run, flash, isPending } = useActions();
   const { conversation } = thread;
-  // a found message to show (?m=, from the list's search, or the search in this conversation)
   const fromUrl = Number(useSearchParams().get("m")) || null;
   const [focus, setFocus] = useState<{ id: number; n: number } | null>(fromUrl ? { id: fromUrl, n: 0 } : null);
   const [urlSeen, setUrlSeen] = useState(fromUrl);
@@ -767,28 +694,21 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const messages = older.all;
   const incoming = messages.reduce((n, m) => (m.sender_staff_id !== me.staffId ? n + 1 : n), 0);
   const canSeeHistory = can(useRights(), "messages.history");
-  // the admin reading a group they are not in: no writing, reacting or read marks
   const reading = !conversation.is_member;
-  // « Annonces »: everyone reads and reacts, the direction, HR and the chefs write
   const silent = !reading && !conversation.can_write;
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
   const mentionListId = useId();
-  /** The choice reached with the arrows; null: the first person, never « @tous » by default. */
   const [mentionActive, setMentionActive] = useState<number | null>(null);
-  /** Where the @ whose list was closed (Escape) is. */
   const [mentionClosed, setMentionClosed] = useState<number | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [files, setFiles] = useState<File[]>([]);
-  // what I sent and the server has not shown yet, shown at once as « Envoi… »
   const [outbox, setOutbox] = useState<Outgoing[]>([]);
   const outboxRef = useRef(outbox);
   outboxRef.current = outbox;
-  // changes shown before the server confirms them, undone if it refuses
   const [edits, setEdits] = useState<ReadonlyMap<number, string>>(new Map());
   const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set());
-  // my reaction per message, shown before the server confirms it (null: taken back)
   const [reacted, setReacted] = useState<ReadonlyMap<number, string | null>>(new Map());
   const [mutedNow, setMutedNow] = useState(conversation.muted);
   const [leaving, setLeaving] = useState(false);
@@ -796,7 +716,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const fileInput = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
-  // the server's messages, with my unconfirmed edits, deletions and reactions on top
   const shown = useMemo(
     () =>
       messages
@@ -814,7 +733,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const byId = useMemo(() => new Map(shown.map((m) => [m.id, m])), [shown]);
   const images = useImageLinks(shown);
 
-  // once the server shows them, the sent messages leave the outbox and the overrides go
   useEffect(() => {
     const ids = new Set(messages.map((m) => m.id));
     setOutbox((o) => (o.some((e) => e.sentId && ids.has(e.sentId)) ? o.filter((e) => !(e.sentId && ids.has(e.sentId))) : o));
@@ -823,20 +741,15 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     setReacted((m) =>
       m.size ? new Map([...m].filter(([id, emoji]) => (messages.find((x) => x.id === id)?.reactions.find((r) => r.staff_id === me.staffId)?.emoji ?? null) !== emoji)) : m
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages]);
   useEffect(() => setMutedNow(conversation.muted), [conversation.muted]);
   const lastId = messages.at(-1)?.id ?? 0;
   const isGroup = conversation.kind === "group";
   const [membersOpen, setMembersOpen] = useState<false | "members" | "rename">(false);
-  // « Planifier une réunion » (new), or a planned one opened from its line
   const [planning, setPlanning] = useState<CalendarEvent | "new" | null>(null);
   const somethingToSend = Boolean(text.trim()) || files.length > 0;
   const outboxSize = outbox.length;
 
-  // Read receipts: who else has read up to a message. A read mark starts at the moment
-  // one joins, so only someone who has opened the conversation since joining counts.
-  // read marks as they come in live, over the ones the page was loaded with
   const others = useMemo(
     () =>
       thread.members
@@ -850,14 +763,12 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const readersOf = (message: Message) =>
     others.filter((m) => Date.parse(m.last_read_at) > Date.parse(m.joined_at) + 1000 && m.last_read_at >= message.created_at);
 
-  // « N nouveaux messages »: where I had stopped when I opened the conversation (kept until I leave it)
   const [readMark] = useState(() => thread.members.find((m) => m.id === me.staffId)?.last_read_at ?? null);
   const firstNewIndex = readMark ? shown.findIndex((m) => m.created_at > readMark && m.sender_staff_id !== me.staffId) : -1;
   const newCount = firstNewIndex < 0 ? 0 : shown.slice(firstNewIndex).filter((m) => m.sender_staff_id !== me.staffId).length;
   const newMark = useRef<HTMLParagraphElement>(null);
   const opened = useRef(false);
 
-  // the found message, in the middle of the screen and lit for a moment
   const [lit, setLit] = useState<number | null>(null);
   const shownFocus = useRef<typeof focus>(null);
   useEffect(() => {
@@ -877,7 +788,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     if (older.missing) flash("danger", older.missing);
   }, [older.missing, flash]);
 
-  // in-conversation search (the magnifier)
   const [searchOpen, setSearchOpen] = useState(false);
   const [threadQuery, setThreadQuery] = useState("");
   const [picked, setPicked] = useState(false);
@@ -887,23 +797,17 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     setThreadQuery("");
   };
 
-  // Newest message in view (mine too, the moment I send it), and the conversation
-  // marked read, each time one arrives.
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
   }, [outboxSize]);
   useEffect(() => {
-    // on opening: the found message (its own effect shows it), else the first new one, else the bottom
     if (!opened.current && focus) opened.current = true;
     else if (!opened.current && newMark.current) newMark.current.scrollIntoView({ block: "start" });
     else bottom.current?.scrollIntoView({ block: "end" });
     opened.current = true;
     if (!reading && (conversation.unread > 0 || lastId)) void markConversationRead(conversation.id).then(() => conversation.unread > 0 && router.refresh());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastId, conversation.id]);
 
-  // While this conversation is on screen, the database knows it (renewed every 30 s,
-  // valid 45 s): a new message here sends me no phone alert. Hidden or closed, it goes.
   useEffect(() => {
     if (reading) return;
     const supabase = createClient();
@@ -926,7 +830,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
 
   const refusal = (file: File) =>
     !isAllowedAttachment(file.type) ? `${file.name} : ce type de fichier n’est pas accepté.` : `${file.name} dépasse ${Math.round(pickLimit(file.type) / 1024 / 1024)} Mo.`;
-  // a picture may be heavier: it is made lighter before it is sent
   const acceptable = (f: File) => isAllowedAttachment(f.type) && f.size <= pickLimit(f.type);
   const pick = (list: FileList | null) => {
     const picked = [...(list ?? [])];
@@ -936,7 +839,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     if (fileInput.current) fileInput.current.value = "";
   };
 
-  /** Writes something at the cursor, or over the text from `from` up to it. */
   const insert = (added: string, from?: number) => {
     const el = input.current;
     const start = from ?? el?.selectionStart ?? text.length;
@@ -949,7 +851,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     });
   };
 
-  // an @ being typed in a group: whom it may tag
   const typed = isGroup && !reading ? mentionQuery(text, caret) : null;
   const choices: MentionChoice[] =
     typed && typed.start !== mentionClosed
@@ -976,7 +877,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     return true;
   };
 
-  /** The names a message tags, as written in it. */
   const mentionNames = useMemo(() => {
     const names = new Map([...people, ...thread.members].map((p) => [p.id, p.full_name]));
     return (ids: readonly number[], everyone: boolean) => [...ids.flatMap((id) => names.get(id) ?? []), ...(everyone ? [EVERYONE] : [])];
@@ -991,11 +891,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const setFileState = (key: string, index: number, file: Partial<OutgoingFile>) =>
     patchOutgoing(key, (e) => ({ files: e.files.map((f, i) => (i === index ? { ...f, ...file } : f)) }));
 
-  /**
-   * Uploads the files of an outgoing message (each straight to storage with a
-   * short-lived link; one already sent is not sent again on a retry), then the
-   * message. Its bubble shows each step; a failure stays on it, with « Réessayer ».
-   */
   const deliver = async (key: string) => {
     const entry = outboxRef.current.find((e) => e.key === key);
     if (!entry) return;
@@ -1010,7 +905,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           continue;
         }
         setFileState(key, i, { state: "uploading" });
-        // a picture goes lighter (lib/image-shrink.ts); other files as they are
         const file = await shrinkImage(f.file);
         if (file.size > ATTACHMENT_MAX_BYTES) {
           setFileState(key, i, { state: "failed" });
@@ -1043,7 +937,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     const body = text.trim();
     if (!body && files.length === 0) return;
     if (editing) {
-      // the new text shows at once; the old one comes back if the server refuses
       const target = editing;
       setEdits((m) => new Map(m).set(target.id, body));
       setText("");
@@ -1057,7 +950,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
       }
       return;
     }
-    // the message shows at once as « Envoi… »; the composer is free for the next one
     const key = `out-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const entry: Outgoing = { key, body, replyToId: replyTo?.id ?? null, files: files.map((file) => ({ file, state: "waiting" })), state: "sending" };
     outboxRef.current = [...outboxRef.current, entry];
@@ -1069,7 +961,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     await deliver(key);
   };
 
-  /** A recorded voice message leaves at once, as its own message (the text being typed stays). */
   const sendVoice = async ({ file, durationMs, waveform }: VoiceRecording) => {
     const key = `out-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const entry: Outgoing = { key, body: "", replyToId: replyTo?.id ?? null, files: [{ file, state: "waiting", voice: { durationMs, waveform } }], state: "sending" };
@@ -1088,13 +979,11 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
       else flash("danger", res.error || "Impossible d’ouvrir le fichier.");
     });
 
-  // who reacted, by name: the members of the conversation (someone who left: « Ancien membre »)
   const nameOf = useMemo(() => {
     const names = new Map(thread.members.map((m) => [m.id, m.full_name]));
     return (staffId: number) => (staffId === me.staffId ? "Vous" : names.get(staffId) ?? "Ancien membre");
   }, [thread.members, me.staffId]);
 
-  /** Picks a reaction: the same emoji again takes mine back. Shown at once, undone if refused. */
   const react = async (message: Message, picked: string) => {
     const current = message.reactions.find((r) => r.staff_id === me.staffId)?.emoji ?? null;
     const next = nextReaction(current, picked);
@@ -1372,7 +1261,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           </div>
         )}
 
-        {/* one pill: attach, emoji, the text, then the microphone or send */}
         <div className="flex min-h-12 items-end gap-0.5 rounded-2xl border border-border-strong bg-bg px-1.5 focus-within:border-[var(--accent-ring)]">
           <input ref={fileInput} type="file" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" onChange={(e) => pick(e.target.files)} />
           {!editing && (
@@ -1408,7 +1296,6 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
               aria-activedescendant={choices.length ? `${mentionListId}-${activeChoice}` : undefined}
               onKeyDown={(e) => {
                 if (onMentionKey(e)) return;
-                // Enter sends on a keyboard; Shift+Enter makes a new line. On a phone, Enter makes a new line.
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
                   e.preventDefault();
                   void submit();
@@ -1438,10 +1325,8 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   );
 }
 
-/** The quick reactions offered on a message. */
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
-/** A small set of everyday emojis; a phone's keyboard has the rest. */
 const EMOJIS = "😀 😂 😊 😍 😘 😉 😎 🤔 😅 😢 😭 😡 🙏 👍 👎 👏 🙌 💪 👌 ✌️ 🤝 👋 ❤️ 🔥 ⭐ ✅ ❌ ⚠️ 🎉 🎂 ☕ 🍽️ 🛏️ 🧹 🔧 🔑 🧳 🚿 📞 📅 ⏰ 📌".split(" ");
 
 function EmojiButton({ onPick }: { onPick: (emoji: string) => void }) {
@@ -1474,7 +1359,6 @@ function EmojiButton({ onPick }: { onPick: (emoji: string) => void }) {
   );
 }
 
-/** The conversation's other settings, behind ⋮: a meeting, the alerts, leaving. */
 function ThreadMenu({
   muted,
   isGroup,
@@ -1486,14 +1370,11 @@ function ThreadMenu({
   onPlan,
 }: {
   muted: boolean;
-  /** A group: its members, and leaving it (a direct conversation is never left). */
   isGroup: boolean;
   disabled: boolean;
   onToggleMute: () => void;
-  /** Left out where one cannot leave: an automatic group. */
   onLeave?: () => void;
   onMembers: () => void;
-  /** Whoever manages the group renames it. */
   onRename?: () => void;
   onPlan?: () => void;
 }) {
@@ -1516,10 +1397,6 @@ function ThreadMenu({
   );
 }
 
-/**
- * What an edited or deleted message said before, oldest first, then how it reads now.
- * Read when opened (messages.history); a file a deletion removed opens through a short link.
- */
 function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: boolean; onClose: () => void; anchorRef: React.RefObject<HTMLDivElement | null>; align: "start" | "end"; message: Message }) {
   const [revisions, setRevisions] = useState<MessageRevision[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1588,12 +1465,6 @@ function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: bo
   );
 }
 
-/**
- * The conversation's messages: the server's newest page, older pages loaded when the top
- * comes into view (the scroll position stays put), the messages newer ones have since
- * pushed out of that page, and what the conversation's private channel brings live
- * (migration 20261209120000): each event names a message, read again as it is now.
- */
 function useThreadMessages(conversationId: number, page: Message[], pageMore: boolean, focusId: number | null, meId: number) {
   const router = useRouter();
   const [live, setLive] = useState<ReadonlyMap<number, Message>>(new Map());
@@ -1602,7 +1473,6 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
   const [keptMore, setKeptMore] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
-  // who is typing, until when (ms); nothing is stored, a « typing » broadcast lasts TYPING_SHOWN
   const [typingUntil, setTypingUntil] = useState<ReadonlyMap<number, number>>(new Map());
   const channel = useRef<RealtimeChannel | null>(null);
   const lastTypingSent = useRef(0);
@@ -1620,7 +1490,6 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
     if (dropped.length) setKept((k) => [...k.filter((m) => !dropped.some((d) => d.id === m.id)), ...dropped].sort((a, b) => (isBefore(a, b) ? -1 : 1)));
   }, [page]);
 
-  // a fresh page from the server replaces what came live before it
   useEffect(() => setLive((l) => (l.size ? new Map([...l].filter(([id]) => !page.some((m) => m.id === id))) : l)), [page]);
 
   const more = keptMore ?? pageMore;
@@ -1629,7 +1498,6 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
     if (!live.size) return base;
     const ids = new Set(base.map((m) => m.id));
     const merged = base.map((m) => live.get(m.id) ?? m);
-    // a change to a message not loaded yet waits for its page
     const added = [...live.values()].filter((m) => !ids.has(m.id) && !(more && base[0] && isBefore(m, base[0])));
     return added.length ? [...merged, ...added].sort((a, b) => (isBefore(a, b) ? -1 : 1)) : merged;
   }, [kept, page, live, more]);
@@ -1638,7 +1506,6 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
     const supabase = createClient();
     let disposed = false;
     let wasDown = false;
-    // several events for one message (sent, then its files): only the latest answer counts
     const asked = new Map<number, number>();
     const fetchMessage = async (id: number) => {
       if (!Number.isInteger(id)) return;
@@ -1648,7 +1515,6 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
       if (disposed || asked.get(id) !== turn || !res.success || !res.data) return;
       const message = res.data;
       setLive((l) => new Map(l).set(id, message));
-      // their message arrived: they are no longer typing
       const sender = message.sender_staff_id;
       if (sender !== null) setTypingUntil((t) => (t.has(sender) ? new Map([...t].filter(([s]) => s !== sender)) : t));
     };
@@ -1665,12 +1531,11 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
           const at = String(payload?.last_read_at ?? "");
           if (Number.isInteger(staffId) && !Number.isNaN(Date.parse(at))) setReads((r) => new Map(r).set(staffId, at));
         })
-        // members or name changed: rare, the page is read again
         .on("broadcast", { event: "details" }, () => router.refresh()));
     const leave = subscribeSignedIn(supabase, build, (status) => {
       if (disposed) return;
       if (status === "SUBSCRIBED") {
-        if (wasDown) router.refresh(); // catch up on what came while disconnected
+        if (wasDown) router.refresh();
         wasDown = false;
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") wasDown = true;
     });
@@ -1681,7 +1546,6 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
     };
   }, [conversationId, router, meId]);
 
-  // an indicator goes when its time is up
   useEffect(() => {
     if (!typingUntil.size) return;
     const next = Math.min(...typingUntil.values());
@@ -1690,7 +1554,6 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
   }, [typingUntil]);
   const typing = useMemo(() => [...typingUntil.keys()], [typingUntil]);
 
-  /** Tells the others I am typing: at most once every TYPING_RESEND, while I type. */
   const sendTyping = useCallback(() => {
     const now = Date.now();
     if (!channel.current || now - lastTypingSent.current < TYPING_RESEND) return;
@@ -1725,7 +1588,6 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
     return () => watch.disconnect();
   }, [load, more, loading]);
 
-  // a found message not loaded yet: it and everything up to what is on screen, in one go
   useEffect(() => {
     if (!focusId || sought.current === focusId || all.some((m) => m.id === focusId)) return;
     sought.current = focusId;
@@ -1744,8 +1606,6 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
 const TYPING_RESEND = 3000;
 const TYPING_SHOWN = 5000;
 
-/* ───────────── a message on its way ───────────── */
-
 type OutgoingFile = { file: File; state: "waiting" | "uploading" | "sent" | "failed"; uploaded?: AttachmentInput; voice?: { durationMs: number; waveform: number[] } };
 interface Outgoing {
   key: string;
@@ -1754,13 +1614,11 @@ interface Outgoing {
   files: OutgoingFile[];
   state: "sending" | "failed";
   error?: string;
-  /** The message's number once the server saved it; the bubble goes when the list shows it. */
   sentId?: number;
 }
 
 const FILE_STATE: Record<OutgoingFile["state"], string> = { waiting: "En attente", uploading: "Envoi…", sent: "Envoyé", failed: "Échec" };
 
-/** My message as it leaves: « Envoi… » with each file's progress, or the failure and a retry. */
 function OutgoingBubble({ entry, mentions, quoted, onRetry, onDiscard }: { entry: Outgoing; mentions: string[]; quoted?: Message; onRetry: () => void; onDiscard: () => void }) {
   const failed = entry.state === "failed";
   return (
@@ -1821,8 +1679,6 @@ function OutgoingBubble({ entry, mentions, quoted, onRetry, onDiscard }: { entry
   );
 }
 
-/* ───────────── one message ───────────── */
-
 function Bubble({
   message,
   mentions,
@@ -1844,40 +1700,28 @@ function Bubble({
   canSeeHistory = false,
 }: {
   message: Message;
-  /** The names it tags. */
   mentions: string[];
   mine: boolean;
   firstOfRun: boolean;
-  /** Groups: the sender's name and face on the first message of their run. */
   showSender: boolean;
   username: string | null;
   quoted?: Message;
-  /** My message: whether someone else has read it; null for someone else's message. */
   readBy: boolean | null;
   onOpenAttachment: (a: Attachment) => void;
-  /** The thread's picture links (useImageLinks). */
   images: ReturnType<typeof useImageLinks>;
-  /** Left out where one only reads. */
   onReply?: (m: Message) => void;
   onEdit: (m: Message) => void;
   onDelete: (m: Message) => void;
-  /** My staff id: my reaction is marked and can be taken back. */
   me: number;
-  /** A reaction's author, by name (« Vous » for me). */
   nameOf: (staffId: number) => string;
-  /** Picks a reaction (the same emoji again takes it back). */
   onReact: (m: Message, emoji: string) => void;
-  /** Read without being a member (the admin in a group): copy only. */
   readOnly?: boolean;
-  /** messages.history: what an edited or deleted message said before. */
   canSeeHistory?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  // when the menu opened: whether editing and deleting are still allowed, and for how long
   const [menuAt, setMenuAt] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [reactOpen, setReactOpen] = useState(false);
-  // the « + » of the reaction bar: every emoji instead of the quick six
   const [moreEmojis, setMoreEmojis] = useState(false);
   const [whoOpen, setWhoOpen] = useState(false);
   const bubble = useRef<HTMLDivElement>(null);
@@ -1912,20 +1756,15 @@ function Bubble({
     closeReact();
     onReact(message, emoji);
   };
-  // who reacted: mine first, then in the order given
   const reactors = [...message.reactions].sort((a, b) => Number(b.staff_id === me) - Number(a.staff_id === me));
   const withFace = showSender && !mine;
   const time = `${message.edited_at && !deleted ? "modifié " : ""}${formatTime(message.created_at)}`;
 
-  // A phone has no hover: a tap on the bubble opens its menu. The menu and the reaction
-  // bar are portals, so React still bubbles their clicks up to here: only a tap on the
-  // bubble itself counts, or picking « Réagir » or an emoji would reopen the menu.
   const tapToOpen = (e: ReactMouseEvent) => {
     if (!bubble.current?.contains(e.target as Node) || (e.target as Element).closest("a")) return;
     if ((!deleted || hasHistory) && window.matchMedia("(hover: none)").matches) openMenu();
   };
 
-  // time, and for my messages: ✓ sent, ✓✓ read (by someone)
   const receipt = !mine || deleted || readBy === null ? null : readBy ? "Lu" : "Envoyé";
   const meta = (
     <>
@@ -1992,7 +1831,6 @@ function Bubble({
                       className={IMAGE_BOX}
                     />
                   ) : (
-                    // the link is on its way: the picture's place, so nothing moves when it comes
                     <span className={cn(IMAGE_BOX, "block animate-pulse bg-black/10 motion-reduce:animate-none")} aria-hidden />
                   )}
                 </li>
@@ -2022,7 +1860,6 @@ function Bubble({
           </ul>
         )}
 
-        {/* the time sits in the bottom corner; the invisible spacer keeps the last line clear of it */}
         <p className={cn("whitespace-pre-wrap break-words", deleted && "italic text-[var(--chat-meta)]")}>
           {deleted ? (
             <>
@@ -2127,7 +1964,6 @@ function Bubble({
         </AnchoredPopover>
         {hasHistory && <HistoryPopover open={historyOpen} onClose={() => setHistoryOpen(false)} anchorRef={bubble} align={mine ? "end" : "start"} message={message} />}
       </div>
-      {/* reactions: one chip per emoji, overlapping the bubble's lower edge; a tap shows who */}
       {chips.length > 0 && (
         <div ref={chipsRow} className="relative z-[1] -mt-1.5 flex flex-wrap gap-1 px-1.5">
           {chips.map((c) => (
@@ -2189,7 +2025,6 @@ function Bubble({
         </div>
       )}
       </div>
-      {/* react: a face beside the bubble, on its free side (computer; a phone taps the bubble) */}
       {!deleted && (
         <button
           type="button"

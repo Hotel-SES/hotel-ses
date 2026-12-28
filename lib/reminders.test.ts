@@ -15,7 +15,6 @@ describe("reminders", () => {
   });
 
   it("files a reminder under its hotel day, not the UTC one", () => {
-    // 23:30 in Tunis (UTC+1) is 22:30 UTC the same day; 00:30 in Tunis is the previous day in UTC
     expect(reminderDay({ remind_at: "2026-12-03T22:30:00Z" })).toBe("2026-12-03");
     expect(reminderDay({ remind_at: "2026-12-03T23:30:00Z" })).toBe("2026-12-04");
   });

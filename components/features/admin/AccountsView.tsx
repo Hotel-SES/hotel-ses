@@ -20,7 +20,6 @@ import { plural } from "@/lib/format";
 import { ROLES, ROLE_LABEL } from "@/lib/roles";
 import type { Tone } from "@/lib/rooms";
 
-/** In the URL (/admin/accounts?tab=…&q=…&role=…): kept on refresh, Back and shared links. */
 const ACCOUNT_FILTERS = { tab: "", q: "", role: "ALL" };
 
 const ROLE_FILTER = [{ value: "ALL", label: "Tous les accès" }, ...ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))];
@@ -39,7 +38,6 @@ function status(a: Account): { label: string; tone: Tone } {
 
 const access = (a: Account) => `${ROLE_LABEL[a.role]}${a.is_supervisor ? " · chef" : ""}`;
 
-/** Accounts: the ones whose temporary password expired first, then everyone. A tap opens the rest. People are added in Personnel. */
 export const AccountsView = memo(function AccountsView({
   accounts,
   currentUserId,
@@ -51,7 +49,6 @@ export const AccountsView = memo(function AccountsView({
 }: {
   accounts: readonly Account[];
   currentUserId: string;
-  /** False for the IT manager: an administrator's account is shown, not managed. */
   canManageAdmins: boolean;
   pending: boolean;
   onEdit: (a: Account) => void;
@@ -67,7 +64,6 @@ export const AccountsView = memo(function AccountsView({
   const rows = useMemo(
     () =>
       accounts
-        // a search looks at every account, whatever the tab
         .filter((a) => (q ? a.username.includes(q) || a.display_name.toLowerCase().includes(q) : tab === "ALL" || (tab === "EXPIRED" ? expired(a) : a.is_active && !expired(a))))
         .filter((a) => filters.role === "ALL" || a.role === filters.role)
         .sort((a, b) => a.display_name.localeCompare(b.display_name, "fr")),

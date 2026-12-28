@@ -10,9 +10,6 @@ export const metadata: Metadata = {
   description: `Données personnelles traitées par ${APP_NAME}, finalités, destinataires, cookies, conservation et droits des personnes.`,
 };
 
-/* Describes what the app does today: keep in step with the database (supabase/*.sql),
-   the session cookie (utils/supabase) and browser storage (lib/theme.ts, InstallCard). */
-
 export default async function PrivacyPolicyPage() {
   const hotel = await loadHotelIdentity();
   const place = hotelPlace(hotel);

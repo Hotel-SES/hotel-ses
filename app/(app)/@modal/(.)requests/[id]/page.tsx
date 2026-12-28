@@ -3,7 +3,6 @@ import { RequestDetailView, RequestGone } from "@/components/features/detail/Req
 import { requireRoute } from "@/lib/server/session";
 import { loadRequestDetail } from "@/utils/loadHotelData";
 
-/** /requests/<id> opened from inside the app: the request as a modal over the current page. */
 export default async function RequestModal({ params }: PageProps<"/requests/[id]">) {
   const session = await requireRoute("/requests");
   const detail = await loadRequestDetail(session.rights, (await params).id);

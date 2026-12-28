@@ -2,12 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { isRole, type Role } from "@/lib/roles";
 
-/**
- * An account as the Administration screens show it. An account is an employee
- * (staff) who has a sign-in: the name, service and job are the employee's own.
- */
 export interface Account {
-  /** The sign-in's id (Supabase Auth user). */
   id: string;
   staff_id: number;
   username: string;
@@ -15,18 +10,14 @@ export interface Account {
   role: Role;
   department: string;
   job: string;
-  /** Team lead: may act on behalf of the members of their service. */
   is_supervisor: boolean;
   is_active: boolean;
-  /** Added by a chef, waiting for HR: closed until then. */
   awaits_approval: boolean;
   must_change_password: boolean;
-  /** Deadline of the temporary password, while there is one. */
   password_expires_at: string | null;
   last_sign_in_at: string | null;
 }
 
-/** The staff columns an account is read from. */
 export const ACCOUNT_COLUMNS = "id, user_id, username, full_name, app_role, department, role, is_active, must_change_password, is_supervisor, approval_requested_at";
 
 export interface AccountRow {
@@ -49,7 +40,6 @@ export function toAccount(row: AccountRow, lastSignIn: string | null, passwordEx
     staff_id: row.id,
     username: row.username,
     display_name: row.full_name,
-    // a role this version does not know opens nothing; shown as the least one
     role: isRole(row.app_role) ? row.app_role : "reception",
     department: row.department,
     job: row.role,
@@ -62,11 +52,6 @@ export function toAccount(row: AccountRow, lastSignIn: string | null, passwordEx
   };
 }
 
-/**
- * Every account with its last sign-in (from Supabase Auth). Account pages only: it
- * uses the secret key. Throws when a source fails, so the page shows its error state
- * instead of an empty list that would look real.
- */
 export async function loadAccounts(): Promise<Account[]> {
   const admin = createAdminClient();
   const [{ data: rows, error }, { data: users, error: usersError }] = await Promise.all([

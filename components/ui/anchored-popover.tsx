@@ -7,23 +7,10 @@ import { cn } from "@/lib/utils";
 
 export type PopoverCloseReason = "escape" | "outside";
 
-const MARGIN = 8; // keep this far from the viewport edge
-const GAP = 6; // between trigger and popover
+const MARGIN = 8;
+const GAP = 6;
 const PHONE = "(max-width: 639px)";
 
-/**
- * Popover anchored to a trigger, rendered in a portal on <body> so no
- * `overflow` ancestor (sheets, tables, cards) can clip it.
- *
- * - Opens below, flips above when there is more room there, clamps to the
- *   viewport horizontally and caps its height to the space it has.
- * - Follows the trigger on scroll / resize / content size changes.
- * - Escape and outside clicks close it without reaching a parent sheet.
- * - `dockOnPhone` docks it to the bottom edge on phones (large pickers).
- *
- * Positioning writes straight to the DOM, so moving it never re-renders React.
- * Nothing is mounted or listened to until the first open.
- */
 export function AnchoredPopover({
   open,
   onClose,
@@ -40,7 +27,6 @@ export function AnchoredPopover({
   anchorRef: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;
   className?: string;
-  /** At least as wide as the trigger (selects). */
   matchWidth?: boolean;
   align?: "start" | "end";
   dockOnPhone?: boolean;
@@ -78,9 +64,7 @@ export function AnchoredPopover({
     s.right = "auto";
     s.bottom = "auto";
     s.minWidth = matchWidth ? `${Math.min(r.width, vw - MARGIN * 2)}px` : "";
-    const w = p.offsetWidth; // offset* ignores the scale animation
-    // Natural height without lifting the current cap: clearing max-height to measure
-    // would leave nothing to scroll for a moment and reset the list to its top.
+    const w = p.offsetWidth;
     const h = p.scrollHeight + (p.offsetHeight - p.clientHeight);
 
     const below = vh - r.bottom - GAP - MARGIN;
@@ -105,7 +89,6 @@ export function AnchoredPopover({
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(place);
     };
-    // Scrolling the page or a sheet moves the trigger; scrolling the list itself does not.
     const onScroll = (e: Event) => {
       if (popRef.current?.contains(e.target as Node)) return;
       schedule();
@@ -120,7 +103,6 @@ export function AnchoredPopover({
       if (popRef.current?.contains(t) || anchorRef.current?.contains(t)) return;
       onCloseRef.current("outside");
     };
-    // Capture on window: runs before a parent sheet's Escape handler, which we stop.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
@@ -151,8 +133,6 @@ export function AnchoredPopover({
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.1 } }}
           transition={{ type: "spring", stiffness: 560, damping: 40, mass: 0.6 }}
-          // Portal events still bubble through the React tree: keep drags and
-          // sheet handlers from reacting to taps inside the popover.
           onPointerDown={(e) => e.stopPropagation()}
           style={{ position: "fixed", visibility: "hidden", top: 0, left: 0 }}
           className={cn(

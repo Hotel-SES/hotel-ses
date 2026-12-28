@@ -7,17 +7,6 @@ import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { APP_NAME, pageTitle } from "@/lib/brand";
 
-/*
- * The 404 page, after easyui « Not Found » (easyui.site/components/not-found): a
- * frosted-glass folder over a big « 404 », with pointer parallax on a computer.
- * Adapted to Maho: French, the app's monochrome tokens instead of easyui's
- * orange and blue (so it follows the light and dark themes): a quiet surface panel,
- * the digits in ink (the brightest thing, as easyui's white), the app's buttons and
- * next/link. It renders inside the app shell (which owns <main>), so it is a section.
- */
-
-// The illustration is drawn on a 460 × 360 stage and scaled to its box. Local
-// coordinates start at the artwork's centre; the whole group is turned 8°.
 const W = 460;
 const H = 360;
 const CX = 230;
@@ -25,16 +14,11 @@ const CY = 185;
 const TILT = 8;
 
 const GLASS = { x: -151, y: -31, w: 288, h: 142 };
-/** Folder outline (tab on the top left), in glass-local px. */
 const FOLDER = "M12 0H64Q72 0 78 6L90 20Q94 26 102 26H276Q288 26 288 38V130Q288 142 276 142H12Q0 142 0 130V12Q0 0 12 0Z";
-/** « 4 »: outline and its triangular counter (even-odd). */
 const FOUR = "M76 0H110V102H124V134H110V154H76V134H0V102ZM76 46V102H36Z";
-/** « 0 »: ellipse and its counter (even-odd), centred on (-6, -40). */
 const ZERO = "M-69 -40a63 77 0 1 0 126 0a63 77 0 1 0 -126 0ZM-43 -40a37 49 0 1 1 74 0a37 49 0 1 1 -74 0Z";
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
-// The glass, as real CSS so it can fall back to an opaque fill where backdrop-filter
-// is missing. Colours come from the theme: surface panel, ink digits, surface glass.
 const CSS = `
 .hs404-glass{background:linear-gradient(180deg,var(--surface-raised) 0%,var(--surface) 100%);}
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))){
@@ -66,7 +50,6 @@ function Illustration() {
     return () => observer.disconnect();
   }, []);
 
-  // pointer parallax (a mouse only): each layer moves its own amount, for depth
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
   const sx = useSpring(mx, { stiffness: 90, damping: 18, mass: 0.6 });
@@ -127,7 +110,6 @@ function Illustration() {
           animate={reduce ? undefined : { y: [0, -5, 0] }}
           transition={reduce ? undefined : { repeat: Infinity, duration: 6, ease: "easeInOut" }}
         >
-          {/* 1 · the back panel, a raised surface with a hairline */}
           <motion.div className={layer} style={{ x: panelX, y: panelY }}>
             <motion.div className="absolute inset-0" initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={spring(0)}>
               <svg {...svgProps}>
@@ -145,7 +127,6 @@ function Illustration() {
             </motion.div>
           </motion.div>
 
-          {/* 2 · the big 404, in ink: it reads on the panel and on the page */}
           <motion.div className={layer} style={{ x: textX, y: textY }}>
             <motion.div
               className="absolute inset-0"
@@ -164,7 +145,6 @@ function Illustration() {
             </motion.div>
           </motion.div>
 
-          {/* 3 · the frosted-glass folder */}
           <motion.div className={layer} style={{ x: glassX, y: glassY }}>
             <div style={anchor}>
               <motion.div
@@ -174,7 +154,6 @@ function Illustration() {
                 whileHover={reduce ? undefined : { y: -6 }}
                 transition={spring(0.2)}
               >
-                {/* soft shadow under the glass */}
                 <div
                   aria-hidden
                   style={{ position: "absolute", left: 14, right: 14, bottom: -10, height: 40, borderRadius: 24, background: "color-mix(in srgb, var(--text-primary) 22%, transparent)", filter: "blur(22px)" }}
@@ -186,7 +165,6 @@ function Illustration() {
                   animate={{ opacity: 1 }}
                   transition={{ duration: reduce ? 0 : 0.5, delay: reduce ? 0 : 0.25, ease: EASE_OUT }}
                 />
-                {/* the glass's rim */}
                 <svg width={GLASS.w} height={GLASS.h} viewBox={`0 0 ${GLASS.w} ${GLASS.h}`} className="pointer-events-none absolute inset-0" aria-hidden>
                   <defs>
                     <linearGradient id={`${uid}-rim`} x1="0" y1="0" x2="0" y2="1">
@@ -201,7 +179,6 @@ function Illustration() {
             </div>
           </motion.div>
 
-          {/* 4 · the cross */}
           <motion.div className={layer} style={{ x: markX, y: markY }}>
             <div style={anchor}>
               <motion.div
@@ -234,7 +211,6 @@ export function NotFound({
   documentTitle = pageTitle("Page introuvable"),
 }: {
   title?: string;
-  /** The tab title. Set on the page's one <title>, where AppBadge adds the unread count. */
   documentTitle?: string;
   description?: ReactNode;
   homeHref?: string;
@@ -242,16 +218,11 @@ export function NotFound({
 }) {
   const reduce = useReducedMotion();
   const heading = useRef<HTMLHeadingElement>(null);
-  // read after mount: the server cannot know it
   const [canGoBack, setCanGoBack] = useState(false);
   useEffect(() => {
     setCanGoBack(window.history.length > 1);
-    heading.current?.focus({ preventScroll: true }); // screen readers announce the page
+    heading.current?.focus({ preventScroll: true });
   }, []);
-  // A not-found file takes no `metadata` export (only global-not-found does), and a
-  // React <title> would add a second one beside the layout's: set the existing one.
-  // On a full load Next streams the layout's metadata in after this runs, so keep it
-  // set while the page is open (AppBadge watches the same way; its « (3) » prefix is kept).
   useEffect(() => {
     const apply = () => {
       if (document.title.replace(/^\(\d+\+?\) /, "") !== documentTitle) document.title = documentTitle;
@@ -267,7 +238,6 @@ export function NotFound({
 
   return (
     <section aria-labelledby="not-found-title" className="relative isolate flex w-full flex-1 flex-col items-center justify-center overflow-hidden px-1 py-4 text-center sm:px-8 sm:py-12">
-      {/* ambient light */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         <div
           className="absolute left-1/2 top-[22%] h-[420px] w-[560px] max-w-[120vw] -translate-x-1/2 rounded-full"

@@ -1,14 +1,3 @@
--- =====================================================================
--- MIGRATION: the admin sees every group of the hotel
---
--- Decided 2026-12-08: the admin alone (not direction, not RH) sees every group,
--- even one they are not in: its name, service and members, so they can manage it.
--- The messages stay for the members: the admin reads them only by adding
--- themselves, which the members then see in the member list.
--- Additive for the deployed app: my_conversations() gains a column (is_member).
--- =====================================================================
-
--- may I see this conversation (not its messages): a member, or the admin for a group
 create or replace function public.can_see_conversation(p_conversation bigint)
 returns boolean
 language sql
@@ -32,9 +21,6 @@ drop policy if exists chat_read_members on public.conversation_members;
 create policy chat_read_members on public.conversation_members
   for select to authenticated using (public.can_see_conversation(conversation_id));
 
--- messages, attachments and reactions keep their members-only policies
-
--- my conversations, plus (for the admin) the groups I am not in, with no message preview
 drop function if exists public.my_conversations();
 create function public.my_conversations()
 returns table (

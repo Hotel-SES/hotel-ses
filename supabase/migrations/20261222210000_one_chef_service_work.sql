@@ -1,7 +1,3 @@
--- One chef per service, and a work page for every service that receives requests.
--- Re-runnable.
-
--- 1. One chef per service: naming one replaces the previous; a chef who changes service stops being chef.
 create or replace function public.staff_one_chef()
 returns trigger
 language plpgsql
@@ -27,7 +23,6 @@ create trigger staff_one_chef
 
 create unique index if not exists staff_one_chef_per_service on public.staff (hotel_id, department) where is_supervisor;
 
--- 2. service.work: the requests of one's own service, when it receives some and has no page or role of its own.
 alter table public.role_capabilities drop constraint role_capabilities_capability_check;
 alter table public.role_capabilities add constraint role_capabilities_capability_check check (capability in (
     'dashboard.view', 'analytics.view', 'analytics.rooms', 'analytics.staff', 'rooms.view', 'rooms.stay', 'rooms.headcount', 'rooms.cleaning', 'rooms.inventory', 'hotel.manage', 'requests.view', 'requests.create', 'requests.dispatch', 'requests.report', 'requests.acknowledge', 'requests.resolve', 'requests.edit', 'requests.delete', 'maintenance.work', 'housekeeping.work', 'service.work', 'calendar.view', 'reminders.assign', 'events.manage', 'marketing.view', 'planning.view', 'planning.edit', 'messages.use', 'messages.history', 'groups.manage', 'channels.manage', 'staff.manage', 'accounts.manage', 'access.view', 'access.manage', 'audit.view', 'lists.manage'
@@ -81,7 +76,6 @@ alter policy platform_read_rooms on public.rooms
     or public.app_role() = 'it'
   );
 
--- 3. An overdue alert opens the chef's page, whatever the service.
 create or replace function public.escalate_overdue_requests()
 returns integer
 language plpgsql
@@ -129,7 +123,6 @@ begin
       select r.hotel_id, t, 'request.overdue',
              case when r.escalation_level = 0 then 'Demande en retard' else 'Demande toujours en retard' end,
              v_body,
-             -- a head of service opens their team page; the direction, the request
              case when v_level = 1 and r.department = 'TECHNICAL' then '/maintenance'
                   when v_level = 1 and r.department = 'HOUSEKEEPING' then '/housekeeping'
                   when v_level = 1 and r.department <> 'RECEPTION' then '/service'

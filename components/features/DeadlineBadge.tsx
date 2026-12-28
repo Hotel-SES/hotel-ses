@@ -8,7 +8,6 @@ import type { Reclamation } from "@/utils/roomsData";
 
 type DeadlineTicket = Pick<Reclamation, "status" | "sla_deadline" | "created_at" | "reopened_at">;
 
-/** « Reste 3 h », « Reste 12 min » (amber, near the end), then « En retard · 2 h » (red), on an open request. */
 export function DeadlineBadge({ ticket }: { ticket: DeadlineTicket }) {
   const state = deadlineState(ticket, useNow());
   if (!state) return null;

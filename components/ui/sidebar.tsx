@@ -35,30 +35,23 @@ const spring = { type: "spring", stiffness: 420, damping: 36, mass: 0.8 } as con
 const EXPANDED = 248;
 const COLLAPSED = 56;
 
-/** Maho: `icon` follows the label (a link to another site). */
 export type SidebarChild = { id: string; label: string; badge?: string | number; icon?: React.ReactNode };
 export type SidebarItem = {
   id: string;
   label: string;
   icon?: React.ReactNode;
   badge?: string | number;
-  /** Maho: "alert" renders the badge in the danger colour (actionable counts). */
   badgeTone?: "neutral" | "alert";
   children?: SidebarChild[];
-  /** Maho: its children show from the start. */
   defaultOpen?: boolean;
 };
 export type SidebarSection = { title?: string; items: SidebarItem[] };
 
-/** Maho: `showTip` / `hideTip` let footer controls use the same tooltip as nav items
- *  (the rail clips overflow, so the tooltip is fixed-positioned and owned by the panel).
- *  It shows whenever asked: the caller decides (an icon-only button always, a labelled row only on the rail). */
 const SidebarContext = React.createContext<{
   collapsed: boolean;
   showTip: (el: HTMLElement, label: string) => void;
   hideTip: () => void;
 }>({ collapsed: false, showTip: () => {}, hideTip: () => {} });
-/** Use inside `header` / `footer` to adapt to the icon-only state. */
 export const useSidebar = () => React.useContext(SidebarContext);
 
 export interface SidebarProps {
@@ -87,7 +80,6 @@ export function Sidebar({
   const [collapsed, setCollapsed] = useControllableState(collapsedProp, defaultCollapsed, onCollapsedChange);
   const [mobileOpen, setMobileOpen] = useControllableState(mobileProp, false, onMobileOpenChange);
 
-  // ⌘B / Ctrl+B
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
@@ -100,7 +92,6 @@ export function Sidebar({
     return () => window.removeEventListener("keydown", onKey);
   }, [collapsed, mobileOpen, setCollapsed, setMobileOpen]);
 
-  // drawer: Esc to close + scroll lock
   React.useEffect(() => {
     if (!mobileOpen || window.matchMedia("(min-width: 768px)").matches) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
@@ -164,7 +155,6 @@ export function Sidebar({
   );
 }
 
-/** Put anywhere (e.g. your top bar). Only visible below md. */
 export function SidebarTrigger({ className, ...props }: React.ComponentProps<"button">) {
   return (
     <button
@@ -180,8 +170,6 @@ export function SidebarTrigger({ className, ...props }: React.ComponentProps<"bu
     </button>
   );
 }
-
-/* ───────────────────────── internals ───────────────────────── */
 
 type PanelProps = Pick<SidebarProps, "sections" | "activeId" | "onActiveChange" | "header" | "footer"> & {
   collapsed: boolean;
@@ -202,9 +190,7 @@ function Panel({
   const uid = React.useId();
   const [hoverBox, setHoverBox] = React.useState<{ y: number; h: number } | null>(null);
   const [hovering, setHovering] = React.useState(false);
-  // `rail`: the state it was shown in; a tip never outlives a collapse or an expand
   const [tip, setTip] = React.useState<{ label: string; x: number; y: number; rail: boolean } | null>(null);
-  // The tooltip portal mounts after hydration (no <body> on the server).
   const [portalReady, setPortalReady] = React.useState(false);
   React.useEffect(() => setPortalReady(true), []);
   const [open, setOpen] = React.useState<Set<string>>(
@@ -373,8 +359,6 @@ function Panel({
   return (
     <SidebarContext.Provider value={ctx}>
       <div className="flex h-full flex-col">
-        {/* Maho: brand + collapse toggle in the header. Collapsed, the brand is
-            hidden and the (expand) toggle takes its place. */}
         {(header || onToggle) && (
           <div className={cn("flex h-14 shrink-0 items-center gap-2 overflow-hidden", collapsed ? "justify-center px-2" : "pl-4 pr-2")}>
             {header && !collapsed && <div className="min-w-0 flex-1">{header}</div>}
@@ -413,7 +397,6 @@ function Panel({
             />
           )}
 
-          {/* the links only (the nav stretches to the footer): what the guided tour lights up */}
           <div data-tour="menu" className="space-y-1">
           {sections.map((section, i) => (
             <div key={i} className="space-y-0.5">
@@ -434,8 +417,6 @@ function Panel({
         {footer && <div className="shrink-0 space-y-1 border-t border-border p-2">{footer}</div>}
       </div>
 
-      {/* Maho: in a portal on <body>. Inside the animated sidebar, the tooltip's z-index
-          only counted within the sidebar's own stacking context, so page content covered it. */}
       {portalReady &&
         createPortal(
           <AnimatePresence>

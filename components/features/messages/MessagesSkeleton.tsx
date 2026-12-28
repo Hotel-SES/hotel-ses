@@ -1,11 +1,6 @@
 import { Bone } from "@/components/app/PortalSkeleton";
 import { cn } from "@/lib/utils";
 
-/**
- * The messenger's shape while it loads (/messages, /messages/<id>): the list and a
- * conversation, at the same sizes as MessagesView, so nothing jumps when
- * it arrives. `thread` draws the open conversation (on a phone, in place of the list).
- */
 export function MessagesSkeleton({ thread }: { thread: boolean }) {
   return (
     <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-bg pt-[var(--safe-top)] xl:grid-cols-[23.25rem_minmax(0,1fr)] md:pt-0", thread && "pb-[var(--safe-bottom)]")} aria-busy="true" aria-live="polite">
@@ -46,7 +41,6 @@ export function MessagesSkeleton({ thread }: { thread: boolean }) {
   );
 }
 
-/** A conversation while it loads, inside the messenger (switching keeps the list). */
 export function ThreadSkeleton() {
   return (
     <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" aria-live="polite">

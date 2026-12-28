@@ -1,30 +1,14 @@
 import type { Role } from "./roles";
 
-/**
- * The guided tour shown once to each person (components/app/ProductTour.tsx): what
- * their role is for, then the shell's parts one by one. A step points at an element
- * marked `data-tour="<target>"`; one whose element is not on screen (no + button for
- * this role, the phone's menu on a computer) is skipped. Plain module: tested.
- */
-
-/**
- * Whether the tour is offered at all: the server setting PRODUCT_TOUR, off unless
- * it says on (« on », « true » or « 1 »). Off, nobody sees it and the search has no
- * « Visite guidée ». Read by the app's layout on the server, for every request.
- */
 export function tourEnabled(setting: string | undefined): boolean {
   return ["on", "true", "1"].includes((setting ?? "").trim().toLowerCase());
 }
 
-/** Bump to show the tour again to everyone (when it changes a lot). */
 export const TOUR_VERSION = 1;
-/** Where « seen » is kept, per person on this device. */
 export const tourKey = (who: string) => `hotel-ses:tour:v${TOUR_VERSION}:${who}`;
-/** Sent on window to start the tour again (from the search). */
 export const TOUR_EVENT = "hotel-ses:tour";
 
 export interface TourStep {
-  /** `data-tour` of the element shown; null: a card in the middle of the screen. */
   target: string | null;
   title: string;
   body: string;
@@ -42,7 +26,6 @@ const ROLE_INTRO: Record<Role, string> = {
   admin: "Tout l’hôtel : les comptes, la configuration et le journal d’activité.",
 };
 
-/** The tour of a role, in order. */
 export function tourSteps(role: Role, name: string): TourStep[] {
   const first = name.trim().split(/\s+/)[0] ?? "";
   return [
@@ -57,19 +40,12 @@ export function tourSteps(role: Role, name: string): TourStep[] {
   ];
 }
 
-/** A part of the screen, in pixels from the top left. */
 export type TourRect = { top: number; left: number; width: number; height: number };
 export type TourBox = { width: number; height: number };
 
-/** Space kept between the card and the screen's edge, and between the card and the part. */
 export const EDGE = 16;
 const GAP = 12;
 
-/**
- * Where the card goes: under the part, else above it, else beside it (right, then
- * left), else in the middle; always whole on screen. A part taller than the screen
- * (a long menu) leaves no room above or below, so the card sits beside it.
- */
 export function placeCard(part: TourRect | null, card: TourBox, screen: TourBox): { top: number; left: number } {
   const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), Math.max(min, max));
   const middle = { top: clamp((screen.height - card.height) / 2, EDGE, screen.height - card.height - EDGE), left: clamp((screen.width - card.width) / 2, EDGE, screen.width - card.width - EDGE) };

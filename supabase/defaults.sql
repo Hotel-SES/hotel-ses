@@ -1,4 +1,3 @@
--- Written by `node scripts/hotel_defaults.mjs save`: the hotel's setup. Only adds what is missing.
 begin;
 
 insert into public.hotels (name, description, city, country, room_sides_by_parity, deadline_emergency, deadline_high, deadline_standard, deadline_direction)

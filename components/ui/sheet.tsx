@@ -33,7 +33,6 @@ function useControllableState<T>(
 
 const spring = { type: "spring", stiffness: 380, damping: 38, mass: 0.9 } as const;
 
-/** Maho: "center" is a modal dialog (desktop); the edges are drawers / bottom sheets. */
 export type SheetSide = "right" | "left" | "top" | "bottom" | "center";
 
 const SIDES = {
@@ -69,7 +68,6 @@ const SIDES = {
     elastic: { top: 0, bottom: 0.6 },
     dismiss: (i: PanInfo) => i.offset.y > 96 || i.velocity.y > 500,
   },
-  // Centred and as tall as its content (scrolls past 85dvh); fades and scales in, no drag.
   center: {
     pos: "inset-0 m-auto h-fit max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg rounded-2xl border",
     from: { opacity: 0, scale: 0.96, y: 8 },
@@ -81,8 +79,6 @@ const SIDES = {
 } as const;
 
 const modalTransition = { duration: 0.18, ease: [0.23, 1, 0.32, 1] } as const;
-
-/* ───────────── root + context ───────────── */
 
 interface SheetCtx {
   open: boolean;
@@ -121,7 +117,6 @@ export function Sheet({
   return <SheetContext.Provider value={value}>{children}</SheetContext.Provider>;
 }
 
-/** Unstyled button, bring your own classes. */
 export function SheetTrigger({ onClick, ...props }: React.ComponentProps<"button">) {
   const { setOpen } = useSheet();
   return (
@@ -151,8 +146,6 @@ export function SheetClose({ onClick, ...props }: React.ComponentProps<"button">
   );
 }
 
-/* ───────────── content ───────────── */
-
 export function SheetContent({
   side = "right",
   showClose = true,
@@ -162,7 +155,6 @@ export function SheetContent({
 }: {
   side?: SheetSide;
   showClose?: boolean;
-  /** The element focused when the sheet opens (a search field); the panel itself otherwise. */
   initialFocus?: React.RefObject<HTMLElement | null>;
   className?: string;
   children: React.ReactNode;
@@ -179,7 +171,6 @@ export function SheetContent({
     setMounted(true);
   }, []);
 
-  // focus in, scroll lock, Esc, focus back out
   React.useEffect(() => {
     if (!open || !mounted) return;
     returnTo.current = document.activeElement as HTMLElement | null;
@@ -273,7 +264,6 @@ export function SheetContent({
             onDragEnd={(_, info) => {
               if (cfg.dismiss(info)) setOpen(false);
             }}
-            // left/right: swipe anywhere on touch. top/bottom: grab the handle.
             onPointerDown={horizontal ? (e) => e.pointerType !== "mouse" && controls.start(e) : undefined}
             onKeyDown={trapTab}
             style={horizontal ? { touchAction: "pan-y" } : undefined}
@@ -299,8 +289,6 @@ export function SheetContent({
     document.body
   );
 }
-
-/* ───────────── layout parts ───────────── */
 
 export function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("flex flex-col gap-1 px-5 pb-3 pr-14 pt-5", className)} {...props} />;

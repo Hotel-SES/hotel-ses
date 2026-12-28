@@ -21,7 +21,6 @@ export function ToneBadge({ tone, children, dot = true }: { tone: Tone; children
   );
 }
 
-/** Marks the chef de service, wherever people are listed. */
 export function ChefBadge() {
   return (
     <span title="Chef de service" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-subtle px-2 text-xs font-medium leading-5 text-brand">

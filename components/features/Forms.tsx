@@ -16,8 +16,6 @@ import { TICKET_PRIORITY, TICKET_STATUS } from "@/lib/tickets";
 import type { Reclamation } from "@/utils/roomsData";
 import { DateTimeField } from "./DateTimeField";
 
-/* ───────────── field primitives (same look in every form) ───────────── */
-
 const control =
   "focus-ring w-full rounded-lg border border-border-strong bg-surface px-3 text-base text-fg placeholder:text-fg-muted disabled:cursor-not-allowed disabled:opacity-60 md:text-sm";
 
@@ -37,11 +35,6 @@ export function TextInput(props: React.ComponentProps<"input">) {
   return <input {...props} className={cn(control, "h-11", props.className)} />;
 }
 
-/**
- * A search box: the magnifier inside, its label for screen readers. The one search
- * field of the app (toolbars, the messenger, pickers); `className` sizes the box,
- * `inputClassName` the field (its height).
- */
 export function SearchField({
   label,
   value,
@@ -63,12 +56,10 @@ export function TextArea(props: React.ComponentProps<"textarea">) {
   return <textarea rows={3} {...props} className={cn(control, "min-h-24 py-2.5", props.className)} />;
 }
 
-/** Form select: easyui SpringSelect (themed list, portal, full keyboard support). */
 export function Select<V extends string>(props: SpringSelectProps<V> & { value: V; onChange: (value: V) => void }) {
   return <SpringSelect {...props} />;
 }
 
-/** Segmented single choice (priority, status, theme). */
 export function Segmented<V extends string>({
   value,
   onChange,
@@ -80,7 +71,6 @@ export function Segmented<V extends string>({
   onChange: (v: V) => void;
   options: readonly { value: V; label: string; tone?: "danger" | "warning"; icon?: ReactNode }[];
   label: string;
-  /** Keep the label for screen readers only (when a surrounding row already shows it). */
   hideLabel?: boolean;
 }) {
   return (
@@ -116,14 +106,10 @@ export function Segmented<V extends string>({
   );
 }
 
-/* ───────────── ticket forms ───────────── */
-
 export type Priority = Reclamation["priority"];
-/** The problem a form names: a code of the list, or « Autre » with its words. */
 export interface ProblemChoice {
   department: string;
   category: string;
-  /** The words with « Autre »; null for a problem of the list. */
   otherProblem: string | null;
 }
 
@@ -133,20 +119,11 @@ export interface NewTicketInput extends ProblemChoice {
   room?: string;
 }
 
-// Labels and tones from lib/tickets; least urgent first, so the default is the first choice.
 export const PRIORITIES = (["STANDARD", "HIGH", "EMERGENCY"] as const).map((value) => {
   const { label, tone } = TICKET_PRIORITY[value];
   return { value, label, tone: tone === "danger" || tone === "warning" ? tone : undefined };
 });
 
-/* ───────────── shared ticket-form parts ───────────── */
-
-/**
- * Type + service + problem state: changing the type moves to its first service, changing
- * the service resets the problem to its first choice. The services offered are those that receive requests (« Configuration »); without
- * `defaultDepartment` the form starts on the first of them. `initial` keeps an existing
- * request's problem (and its « Autre » words) when editing it. `blank`: no problem is chosen until someone does.
- */
 export function useTicketSubject(defaultDepartment?: string, initial?: { category: string; otherProblem?: string | null }, { blank = false }: { blank?: boolean } = {}) {
   const problems = useProblems();
   const services = useServices();
@@ -157,7 +134,6 @@ export function useTicketSubject(defaultDepartment?: string, initial?: { categor
     setDepartment(dept);
     setCategory(blank ? "" : problems.first(dept));
   };
-  // an edited request keeps its service, even one that no longer receives requests
   const offered = services.options(defaultDepartment);
   const kind = requestKind(department);
   const changeKind = (next: RequestKind) => {
@@ -165,9 +141,7 @@ export function useTicketSubject(defaultDepartment?: string, initial?: { categor
     if (first) changeDepartment(first);
   };
   const isOther = category === OTHER_PROBLEM;
-  /** What the form sends. */
   const choice = (): ProblemChoice => ({ department, category, otherProblem: isOther ? tidyLabel(otherProblem) : null });
-  /** Clears the « Autre » words after a send. */
   const reset = () => setOtherProblem("");
   return {
     department,
@@ -183,7 +157,6 @@ export function useTicketSubject(defaultDepartment?: string, initial?: { categor
     kind,
     changeKind,
     kinds: KIND_ORDER.filter((k) => firstServiceOf(k, offered)).map((k) => ({ value: k, label: REQUEST_KINDS[k].label })),
-    /** The services of this type: a choice only for a réclamation. */
     services: offered.filter((s) => requestKind(s.value) === kind),
   };
 }
@@ -227,11 +200,9 @@ function OtherProblemField({ id, subject }: { id: string; subject: TicketSubject
   );
 }
 
-/** Problems shown before « Voir tout »: with it, three rows of two on a phone. */
 const TILES = 5;
 const TILE = "focus-ring flex min-h-20 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-center text-sm font-medium leading-tight transition-colors [&>svg]:size-5";
 
-/** The problem, in one tap: the first of the service's list (« Configuration » sets the order), then all of them. */
 export function ProblemTiles({ id, subject, missing }: { id: string; subject: TicketSubject; missing: boolean }) {
   const [all, setAll] = useState(false);
   const { options, category } = subject;
@@ -269,7 +240,6 @@ export function ProblemTiles({ id, subject, missing }: { id: string; subject: Ti
   );
 }
 
-/** Priority and details, folded until needed (open when one is already set). */
 export function MoreFields({
   id,
   priority,
@@ -310,7 +280,6 @@ export function RoomNumberField({ id, value, onChange, optional = false }: { id:
   );
 }
 
-/** Form submit that sends, then clears the free-text fields when the send succeeded. */
 export function submitThenReset(send: () => Promise<boolean> | boolean, reset: () => void) {
   return async (e: React.FormEvent) => {
     e.preventDefault();
@@ -318,9 +287,6 @@ export function submitThenReset(send: () => Promise<boolean> | boolean, reset: (
   };
 }
 
-/* ───────────── new ticket ───────────── */
-
-/** New ticket form. Owns its state, so typing never re-renders the portal. */
 export function NewTicketForm({
   onSubmit,
   pending,
@@ -329,9 +295,7 @@ export function NewTicketForm({
 }: {
   onSubmit: (input: NewTicketInput) => Promise<boolean> | boolean;
   pending?: boolean;
-  /** Show a room number field (when not opened from a room). */
   withRoom?: boolean;
-  /** Its type, already chosen; without it the form asks. */
   kind?: RequestKind;
 }) {
   const id = useId();
@@ -381,20 +345,17 @@ export interface PastIncidentInput extends ProblemChoice {
   room?: string;
 }
 
-// Labels from lib/tickets. Tones differ from the badges on purpose: "Resolved" is the neutral default here.
 const PAST_STATUSES = [
   { value: "RESOLVED", label: TICKET_STATUS.RESOLVED.label },
   { value: "IN_PROGRESS", label: TICKET_STATUS.IN_PROGRESS.label, tone: "warning" },
   { value: "OPEN", label: TICKET_STATUS.OPEN.label, tone: "danger" },
 ] as const;
 
-/** Three days ago in hotel time ("YYYY-MM-DDTHH:mm"), rounded down to 5 minutes to match the minute list. */
 function defaultPastIncidentDate(): string {
   const fiveMinutes = 5 * 60_000;
   return toHotelDateTimeValue(Math.floor((Date.now() - 3 * DAY_MS) / fiveMinutes) * fiveMinutes);
 }
 
-/** Backfill a past incident with its real date. */
 export function PastIncidentForm({
   onSubmit,
   pending,

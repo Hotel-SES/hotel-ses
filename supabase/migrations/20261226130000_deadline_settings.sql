@@ -1,9 +1,3 @@
--- The deadlines of requests are the hotel's (Configuration › Délais), no longer written in
--- request_resolve_within: one time per priority, one per problem when it needs its own, and
--- how long after the deadline the direction is alerted. Same times as before to start with.
--- A new time applies from the next creation, reopen, or change of priority or problem:
--- open requests keep the deadline they have.
-
 alter table public.hotels
   add column if not exists deadline_emergency integer not null default 15,
   add column if not exists deadline_high integer not null default 60,
@@ -15,7 +9,6 @@ alter table public.hotels add constraint hotels_deadlines_check check (
   and deadline_standard <= 10080 and deadline_direction between 5 and 10080
 );
 
--- minutes; null: the time of the priority
 alter table public.list_items add column if not exists resolve_minutes integer;
 alter table public.list_items drop constraint if exists list_items_resolve_minutes_check;
 alter table public.list_items add constraint list_items_resolve_minutes_check
@@ -23,7 +16,6 @@ alter table public.list_items add constraint list_items_resolve_minutes_check
 
 grant update (resolve_minutes) on public.list_items to authenticated;
 
--- A problem's own time stands in for « Normale ». A higher priority never gives more time than it.
 create or replace function public.request_resolve_within(p_hotel bigint, p_category text, p_priority text)
 returns interval
 language sql
@@ -45,7 +37,6 @@ as $$
 $$;
 revoke all on function public.request_resolve_within(bigint, text, text) from public, anon, authenticated;
 
--- security definer: whoever writes a request may not call the function above
 create or replace function public.request_deadline()
 returns trigger
 language plpgsql
@@ -69,7 +60,6 @@ begin
     new.escalated_at := case when new.sla_deadline > now() then null else old.escalated_at end;
   else
     new.sla_deadline := old.sla_deadline;
-    -- '' : the database's own job (no signed-in account) moves the escalation on
     if public.app_role() <> '' then
       new.escalation_level := old.escalation_level;
       new.escalated_at := old.escalated_at;
@@ -79,8 +69,6 @@ begin
 end $$;
 drop function if exists public.request_resolve_within(text);
 
--- Changes one of the hotel's times, if it is still what the person saw. The hotel's row is
--- the admin's (hotel.manage); its times also belong to whoever manages the lists.
 create or replace function public.set_hotel_deadline(p_which text, p_minutes integer, p_seen integer)
 returns boolean
 language plpgsql
@@ -106,7 +94,6 @@ end $$;
 revoke all on function public.set_hotel_deadline(text, integer, integer) from public, anon;
 grant execute on function public.set_hotel_deadline(text, integer, integer) to authenticated;
 
--- As before (20261224150000), the direction's alert after the hotel's time instead of one hour.
 CREATE OR REPLACE FUNCTION public.escalate_overdue_requests()
  RETURNS integer
  LANGUAGE plpgsql
@@ -157,7 +144,6 @@ begin
       select r.hotel_id, t, 'request.overdue',
              case when r.escalation_level = 0 then v_kind || ' en retard' else v_kind || ' toujours en retard' end,
              v_body,
-             -- a head of service opens their team page; the direction, the request
              case when v_level = 1 and r.department = 'TECHNICAL' then '/maintenance'
                   when v_level = 1 and r.department = 'HOUSEKEEPING' then '/housekeeping'
                   when v_level = 1 and r.department <> 'RECEPTION' then '/service'

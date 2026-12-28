@@ -5,8 +5,6 @@ import { HoursView } from "@/components/features/hr/HoursView";
 import { StaffDirectoryPanel } from "@/components/features/hr/panels";
 import { useStaffSection } from "./StaffProvider";
 
-/* The two staff pages: each renders its panel from the state the staff layout holds. */
-
 export function DirectoryTab() {
   const { people, awaiting, services, pending } = useStaffSection();
   return (

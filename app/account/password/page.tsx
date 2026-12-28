@@ -7,7 +7,6 @@ import { PasswordForm } from "./PasswordForm";
 export const metadata: Metadata = { title: "Mot de passe" };
 export const dynamic = "force-dynamic";
 
-/** Change the signed-in account's password: required after a temporary one, optional otherwise. */
 export default async function PasswordPage() {
   const session = await getSession();
   if (!session) redirect("/login");

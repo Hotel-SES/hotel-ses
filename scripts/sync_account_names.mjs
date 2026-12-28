@@ -1,11 +1,3 @@
-/**
- * Makes every sign-in show its employee's name. The session's display name is a copy
- * kept by Supabase Auth; the employee record (staff.full_name) is the source. The app
- * keeps them the same from now on; this aligns accounts created before that.
- * Safe to run again: accounts already right are left alone.
- *
- *   node scripts/sync_account_names.mjs
- */
 import { adminClient } from "./accounts_lib.mjs";
 
 const admin = adminClient();

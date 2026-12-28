@@ -29,14 +29,8 @@ import { isTicketForRoom, roomLocation } from "@/lib/rooms";
 import { isOpenTicket } from "@/lib/tickets";
 import { computeRoomAnalytics } from "@/utils/roomAnalytics";
 
-/** How many resolved requests show before « Afficher plus ». */
 const HISTORY = 5;
 
-/**
- * One room at /rooms/<number>: a modal over the current page (`frame="sheet"`, closed
- * with Back) or a full page after a refresh or from a link. What is open comes first, then
- * the stay and what was resolved. Every control follows the role's permissions.
- */
 export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRoom; tickets: Reclamation[]; frame: DetailFrameKind }) {
   const rights = useRights();
   const router = useRouter();
@@ -171,7 +165,6 @@ export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRo
   );
 }
 
-/** A problem still open in the room, with its next step: taken, then resolved. */
 function OpenProblem({ ticket, pending, onOpen, onTake, onResolve }: { ticket: Reclamation; pending: boolean; onOpen?: () => void; onTake?: (id: number) => void; onResolve?: (ticket: Reclamation) => void }) {
   const problem = useProblems().label(ticket);
   const serviceName = useServices().name;
@@ -206,7 +199,6 @@ function OpenProblem({ ticket, pending, onOpen, onTake, onResolve }: { ticket: R
   );
 }
 
-/** What was resolved in the room, newest first, then « Tendances » folded under it. */
 function RoomHistory({ room, tickets, linked }: { room: HotelRoom; tickets: Reclamation[]; linked: boolean }) {
   const catalog = useProblems();
   const serviceName = useServices().name;
@@ -254,7 +246,6 @@ function RoomHistory({ room, tickets, linked }: { room: HotelRoom; tickets: Recl
   );
 }
 
-/** The room's busiest hour, its most frequent problems, and those the hotel's list does not name yet. */
 function RoomTrends({ analytics, tickets }: { analytics: ReturnType<typeof computeRoomAnalytics>; tickets: Reclamation[] }) {
   const unlisted = countProblems(tickets).filter((p) => p.category === OTHER_PROBLEM);
   const { rushHour, topProblems } = analytics;

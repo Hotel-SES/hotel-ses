@@ -9,13 +9,8 @@ import { avatarSrc } from "@/lib/avatar";
 import type { ChatPerson } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
-/* The pieces the messenger's screens share (the list, a conversation, new chat, members). */
-
-/** A round icon button (back, ⋮, the camera…). */
 export const ICON_BUTTON = "focus-ring grid size-10 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50 [&>svg]:size-5";
 
-/** A person: face, name, then job and service. `compact`: in a sheet; `suffix`: e.g. « Vous ». */
-/** The green dot on an avatar: this person has the app open on screen (useOnline). */
 export function OnlineDot() {
   return <span className="absolute bottom-0 right-0 size-3 rounded-full bg-success ring-2 ring-surface" role="img" aria-label="En ligne" />;
 }
@@ -42,7 +37,6 @@ export function PersonLine({ person, compact = false, suffix, online = false }: 
   );
 }
 
-/** A person to tick, for a new group or to add to one. */
 export function PersonCheckRow({ person, checked, onToggle, compact = false }: { person: ChatPerson; checked: boolean; onToggle: () => void; compact?: boolean }) {
   return (
     <button
@@ -76,7 +70,6 @@ export function MenuItem({ icon, label, onClick, tone, badge }: { icon: ReactNod
   );
 }
 
-/** A menu under its button. */
 export function Menu({
   open,
   onClose,

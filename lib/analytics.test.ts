@@ -28,7 +28,6 @@ describe("periods", () => {
 });
 
 describe("request numbers", () => {
-  // Tunis is UTC+1: 23:30 UTC is already the next hotel day
   const tickets = [
     { department: "TECHNICAL", room_id: 1, created_at: "2026-11-30T08:00:00Z", resolved_at: "2026-11-30T09:30:00Z" },
     { department: "TECHNICAL", room_id: 1, created_at: "2026-11-30T23:30:00Z", resolved_at: null },
@@ -47,18 +46,17 @@ describe("request numbers", () => {
     const days = ["2026-11-30", "2026-12-01"];
     expect(receivedByDay(tickets, days)).toEqual([1, 1]);
     const hours = receivedByHour(tickets, "2026-11-30", "2026-12-01");
-    expect(hours[9]).toBe(1); // 08:00 UTC = 09:00 in Tunis
-    expect(hours[0]).toBe(1); // 23:30 UTC = 00:30 the next day
+    expect(hours[9]).toBe(1);
+    expect(hours[0]).toBe(1);
   });
 
   it("puts a request on its hotel weekday and hour, for one service or all", () => {
-    // 2026-11-30 is a Monday; 23:30 UTC is 00:30 on Tuesday in Tunis
     const all = receivedByWeekdayHour(tickets, "2026-11-30", "2026-12-01");
     expect(all[0][9]).toBe(1);
     expect(all[1][0]).toBe(1);
     expect(all.flat().reduce((a, b) => a + b, 0)).toBe(2);
     expect(receivedByWeekdayHour(tickets, "2026-11-30", "2026-12-01", "HOUSEKEEPING").flat().every((v) => v === 0)).toBe(true);
-    expect(receivedByWeekdayHour(tickets, "2026-11-20", "2026-11-21", "HOUSEKEEPING")[4][11]).toBe(1); // Friday 11:00
+    expect(receivedByWeekdayHour(tickets, "2026-11-20", "2026-11-21", "HOUSEKEEPING")[4][11]).toBe(1);
   });
 
   it("shades a count by its share of the busiest", () => {

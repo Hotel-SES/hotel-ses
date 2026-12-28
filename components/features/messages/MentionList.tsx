@@ -8,14 +8,11 @@ import { cn } from "@/lib/utils";
 
 export interface MentionChoice {
   key: string;
-  /** What goes after the @. */
   name: string;
   detail: string;
-  /** Null: the whole group. */
   person: { id: number; username: string | null } | null;
 }
 
-/** Who can be tagged, above the composer while an @ is being typed. */
 export function MentionList({ id, choices, active, onPick }: { id: string; choices: MentionChoice[]; active: number; onPick: (choice: MentionChoice) => void }) {
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -29,7 +26,6 @@ export function MentionList({ id, choices, active, onPick }: { id: string; choic
           id={`${id}-${i}`}
           role="option"
           aria-selected={i === active}
-          // the text field keeps the focus, and a phone its keyboard
           onPointerDown={(e) => e.preventDefault()}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onPick(c)}

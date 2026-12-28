@@ -1,20 +1,3 @@
--- =====================================================================
--- MIGRATION: an « Autre » that keeps coming back joins the problem list
---
---   other_problem_names(days)   each « Autre » name as written, per service: how many
---                    requests in all, how many in the last `days`, the latest. Names and
---                    counts only: the IT manager reads no request (guests, rooms).
---   move_other_problems(item_id, names)   moves the requests whose « Autre » words are
---                    one of `names` onto a problem of the list: category = its code,
---                    the words cleared. IT manager and admin only (they manage the
---                    list but do not edit requests, hence a checked function).
---
--- The app proposes it on « Listes » for a name given 3 times or more in 30 days, with
--- the names that differ only slightly (« de / du plafond »); the person picks which.
--- The words that are cleared are kept in the activity log by the app.
--- Only adds; re-runnable.
--- =====================================================================
-
 create or replace function public.other_problem_names(p_days integer)
 returns table (other_problem text, department text, total integer, recent integer, last_at timestamptz)
 language plpgsql

@@ -8,7 +8,6 @@ import { InstallHint } from "@/components/app/InstallHint";
 import { useFlash } from "@/components/app/notice";
 import { Line } from "@/components/features/PageParts";
 
-/** Installing the app from Paramètres; nothing when it is installed or the browser cannot. */
 export function InstallLine() {
   const state = useInstallState();
   const flash = useFlash();

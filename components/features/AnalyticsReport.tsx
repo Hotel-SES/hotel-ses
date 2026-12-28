@@ -12,25 +12,14 @@ import { percent } from "@/lib/format";
 import { OTHER_PROBLEM, countProblems } from "@/lib/problems";
 import { computeAllRoomsAnalytics } from "@/utils/roomAnalytics";
 
-/** Problems ranked by name before the rest is summed up; every « Autre » name is still listed. */
 const RANKED_PROBLEMS = 8;
-/** Rooms listed, most requests first. */
 const LISTED_ROOMS = 12;
 
 const signed = (pct: number | null) => (pct === null ? "—" : `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)} %`);
 const duration = (minutes: number | null) => (minutes === null ? "—" : formatDuration(minutes));
 const share = (part: number, total: number) => (total ? percent(part, total) : "—");
-/** « 2 · B »: floor and block, short enough for a column. */
-/** "2 · Bloc B": short, the column stays on one line. */
 const place = (room: HotelRoom, blockName: (code: string) => string) => `${room.floor} · ${blockName(room.block)}`;
 
-/**
- * Analyses on paper: the period's report as an official document, not the screen.
- * Tables, two small charts, who exported it and when, page numbers, a line to sign.
- * Hidden on screen; printing hides the screen and shows this (app/globals.css,
- * `.print-report`). Every figure comes from the page's own calculations, so paper and
- * screen always agree. Each role gets the sections its screen has.
- */
 export function AnalyticsReport({
   period,
   exportedBy,
@@ -48,23 +37,17 @@ export function AnalyticsReport({
   departments,
 }: {
   period: Period;
-  /** « Mohamed Ben Ali, Direction ». */
   exportedBy: string;
-  /** Set when printing starts, hotel time. */
   exportedAt: string | null;
   now: RequestSummary;
   before: RequestSummary;
   perDay: number[];
   perHour: number[];
   departmentsRows: DepartmentRow[];
-  /** The requests received over the period. */
   periodTickets: Reclamation[];
   departmentName: (code: string) => string;
-  /** Mean occupancy now and before (0–1), when the role sees rooms. */
   occupancy: { now: number; before: number } | null;
-  /** The hotel's rooms when the role sees room trends, else null. */
   rooms: HotelRoom[] | null;
-  /** The staff and services when the role sees the headcount, else null. */
   staff: Staff[] | null;
   departments: Department[];
 }) {
@@ -385,7 +368,6 @@ export function AnalyticsReport({
 
   return (
     <article className="print-report hidden print:block">
-      {/* the footer of every printed page (the rest of @page report is in app/globals.css) */}
       <style>{`@page report { @bottom-left { content: "${APP_NAME} · Rapport d’analyse des requêtes"; font-size: 7.5pt; color: #666; } }`}</style>
       <header>
         <p className="hotel">
@@ -427,7 +409,6 @@ export function AnalyticsReport({
   );
 }
 
-/** A small grey column chart for paper: values, the max and its half as guides, sparse labels. */
 function Bars({ values, labels }: { values: number[]; labels: string[] }) {
   const W = 330, H = 110, L = 22, B = 14, T = 6;
   const max = Math.max(1, ...values);

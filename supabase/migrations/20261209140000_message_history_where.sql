@@ -1,11 +1,3 @@
--- =====================================================================
--- MIGRATION: message_history_where
---
--- The journal line of an edited or deleted message says where it was: a group's name,
--- or the two people of a direct conversation (sender first), instead of « Discussion
--- directe ». Same rules otherwise as 20261209130000_message_history.
--- =====================================================================
-
 create or replace function public.message_guard()
 returns trigger
 language plpgsql
@@ -29,14 +21,12 @@ begin
   if old.deleted_at is not null then
     raise exception 'A deleted message cannot be changed' using errcode = '42501';
   end if;
-  -- what was written stays put
   new.sender_staff_id := old.sender_staff_id;
   new.sender_name := old.sender_name;
   new.conversation_id := old.conversation_id;
   new.created_at := old.created_at;
   new.reply_to_id := old.reply_to_id;
 
-  -- where it was, for the journal: a group's name, or who a direct conversation is between
   select coalesce(c.name, 'Discussion ' || (
            select string_agg(s.full_name, ' / ' order by s.id = old.sender_staff_id desc, s.full_name)
            from public.conversation_members m join public.staff s on s.id = m.staff_id
@@ -51,7 +41,6 @@ begin
       into v_files from public.message_attachments a where a.message_id = old.id;
     insert into public.message_revisions (message_id, conversation_id, kind, body, attachments, changed_by)
       values (old.id, old.conversation_id, 'delete', old.body, v_files, public.app_staff_id());
-    -- members lose the files; the stored objects stay, for the history
     delete from public.message_attachments where message_id = old.id;
     new.deleted_at := now();
     new.body := '';

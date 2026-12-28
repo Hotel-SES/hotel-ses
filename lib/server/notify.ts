@@ -9,47 +9,21 @@ import { FAULT_SERVICE, WORKSPACES, workspaceForDepartment } from "@/lib/workspa
 import { orEmpty, readProblems } from "./lists";
 import { getOwnStaffId } from "./session";
 
-/**
- * Tells people something happened that concerns them: a line in their notifications
- * (shown by the bell, delivered live) and an alert on the devices where they asked
- * for one. Called by server actions once the action has succeeded; it uses the secret
- * key, since nobody can write a notification from the browser.
- *
- * It never fails the action that called it: a notification that could not be sent is
- * logged, and the change itself stands.
- */
-
 export interface Notice {
   kind: NotificationKind;
   title: string;
   body?: string;
-  /** Page to open, inside the app ("/requests/291"). */
   link?: string;
-  /** Phone alerts with the same tag replace each other on the device (app/sw.ts). */
   tag?: string;
-  /** An incoming meeting: delivered at once or not at all (1 min), stays on screen and vibrates. */
   ring?: boolean;
 }
 
 const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 const privateKey = process.env.VAPID_PRIVATE_KEY;
-/**
- * Who runs this server, for the push services: an https: address or a mailto:. By
- * default the site's own address, which Vercel provides (without "https://");
- * VAPID_SUBJECT replaces it, and is needed where Vercel's variable is not there
- * (another host, or a machine running the app locally).
- */
 const subject = process.env.VAPID_SUBJECT || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
-/** Phone alerts are sent only where the key pair is configured (see README, Notifications). */
 const pushReady = Boolean(publicKey && privateKey && subject);
 if (pushReady) setVapidDetails(subject!, publicKey!, privateKey!);
 
-/**
- * Notifies the given employees (numbers; empty values are skipped). The person doing
- * the action is left out: nobody needs to be told what they just did. `bell: false`
- * sends the phone alert only (messages: the conversation list already counts them).
- * `bellText`: other words under the bell, where a line outlives what the alert quotes.
- */
 export async function notify(staffIds: readonly (number | null | undefined)[], notice: Notice, { bell = true, bellText }: { bell?: boolean; bellText?: { title: string; body: string } } = {}): Promise<void> {
   try {
     const actor = await getOwnStaffId();
@@ -57,7 +31,6 @@ export async function notify(staffIds: readonly (number | null | undefined)[], n
     if (asked.length === 0) return;
 
     const admin = createAdminClient();
-    // a disabled account is told nothing
     const { data: active, error: activeError } = await admin.from("staff").select("id").in("id", asked).eq("is_active", true);
     if (activeError) console.error("Failed to read who may be notified:", activeError);
     const recipients = (active ?? []).map((row) => row.id as number);
@@ -77,7 +50,6 @@ export async function notify(staffIds: readonly (number | null | undefined)[], n
   }
 }
 
-/** The phone alert alone, to these employees' devices (no actor check, no bell line). */
 export async function pushTo(recipients: readonly number[], notice: Omit<Notice, "kind">): Promise<void> {
   if (!pushReady || recipients.length === 0) return;
   const admin = createAdminClient();
@@ -93,7 +65,6 @@ export async function pushTo(recipients: readonly number[], notice: Omit<Notice,
         await sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, payload, delivery);
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode;
-        // the browser says this device no longer wants alerts: forget it
         if (status === 404 || status === 410) gone.push(device.id);
         else console.error("Failed to send a push alert:", status ?? err);
       }
@@ -110,14 +81,11 @@ async function requestRow(requestId: number): Promise<RequestRow | null> {
   return (data as unknown as RequestRow | null) ?? null;
 }
 
-/** "Chambre 1204 · Climatisation inefficace", with the hotel's words for the problem. */
 async function requestText(request: RequestRow): Promise<string> {
-  // a notification with the problem's code beats none
   const problems = problemCatalog(await orEmpty(readProblems(createAdminClient())));
   return requestLabel(request.room?.room_number, problems.label(request), request.source);
 }
 
-/** Tells an employee a request is now theirs (nothing is sent to whoever did it themselves). */
 export async function notifyRequestAssigned(requestId: number, staffId: number | null | undefined) {
   if (!staffId) return;
   const request = await requestRow(requestId);
@@ -125,17 +93,10 @@ export async function notifyRequestAssigned(requestId: number, staffId: number |
   await notify([staffId], { kind: "request.assigned", title: `Une ${kindWords(request.department).one} vous est confiée`, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
 }
 
-/** One tag per request's « résolue » alert, so a later alert about it replaces it on the phone. */
 const resolvedTag = (requestId: number) => `request-${requestId}-resolved`;
 
-/**
- * Who can act on a service's waiting requests: its active members able to take one now
- * (staff_available_now) and its team leads, who hand them out. None for a service
- * without a team page: its requests stay with reception.
- */
 const serviceTakers = async (department: string) => (workspaceForDepartment(department) ? onDuty(department) : []);
 
-/** A service's people at work now, and its team leads. */
 async function onDuty(department: string): Promise<number[]> {
   const admin = createAdminClient();
   const [available, leads] = await Promise.all([
@@ -148,7 +109,6 @@ async function onDuty(department: string): Promise<number[]> {
   return [...new Set(ids.map(Number))];
 }
 
-/** Tells a service a new request waits for someone to take it. From a review, reception hears of its own too: marketing wrote it. */
 export async function notifyRequestWaiting(requestId: number) {
   const request = await requestRow(requestId);
   if (!request) return;
@@ -156,7 +116,6 @@ export async function notifyRequestWaiting(requestId: number) {
   if (takers.length) await notify(takers, { kind: "request.waiting", title: `Nouvelle ${kindWords(request.department).one} à prendre`, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
 }
 
-/** Tells a service that an absent colleague's requests are back for someone to take. */
 export async function notifyRequestsReleased(department: string, count: number) {
   const workspace = workspaceForDepartment(department);
   if (!workspace || count === 0) return;
@@ -164,7 +123,6 @@ export async function notifyRequestsReleased(department: string, count: number) 
   if (takers.length) await notify(takers, { kind: "request.waiting", title: count > 1 ? `${count} ${kindWords(department).many} à reprendre` : `Une ${kindWords(department).one} à reprendre`, body: "Un collègue de votre service est absent.", link: workspace.path });
 }
 
-/** Tells reception a room is out of service (`reason`), or back (null). */
 export async function notifyRoomService(roomId: number, reason: string | null) {
   const { data: room, error } = await createAdminClient().from("rooms").select("room_number").eq("id", roomId).maybeSingle();
   if (error) console.error(`Failed to read room ${roomId} for a notification:`, error);
@@ -175,11 +133,6 @@ export async function notifyRoomService(roomId: number, reason: string | null) {
 
 type Told = { staffId: number; link: string; title: string; undone: string };
 
-/**
- * Who hears that a request is resolved: its author, and for an intervention made from a
- * réclamation the author of that one too. Theirs opens the réclamation, which is what is left to close.
- * A repaired room also goes to the head of housekeeping, who checks it.
- */
 async function resolvedAudience(request: RequestRow): Promise<Told[]> {
   const { complaint } = request;
   const { one } = kindWords(request.department);
@@ -187,7 +140,6 @@ async function resolvedAudience(request: RequestRow): Promise<Told[]> {
   const add = (staffId: number | null | undefined, link: string, title: string, undone: string) => {
     if (staffId && !told.some((t) => t.staffId === staffId)) told.push({ staffId, link, title, undone });
   };
-  // marketing follows its réclamations on its own page
   const link = request.source === "review" ? "/marketing/reviews" : `/requests/${complaint?.id ?? request.id}`;
   add(request.created_by_staff_id, link, `Votre ${one} est résolue`, `Votre ${one} n’est plus résolue`);
   add(complaint?.created_by_staff_id, link, `L’${one} de votre réclamation est résolue`, `L’${one} de votre réclamation n’est plus résolue`);
@@ -199,7 +151,6 @@ async function resolvedAudience(request: RequestRow): Promise<Told[]> {
   return told;
 }
 
-/** Tells them it is resolved. */
 export async function notifyRequestResolved(requestId: number) {
   const request = await requestRow(requestId);
   if (!request) return;
@@ -207,10 +158,6 @@ export async function notifyRequestResolved(requestId: number) {
   await Promise.all(told.map((t) => notify([t.staffId], { kind: "request.resolved", title: t.title, body, link: t.link, tag: resolvedTag(request.id) })));
 }
 
-/**
- * A resolved request was reopened: the service is told it waits again (as a new one),
- * and so is whoever had it.
- */
 export async function notifyRequestReopened(requestId: number, previousAssignee: number | null) {
   const request = await requestRow(requestId);
   if (!request) return;
@@ -218,18 +165,6 @@ export async function notifyRequestReopened(requestId: number, previousAssignee:
   if (people.length) await notify(people, { kind: "request.waiting", title: `${kindWords(request.department).label} rouverte`, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
 }
 
-/**
- * A resolve was undone (« Annuler »): the « résolue » notification is no longer true.
- * Its line leaves the creator's bell (the bell drops it live), and on the creator's
- * phones the alert, if still shown, is replaced by « rouverte » without ringing again.
- * A browser cannot take back an alert silently; replacing it is the honest way.
- *
- * Only the person who resolved can undo, within UNDO_WINDOW_MS (lib/tickets.ts), so the
- * line to withdraw is the creator's newest « résolue » line for this request, written
- * in that window; older ones (resolved, reopened, resolved again) stay. Not compared
- * with the request's resolved_at: that time comes from another clock than the line's.
- * Nothing to withdraw when the creator resolved it: nobody is told of their own action.
- */
 export async function withdrawRequestResolved(requestId: number) {
   try {
     const request = await requestRow(requestId);
@@ -267,7 +202,6 @@ export async function withdrawRequestResolved(requestId: number) {
   }
 }
 
-/** Every employee with an access role (for "tell the IT managers"). */
 export async function staffWithRole(role: string): Promise<number[]> {
   const { data, error } = await createAdminClient().from("staff").select("id").eq("app_role", role).eq("is_active", true);
   if (error) console.error(`Failed to list ${role} accounts:`, error);

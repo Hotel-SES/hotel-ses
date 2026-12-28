@@ -1,4 +1,3 @@
--- « Chambres »: the réception, the gouvernance and the service technique together, kept by Maho like the other automatic groups
 alter table public.conversations
   drop constraint conversations_automatic_check,
   add constraint conversations_automatic_check check (automatic in ('service', 'everyone', 'chefs', 'rooms'));

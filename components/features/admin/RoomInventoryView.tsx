@@ -13,13 +13,10 @@ import { SearchAndFilters, SearchInput, SelectField } from "@/components/feature
 import { Line, Lines, MenuItem, Section, ShowMore } from "@/components/features/PageParts";
 import { blockOptions, floorOptions, roomLocation } from "@/lib/rooms";
 
-/** Rooms shown at first, and added by « Afficher plus ». */
 const PAGE = 40;
 
-/** In the URL (/admin/config?tab=rooms&q=…&floor=…&block=…): kept on refresh, Back and shared links. */
 const INVENTORY_FILTERS = { q: "", floor: "ALL", block: "ALL" };
 
-/** Administration: the room inventory (add one or a series, renumber, move, delete) and how the plan draws corridors. */
 export const RoomInventoryView = memo(function RoomInventoryView({
   rooms,
   pending,

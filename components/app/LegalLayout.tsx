@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-/** Shared frame for /privacy and /tos: themed, readable line length, mobile padding. */
 export function LegalLayout({ children }: { children: ReactNode }) {
   return (
     <main id="main" className="min-h-dvh px-4 pb-16 pt-[calc(1.5rem+var(--safe-top))] md:px-6">

@@ -40,13 +40,6 @@ type SectionId = "requests" | "sent" | "rooms";
 type Step = "take" | "resolve";
 const NO_ROOMS: readonly number[] = [];
 
-/**
- * A team's workspace, made for a phone: one list, « Mes demandes » (assigned to me) then
- * « À prendre » (nobody has them yet), one button per card; a tap on the card opens the
- * rest. A team lead also sees what the others have. Housekeeping also gets the
- * interventions it sent to maintenance and the rooms to clean. Each change shows at once
- * and is confirmed by the server; what is resolved moves to « Historique » (/historique).
- */
 export function WorkspaceView({
   title,
   department,
@@ -59,14 +52,10 @@ export function WorkspaceView({
   withRooms,
 }: {
   title: string;
-  /** The service it works on: its requests are interventions, demandes or réclamations. */
   department: string;
   tickets: Reclamation[];
-  /** The interventions this person sent to maintenance. */
   sent?: Reclamation[];
-  /** Not clean, or out of service. */
   rooms: HotelRoom[];
-  /** The rooms with an intervention still open. */
   underRepair?: readonly number[];
   team: TeamMember[];
   me: { staffId: number | null; lead: boolean };
@@ -76,9 +65,7 @@ export function WorkspaceView({
   const { run, runForResult, refused, flash, isPending } = useActions();
   const rights = useRights();
   const canReport = can(rights, "requests.report");
-  /** The + button is there already (the administrator): no second one in the same place. */
   const hasFab = useQuickDispatch() !== null;
-  /** « Nouvelle intervention » is open: for this room number, or "" to type it. */
   const [reporting, setReporting] = useState<string | null>(null);
   const catalog = useProblems();
   const jobs = useJobs();
@@ -88,7 +75,6 @@ export function WorkspaceView({
   const rooms = useMemo(() => allRooms.filter((r) => !isOutOfService(r)), [allRooms]);
   const outOfService = useMemo(() => allRooms.filter(isOutOfService), [allRooms]);
   const repairing = useMemo(() => new Set(underRepair), [underRepair]);
-  /** Rooms ticked for one change at once. */
   const [picked, setPicked] = useState<Set<number>>(() => new Set());
   const togglePick = (id: number) =>
     setPicked((prev) => {
@@ -98,9 +84,7 @@ export function WorkspaceView({
     });
   const words = kindWords(department);
   const [section, setSection] = useState<SectionId>("requests");
-  /** The request whose details are open. */
   const [detailId, setDetailId] = useState<number | null>(null);
-  /** The request a team lead is choosing a person for. */
   const [choosing, setChoosing] = useState<{ ticket: Reclamation; step: Step } | null>(null);
 
   const open = useMemo(() => tickets.filter((t) => t.status !== "RESOLVED").sort(byUrgency), [tickets]);
@@ -109,12 +93,10 @@ export function WorkspaceView({
   const others = useMemo(() => open.filter((t) => t.assigned_staff_id && t.assigned_staff_id !== me.staffId), [open, me.staffId]);
   const now = useNow();
   const late = open.filter((t) => minutesLate(t, now) != null).length;
-  /** The request being marked resolved, and the colleague it is done for. */
   const [resolving, setResolving] = useState<{ ticket: Reclamation; forMember?: TeamMember } | null>(null);
   const chef = team.find((m) => m.is_supervisor);
   const teamById = useMemo(() => new Map(team.map((m) => [m.id, m])), [team]);
 
-  /** Takes a request, or resolves it when there is a `note`; true once done. */
   const act = (ticket: Reclamation, forMember?: TeamMember, note?: string) =>
     runForResult(async () => {
       const step: Step = note === undefined ? "take" : "resolve";
@@ -154,7 +136,6 @@ export function WorkspaceView({
   const advanceRoom = (room: HotelRoom) =>
     run(async () => {
       const next = NEXT_CLEANING[room.cleaning_status] ?? "DIRTY";
-      // applies only if the room is still in the state shown (lib/server/clash.ts)
       const res = await cycleRoomCleaning(room.id, next, room.cleaning_status);
       if (!res.success) return refused(res, res.error || "Impossible de mettre à jour l’état de ménage.");
       setRooms((prev) => (next === "CLEAN" ? prev.filter((r) => r.id !== room.id) : prev.map((r) => (r.id === room.id ? { ...r, cleaning_status: next } : r))));
@@ -178,23 +159,20 @@ export function WorkspaceView({
       flash("success", `Chambre ${room.room_number} de nouveau en service. La réception est prévenue.`);
     });
 
-  /** Rooms back in the list as they were (an undo), in room order. */
   const putBack = (back: HotelRoom[]) =>
     setRooms((prev) => {
       const ids = new Set(back.map((r) => r.id));
       return [...prev.filter((r) => !ids.has(r.id)), ...back].sort((a, b) => a.room_number.localeCompare(b.room_number, "fr", { numeric: true }));
     });
 
-  /** The ticked rooms to one state at once (« Propre » takes them off the list), with « Annuler ». */
   const setPickedRooms = (status: HotelRoom["cleaning_status"]) =>
     run(async () => {
       const chosen = rooms.filter((r) => picked.has(r.id));
       if (!chosen.length) return;
-      // only rooms still in the state shown change (lib/server/clash.ts)
       const res = await setRoomsCleaning(chosen.map((r) => ({ id: r.id, cleaning_status: r.cleaning_status })), status);
       if (!res.success) return refused(res, res.error || "Impossible de mettre à jour ces chambres.");
       const ids = new Set(res.data.before.map((r) => r.id));
-      if (res.data.skipped) router.refresh(); // show what the others are now
+      if (res.data.skipped) router.refresh();
       setRooms((prev) => (status === "CLEAN" ? prev.filter((r) => !ids.has(r.id)) : prev.map((r) => (ids.has(r.id) ? { ...r, cleaning_status: status } : r))));
       setPicked(new Set());
       const before = res.data.before;
@@ -347,7 +325,6 @@ export function WorkspaceView({
         )}
       </div>
 
-      {/* phone: within the thumb's reach, above the tab bar; it leaves its place to the ticked rooms' bar */}
       {canReport && !hasFab && !(section === "rooms" && picked.size > 0) && (
         <div data-fab className="fixed inset-x-0 bottom-[calc(4rem+var(--safe-bottom))] z-30 border-t border-border bg-bg/90 px-page py-2.5 backdrop-blur-md md:hidden print:hidden">
           <Button variant="outline" size="lg" className="w-full justify-center bg-surface" onClick={() => setReporting("")} leftIcon={<Wrench className="size-4" aria-hidden />}>

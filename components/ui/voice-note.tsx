@@ -5,24 +5,20 @@ import { LoaderCircle, Mic, Pause, Play, SendHorizontal, Trash2 } from "lucide-r
 import { cn } from "@/lib/utils";
 import { VOICE_WAVEFORM_BARS } from "@/lib/voice";
 
-// what the browser records in: Opus in WebM (Chrome, Firefox, Android), AAC in MP4 (Safari, iPhone)
 const FORMATS = [
   { mime: "audio/webm;codecs=opus", ext: "webm" },
   { mime: "audio/mp4", ext: "m4a" },
   { mime: "audio/ogg;codecs=opus", ext: "ogg" },
 ];
-// loudness (RMS of the signal, 0..1) under which nothing was heard: a muted or wrong microphone
 const SILENT = 0.01;
 const LIVE_BARS = 36;
 
 
-/** "0:42" */
 export const clock = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** Loudness samples taken while recording, made into VOICE_WAVEFORM_BARS bars of 0..100. */
 function toWaveform(levels: number[]): number[] {
   if (!levels.length) return [];
   const per = levels.length / VOICE_WAVEFORM_BARS;
@@ -34,7 +30,6 @@ function toWaveform(levels: number[]): number[] {
   return bars.map((b) => Math.round(Math.min(b / top, 1) * 100));
 }
 
-/** Bars of a waveform (0..100 each); those before `played` (0..1) stand out. */
 function Bars({ bars, played = 0, className }: { bars: readonly number[]; played?: number; className?: string }) {
   return (
     <span className={cn("flex h-7 min-w-0 items-center gap-[2px] overflow-hidden", className)} aria-hidden>
@@ -48,17 +43,9 @@ function Bars({ bars, played = 0, className }: { bars: readonly number[]; played
 export interface VoiceRecording {
   file: File;
   durationMs: number;
-  /** VOICE_WAVEFORM_BARS bars of 0..100, measured while recording. */
   waveform: number[];
 }
 
-/**
- * A voice note recorder: a microphone button, then, while recording, a bar laid over
- * its positioned parent (the composer) with the sound as it comes, the time, a bin and
- * « Envoyer ». The browser asks for the microphone the first time. Nothing heard
- * (a muted or wrong microphone): it says so and hands nothing back. Stops by itself
- * at `maxSeconds`; shorter than `minMs` is dropped.
- */
 export function VoiceRecorder({
   onRecorded,
   onError,
@@ -70,7 +57,6 @@ export function VoiceRecorder({
   onError: (message: string) => void;
   maxSeconds?: number;
   minMs?: number;
-  /** The microphone button's size and spacing. */
   className?: string;
 }) {
   const [state, setState] = useState<"idle" | "asking" | "recording">("idle");
@@ -118,7 +104,6 @@ export function VoiceRecorder({
       return onError(name === "NotFoundError" ? "Aucun micro trouvé sur cet appareil." : "Le micro n’est pas autorisé. Autorisez-le dans les réglages du navigateur.");
     }
 
-    // the sound as it comes: for the bar on screen, the stored waveform, and to know whether anything was heard
     const context = new AudioContext();
     const analyser = context.createAnalyser();
     analyser.fftSize = 1024;
@@ -205,11 +190,6 @@ export function VoiceRecorder({
   );
 }
 
-/**
- * A voice note: play / pause, its waveform (tap to go there), its length. Colours follow
- * the text colour around it (a bubble). `source` gives the audio's address on the first
- * play; without it (still being sent) the note only shows, with `status` instead of its length.
- */
 export function VoicePlayer({
   source,
   durationMs,

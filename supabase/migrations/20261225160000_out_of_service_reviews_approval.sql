@@ -1,6 +1,3 @@
--- Rooms out of service, réclamations noted from a guest review, and accounts HR has yet to approve.
-
--- 1. A room out of service: since when, and why. No arrival until it is back.
 alter table public.rooms
   add column if not exists out_of_service_at timestamptz,
   add column if not exists out_of_service_reason text;
@@ -10,7 +7,6 @@ alter table public.rooms add constraint rooms_out_of_service_reason check (
   or (out_of_service_at is not null and out_of_service_reason is not null and char_length(btrim(out_of_service_reason)) between 2 and 120)
 );
 
--- 2. Where a request comes from. A guest review rarely gives the room: only then may it be missing.
 alter table public.reclamations
   add column if not exists source text;
 alter table public.reclamations drop constraint if exists reclamations_source_check;
@@ -19,13 +15,11 @@ alter table public.reclamations alter column room_id drop not null;
 alter table public.reclamations drop constraint if exists reclamations_room_known;
 alter table public.reclamations add constraint reclamations_room_known check (room_id is not null or source is not distinct from 'review');
 
--- 3. An account added by a chef: closed until HR approves it.
 alter table public.staff
   add column if not exists approval_requested_at timestamptz;
 alter table public.staff drop constraint if exists staff_approval_pending;
 alter table public.staff add constraint staff_approval_pending check (approval_requested_at is null or not is_active);
 
--- 4. The two rights
 alter table public.role_capabilities drop constraint if exists role_capabilities_capability_check;
 alter table public.role_capabilities add constraint role_capabilities_capability_check check (capability in (
     'dashboard.view', 'analytics.view', 'analytics.rooms', 'analytics.staff', 'rooms.view', 'rooms.stay', 'rooms.headcount', 'rooms.cleaning', 'rooms.service', 'rooms.inventory', 'hotel.manage', 'requests.view', 'requests.create', 'requests.dispatch', 'requests.report', 'requests.acknowledge', 'requests.resolve', 'requests.edit', 'requests.delete', 'reviews.report', 'maintenance.work', 'housekeeping.work', 'service.work', 'calendar.view', 'reminders.assign', 'events.manage', 'marketing.view', 'planning.view', 'planning.edit', 'messages.use', 'messages.history', 'groups.manage', 'channels.manage', 'staff.manage', 'accounts.manage', 'access.view', 'access.manage', 'audit.view', 'lists.manage'
@@ -35,7 +29,6 @@ select h.id, v.role, v.capability
 from public.hotels h, (values ('housekeeping', 'rooms.service'), ('gm', 'rooms.service'), ('marketing', 'reviews.report')) as v (role, capability)
 on conflict do nothing;
 
--- 5. Rooms: who changes what
 alter policy acct_update_rooms on public.rooms
   using ((select public.app_can('rooms.stay')) or (select public.app_can('rooms.headcount')) or (select public.app_can('rooms.cleaning')) or (select public.app_can('rooms.service')) or (select public.app_can('rooms.inventory')))
   with check ((select public.app_can('rooms.stay')) or (select public.app_can('rooms.headcount')) or (select public.app_can('rooms.cleaning')) or (select public.app_can('rooms.service')) or (select public.app_can('rooms.inventory')));
@@ -50,7 +43,6 @@ begin
   if new.is_occupied and not old.is_occupied and new.out_of_service_at is not null then
     raise exception 'A room out of service takes no arrival' using errcode = '23514';
   end if;
-  -- '' : the server's own key (no signed-in account): not limited here
   if public.app_role() not in ('', 'admin') then
     if (new.out_of_service_at, new.out_of_service_reason) is distinct from (old.out_of_service_at, old.out_of_service_reason)
        and not public.app_can('rooms.service') then
@@ -64,7 +56,6 @@ begin
   return new;
 end $$;
 
--- 6. Requests: reviews.report notes a réclamation from a review, and follows those
 alter policy acct_insert_reclamations on public.reclamations with check (
   (select public.app_can('requests.create'))
   or (
@@ -99,7 +90,6 @@ alter policy platform_read_reclamations on public.reclamations
     or ((select public.app_can('requests.report')) and created_by_staff_id = (select public.app_staff_id()))
     or ((select public.app_can('reviews.report')) and source = 'review')
   );
--- it names the rooms of those réclamations
 alter policy platform_read_rooms on public.rooms
   using (
     (select public.app_can('rooms.view')) or (select public.app_can('rooms.cleaning')) or (select public.app_can('rooms.service'))

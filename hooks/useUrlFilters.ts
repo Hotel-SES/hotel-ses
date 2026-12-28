@@ -3,12 +3,6 @@
 import { useCallback, useMemo } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
-/**
- * A page's filters, kept in the URL (`?status=DIRTY&floor=1`): refresh, back /
- * forward and shared links keep them. Values equal to their default are left out of
- * the URL. Updates use the browser history API, which Next.js syncs with
- * useSearchParams without a server round trip (typing in a search box stays instant).
- */
 export function useUrlFilters<T extends Record<string, string>>(defaults: T) {
   const params = useSearchParams();
   const pathname = usePathname();

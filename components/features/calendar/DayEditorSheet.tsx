@@ -15,11 +15,6 @@ type PlanChoice = "usual" | "other" | "off";
 
 const KIND_OPTIONS = (Object.keys(ABSENCE_LABEL) as AbsenceKind[]).map((value) => ({ value, label: ABSENCE_LABEL[value] }));
 
-/**
- * One employee's day: what is planned (the usual hours, other hours, or a day off),
- * the hours really worked with the difference, a note, and their absence. HR only.
- * Render with a `key` per person and date.
- */
 export function DayEditorSheet({
   personName,
   date,
@@ -34,7 +29,6 @@ export function DayEditorSheet({
   personName: string;
   date: string;
   day: DayPlan;
-  /** The usual hours of that weekday, or null (a usual day off). */
   usual: Hours | null;
   pending: boolean;
   onClose: () => void;

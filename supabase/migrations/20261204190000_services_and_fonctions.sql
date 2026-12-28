@@ -1,21 +1,3 @@
--- =====================================================================
--- MIGRATION: services and fonctions, one model (« Configuration »)
---
---   departments.archived_at     a service is archived, never deleted: what names it keeps it
---   departments.system          Réception, Service technique, Gouvernance: the app's code
---                               depends on them (team workspaces, requests); renamed, never archived
---   list_items.access_role      a fonction (list 'job') gives its holders an access (lib/roles.ts)
---   list_items.locked           « Administrateur »: the only fonction with access admin;
---                               never renamed, moved, archived or given another access
---   list_items.department       now required for a fonction: the service it belongs to
---
--- Services and fonctions are edited by the IT manager and the admin only (« Configuration »).
--- HR no longer writes services. An employee is given a fonction of their own service
--- (trigger staff_job_offered). Existing people keep their access as it is.
--- Only adds; re-runnable.
--- =====================================================================
-
--- 1. Services ----------------------------------------------------------------
 alter table public.departments
   add column if not exists archived_at timestamptz,
   add column if not exists system boolean not null default false;
@@ -23,9 +5,6 @@ alter table public.departments
 update public.departments set system = true
 where code in ('RECEPTION', 'TECHNICAL', 'HOUSEKEEPING') and not system;
 
--- Row rules: every policy so far is dropped, whatever its name (some were made outside
--- the migrations); then everyone signed in reads their hotel's services, and the IT
--- manager and the admin write them.
 do $$
 declare p record;
 begin
@@ -42,13 +21,11 @@ create policy departments_update on public.departments for update to authenticat
   using (public.app_role() in ('it', 'admin') and hotel_id = public.app_hotel_id())
   with check (public.app_role() in ('it', 'admin') and hotel_id = public.app_hotel_id());
 
--- no delete: a service is archived. `system` and `code` are never written by the app.
 revoke all on public.departments from anon, authenticated;
 grant select on public.departments to authenticated;
 grant insert (code, name, icon, receives_requests) on public.departments to authenticated;
 grant update (name, icon, receives_requests, archived_at, updated_at) on public.departments to authenticated;
 
--- A system service is never archived; a code never changes; an archived service receives nothing.
 create or replace function public.departments_guard()
 returns trigger
 language plpgsql
@@ -71,7 +48,6 @@ create trigger departments_guard
   before update on public.departments
   for each row execute function public.departments_guard();
 
--- 2. Fonctions -----------------------------------------------------------------
 alter table public.list_items
   add column if not exists access_role text,
   add column if not exists locked boolean not null default false;
@@ -79,10 +55,6 @@ alter table public.list_items drop constraint if exists list_items_access_role_c
 alter table public.list_items add constraint list_items_access_role_check
   check (access_role is null or access_role in ('reception', 'rh', 'gm', 'maintenance', 'housekeeping', 'staff', 'it', 'admin'));
 
--- 3. Backfill, once: each fonction's service and access ----------------------
--- The service: the app's former mapping for the codes it knew; else the service most of
--- its holders are in; else the first service. The access: the access the app gave
--- with that job until now; « staff » for every other.
 update public.list_items i
 set department = coalesce(
   (select v.department from (values
@@ -120,7 +92,6 @@ where i.list = 'job' and i.access_role is null;
 update public.list_items set locked = true, archived_at = null
 where list = 'job' and code = 'master' and not locked;
 
--- 4. Rules of an item (checked whoever writes) ------------------------------------
 create or replace function public.list_item_rules()
 returns trigger
 language plpgsql
@@ -158,12 +129,10 @@ create trigger list_item_rules
   before insert or update on public.list_items
   for each row execute function public.list_item_rules();
 
--- `locked` is never written by the app
 revoke insert, update on public.list_items from anon, authenticated;
 grant insert (list, department, code, label, position, access_role) on public.list_items to authenticated;
 grant update (department, label, position, archived_at, access_role) on public.list_items to authenticated;
 
--- 5. An employee is given an offered fonction of their own, open service ------------
 create or replace function public.staff_job_offered()
 returns trigger
 language plpgsql
@@ -188,7 +157,3 @@ create trigger staff_job_offered
   before insert or update of role, department on public.staff
   for each row execute function public.staff_job_offered();
 
--- Check after running:
---   select code, label, department, access_role, locked from public.list_items where list = 'job' order by position;
---   select count(*) from public.list_items where list = 'job' and (department is null or access_role is null);   -- 0
---   select code, system from public.departments where system;   -- RECEPTION, TECHNICAL, HOUSEKEEPING

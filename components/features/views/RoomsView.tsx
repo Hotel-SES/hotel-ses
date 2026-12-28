@@ -30,22 +30,14 @@ const STATUS_OPTIONS: readonly { value: RoomFilter; label: string }[] = [
 ];
 const TAB_IDS: readonly RoomFilter[] = ["ATTENTION", "VACANT_CLEAN", "OCCUPIED", "ALL"];
 
-/** With it (people who may change the cleaning state), « Sélectionner » makes a tap tick a room instead of opening it. */
 export interface RoomSelection {
   active: boolean;
   picked: ReadonlySet<number>;
   setActive: (on: boolean) => void;
-  /** Ticks these rooms, or unticks them when they are all ticked already. */
   toggleAll: (rooms: readonly HotelRoom[]) => void;
-  /** What to do with the ticked rooms (a SelectionBar). */
   bar: ReactNode;
 }
 
-/**
- * The rooms: first what needs doing (open problems, then rooms to clean), the plan of
- * the hotel in the other tabs. Filters live in the URL (`/rooms?status=DIRTY&floor=1`):
- * a refresh, Back or a shared link keeps them. A number typed looks in every room.
- */
 export const RoomsView = memo(function RoomsView({
   rooms,
   tickets,
@@ -54,7 +46,6 @@ export const RoomsView = memo(function RoomsView({
 }: {
   rooms: readonly HotelRoom[];
   tickets: readonly Reclamation[];
-  /** A tap on a room: opens it, or ticks it in select mode. */
   onSelectRoom: (room: HotelRoom) => void;
   selection?: RoomSelection;
 }) {

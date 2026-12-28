@@ -65,7 +65,6 @@ export interface CalendarRangeProps extends CalendarBase {
 }
 export type CalendarProps = CalendarSingleProps | CalendarRangeProps;
 
-/* ── date helpers (no dependencies) ── */
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const addMonths = (d: Date, n: number) => {
@@ -126,7 +125,6 @@ export function Calendar(props: CalendarProps) {
   const dayFmt = React.useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "full" }), [locale]);
   const weekdays = React.useMemo(() => {
     const f = new Intl.DateTimeFormat(locale, { weekday: "narrow" });
-    // 1 Aug 2021 is a Sunday
     return Array.from({ length: 7 }, (_, i) => f.format(new Date(2021, 7, 1 + ((weekStartsOn + i) % 7))));
   }, [locale, weekStartsOn]);
 
@@ -180,7 +178,6 @@ export function Calendar(props: CalendarProps) {
 
   return (
     <div className={cn("w-fit select-none p-3", className)}>
-      {/* header */}
       <div className="mb-2 flex h-8 items-center gap-1">
         <NavButton label="Mois précédent" disabled={!canPrev} onClick={() => go(addMonths(view, -1), -1)}>
           <ChevronLeft className="size-4" />
@@ -207,7 +204,6 @@ export function Calendar(props: CalendarProps) {
         </NavButton>
       </div>
 
-      {/* weekdays */}
       <div className="flex" aria-hidden>
         {weekdays.map((w, i) => (
           <div key={i} className="grid h-8 w-9 place-items-center text-xs text-neutral-400 dark:text-neutral-500">
@@ -216,7 +212,6 @@ export function Calendar(props: CalendarProps) {
         ))}
       </div>
 
-      {/* days */}
       <div className="-m-1 overflow-hidden p-1">
         <div
           ref={gridRef}

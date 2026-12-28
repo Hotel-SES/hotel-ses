@@ -3,7 +3,6 @@ const fs = require('fs');
 const path = require('path');
 const { hotelRooms } = require('./room_layout');
 
-// Load environment variables if available in .env or .env.local
 const envPath = fs.existsSync(path.resolve(__dirname, '../.env.local'))
   ? path.resolve(__dirname, '../.env.local')
   : path.resolve(__dirname, '../.env');
@@ -33,7 +32,7 @@ if (!supabaseUrl || !supabaseKey) {
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 async function seedDatabase() {
-  const rooms = hotelRooms(); // one layout for every script: see room_layout.js
+  const rooms = hotelRooms();
   console.log(`Starting Supabase seed for ${rooms.length} hotel rooms...`);
 
   const BATCH_SIZE = 50;
@@ -43,7 +42,7 @@ async function seedDatabase() {
     const batch = rooms.slice(i, i + BATCH_SIZE);
     const { data, error } = await supabase
       .from('rooms')
-      .upsert(batch, { onConflict: 'room_number', ignoreDuplicates: true }); // add missing rooms; never reset live occupancy or cleaning
+      .upsert(batch, { onConflict: 'room_number', ignoreDuplicates: true });
 
     if (error) {
       console.error(`Error in batch ${i} - ${i + batch.length}:`, error);
@@ -53,7 +52,6 @@ async function seedDatabase() {
     console.log(`Progress: ${inserted} / ${rooms.length} rooms seeded.`);
   }
 
-  // Verify total count in Supabase
   const { count, error: countErr } = await supabase
     .from('rooms')
     .select('*', { count: 'exact', head: true });

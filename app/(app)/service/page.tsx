@@ -8,7 +8,6 @@ import { workspaceForDepartment } from "@/lib/workspaces";
 
 export const metadata: Metadata = { title: "Mon service" };
 
-/** The requests of the signed-in person's own service, for the services without a page of their own. */
 export default async function ServicePage() {
   await requireRoute("/service");
   const me = await getOwnStaff();

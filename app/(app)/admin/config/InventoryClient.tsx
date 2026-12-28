@@ -6,7 +6,6 @@ import { useActions } from "@/hooks/useActions";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useRoomInventory } from "@/hooks/useRoomInventory";
 
-/** Room inventory: add one or a series, renumber, move, delete; corridors by parity or not. */
 export function InventoryClient({ rooms }: { rooms: HotelRoom[] }) {
   const actions = useActions();
   const confirm = useConfirm(actions);

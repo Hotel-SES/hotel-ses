@@ -1,17 +1,9 @@
-/**
- * Shared by the account scripts (create_account.mjs, seed_demo_accounts.mjs).
- * Same rules as the app (lib/accounts.ts, app/admin-actions.ts): keep them in step.
- *
- * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY, read from .env.local
- * (gitignored) then .env. The secret key never goes in the committed .env.
- */
 import { existsSync, readFileSync } from "node:fs";
 import { randomInt } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export const ROLES = ["reception", "rh", "gm", "maintenance", "housekeeping", "staff", "it", "admin"];
 
-/** Job and service of an employee record created for an account, by access role (HR corrects them in Personnel). */
 const DEFAULT_POSITION = {
   reception: { job: "receptionist", department: "RECEPTION" },
   rh: { job: "hr_specialist", department: "HUMAN_RESOURCES" },
@@ -23,14 +15,12 @@ const DEFAULT_POSITION = {
   admin: { job: "manager", department: "MANAGEMENT" },
 };
 
-/** The access a fonction gives (« Configuration »: list_items.access_role), as the app gives it; "staff" for an unknown one. */
 export async function jobAccess(db, job) {
   const { data, error } = await db.from("list_items").select("access_role").eq("list", "job").eq("code", job).maybeSingle();
   if (error) throw new Error(`read the access of ${job}: ${error.message}`);
   return data?.access_role ?? "staff";
 }
 
-/** "Sami Ben Salah" -> "sami.bensalah", with a number when taken (same rule as lib/accounts.ts proposeUsername). */
 export function proposeUsername(fullName, taken = []) {
   const [first, ...rest] = fullName
     .normalize("NFD")
@@ -72,11 +62,9 @@ export function adminClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-/** Same rule as lib/accounts.ts: a temporary password lapses after TEMPORARY_PASSWORD_DAYS. */
 export const TEMPORARY_PASSWORD_DAYS = 7;
 export const temporaryPasswordExpiry = (from = new Date()) => new Date(from.getTime() + TEMPORARY_PASSWORD_DAYS * 864e5).toISOString();
 
-/** 12 characters, letters and digits, nothing ambiguous to read aloud. */
 export function temporaryPassword() {
   for (;;) {
     const value = Array.from({ length: 12 }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]).join("");
@@ -84,11 +72,6 @@ export function temporaryPassword() {
   }
 }
 
-/**
- * Adds a person: an employee record and their account, with a temporary password
- * (changed at first sign-in). The username is `username`, or prenom.nom from the name.
- * Returns { created: true, username, password } or { created: false, reason }.
- */
 export async function createAccount(admin, { username, role, displayName, job, department, isSupervisor = false }) {
   if (!ROLES.includes(role)) return { created: false, reason: `invalid role "${role}" (${ROLES.join(", ")})` };
   const { data: taken, error: takenError } = await admin.from("staff").select("username").not("username", "is", null);
@@ -111,11 +94,6 @@ export async function createAccount(admin, { username, role, displayName, job, d
   return result;
 }
 
-/**
- * Gives an existing employee record its sign-in. `password` is a temporary one to hand
- * over; without it a random one nobody knows is set, and the IT manager resets it
- * (Comptes → Réinitialiser) when the person needs to sign in.
- */
 export async function giveSignIn(admin, { staffId, username, role, displayName, isSupervisor = false, password = temporaryPassword() }) {
   const { data, error } = await admin.auth.admin.createUser({
     email: authEmail(username),

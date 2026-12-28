@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useProblems } from "@/components/app/HotelLists";
 import { plural } from "@/lib/format";
 
-/** One bar: a problem (« Autre » with its words), how often, and its share. */
 export interface ProblemBar {
   key: string;
   category: string;
@@ -13,7 +12,6 @@ export interface ProblemBar {
   percentage: number;
 }
 
-/** Problems as ranked bars; with `href`, each one opens the requests behind it. */
 export function ProblemBars({ problems, href }: { problems: readonly ProblemBar[]; href?: (problem: ProblemBar) => string }) {
   const catalog = useProblems();
   return (

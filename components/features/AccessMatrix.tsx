@@ -15,37 +15,23 @@ import { plural } from "@/lib/format";
 import { CAPABILITIES, defaultCapabilities, type Capability } from "@/lib/permissions";
 import { ROLES, ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
 
-/** The roles whose rights are stored and edited: every one but the admin's. */
 type EditableRole = Exclude<Role, "admin">;
 export type RoleRights = Record<EditableRole, readonly Capability[]>;
 const EDITABLE_ROLES = ROLES.filter((r): r is EditableRole => r !== "admin");
 
 const sameRights = (a: readonly Capability[], b: readonly Capability[]) => a.length === b.length && a.every((c) => b.includes(c));
-/** The capabilities in page order (sets compare and list in the same order everywhere). */
 const inOrder = (caps: readonly Capability[]) => CAPABILITIES.filter((c) => caps.includes(c));
 
-/**
- * What each role can see and do, one role per tab, from the rights stored in the database
- * (role_capabilities), which the app and the database's own rules both read. The admin
- * (access.manage) turns them on and off; « Enregistrer » shows every change and how many
- * accounts it reaches before saving. A right that needs another one brings it along, and
- * taking one away takes what needs it (lib/access.ts REQUIRES). The admin has everything.
- * « Comparer tous les accès » shows every role side by side.
- */
 export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights; accounts: Partial<Record<Role, number>>; editable: boolean }) {
   const actions = useActions();
   const [picked, setPicked] = useState<Role>(ROLES[0]);
-  /** The rights being edited; null when only reading. */
   const [draft, setDraft] = useState<RoleRights | null>(null);
-  /** The saved rights the edit started from: what each save says it saw (lib/server/clash.ts). */
   const [base, setBase] = useState<RoleRights | null>(null);
-  /** What the last tick also changed, said once (« … demande aussi … »). */
   const [hint, setHint] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [comparing, setComparing] = useState(false);
 
   const shown = draft ?? saved;
-  // changes are counted and listed against the rights the edit started from, the ones the admin saw
   const from = base ?? saved;
   const changed = EDITABLE_ROLES.filter((role) => !sameRights(shown[role], from[role]));
   const toggle = (role: EditableRole, capability: Capability, on: boolean) => {
@@ -75,9 +61,6 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
         const res = await setRoleRights(role, [...shown[role]], [...from[role]]);
         if (!res.success) {
           setConfirming(false);
-          // another admin changed this access first: the edit was made on rights that no
-          // longer exist, so it is dropped and `refused` loads the current rights (accesses
-          // saved before this one in the loop stay saved)
           if ("stale" in res) stopEditing();
           return actions.refused(res, `${ROLE_LABEL[role]} : ${res.error || "les droits n’ont pas été enregistrés."}`);
         }
@@ -109,7 +92,6 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
         <Comparison allowed={(role, capability) => role === "admin" || shown[role].includes(capability)} />
       ) : (
         <>
-          {/* two columns filled one after the other: sections differ in height */}
           <div className="gap-8 lg:columns-2">
             {SECTIONS.map((section) => (
               <Section key={section.id} title={section.label} className="mb-6 break-inside-avoid">
@@ -201,7 +183,6 @@ export function AccessMatrix({ saved, accounts, editable }: { saved: RoleRights;
   );
 }
 
-/** Every role side by side: a table on a computer; on a phone, who has each right. */
 function Comparison({ allowed }: { allowed: (role: Role, capability: Capability) => boolean }) {
   return (
     <>

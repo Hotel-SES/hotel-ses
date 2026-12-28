@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** Full-page centred message (offline, access denied, ...). */
 export function StatusScreen({
   icon,
   tone = "neutral",

@@ -15,7 +15,6 @@ import { useHotel } from "@/components/app/HotelLists";
 
 const REFUSED = "Accès refusé : autorisez-le dans les réglages du site (icône à gauche de l’adresse).";
 
-/** « Copier le lien » of a meeting: the phone's share sheet where there is one, else the clipboard. */
 export function MeetingLinkButton({ meetingId, className }: { meetingId: number; className?: string }) {
   const flash = useFlash();
   const hotel = useHotel();
@@ -39,10 +38,6 @@ export function MeetingLinkButton({ meetingId, className }: { meetingId: number;
   );
 }
 
-/**
- * Before joining (as on Meet): one's own preview, micro on and caméra off by default; the
- * browser asks for each device here, not in the middle of the call.
- */
 export function PreJoin({
   meetingId,
   title,
@@ -54,14 +49,12 @@ export function PreJoin({
   onJoin,
   onCancel,
 }: {
-  /** Null: a planned meeting not opened yet (no link to share). */
   meetingId: number | null;
   title: string;
   me: { name: string; username: string };
   note?: string;
   joinLabel: string;
   busy: boolean;
-  /** Full screen on a phone; a band above the messages on a computer. */
   phone: boolean;
   onJoin: (choice: JoinChoice) => void;
   onCancel: () => void;
@@ -101,9 +94,7 @@ export function PreJoin({
     if (video.current) video.current.srcObject = camera ? stream : null;
   }, [stream, camera]);
 
-  // the browser has not answered yet for the devices asked
   const asking = (mic || camera) && !stream && !problem;
-  // the preview lets go of the devices when this screen leaves (the cleanup above)
   const join = () => onJoin({ mic, camera });
 
   const preview = (

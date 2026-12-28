@@ -13,26 +13,17 @@ import { useTicketMutations } from "@/hooks/useTicketMutations";
 
 type QuickDispatch = { openDispatch: (kind?: RequestKind) => void; openBackfill: () => void };
 
-/** Stable empty list: the quick forms only add requests, they never list them. */
 const NO_TICKETS: never[] = [];
 
-/** No-op outside the provider (roles without front-desk dispatch). */
 const QuickDispatchContext = createContext<QuickDispatch | null>(null);
 
-/** Open the front desk's « Créer » / « Incident passé » forms, or null when the role has none. */
 export const useQuickDispatch = () => useContext(QuickDispatchContext);
 
-/**
- * The front desk's quick forms (room typed by hand), available on every page: a
- * floating « Créer » button plus the two sheets. Mounted by the app layout
- * only for roles with `requests.dispatch`.
- */
 export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[]; children: ReactNode }) {
   const router = useRouter();
   const p = useHotelState({ rooms, reclamations: NO_TICKETS });
   const tickets = useTicketMutations(p);
   const [sheet, setSheet] = useState<"dispatch" | "backfill" | null>(null);
-  /** The type of the form open, or undefined: it asks. */
   const [kind, setKind] = useState<RequestKind | undefined>();
   const close = useCallback(() => setSheet(null), []);
 
@@ -62,14 +53,12 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
 
   const pathname = usePathname();
   const pageKind = KIND_ORDER.find((k) => REQUEST_KINDS[k].path === pathname);
-  // the front desk's home has the three types as buttons
   const hasTiles = useRights().role === "reception" && pathname === "/dashboard";
   const value = useMemo<QuickDispatch>(() => ({ openDispatch: (k) => { setKind(k); setSheet("dispatch"); }, openBackfill: () => setSheet("backfill") }), []);
 
   return (
     <QuickDispatchContext.Provider value={value}>
       {children}
-      {/* not over the message composer, whose send button sits in the same corner */}
       {!pathname.startsWith("/messages") && !hasTiles && <Fab label="Créer" onClick={() => value.openDispatch(pageKind)} />}
       <ResponsiveSheet
         open={sheet === "dispatch"}

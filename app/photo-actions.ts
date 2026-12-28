@@ -6,14 +6,6 @@ import { getOwnStaffId, getSession, NOT_ALLOWED } from "@/lib/server/session";
 import { PHOTOS_BUCKET, PHOTOS_PER_REQUEST, PHOTO_MAX_BYTES, PHOTO_TYPES, photoPathPattern, photoProblem, type PhotoType, type RequestPhoto } from "@/lib/photos";
 import { createAdminClient } from "@/utils/supabase/admin";
 
-/**
- * Photos of a request. Who may see, add or remove one is the database's call
- * (reclamation_photos rules: whoever sees the request); the secret key only hands
- * out short-lived upload and viewing links, after the person's own read of the
- * request or photo has succeeded.
- */
-
-/** Signed in with an employee record (a photo says who added it), or null. */
 async function who() {
   const session = await getSession();
   if (!session || session.mustChangePassword) return null;
@@ -21,7 +13,6 @@ async function who() {
   return staffId === null ? null : { session, staffId };
 }
 
-/** The request, read with the person's own rights: null when they may not see it. */
 async function visibleRequest(requestId: number) {
   if (!Number.isInteger(requestId) || requestId <= 0) return null;
   const supabase = await db();
@@ -29,7 +20,6 @@ async function visibleRequest(requestId: number) {
   return data ? supabase : null;
 }
 
-/** The request's photos, each with a viewing link valid ten minutes. */
 export async function requestPhotos(requestId: number) {
   const me = await who();
   if (!me) return NOT_ALLOWED;
@@ -47,7 +37,6 @@ export async function requestPhotos(requestId: number) {
   return ok({ photos });
 }
 
-/** Where to upload one photo of the request: a link valid two hours, for one file. */
 export async function preparePhoto(requestId: number, file: { type: string; size: number }) {
   if (!(await who())) return NOT_ALLOWED;
   const problem = photoProblem(file.type, file.size);
@@ -67,14 +56,12 @@ export async function preparePhoto(requestId: number, file: { type: string; size
   return ok({ path, token: data.token });
 }
 
-/** Records a photo once its file is uploaded; the database checks the person may. */
 export async function addPhoto(requestId: number, photo: { path: string; type: string; size: number }) {
   const me = await who();
   if (!me) return NOT_ALLOWED;
   const problem = photoProblem(photo.type, photo.size);
   if (problem) return refuse(problem);
   if (!photoPathPattern(requestId).test(photo.path)) return refuse("Photo introuvable.");
-  // the file must really be there (uploaded with the link above)
   const admin = createAdminClient();
   const [folder, name] = photo.path.split("/");
   const { data: files } = await admin.storage.from(PHOTOS_BUCKET).list(folder, { search: name });
@@ -89,7 +76,6 @@ export async function addPhoto(requestId: number, photo: { path: string; type: s
   return ok();
 }
 
-/** Removes a photo: one's own, or any for the admin (the database decides). */
 export async function removePhoto(photoId: number) {
   if (!(await who())) return NOT_ALLOWED;
   const supabase = await db();

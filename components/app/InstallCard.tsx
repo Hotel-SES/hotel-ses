@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { DAY_MS } from "@/lib/format";
 
-/** True when the banner was dismissed less than `days` ago. Storage failures count as "not dismissed". */
 export function dismissedRecently(key: string, days = 7): boolean {
   try {
     const at = Number(localStorage.getItem(key));
@@ -19,11 +18,9 @@ export function rememberDismissal(key: string): void {
   try {
     localStorage.setItem(key, String(Date.now()));
   } catch {
-    // Private mode: the banner simply shows again next visit.
   }
 }
 
-/** Install prompt card: above the mobile bottom nav, bottom-right on desktop. */
 export function InstallCard({
   title,
   icon,
@@ -37,7 +34,6 @@ export function InstallCard({
   children: ReactNode;
   actions?: ReactNode;
 }) {
-  // Paramètres has its own install section
   if (usePathname() === "/settings") return null;
   return (
     <aside

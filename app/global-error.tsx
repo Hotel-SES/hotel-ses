@@ -8,10 +8,6 @@ import { StatusScreen } from "@/components/app/StatusScreen";
 import { resolvedTheme } from "@/lib/theme";
 import { APP_NAME, pageTitle } from "@/lib/brand";
 
-/**
- * Last-resort error page when the root layout itself fails. It replaces the whole
- * document, so it loads the global styles and applies the theme itself.
- */
 export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error(error);

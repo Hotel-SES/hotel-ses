@@ -1,11 +1,3 @@
-/**
- * Gives a deadline to every temporary password handed out before deadlines existed
- * (the app now refuses a temporary password after TEMPORARY_PASSWORD_DAYS). Accounts
- * that already have one, or that chose their own password, are left alone.
- * Prints what it would do; writes only with --apply. Safe to run again.
- *
- *   node scripts/set_temporary_password_deadlines.mjs [--apply]
- */
 import { adminClient, temporaryPasswordExpiry } from "./accounts_lib.mjs";
 
 const apply = process.argv.includes("--apply");

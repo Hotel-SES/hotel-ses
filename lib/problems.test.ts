@@ -101,7 +101,6 @@ describe("« Autre » suggestions", () => {
     );
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ label: "Beaucoup de bruit au niveau du plafond", department: "TECHNICAL", recent: 3, total: 5, existing: null });
-    // exact stored spellings, for the move
     expect(out[0].names.map((n) => n.text)).toEqual(["beaucoup de bruit au niveau du plafond", "beaucoup de bruit au niveau de plafond"]);
   });
 

@@ -8,7 +8,6 @@ import { dismissedRecently, InstallCard, rememberDismissal } from "@/components/
 
 const KEY = "hotel-pwa-dismissed";
 
-/** `appName`: the hotel's, as the installed app is named. */
 export default function InstallBannerAndroid({ appName }: { appName: string }) {
   const state = useInstallState();
   const [closed, setClosed] = useState(false);

@@ -6,68 +6,29 @@ import { SelectionBar } from "./selection-bar";
 import { SpringSelect } from "./spring-select";
 import { formatDate } from "@/lib/datetime";
 
-/* -------------------------------------------------------------------------- */
-/*  DataTable — the other half of every dashboard.                             */
-/*                                                                             */
-/*  • Sortable columns (click: asc → desc → off) · sticky header               */
-/*  • Row selection with select-all, shift-click ranges and a bulk-action bar  */
-
-/*  • Sorting makes rows glide to their new place instead of jumping           */
-/*  • Narrow containers show a list (CSS container queries, no JS measuring)  */
-/*  • Search, "show more" paging, empty state, keyboard + screen-reader support */
-/*                                                                             */
-/*  One file · deps: react 19, framer-motion, tailwindcss · light + dark.      */
-/* -------------------------------------------------------------------------- */
-
-/* ========================================================================== */
-/*  Types                                                                     */
-/* ========================================================================== */
-
 type Primitive = string | number | boolean | Date | null | undefined;
 
 export interface DataTableColumn<T> {
-  /** Unique id. Also the default property read from the row */
   key: string;
   header: string;
-  /** Value used for sorting + search (default: row[key]) */
   accessor?: (row: T) => Primitive;
-  /** What to show in the cell (default: the accessor value as text). The same markup
-   *  serves the table and the phone list: CSS decides the layout. */
   cell?: (row: T) => ReactNode;
   align?: "left" | "right" | "center";
-  /** Default true */
   sortable?: boolean;
-  /** Maho: smallest width this column can be read at, in rem, cell padding included
-   *  (default 0). Below the width where the essential columns' minimums fit, the table
-   *  shows the phone list instead, so it never scrolls sideways. */
   minWidth?: number;
-  /** Share of the remaining width (default: 1.8 for the primary column, 1 otherwise). */
   grow?: number;
-  /** Maho: 1 = essential (default). When the list runs out of width, columns with a
-   *  higher number are hidden first (highest first); the phone list always shows them. */
   priority?: number;
-  /** The row's name: first line of the phone list item. Usually your first column */
   primary?: boolean;
-  /** Left out of the phone list (still a column in table mode). */
   hideOnMobile?: boolean;
-  /** Label in the phone list's details line (default: header; "" for none) */
   mobileLabel?: string;
-  /** In the phone list, put this cell on its own line under the details (actions, sparklines) */
   fullWidthOnMobile?: boolean;
 }
 
-/** The one row-action format of every table: small buttons with short labels
- *  (`ROW_BUTTON`), then icon buttons (`ROW_ICON_BUTTON` with `flex-none`: edit, delete). */
 export const ROW_BUTTON = "sm" as const;
 export const ROW_ICON_BUTTON = "icon-sm" as const;
 
-/** Props for a labelled row button that keeps one width in table mode (so the buttons
- *  line up as a column down the table) and its natural width in the phone list. */
 export const rowFixedWidth = (width: string) => ({ className: "dt-fixed", style: { "--dt-w": width } as React.CSSProperties });
 
-/** Row buttons: labelled buttons, then icon buttons (`flex-none`). Right-aligned on one
- *  line in table mode; in the phone list, on their own line under the row's details,
- *  labelled buttons wrapping on the left and icon buttons together on the right. */
 export function DataTableActions({ children }: { children: ReactNode }) {
   const isIcon = (c: ReactNode) => isValidElement<{ className?: string }>(c) && (c.props.className ?? "").split(" ").includes("flex-none");
   const all = Children.toArray(children);
@@ -86,31 +47,21 @@ type Id = string | number;
 export interface DataTableProps<T extends { id: Id }> {
   rows: T[];
   columns: DataTableColumn<T>[];
-  /** Readable name for a row, used by checkboxes and screen readers */
   getRowLabel?: (row: T) => string;
   selectable?: boolean;
   searchable?: boolean;
   searchPlaceholder?: string;
-  /** Extra text to match when searching */
   searchText?: (row: T) => string;
   defaultSort?: SortState;
-  /** Controlled sort */
   sort?: SortState;
   onSortChange?: (sort: SortState) => void;
-  /** Controlled selection */
   selected?: Id[];
   onSelectionChange?: (ids: Id[]) => void;
-  /** Buttons shown in the bar when rows are selected */
   bulkActions?: (selectedIds: Id[]) => ReactNode;
-  /** Right side of the toolbar */
   toolbar?: ReactNode;
-  /** Rows shown at first; "Show more" reveals this many each time (default 20, Infinity = all) */
   pageSize?: number;
-  /** Table mode: scroll height in px before the header sticks (default 520).
-   *  Maho: null = no internal scroll (the page scrolls). */
   maxHeight?: number | null;
   density?: "comfortable" | "compact";
-  /** Container width below which the table always shows the phone list (default 640) */
   cardBreakpoint?: number;
   onRowClick?: (row: T) => void;
   emptyState?: ReactNode;
@@ -118,20 +69,15 @@ export interface DataTableProps<T extends { id: Id }> {
   className?: string;
 }
 
-/* ========================================================================== */
-/*  Helpers                                                                   */
-/* ========================================================================== */
-
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 const ring = "ring-1 ring-black/[0.07] dark:ring-white/[0.07]";
 const hairline = "border-black/[0.06] dark:border-white/[0.07]";
-const muted = "text-neutral-500 dark:text-neutral-400"; // Maho: >= 4.5:1 on dark surfaces
+const muted = "text-neutral-500 dark:text-neutral-400";
 const focus =
   "outline-none focus-visible:ring-2 focus-visible:ring-neutral-400/70 dark:focus-visible:ring-white/40";
 
 
-/** Nulls last, numbers numerically, dates by time, strings naturally ("item 2" < "item 10") */
 function compareValues(a: Primitive, b: Primitive): number {
   if (a instanceof Date) a = +a;
   if (b instanceof Date) b = +b;
@@ -147,15 +93,11 @@ function sortRows<T>(rows: T[], get: (row: T) => Primitive, dir: "asc" | "desc")
     .map((row, i) => ({ row, i, v: get(row) }))
     .sort((p, q) => {
       const pn = p.v == null, qn = q.v == null;
-      if (pn || qn) return pn && qn ? p.i - q.i : pn ? 1 : -1; // empty values always last
-      return compareValues(p.v, q.v) * sign || p.i - q.i; // stable
+      if (pn || qn) return pn && qn ? p.i - q.i : pn ? 1 : -1;
+      return compareValues(p.v, q.v) * sign || p.i - q.i;
     })
     .map((x) => x.row);
 }
-
-/* ========================================================================== */
-/*  Small UI parts                                                            */
-/* ========================================================================== */
 
 function Checkbox({
   checked,
@@ -178,7 +120,7 @@ function Checkbox({
       onClick={onToggle}
       className={cx(
         "relative grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[6px] transition-[background-color,box-shadow] duration-150 [-webkit-tap-highlight-color:transparent]",
-        "before:absolute before:-inset-3 before:content-['']", // generous touch target
+        "before:absolute before:-inset-3 before:content-['']",
         on ? "bg-neutral-900 dark:bg-white" : "bg-transparent ring-1 ring-inset ring-black/20 dark:ring-white/25",
         focus,
       )}
@@ -204,17 +146,6 @@ function SortIcon({ state }: { state: "asc" | "desc" | null }) {
   );
 }
 
-/* ========================================================================== */
-/*  Layout: CSS container queries (no width measured in JavaScript)           */
-/* ========================================================================== */
-
-/**
- * The phone list is the base layout (globals.css, `.dt-*`). Each table adds its own
- * container queries, computed from its columns: from the width where the essential
- * columns fit (and at least `breakpoint`), rows become a grid; optional columns
- * (priority > 1) appear as width allows, lowest priority number first. The server's
- * HTML is therefore right at any width: nothing switches after hydration.
- */
 function tableCss<T>(scope: string, columns: DataTableColumn<T>[], primary: DataTableColumn<T>, selectable: boolean, breakpoint: number, cellPadY: number, rowMinHeight: number, maxHeight: number | null) {
   const S = `.${scope}`;
   const check = selectable ? 44 : 0;
@@ -223,7 +154,6 @@ function tableCss<T>(scope: string, columns: DataTableColumn<T>[], primary: Data
     [selectable ? "44px" : null, ...cs.map((c) => `minmax(${c.minWidth ?? 0}rem, ${c.grow ?? (c === primary ? 1.8 : 1)}fr)`)].filter(Boolean).join(" ");
   const col = (c: DataTableColumn<T>) => `${S} [data-col=${JSON.stringify(c.key)}]`;
 
-  // Column sets from the fullest to the leanest: optional columns leave highest priority number first.
   const optional = columns.filter((c) => !c.primary && (c.priority ?? 1) > 1).sort((a, b) => (b.priority ?? 1) - (a.priority ?? 1));
   const sets = [columns];
   for (const c of optional) sets.push(sets[sets.length - 1].filter((x) => x !== c));
@@ -247,7 +177,6 @@ function tableCss<T>(scope: string, columns: DataTableColumn<T>[], primary: Data
     maxHeight != null ? `${S} .dt-scroll{max-height:${maxHeight}px;overflow-y:auto;overscroll-behavior:contain}` : "",
   ].join("");
 
-  // Leanest set first, fullest last: a wider container matches more rules, and the last one wins.
   const ranges = [...sets]
     .reverse()
     .map((cs) => `@container dt (min-width:${at(cs)}px){${S} .dt-grid{grid-template-columns:${tracks(cs)}}${optional.map((c) => `${col(c)}{display:${cs.includes(c) ? "flex" : "none"}}`).join("")}}`)
@@ -257,10 +186,6 @@ function tableCss<T>(scope: string, columns: DataTableColumn<T>[], primary: Data
 }
 
 const alignClass = { left: "", right: "dt-end", center: "dt-center" } as const;
-
-/* ========================================================================== */
-/*  DataTable                                                                 */
-/* ========================================================================== */
 
 export function DataTable<T extends { id: Id }>({
   rows,
@@ -287,7 +212,6 @@ export function DataTable<T extends { id: Id }>({
   className = "",
 }: DataTableProps<T>) {
   const reduce = useReducedMotion();
-  // Scope for this table's container queries (useId is stable between server and client).
   const scope = `dt-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const primary = columns.find((c) => c.primary) ?? columns[0];
   const css = useMemo(
@@ -323,7 +247,6 @@ export function DataTable<T extends { id: Id }>({
     [],
   );
 
-  /* ----------------------------- filter + sort ----------------------------- */
   const processed = useMemo(() => {
     const q = query.trim().toLowerCase();
     let list = rows;
@@ -343,7 +266,6 @@ export function DataTable<T extends { id: Id }>({
   const visible = processed.slice(0, limit);
   const sortable = columns.filter((c) => c.sortable !== false);
 
-  /* ------------------------------- selection ------------------------------- */
   const allSelected = processed.length > 0 && processed.every((r) => selected.has(r.id));
   const someSelected = processed.some((r) => selected.has(r.id));
 
@@ -377,7 +299,6 @@ export function DataTable<T extends { id: Id }>({
 
   const spring = reduce ? { duration: 0 } : ({ type: "spring", duration: 0.55, bounce: 0.04 } as const);
 
-  /* -------------------------------- toolbar -------------------------------- */
   const selectionBar = (
     <motion.div
       key="sel"
@@ -437,15 +358,12 @@ export function DataTable<T extends { id: Id }>({
     </motion.div>
   );
 
-  /* ---------------------------------- cells --------------------------------- */
   const renderCell = (row: T, col: DataTableColumn<T>): ReactNode => {
     if (col.cell) return col.cell(row);
     const v = read(row, col);
-    return v == null ? <span className="text-fg-subtle">—</span> : String(v instanceof Date ? formatDate(v) : v); // Maho: dd/MM/yyyy, hotel time
+    return v == null ? <span className="text-fg-subtle">—</span> : String(v instanceof Date ? formatDate(v) : v);
   };
 
-  /* ------------------------------ render: header ---------------------------- */
-  // Phone list: a sort menu (the list has no column headers). Hidden in table mode.
   const sortBar = (
     <div className="dt-sortbar mb-3 flex items-center gap-3">
       {selectable && <Checkbox checked={allSelected} indeterminate={!allSelected && someSelected} onToggle={toggleAll} label="Sélectionner toutes les lignes" />}
@@ -472,7 +390,6 @@ export function DataTable<T extends { id: Id }>({
     </div>
   );
 
-  // Table mode: column headers. Hidden in the phone list.
   const header = (
     <div
       role="row"
@@ -521,9 +438,6 @@ export function DataTable<T extends { id: Id }>({
     </div>
   );
 
-  /* ------------------------------- render: rows ------------------------------ */
-  // One markup for both layouts: the phone list by default (name, a line of
-  // "label value" details, full-width cells such as actions), a grid row in table mode.
   const rowEls = visible.map((row, index) => {
     const isSel = selected.has(row.id);
     const label = getRowLabel(row);
@@ -615,9 +529,6 @@ export function DataTable<T extends { id: Id }>({
   return (
     <div className={cx("dt w-full text-neutral-700 antialiased dark:text-neutral-300", scope, className)}>
       <style>{css}</style>
-      {/* toolbar / selection bar (same height so nothing jumps). Maho: omitted when
-          there is nothing to put in it (no search, tools or selection), e.g. when the
-          page already filters the rows in its own toolbar. */}
       {(searchable || toolbar || selectable) && (
         <div className="relative mb-3 h-11">
           <AnimatePresence mode="wait" initial={false}>
@@ -625,7 +536,6 @@ export function DataTable<T extends { id: Id }>({
           </AnimatePresence>
         </div>
       )}
-      {/* Maho: with bulk actions, the selection floats at the bottom of the screen (SelectionBar). */}
       {selectable && bulkActions && (
         <SelectionBar count={selectedIds.length} noun={["sélectionnée", "sélectionnées"]} onClear={() => setSelected([])}>
           {bulkActions(selectedIds)}
@@ -638,8 +548,6 @@ export function DataTable<T extends { id: Id }>({
         className={cx("overflow-hidden rounded-2xl bg-white dark:bg-surface", ring)}
         style={{ boxShadow: "0 1px 2px rgba(0,0,0,0.04), 0 24px 48px -32px rgba(0,0,0,0.2)" }}
       >
-        {/* Maho: only a height-capped table (table mode, `maxHeight`) is its own
-            vertical scroller; uncapped, wheel and touch scrolling pass to the page. */}
         <motion.div layoutScroll onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)} className="dt-scroll">
           <div role="table" aria-label={ariaLabel} aria-rowcount={processed.length + 1} aria-colcount={columns.length + (selectable ? 1 : 0)}>
             {header}

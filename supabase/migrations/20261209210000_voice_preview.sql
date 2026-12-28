@@ -1,11 +1,3 @@
--- =====================================================================
--- MIGRATION: voice_preview
---
--- The conversation list says « Message vocal » when the last message is one:
--- my_conversations() also returns last_voice. Same function otherwise; dropped and
--- created again because its columns change (the deployed app ignores the new one).
--- =====================================================================
-
 drop function if exists public.my_conversations();
 create or replace function public.my_conversations()
 returns table (

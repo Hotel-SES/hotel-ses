@@ -8,10 +8,6 @@ import { formatTime } from "@/lib/datetime";
 import { meetingLine, type Message } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 
-/**
- * A meeting in the conversation, one slim centred line: « Réunion · 12:14 · 25 s · 2 personnes »,
- * « Réunion manquée · 12:25 », or « Réunion en cours » with a way in. Written by the database, never edited.
- */
 export function MeetingLine({ message, mine, group, canJoin }: { message: Message; mine: boolean; group: boolean; canJoin: boolean }) {
   const { call, minimized, setMinimized, prepare, preparing } = useCall();
   const meeting = message.meeting;
@@ -19,7 +15,6 @@ export function MeetingLine({ message, mine, group, canJoin }: { message: Messag
   const { label, details, missed } = meetingLine(meeting, message.sender_staff_id, mine);
   const live = meeting.ended_at === null;
   const inIt = call?.meetingId === meeting.id;
-  // in it and on screen above, or being prepared above: nothing to offer
   const offer = live && canJoin && !(inIt && !minimized) && preparing?.meetingId !== meeting.id;
   const by = group && !mine ? `${message.sender_name.split(" ")[0]} · ` : "";
   const Icon = missed ? VideoOff : Video;

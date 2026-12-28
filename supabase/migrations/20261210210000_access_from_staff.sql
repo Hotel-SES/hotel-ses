@@ -1,14 +1,3 @@
--- An account's rights come from its employee record, read on every query, not from the
--- signed session (which lives up to an hour after a change). So a disabled account, a
--- new role, service or team lead flag applies at the next query:
---   * app_role, app_hotel_id, app_staff_id, app_department, app_is_supervisor and
---     app_chef_of read staff and see only active accounts;
---   * a change to those columns tells the person's open screens to reload (topic
---     inbox:<staff id>, event 'account');
---   * disabling an account also ends its sessions and forgets its devices for alerts.
--- Without a signed-in user (the server's secret key) app_hotel_id keeps the hotel, as
--- before, for the column defaults. Re-runnable.
-
 create or replace function public.app_role()
 returns text
 language sql
@@ -77,7 +66,6 @@ as $$
     false)
 $$;
 
--- Signs an account out everywhere: its refresh tokens go with its sessions.
 create or replace function public.end_account_sessions(p_user uuid)
 returns void
 language sql
@@ -121,5 +109,3 @@ create trigger staff_access_changed
      or old.user_id is distinct from new.user_id)
   execute function public.staff_access_changed();
 
--- Check after running (as an account: '' and null once it is disabled):
---   select public.app_role(), public.app_staff_id();

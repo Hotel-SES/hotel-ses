@@ -1,18 +1,3 @@
-/**
- * Local test helper, never deployed: signs any account in to the app running on this
- * machine without its password, to test what each role sees.
- *
- *   node scripts/dev_login_as.mjs [--app 3000] [--port 3099]
- *   then open http://localhost:3099/as/<username>?to=/calendar
- *
- * The server key makes a one-time sign-in link, the helper redeems it and sets the
- * app's session cookie (cookies on localhost are shared by every port), then sends the
- * browser to the app. In `to`, write a `?` as %3F.
- *
- * It listens on 127.0.0.1 only and redirects only to localhost. It reads .env and
- * .env.local (SUPABASE_SECRET_KEY) from the folder it is run in: run it from the
- * project root. It signs in to whatever database those point at, production included.
- */
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -65,8 +50,6 @@ http
       const { error } = await client.auth.verifyOtp({ type: "magiclink", token_hash: link.data.properties.hashed_token });
       if (error) throw error;
       const to = u.searchParams.get("to") || "/";
-      // A session is one cookie, or several chunks (.0, .1, …) when it is long. The previous
-      // account's other form would stay beside the new one and may win: expire it.
       const base = cookies[0].name.replace(/\.\d+$/, "");
       const stale = [base, ...Array.from({ length: 5 }, (_, i) => `${base}.${i}`)].filter((name) => !cookies.some((c) => c.name === name));
       res.writeHead(302, {

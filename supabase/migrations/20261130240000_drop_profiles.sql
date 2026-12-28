@@ -1,19 +1,7 @@
--- =====================================================================
--- MIGRATION: remove `profiles`
---
--- Accounts live on the employee record (staff) since platform steps 1 and 2. The
--- table `profiles` and the trigger that copied it onto staff were kept only while the
--- previous release, which read it, was still being served. The release that reads
--- staff is in service since 2026-11-30, and every row of profiles is on an employee.
---
--- This one removes things and cannot be undone. It refuses to run if an account in
--- profiles is not on an employee record. Re-runnable.
--- =====================================================================
-
 do $$
 begin
   if to_regclass('public.profiles') is null then
-    return; -- already removed
+    return;
   end if;
   if exists (
     select 1 from public.profiles p

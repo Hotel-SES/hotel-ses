@@ -1,6 +1,3 @@
--- Service technique: which hose failed (shower or toilet), listed after « Fuite lavabo / douche ».
--- An item the hotel already named so is left alone. Re-runnable.
-
 insert into public.list_items (hotel_id, list, department, code, label, position)
 select h.id, 'problem', 'TECHNICAL', v.code, v.label, v.position
 from public.hotels h,

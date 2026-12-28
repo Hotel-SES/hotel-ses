@@ -25,7 +25,6 @@ export function PasswordForm({ hotel, temporary, username }: { hotel: HotelIdent
       }
     >
       <form action={action} noValidate className="mt-5 flex flex-col gap-4">
-        {/* lets password managers attach the new password to the right account */}
         <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
         {!temporary && <PasswordField id="current" name="current" label="Mot de passe actuel" autoComplete="current-password" required disabled={pending} />}
         <PasswordField

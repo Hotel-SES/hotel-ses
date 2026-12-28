@@ -2,9 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Tailwind `dark:` follows the app theme switch (ThemeProvider sets data-theme
-   on <html> before first paint), not a `.dark` class. On screen only: paper is
-   always printed in the light theme (see the tokens below). */
 @custom-variant dark {
   @media screen {
     &:where([data-theme="dark"], [data-theme="dark"] *) {
@@ -13,99 +10,72 @@
   }
 }
 
-/* =====================================================================
-   MAHO DESIGN TOKENS: easyui.site monochrome
-   Values are easyui's own tokens (src/styles/tokens.css), so registry
-   components look exactly as designed. Primary emphasis ("brand") is
-   black on light / white on dark. Status colours are kept because they
-   carry meaning (open, urgent, resolved).
-   Dark is the default on screen; [data-theme="light"] overrides colours only.
-   Printing (a PDF, paper) always takes the light tokens: the dark block is
-   screen-only, so the page on screen stays as it is while the print dialog
-   is open.
-   ===================================================================== */
-
 @media screen {
 :root:not([data-theme="light"]) {
   color-scheme: dark;
 
-  /* Surfaces */
   --bg: #111113;
   --surface: #1c1c1f;
   --surface-hover: #202023;
   --surface-raised: #18181a;
 
-  /* Borders */
   --border: #29292c;
   --border-hover: #343438;
   --border-subtle: #18181a;
-  /* Form control outlines: >= 3:1 against surfaces (WCAG 1.4.11) */
   --border-strong: #6f6f76;
 
-  /* Text */
   --text-primary: #f2f2f3;
   --text-secondary: #a1a1a6;
   --text-muted: #8b8b91;
   --text-subtle: #6f6f75;
 
-  /* easyui accent */
   --accent: #f2f2f3;
   --accent-subtle: rgba(242, 242, 243, 0.06);
   --accent-glow: rgba(242, 242, 243, 0.08);
   --accent-ring: rgba(242, 242, 243, 0.45);
   --indicator-active: #f2f2f3;
 
-  /* Primary emphasis: monochrome (white on dark) */
   --brand: #f2f2f3;
   --brand-hover: #d4d4d8;
   --brand-foreground: #111113;
   --brand-subtle: rgba(242, 242, 243, 0.08);
 
-  /* Operational status */
   --success: #34d399;
   --success-subtle: rgba(52, 211, 153, 0.12);
   --warning: #fbbf24;
   --warning-subtle: rgba(251, 191, 36, 0.12);
   --danger: #f87171;
   --danger-subtle: rgba(248, 113, 113, 0.12);
-  /* Solid fill for alert badges; white text stays >= 4.5:1 */
   --danger-solid: #dc2626;
   --info: #a1a1a6;
   --info-subtle: rgba(161, 161, 166, 0.12);
   --special: #c4b5fd;
   --special-subtle: rgba(196, 181, 253, 0.12);
-  /* Calendar layers (« Moi » is the brand): four hues told apart with any colour vision
-     (dataviz validate_palette.js, all pairs, on --surface; meeting added 10/12/2026) */
   --layer-hotel: #3987e5;
   --layer-service: #d95926;
   --layer-marketing: #199e70;
   --layer-meeting: #b5479b;
 
-  /* easyui navbar pill tokens */
   --pill-bg-scrolled: rgba(17, 17, 19, 0.85);
   --pill-bg-idle: rgba(17, 17, 19, 0);
   --pill-border-scrolled: rgba(41, 41, 44, 1);
   --pill-border-idle: rgba(41, 41, 44, 0);
   --pill-shadow-scrolled: 0 12px 28px -8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(242, 242, 243, 0.04);
 
-  /* Elevation */
   --shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(242, 242, 243, 0.02);
   --shadow-elevated: 0 10px 25px -8px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(242, 242, 243, 0.04);
   --shadow-glow: 0 0 15px -3px rgba(242, 242, 243, 0.08);
 }
 }
 
-/* The same in both themes, on screen and on paper. */
 :root {
   --pill-shadow-idle: 0 0 0 0 rgba(0, 0, 0, 0);
 
-  /* Typography tracking (easyui) */
   --tracking-tighter: -0.04em;
   --tracking-tight-heading: -0.035em;
   --tracking-snug: -0.02em;
   --tracking-body: -0.011em;
 
-  /* Layout */
   --sidebar-width: 16rem;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -113,7 +83,6 @@
   --safe-right: env(safe-area-inset-right, 0px);
 }
 
-/* Light: chosen on screen, and always on paper. */
 :root,
 [data-theme="light"] {
   color-scheme: light;
@@ -139,7 +108,6 @@
   --accent-ring: rgba(10, 10, 10, 0.6);
   --indicator-active: #0a0a0a;
 
-  /* Primary emphasis: monochrome (black on light) */
   --brand: #0a0a0a;
   --brand-hover: #27272a;
   --brand-foreground: #ffffff;
@@ -172,12 +140,6 @@
   --shadow-glow: 0 0 15px -3px rgba(15, 15, 20, 0.08);
 }
 
-/* The layout scale, one place for phone and computer. Utilities: px-page (the page's
-   side margins), gap-section / pt-section (between the blocks of a page), p-card /
-   px-card (inside a card), gap-tile (between small tiles, e.g. the KPI row). Not
-   `inline`: the utilities read the variable, so the breakpoints below change every
-   page at once. Not --spacing itself: that one also sizes buttons and icons
-   (size-10, h-11), which must keep their touch size. */
 @theme {
   --spacing-page: 1rem;
   --spacing-section: 1rem;
@@ -185,8 +147,6 @@
   --spacing-tile: 0.75rem;
 }
 
-/* Tailwind theme: utilities such as bg-surface, text-fg-muted, border-border,
-   bg-brand, text-danger, font-mono, rounded-lg. */
 @theme inline {
   --font-sans: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-heading: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -204,7 +164,6 @@
   --color-fg-secondary: var(--text-secondary);
   --color-fg-muted: var(--text-muted);
   --color-fg-subtle: var(--text-subtle);
-  /* easyui registry class names (text-text-primary, ...) */
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
@@ -235,7 +194,6 @@
   --radius-lg: 14px;
   --radius-xl: 20px;
 
-  /* Named differently from the raw tokens to avoid a self-referencing var() */
   --shadow-card: var(--shadow-subtle);
   --shadow-float: var(--shadow-elevated);
   --shadow-brand: var(--shadow-glow);
@@ -245,16 +203,10 @@
   * {
     border-color: var(--border);
   }
-  /* The page never scrolls sideways, on any page: something too wide (a table, a
-     chart) is cut at the screen's edge instead of widening the whole page, which on a
-     phone dragged the fixed bars and the + button off screen. `clip`, not `hidden`:
-     it makes no scroll container, so sticky headers keep working. Wide content
-     scrolls in its own box (overflow-x-auto), never the page. */
   html,
   body {
     overflow-x: clip;
   }
-  /* Computer: wider margins and gaps (md, then lg for the page margin). */
   @media (width >= 48rem) {
     :root {
       --spacing-page: 1.5rem;
@@ -268,10 +220,6 @@
       --spacing-page: 2rem;
     }
   }
-  /* One type scale on every screen: 14px body (text-sm), 12px labels (text-xs), as
-     Material's body and label sizes for dense app screens. A phone-only step up (15/13px)
-     made every page too big for a 375px screen and was removed on 08/12/2026. Fields stay
-     16px on a phone (text-base md:text-sm) so iOS does not zoom in on focus. */
   html {
     -webkit-text-size-adjust: 100%;
     font-family: var(--font-sans);
@@ -285,7 +233,6 @@
   }
 }
 
-/* Legal pages (/privacy, /tos): readable prose on theme tokens. */
 @layer components {
   .legal-prose { color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.7; }
   .legal-prose header { border-bottom: 1px solid var(--border); padding-bottom: 1.5rem; margin-bottom: 2rem; }
@@ -312,8 +259,6 @@
   .legal-prose .legal-footer div { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
 }
 
-/* easyui helpers used by registry components. In the components layer so
-   Tailwind utilities on the same element (e.g. border-b-0) still win. */
 @layer components {
   .focus-ring {
     outline: none;
@@ -330,7 +275,6 @@
   }
 }
 
-/* Skip link: hidden until focused (keyboard users jump past the navigation). */
 @layer components {
   .skip-link {
     position: fixed;
@@ -349,14 +293,11 @@
   .skip-link:focus {
     top: calc(1rem + var(--safe-top));
   }
-  /* A keyboard shortcut, nothing on paper: printed, a fixed element repeats on every
-     page and the offset above does not hide it. */
   @media print {
     .skip-link { display: none; }
   }
 }
 
-/* Respect reduced-motion preferences everywhere (CSS transitions and keyframes). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -368,8 +309,6 @@
   }
 }
 
-/* DataTable (components/ui/data-table.tsx): the phone list is the base layout. Each
-   table adds unlayered container queries for its table mode, which override these. */
 @layer components {
   .dt { container: dt / inline-size; }
   .dt-head { display: none; }
@@ -386,10 +325,6 @@
   .dt-actions-icons { display: flex; flex: none; align-items: center; gap: 0.25rem; }
 }
 
-/* Floating action button (components/app/Fab.tsx): it covers the bottom-right corner,
-   so while one is on the page the content can scroll its last row clear of it: the
-   button's height (3.5rem) and a gap, added to what the page already leaves for the
-   phone tab bar. Not in a layer, so it wins over the padding utilities on <main>. */
 body:has([data-fab]) #main {
   padding-bottom: calc(5rem + 4.5rem + var(--safe-bottom));
 }
@@ -399,8 +334,6 @@ body:has([data-fab]) #main {
   }
 }
 
-/* Sign-in slip (components/features/admin/TemporaryPasswordSheet.tsx): hidden on
-   screen; while it exists, printing shows it alone, black on white, whatever the theme. */
 .print-slip { display: none; }
 @media print {
   body:has(> .print-slip) > :not(.print-slip) { display: none !important; }
@@ -416,9 +349,6 @@ body:has([data-fab]) #main {
   .print-slip__note { margin-top: 0.6cm; font-size: 10pt; color: #444; }
 }
 
-/* Messaging (components/features/messages): the app's easyui look.
-   My messages take the brand's fill (white on dark, black on light); others' look like
-   the app's cards (surface and hairline border). */
 @media screen {
   :root:not([data-theme="light"]) {
     --chat-name-lightness: 72%;
@@ -456,16 +386,11 @@ body:has([data-fab]) #main {
   scrollbar-color: var(--border-hover) transparent;
 }
 
-/* A thin bar running along the top of an area while it loads. */
 @keyframes loading-bar {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
 
-/* Analyses printed (components/features/AnalyticsReport.tsx): an official document, not
-   the screen. Printing hides the app (menus by their print: classes, the page by its own)
-   and shows `.print-report`: A4, black on white, tables, a footer with the page number.
-   Paper always takes the light tokens (top of this file), whatever the screen shows. */
 @media print {
   @page { size: A4; margin: 12mm; }
   @page report {
@@ -492,7 +417,6 @@ body:has([data-fab]) #main {
   .print-report .nw { white-space: nowrap; }
   .print-report .muted { color: #555; }
   .print-report tr.total td { font-weight: 600; border-top: 1pt solid #111; border-bottom: none; }
-  /* a total never starts a page on its own */
   .print-report tr.total { break-before: avoid; }
   .print-report .tag { font-size: 7pt; border: .5pt solid #777; padding: 0 3pt; color: #333; white-space: nowrap; }
   .print-report .note, .print-report .empty { margin-top: 2pt; font-size: 7.5pt; color: #555; }
@@ -505,8 +429,6 @@ body:has([data-fab]) #main {
   .print-report .sign p { border-top: .5pt solid #999; padding-top: 3pt; height: 34pt; }
 }
 
-/* The floating call (components/features/meetings/MiniCall.tsx) sits above the
-   floating action button when it takes a bottom corner. */
 body:has([data-fab]) {
   --fab-room: 4.5rem;
 }

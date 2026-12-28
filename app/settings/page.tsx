@@ -9,11 +9,9 @@ import { SettingsView } from "@/components/features/settings/SettingsView";
 
 export const metadata: Metadata = { title: "Paramètres" };
 
-/** Settings for whoever is signed in (any role); the admin also edits the hotel's identity. The proxy also guards this route. */
 export default async function SettingsPage() {
   const session = await requireSession();
   const avatar = avatarSrc({ username: session.username, staffId: await getOwnStaffId() });
-  // an editing screen: a failed read shows the error page, never a blank form saved over the real values
   const hotel = can(session.rights, "hotel.manage") ? await loadHotel() : null;
   return (
     <NoticeProvider>

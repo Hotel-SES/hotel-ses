@@ -3,11 +3,6 @@ import { createAdminClient } from "@/utils/supabase/admin";
 
 type OutboxRow = { id: number; staff_id: number; title: string; body: string | null; link: string | null; tag: string | null; ring: boolean };
 
-/**
- * Called by the database (pg_net, supabase/migrations/20261210170000_push_outbox.sql) when it
- * queued phone alerts: reminders, rappels, the ring of a planned meeting. It takes no input
- * and only sends what the queue holds; claiming is atomic, so a second call sends nothing twice.
- */
 export async function POST() {
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("push_outbox_claim");
@@ -18,7 +13,6 @@ export async function POST() {
   const rows = (data ?? []) as OutboxRow[];
   if (rows.length === 0) return new Response(null, { status: 204 });
 
-  // one send per distinct alert, to all its recipients
   const alerts = Map.groupBy(rows, (r) => JSON.stringify([r.title, r.body, r.link, r.tag, r.ring]));
   await Promise.allSettled(
     [...alerts.values()].map((group) => {

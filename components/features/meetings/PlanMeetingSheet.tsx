@@ -22,24 +22,17 @@ import { useCall } from "./CallProvider";
 
 const WHO = "Les membres de la discussion les reçoivent.";
 
-/** A new meeting: the next half hour, for 30 minutes. */
 function nextSlot(): { start: string; end: string } {
   const at = Math.ceil((Date.now() + 5 * 60_000) / 1_800_000) * 1_800_000;
   return { start: toHotelDateTimeValue(at), end: toHotelDateTimeValue(at + 1_800_000) };
 }
 
-/**
- * Plans a meeting in a conversation, or changes one (its author, the whole series): its
- * guests are the conversation's members; they see it in their calendar, get its rappels,
- * and their apps ring when it starts.
- */
 export function PlanMeetingSheet({
   conversationId: fixed,
   conversations = [],
   event,
   onClose,
 }: {
-  /** Null: picked in the form, among `conversations` (« + » of the Messages page). */
   conversationId: number | null;
   conversations?: readonly ConversationSummary[];
   event: CalendarEvent | null;
@@ -61,7 +54,6 @@ export function PlanMeetingSheet({
   const conversationId = fixed ?? picked;
   const choices = fixed === null ? conversations.filter((c) => c.can_write).map((c) => ({ value: c.id, label: conversationTitle(c) })) : [];
 
-  // a new start keeps the meeting's length
   const changeStart = (value: string) => {
     if (value && start && end > start) {
       const length = Date.parse(`${end}:00Z`) - Date.parse(`${start}:00Z`);
@@ -138,10 +130,6 @@ export function PlanMeetingSheet({
   );
 }
 
-/**
- * One occurrence of a planned meeting, opened from the calendar: « Rejoindre » while it is
- * open, its conversation, and for its author « Modifier » and « Annuler la réunion ».
- */
 export function PlannedMeetingSheet({
   event,
   me,
@@ -150,7 +138,6 @@ export function PlannedMeetingSheet({
 }: {
   event: CalendarEvent;
   me: number | null;
-  /** Opened from its conversation: no way « back » to it. */
   inConversation?: boolean;
   onClose: () => void;
 }) {

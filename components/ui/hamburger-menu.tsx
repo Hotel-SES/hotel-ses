@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * HamburgerMenu, from the easyui registry (easyui.site/components/hamburger-menu): three
- * lines that fold into a cross when open. Adapted: theme tokens and focus ring, French
- * labels, and the extra button attributes (aria-controls, data-tour) passed through.
- */
 import type { ButtonHTMLAttributes } from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -13,9 +8,7 @@ import { motionTransitions } from "@/lib/motion-tokens";
 export interface HamburgerMenuProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> {
   isOpen: boolean;
   onChange: (isOpen: boolean) => void;
-  /** Icon box, in pixels. */
   size?: number;
-  /** What the menu is, for the label: « Ouvrir le menu » / « Fermer le menu ». */
   label?: string;
 }
 

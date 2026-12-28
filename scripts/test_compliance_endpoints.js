@@ -1,12 +1,3 @@
-/**
- * Compliance and access checks against a running Maho (no session needed):
- * security headers, the legal pages and their content, links from the login page,
- * and that app pages send visitors without a session to /login.
- *
- *   node scripts/test_compliance_endpoints.js [base URL]     default http://localhost:3000
- *
- * Exits with code 1 when a check fails.
- */
 const BASE = (process.argv[2] || "http://localhost:3000").replace(/\/$/, "");
 
 let failures = 0;
@@ -15,7 +6,6 @@ function check(label, ok, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${label}${detail ? `  (${detail})` : ""}`);
 }
 
-/** GET without following redirects, so a redirect to /login can be checked. */
 async function get(path) {
   const res = await fetch(`${BASE}${path}`, { redirect: "manual" });
   return { status: res.status, headers: res.headers, body: await res.text() };

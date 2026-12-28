@@ -1,14 +1,3 @@
-/**
- * Adds one person: their employee record and their account. Use it once to add the
- * first administrator; afterwards people are added from Comptes or Personnel, in the app.
- *
- *   node scripts/create_account.mjs --role admin --name "Prénom Nom"
- *
- * The username is prenom.nom, taken from the name (pass --username to choose another).
- *
- * The temporary password is printed once, in your terminal only. The person chooses
- * their own at first sign-in.
- */
 import { adminClient, createAccount, ROLES } from "./accounts_lib.mjs";
 
 const args = Object.fromEntries(

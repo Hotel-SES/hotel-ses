@@ -7,7 +7,6 @@ import { STAY_MESSAGE, STAY_RESULT, type StayState } from "@/lib/rooms";
 import { useCleaningCycle } from "./useCleaningCycle";
 import type { HotelState } from "./useHotelState";
 
-/** What one may change on a room; an action is absent without its permission. */
 export interface RoomControls {
   pending: boolean;
   onStay?: (room: HotelRoom, state: StayState) => void;
@@ -16,7 +15,6 @@ export interface RoomControls {
   onReturn?: (room: HotelRoom) => void;
 }
 
-/** The room detail's actions, as the caller's permissions allow: arrival or departure and guest count (`stay`), next cleaning step (`cleaning`), back in service (`service`). */
 export function useRoomControls(p: HotelState, options: { stay: boolean; cleaning: boolean; service: boolean }): RoomControls {
   const { run, refused, patchRoom, flash, isPending } = p;
   const cycleCleaning = useCleaningCycle(p);
@@ -24,7 +22,6 @@ export function useRoomControls(p: HotelState, options: { stay: boolean; cleanin
   const setStayState = useCallback(
     (room: HotelRoom, state: StayState) =>
       run(async () => {
-        // applies only if the room is still as shown (lib/server/clash.ts)
         const res = await updateRoomStayState(room.id, state, { is_occupied: room.is_occupied, cleaning_status: room.cleaning_status });
         if (res.success) {
           patchRoom(room.id, STAY_RESULT[state]);
@@ -34,7 +31,6 @@ export function useRoomControls(p: HotelState, options: { stay: boolean; cleanin
     [run, refused, patchRoom, flash]
   );
 
-  // Guest count: shown at once, put back if the server refuses.
   const setHeadcount = useCallback(
     (room: HotelRoom, adults: number, children: number) =>
       run(async () => {

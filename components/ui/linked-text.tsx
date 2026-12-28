@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 
 const NOBODY: readonly string[] = [];
 
-/** Plain text with its web addresses as links: other sites open in a new tab, this app's pages in place. `mentions`: the names tagged in it, set off. */
 export function LinkedText({ text, className, mentions = NOBODY }: { text: string; className?: string; mentions?: readonly string[] }) {
   const router = useRouter();
   const parts = useMemo(() => splitLinks(text).flatMap((p): { text: string; href?: string; name?: string }[] => (p.href || !mentions.length ? [p] : splitMentions(p.text, mentions))), [text, mentions]);

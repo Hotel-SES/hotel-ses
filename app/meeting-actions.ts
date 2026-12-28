@@ -13,19 +13,13 @@ const isId = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 type MeetingRow = { id: number; conversation_id: number; room: string; started_by: number | null; started_at: string };
 
-/** Ends a meeting the database still calls live whose LiveKit room is gone (the webhook was missed). */
 async function settleIfGone(meeting: MeetingRow): Promise<boolean> {
-  // the room is opened right after the start: give it that moment
   if (Date.now() - new Date(meeting.started_at).getTime() < 30_000 || (await roomIsOpen(meeting.room))) return false;
   const { error } = await createAdminClient().rpc("meeting_end", { p_meeting: meeting.id });
   if (error) console.error("Failed to end a meeting whose room is gone:", error);
   return !error;
 }
 
-/**
- * Starts a meeting with the conversation's members, or joins the one already live
- * there. The others' app rings (meeting_start) and their phones get an alert.
- */
 export async function startMeeting(conversationId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -50,7 +44,6 @@ export async function startMeeting(conversationId: number) {
     return refuse("Impossible d’ouvrir la réunion pour le moment.");
   }
 
-  // a new meeting: the phones of the others (the app on screen already rings)
   if (meeting.started_by === me.id && Date.now() - new Date(meeting.started_at).getTime() < 30_000) {
     const admin = createAdminClient();
     const [{ data: others }, { data: conversation }] = await Promise.all([
@@ -67,14 +60,12 @@ export async function startMeeting(conversationId: number) {
         tag: `meeting-${meeting.id}`,
         ring: true,
       },
-      // on screen the ring is the alert, and the thread keeps the meeting's line: no bell line, no toast
       { bell: false }
     );
   }
   return ok({ id: meeting.id });
 }
 
-/** A member's pass into a live meeting; the database notes that they came. */
 export async function joinMeeting(meetingId: number) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -99,7 +90,6 @@ export async function joinMeeting(meetingId: number) {
   }
 }
 
-/** After leaving: the last one out ends the meeting at once rather than waiting for LiveKit. */
 export async function leftMeeting(meetingId: number) {
   if (!isId(meetingId)) return ok();
   const session = await getSession();
@@ -115,11 +105,8 @@ export async function leftMeeting(meetingId: number) {
   return ok();
 }
 
-/* ───────────── planned meetings ───────────── */
-
 type Who = { id: number; fullName: string };
 
-/** The phones of the conversation's other members (the thread keeps the plan's line: no bell line). */
 async function tellMembers(conversationId: number, me: Who, title: string, body: string) {
   const admin = createAdminClient();
   const [{ data: others }, { data: conversation }] = await Promise.all([
@@ -133,10 +120,6 @@ async function tellMembers(conversationId: number, me: Who, title: string, body:
   );
 }
 
-/**
- * A member plans a meeting in a conversation (eventId null), or its author changes it
- * (the whole series). Its guests are the conversation's members.
- */
 export async function planMeeting(conversationId: number, eventId: number | null, input: PlanInput) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -173,7 +156,6 @@ export async function planMeeting(conversationId: number, eventId: number | null
   return ok({ id });
 }
 
-/** Its author cancels a planned meeting: one occurrence of a series, or all of it. */
 export async function cancelPlannedMeeting(eventId: number, occurrence: string | null) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -192,10 +174,6 @@ export async function cancelPlannedMeeting(eventId: number, occurrence: string |
   return ok();
 }
 
-/**
- * From 10 minutes before an occurrence of a planned meeting to its end: its meeting,
- * opened by the first member who comes (or the one already live in the conversation).
- */
 export async function startPlannedMeeting(eventId: number, occurrence: string) {
   const denied = await deny("messages.use");
   if (denied) return denied;
@@ -222,20 +200,15 @@ export async function startPlannedMeeting(eventId: number, occurrence: string) {
 export interface MeetingListItem {
   key: string;
   conversationId: number;
-  /** A planned meeting's title; null for a call started from the conversation. */
   title: string | null;
   start: string;
   end: string | null;
   state: "live" | "upcoming" | "past";
-  /** How many came in (past meetings). */
   people: number;
-  /** The meeting itself (live or past); null for a planned occurrence not held yet. */
   meetingId: number | null;
-  /** A planned occurrence (upcoming). */
   plan: { eventId: number; occurrence: string } | null;
 }
 
-/** The « Réunions » list: meetings going on, planned ones of the next 60 days, those of the last 30. */
 export async function myMeetings() {
   const denied = await deny("messages.use");
   if (denied) return denied;

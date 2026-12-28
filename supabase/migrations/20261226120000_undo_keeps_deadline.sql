@@ -1,5 +1,3 @@
--- « Annuler » after a resolve gives the request back its deadline and its alerts as they
--- were; only a real reopen (« Rouvrir », which sets reopened_at) starts a new one.
 create or replace function public.request_deadline()
 returns trigger
 language plpgsql
@@ -22,7 +20,6 @@ begin
     new.escalated_at := case when new.sla_deadline > now() then null else old.escalated_at end;
   else
     new.sla_deadline := old.sla_deadline;
-    -- '' : the database's own job (no signed-in account) moves the escalation on
     if public.app_role() <> '' then
       new.escalation_level := old.escalation_level;
       new.escalated_at := old.escalated_at;
@@ -31,8 +28,6 @@ begin
   return new;
 end $$;
 
--- Open requests whose deadline an undo had pushed back: the right one again. Those already
--- past it were alerted at the time, so nobody is alerted twice.
 alter table public.reclamations disable trigger with_deadline;
 with moved as (
   select id, coalesce(reopened_at, created_at) + public.request_resolve_within(priority) as deadline

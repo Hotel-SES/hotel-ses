@@ -1,5 +1,3 @@
--- meeting_join() also returns when the meeting started (the call's timer). Its columns
--- change, so it is dropped and created again; nothing deployed calls it yet.
 drop function if exists public.meeting_join(bigint);
 create function public.meeting_join(p_meeting bigint)
 returns table (room text, conversation_id bigint, started_at timestamptz)

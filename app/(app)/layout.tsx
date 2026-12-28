@@ -28,24 +28,14 @@ import { MiniCall } from "@/components/features/meetings/MiniCall";
 
 export const dynamic = "force-dynamic";
 
-/**
- * The app for every role: one shell (menu from lib/routes.ts, the signed-in person's
- * name and role), messages that survive
- * navigation, one live-updates subscription, and the front desk's quick forms for
- * roles that dispatch, and the hotel's lists (problems, job titles, services: labels and form choices). `modal` is the parallel slot for room and request details
- * opened over the current page.
- */
 export default async function AppLayout({ children, modal }: { children: ReactNode; modal: ReactNode }) {
   const session = await requireSession();
 
-  // Menu badges (and the room list the quick forms look numbers up in).
   const [{ rooms, reclamationsList, isLiveSupabase }, me, notifications, live, problems, jobs, blocks, services, hotel] = await Promise.all([
     loadHotelData({ rooms: true, tickets: true }),
     getOwnStaff(),
-    // the person's own, by the database's rule; a failure leaves the bell empty rather than the app down
     createClient(await cookies()).from("notifications").select("id, kind, title, body, link, created_at, read_at").order("created_at", { ascending: false }).limit(NOTIFICATIONS_SHOWN),
     loadLiveCounts(),
-    // the shell does without a list rather than fail every page (orEmpty logs it)
     orEmpty(loadProblems()),
     orEmpty(loadJobs()),
     orEmpty(loadBlocks()),

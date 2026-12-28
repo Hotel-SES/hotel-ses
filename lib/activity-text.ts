@@ -6,20 +6,12 @@ import { CLEANING_LABEL } from "./rooms";
 import { TICKET_PRIORITY } from "./tickets";
 import type { ActivityLine } from "./activity";
 
-/**
- * The detail of an activity line in words, from what the action stored
- * (`details`): "Service technique · Climatisation · Haute". Empty when the action's
- * label says it all. Plain module: no lookups, only what the line carries and the
- * hotel's problem list (`problems`; without it, problem codes as stored).
- */
-
 const text = (value: unknown) => (typeof value === "string" ? value : typeof value === "number" ? String(value) : "");
 const roleText = (value: unknown) => (isRole(value) ? ROLE_LABEL[value] : text(value));
 
 const STAY: Record<string, string> = { OCCUPIED: "Arrivée", VACANT_DIRTY: "Départ", RESERVED: "Réservée" };
 const SHIFT: Record<string, string> = { ON_SHIFT: "Début de service", OFF_SHIFT: "Fin de service", ON_BREAK: "Pause" };
 const ABSENCE: Record<string, string> = { leave: "Congé", sick: "Maladie", other: "Absence" };
-/** "2026-11-30" -> "30/11/2026". */
 const day = (value: unknown) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : text(value));
 const WEEKDAYS = ["", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 const FIELDS: Record<string, string> = {
@@ -34,11 +26,9 @@ const FIELDS: Record<string, string> = {
 
 const NO_PROBLEMS = problemCatalog([]);
 
-/** Which list an item belongs to: a job title, or the problems of a service. */
 const listOf = (d: Record<string, unknown>, serviceName: (code: string) => string) =>
   d.list === "job" ? "Fonctions" : d.list === "block" ? "Blocs" : d.list === "channel" ? "Canaux" : d.department ? serviceName(text(d.department)) : "";
 
-/** `serviceName`: the hotel's service names (« Configuration »); the app's own names for codes it knows otherwise. */
 export function activityDetail(line: Pick<ActivityLine, "action" | "details">, problems: ProblemCatalog = NO_PROBLEMS, serviceName: (code: string) => string = departmentLabel): string {
   const d = line.details ?? {};
   const parts: string[] = [];

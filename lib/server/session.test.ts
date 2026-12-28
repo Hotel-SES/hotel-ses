@@ -1,18 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * The page guards on their own, without the proxy in front: what a page does with
- * no session, a temporary password, or a role that may not open it. The session's
- * claims, the employee record (my_account) and the stored rights (role_capabilities)
- * are stubbed; redirect() throws as it does in Next.
- */
-
 let claims: Record<string, unknown> | null = null;
-/** The employee record the database gives for the signed-in account; null once disabled. */
 let account: Record<string, unknown> | null = null;
-/** role_capabilities: the defaults unless a test changes them. */
 let stored: Record<string, string[]> = {};
-/** app_work_department: the service whose requests the account works on. */
 let workDepartment: string | null = null;
 
 vi.mock("server-only", () => ({}));
@@ -42,7 +32,6 @@ const { defaultCapabilities } = await import("@/lib/permissions");
 const { ROLES } = await import("@/lib/roles");
 
 const signedIn = (role: string, mustChangePassword = false) => {
-  // the session's copy says admin: only the employee record counts
   claims = { sub: "u1", app_metadata: { role: "admin", username: "x.y", must_change_password: false } };
   account = { staff_id: 1, role, username: "x.y", full_name: "X Y", department: "HOUSEKEEPING", is_supervisor: false, must_change_password: mustChangePassword };
 };
@@ -102,7 +91,6 @@ describe("page guards", () => {
     expect(await landing(() => requireRoute("/rooms"))).toBe("/housekeeping");
     stored.housekeeping = [...stored.housekeeping, "rooms.view"];
     expect(await landing(() => requireRoute("/rooms"))).toBe("opens");
-    // its workspace taken away: home is now the rooms
     stored.housekeeping = stored.housekeeping.filter((c) => c !== "housekeeping.work");
     expect(await landing(() => requireRoute("/housekeeping"))).toBe("/rooms");
   });

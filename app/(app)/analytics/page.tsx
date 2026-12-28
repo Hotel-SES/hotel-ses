@@ -12,12 +12,6 @@ import { AnalyticsClient } from "./AnalyticsClient";
 
 export const metadata: Metadata = { title: "Analyses" };
 
-/**
- * Analytics over a period chosen in the address (?period=7|30|month|custom&from&to):
- * requests, departments and hours for everyone who has the page, occupancy and room
- * trends for management, the current headcount for HR. What is happening right now
- * is the dashboard.
- */
 export default async function AnalyticsPage() {
   const session = await requireRoute("/analytics");
   const withStaff = can(session.rights, "analytics.staff");
@@ -43,7 +37,6 @@ export default async function AnalyticsPage() {
   );
 }
 
-/** Guest stays, for occupancy over time (only the dates and the room). */
 async function loadStays(): Promise<StayFacts[]> {
   const supabase = createClient(await cookies());
   const { data, error } = await supabase.from("residents").select("room_id, check_in_date, check_out_date");

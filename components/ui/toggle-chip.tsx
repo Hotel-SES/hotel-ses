@@ -4,11 +4,6 @@ import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/**
- * A rounded chip that is on or off (or partly on: some of what it stands for is
- * picked), as in an event's « Services concernés » or a group's « Ajouter un service
- * entier ». On: filled with the brand colour and ticked; partly: outlined in it.
- */
 export function ToggleChip({
   pressed,
   onClick,
@@ -19,7 +14,6 @@ export function ToggleChip({
   pressed: boolean | "mixed";
   onClick: () => void;
   label: string;
-  /** After the label, e.g. a count; hidden from screen readers (say it in `ariaLabel`). */
   trailing?: ReactNode;
   ariaLabel?: string;
 }) {

@@ -6,21 +6,11 @@ import { AlertCircle, AlertTriangle, Check, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motionTransitions } from "@/lib/motion-tokens";
 
-/*
- * easyui VelocityToast (Surajmaurya1/easyui/velocity-toast), adapted for Maho:
- * - the fixed container is a persistent polite live region, so every message is announced
- * - sits above open sheets (z-80), clears the safe area, full width on phones
- * - messages wrap instead of truncating; 14px text
- * - each new message restarts the countdown; hover or keyboard focus pauses it
- * - status colours from theme tokens
- */
-
 export type VelocityToastVariant = "default" | "success" | "warning" | "error" | "info";
 export type VelocityToastPosition = "top-center" | "bottom-center" | "bottom-right";
 
 export interface VelocityToastProps {
   open: boolean;
-  /** Change it to restart the countdown for a repeated message. */
   messageKey?: string | number;
   onDismiss?: () => void;
   title: string;
@@ -30,7 +20,6 @@ export interface VelocityToastProps {
   position?: VelocityToastPosition;
   showProgress?: boolean;
   icon?: React.ReactNode;
-  /** Maho: one inline action, e.g. « Annuler » to undo; it also closes the toast. */
   action?: { label: string; onClick: () => void };
   className?: string;
 }
@@ -79,7 +68,6 @@ export const VelocityToast: React.FC<VelocityToastProps> = ({
   const startRef = useRef<number>(0);
   const rafRef = useRef<number | null>(null);
 
-  // (Re)start on open and on every new message.
   useEffect(() => {
     if (!open) {
       setIsVisible(false);
@@ -146,7 +134,6 @@ export const VelocityToast: React.FC<VelocityToastProps> = ({
               <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface-raised" aria-hidden>
                 {variantIcon(variant, icon)}
               </div>
-              {/* on a phone the action goes under the text, which keeps the full width */}
               <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 self-center sm:flex-row sm:items-center sm:gap-3">
                 <div className="min-w-0 flex-1 pr-1">
                   <p className="text-sm font-medium text-fg">{title}</p>

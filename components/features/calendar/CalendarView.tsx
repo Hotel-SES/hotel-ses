@@ -51,22 +51,13 @@ import { addAbsence, paintDays, removeAbsence, setDay, type CellSeen, type DayIn
 import { DayEditorSheet } from "./DayEditorSheet";
 import { PaintBar } from "./PaintBar";
 
-/** "12:2026-12-14": one person's day. */
 const cellKey = (staffId: number, date: string) => staffId + ":" + date;
 
-/*
- * What the planning shows of a day, sent with a save: the save applies only if the day is
- * still like that, so a colleague's change made meanwhile is never overwritten unseen
- * (app/schedule-actions.ts, lib/server/clash.ts).
- */
-
-/** The day's own row as shown (null: none), for the day editor: its save rewrites the whole row. */
 function daySeen(index: CalendarIndex, staffId: number, date: string): DaySeen | null {
   const entry = index.entries.get(cellKey(staffId, date));
   return entry ? { is_day_off: entry.is_day_off, planned_start: entry.planned_start, planned_end: entry.planned_end, actual_start: entry.actual_start, actual_end: entry.actual_end, note: entry.note } : null;
 }
 
-/** A cell as shown, for painting: the day's own plan and every absence over it. */
 function cellSeen(index: CalendarIndex, staffId: number, date: string): CellSeen {
   const entry = index.entries.get(cellKey(staffId, date));
   return {
@@ -77,10 +68,6 @@ function cellSeen(index: CalendarIndex, staffId: number, date: string): CellSeen
   };
 }
 
-/**
- * The days a stroke crossed from `from` to `to`: a fast swipe skips cells between two
- * pointer events, so the days of the same person in between are filled in.
- */
 function strokeSpan(from: string | null, to: string): string[] {
   if (!from) return [to];
   const [a, d1] = from.split(":");
@@ -92,27 +79,15 @@ function strokeSpan(from: string | null, to: string): string[] {
   return keys;
 }
 
-/**
- * Paint mode: with a value chosen, a tap chooses a day instead of opening it. With a
- * mouse or a pen, a drag across days chooses them all (or removes them, when it starts
- * on a chosen day). A finger only taps: its swipe still scrolls the page and the week.
- */
 interface Painting {
-  /** "Nuit 23:00 – 07:00": for the day list. */
   preview: string;
-  /** "23:00 – 07:00": fits a week cell without widening its column. */
   short: string;
-  /** The chosen days, each with what it showed when chosen. */
   selected: ReadonlyMap<string, CellSeen>;
-  /** Pointer down on a day: starts a stroke. */
   down: (key: string) => void;
-  /** Keyboard (Enter, Space) on a day: toggles it. */
   toggle: (key: string) => void;
 }
 
-/** Follows a mouse or pen stroke across days. */
 function useStroke(enabled: boolean, onOver: (key: string) => void) {
-  /** The last day the stroke is on, or null when no stroke runs. */
   const active = useRef<string | null>(null);
   useEffect(() => {
     if (!enabled) return;
@@ -138,8 +113,6 @@ function useStroke(enabled: boolean, onOver: (key: string) => void) {
   return active;
 }
 
-/** The props a day button gets: in paint mode it is chosen, not opened. */
-/** The kind of the last pointer pressed on a day: a click after a touch is a tap. */
 let lastPointer = "";
 
 function cellProps(painting: Painting | null, key: string, open: () => void) {
@@ -150,10 +123,9 @@ function cellProps(painting: Painting | null, key: string, open: () => void) {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       lastPointer = e.pointerType;
       if (e.pointerType === "touch" || e.button !== 0) return;
-      e.preventDefault(); // no text selection while dragging
+      e.preventDefault();
       painting.down(key);
     },
-    // a mouse or pen press was handled on pointer down; a tap (no scroll) or the keyboard toggles here
     onClick: (e: React.MouseEvent) => {
       if (e.detail === 0 || lastPointer === "touch") painting.toggle(key);
     },
@@ -168,12 +140,6 @@ const VIEW_OPTIONS: { id: CalendarViewId; label: string }[] = [
   { id: "month", label: "Mois" },
 ];
 
-/**
- * The staff calendar. « Jour »: who is working, who is away, who is off.
- * « Semaine »: each person's seven days, planned and worked. « Mois »: the month at a
- * glance. The server sends only the people this account may see; HR opens a day to
- * change it.
- */
 export function CalendarView({
   view,
   date,
@@ -188,7 +154,6 @@ export function CalendarView({
   date: string;
   dates: string[];
   today: string;
-  /** The hotel's time when the page was made, "HH:MM". */
   now: string;
   people: CalendarPerson[];
   data: CalendarData;
@@ -199,14 +164,10 @@ export function CalendarView({
   const searchParams = useSearchParams();
   const { run, refused, flash, isPending } = useActions();
   const [loading, startLoading] = useTransition();
-  // `seen`: the day when its editor opened, which its form starts from
   const [editing, setEditing] = useState<{ person: CalendarPerson; date: string; seen: DaySeen | null } | null>(null);
   const [paint, setPaint] = useState<Paint | null>(null);
-  /** « Remplir plusieurs jours » is open. */
   const [filling, setFilling] = useState(false);
   const index = useMemo(() => indexCalendar(data), [data]);
-  // each chosen day keeps what it showed when chosen: a change arriving live under the
-  // selection is then refused at « Appliquer », never painted over unseen
   const [selected, setSelected] = useState<Map<string, CellSeen>>(new Map());
   const strokeAdds = useRef(true);
   const setKey = useMemo(
@@ -258,7 +219,6 @@ export function CalendarView({
     run(async () => {
       const res = await action();
       if (!res.success) {
-        // changed since: the editor's form was built on the old day, so it closes on the latest one
         if (res.stale) setEditing(null);
         return refused(res, res.error || "Impossible d’enregistrer.");
       }
@@ -277,7 +237,6 @@ export function CalendarView({
     run(async () => {
       const res = await paintDays(cells, paint);
       if (!res.success) {
-        // changed since: the selection hid the days, so it goes and the latest ones show
         if ("stale" in res) setSelected(new Map());
         return refused(res, res.error || "Impossible d’enregistrer.");
       }
@@ -341,7 +300,6 @@ export function CalendarView({
         />
       )}
 
-        {/* another period or view on its way: a bar along the top, the current one dims */}
         <div className="relative" aria-busy={loading}>
           {loading && (
             <span className="pointer-events-none absolute inset-x-0 -top-2 z-10 h-0.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden>
@@ -379,8 +337,6 @@ export function CalendarView({
   );
 }
 
-/* ───────────── shared pieces ───────────── */
-
 function Person({ person, detail }: { person: CalendarPerson; detail?: ReactNode }) {
   const jobs = useJobs();
   return (
@@ -397,7 +353,6 @@ function Person({ person, detail }: { person: CalendarPerson; detail?: ReactNode
   );
 }
 
-/** What a day says in a few words: hours, a day off, or the absence (its reason only for HR). */
 function daySummary(day: DayPlan, showKind: boolean): { text: string; tone: "work" | "off" | "away" } {
   if (day.absence) return { text: showKind ? ABSENCE_LABEL[day.absence.kind] : "Absent", tone: "away" };
   if (day.planned) return { text: formatHours(day.planned), tone: "work" };
@@ -408,9 +363,6 @@ const TONE_CLASS = { work: "text-fg", off: "text-fg-subtle", away: "text-warning
 
 const PART_CLASS: Record<ShiftPart, string> = { morning: "bg-surface-hover text-fg", evening: "bg-warning-subtle text-warning", night: "bg-special-subtle text-special" };
 
-/* ───────────── day ───────────── */
-
-/** Who works that day by start time, then the absent, then those off. */
 function DayView({
   people,
   index,
@@ -503,7 +455,6 @@ function DayView({
   );
 }
 
-/** At work right now: a green dot, and in words for screen readers. */
 function Here({ children }: { children: ReactNode }) {
   return (
     <span className="flex items-center gap-1.5 text-sm font-normal text-fg-muted">
@@ -514,9 +465,6 @@ function Here({ children }: { children: ReactNode }) {
   );
 }
 
-/* ───────────── week ───────────── */
-
-/** One day of one person in the week: planned, then worked with the difference. */
 function WeekCell({ day, showKind }: { day: DayPlan; showKind: boolean }) {
   const summary = daySummary(day, showKind);
   const short = !day.absence && day.planned ? shortHours(day.planned) : summary.text;
@@ -529,7 +477,6 @@ function WeekCell({ day, showKind }: { day: DayPlan; showKind: boolean }) {
           day.changed && !day.absence && "underline decoration-dotted underline-offset-4"
         )}
       >
-        {/* the table's room decides: « 07:00–15:00 », or « 07–15 » */}
         <span className="hidden @4xl:inline">{summary.text.replace(" – ", "–")}</span>
         <span className="@4xl:hidden">{short}</span>
       </span>
@@ -543,7 +490,6 @@ function WeekCell({ day, showKind }: { day: DayPlan; showKind: boolean }) {
   );
 }
 
-/** The week on a narrow screen: seven day buttons, then the chosen day, by shift. */
 function WeekStrip({
   people,
   index,
@@ -600,7 +546,6 @@ function WeekStrip({
   );
 }
 
-/** Under a name in the week: the service, the week's hours, and the difference once worked hours are entered. */
 function WeekDetail({ index, person, dates, service }: { index: CalendarIndex; person: CalendarPerson; dates: string[]; service: string }) {
   const sum = totals(index, person.id, dates);
   return (
@@ -631,7 +576,6 @@ function WeekView({
   painting: Painting | null;
 }) {
   const serviceName = useServices().name;
-  // One person: a list of seven days reads better than a one-row table, on any screen.
   if (people.length === 1) {
     const person = people[0];
     const sum = totals(index, person.id, dates);
@@ -689,9 +633,6 @@ function WeekView({
     );
   }
 
-  // Less than 36rem of room (a phone, a tablet beside the menu): the day strip. From
-  // 36rem, the table with short hours; from 56rem, the full hours. Both are rendered and
-  // the room shows one, so nothing jumps while the page loads.
   return (
     <div className="@container">
       <div className="@xl:hidden">
@@ -747,8 +688,6 @@ function WeekView({
   );
 }
 
-/* ───────────── month ───────────── */
-
 function MonthView({
   people,
   index,
@@ -763,7 +702,6 @@ function MonthView({
   dates: string[];
   date: string;
   today: string;
-  /** One person: each day shows their hours. Several: how many work and how many are away. */
   single: boolean;
   onPick: (date: string) => void;
 }) {

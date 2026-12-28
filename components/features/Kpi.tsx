@@ -11,7 +11,6 @@ const VALUE_TONE: Record<Tone, string> = {
   special: "text-special",
 };
 
-/** Headline number card. Same size and rhythm in every portal. */
 export function Kpi({
   label,
   value,
@@ -29,8 +28,6 @@ export function Kpi({
   onClick?: () => void;
   className?: string;
 }) {
-  // Three rows (label, value, hint) on the KpiGrid's subgrid: every card in a grid
-  // row shares them, so numbers line up however each label or hint wraps.
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
@@ -51,7 +48,6 @@ export function Kpi({
   );
 }
 
-/** Grid for Kpi cards (they sit on its subgrid). `columns={2}` inside a half-width panel. */
 export function KpiGrid({ children, className, columns = 4 }: { children: ReactNode; className?: string; columns?: 2 | 4 }) {
   return <div className={cn("grid grid-cols-2 gap-tile", columns === 4 && "lg:grid-cols-4", className)}>{children}</div>;
 }

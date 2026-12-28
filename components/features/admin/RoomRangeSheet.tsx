@@ -19,11 +19,6 @@ const STEPS = [
 
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : NaN);
 
-/**
- * Adds a run of rooms on one floor and in one block (« Ajouter une série »): from a
- * first to a last number, every number or every other one (one side of a corridor),
- * leaving out numbers with a given ending (13, say). Numbers already in use are skipped.
- */
 export function RoomRangeSheet({
   open,
   onOpenChange,

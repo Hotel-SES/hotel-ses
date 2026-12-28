@@ -13,7 +13,6 @@ import { useIsPhone } from "./ConversationCall";
 
 type Corner = "tl" | "tr" | "bl" | "br";
 
-// clear of the top bar and the tab bar on a phone, of the page's edge on a computer, and of « + » (--fab-room)
 const CORNERS: Record<Corner, string> = {
   tl: "left-3 top-[calc(var(--safe-top)+4.5rem)] md:left-6 md:top-20",
   tr: "right-3 top-[calc(var(--safe-top)+4.5rem)] md:right-6 md:top-20",
@@ -21,17 +20,9 @@ const CORNERS: Record<Corner, string> = {
   br: "right-3 bottom-[calc(var(--safe-bottom)+5.5rem+var(--fab-room,0rem))] md:right-6 md:bottom-[calc(1.5rem+var(--fab-room,0rem))]",
 };
 
-/** The call is drawn by its conversation (ConversationCall) unless reduced there (a phone shows the strip instead). */
 const drawnByPage = (pathname: string, call: { conversationId: number }, minimized: boolean, phone: boolean) => pathname === `/messages/${call.conversationId}` && (!minimized || phone);
 
-/**
- * The call while one is elsewhere in the app: a floating window on a computer (whoever
- * speaks, the time, micro, caméra, agrandir, raccrocher), a video bubble on a phone
- * (hanging up is in the full view, away from stray taps). Dragged, it snaps to the
- * nearest corner; tapped, the full call comes back.
- */
 export function MiniCall() {
-  // its hooks need the call's room
   return useMaybeRoomContext() ? <MiniCallView /> : null;
 }
 
@@ -113,7 +104,6 @@ function MiniCallView() {
   );
 }
 
-/** On a phone, above the page: the call is still on, one tap back to it. */
 export function CallBanner() {
   const { call, status, minimized, setMinimized } = useCall();
   const pathname = usePathname();

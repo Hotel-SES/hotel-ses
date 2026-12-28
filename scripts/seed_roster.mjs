@@ -1,11 +1,3 @@
-/**
- * Gives every employee who has no working hours on file the starting week
- * (scripts/schedule_lib.mjs). Never changes hours that exist.
- *
- *   node scripts/seed_roster.mjs
- *
- * Needs SUPABASE_SECRET_KEY in .env.local.
- */
 import { adminClient } from "./accounts_lib.mjs";
 import { scheduleRows, staffWithSchedule, startingWeek, writeSchedule } from "./schedule_lib.mjs";
 

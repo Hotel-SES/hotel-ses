@@ -1,16 +1,6 @@
--- Access rights the admin can change: what each access role may do, one row per
--- (role, capability) the role has. Read by the app on every request
--- (lib/server/session.ts getRights) and by the database's own rules (app_can, used by
--- the next migration). Seeded from the app's defaults (lib/permissions.ts RULES), so
--- nothing changes the day it ships. The admin has every capability and is never
--- stored. Everyone signed in to the hotel reads the table (the app builds its menus
--- from it); only the admin writes it (« Droits d’accès », app/access-actions.ts).
--- Only adds: nothing existing changes.
-
 create table if not exists public.role_capabilities (
   hotel_id bigint not null default public.app_hotel_id() references public.hotels (id) on delete cascade,
   role text not null check (role in ('reception', 'rh', 'gm', 'maintenance', 'housekeeping', 'staff', 'it', 'marketing')),
-  -- the capabilities of lib/permissions.ts; access.manage stays the admin's alone
   capability text not null check (capability in (
     'dashboard.view', 'analytics.view', 'analytics.rooms', 'analytics.staff', 'rooms.view', 'rooms.stay', 'rooms.headcount', 'rooms.cleaning', 'rooms.inventory', 'hotel.manage', 'requests.view', 'requests.create', 'requests.dispatch', 'requests.acknowledge', 'requests.resolve', 'requests.edit', 'requests.delete', 'maintenance.work', 'housekeeping.work', 'calendar.view', 'reminders.assign', 'events.manage', 'marketing.view', 'planning.view', 'planning.edit', 'messages.use', 'channels.manage', 'staff.manage', 'accounts.manage', 'access.view', 'access.manage', 'audit.view', 'lists.manage'
   ) and capability <> 'access.manage'),
@@ -28,7 +18,6 @@ create policy role_capabilities_admin_write on public.role_capabilities for all 
   using (public.app_role() = 'admin' and hotel_id = public.app_hotel_id())
   with check (public.app_role() = 'admin' and hotel_id = public.app_hotel_id());
 
--- The defaults (lib/permissions.ts RULES; lib/permissions.test.ts checks they match)
 insert into public.role_capabilities (hotel_id, role, capability)
 select h.id, v.role, v.capability
 from public.hotels h,
@@ -106,9 +95,6 @@ from public.hotels h,
 ) as v (role, capability)
 on conflict do nothing;
 
--- Whether the signed-in account may do something: the admin always; anyone else when
--- their role has the capability in their hotel. For the rules of the tables, as
--- (select public.app_can('…')): evaluated once per statement, not per row.
 create or replace function public.app_can(p_capability text)
 returns boolean
 language sql
@@ -125,5 +111,3 @@ $$;
 revoke all on function public.app_can(text) from public;
 grant execute on function public.app_can(text) to authenticated, service_role;
 
--- Check after running:
---   select role, count(*) from public.role_capabilities group by role order by role;  -- 70 rows in all

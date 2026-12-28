@@ -4,27 +4,12 @@ import { memo } from "react";
 import { cn } from "@/lib/utils";
 import { percent } from "@/lib/format";
 
-/*
- * Breakdown charts shared by every portal. Figures are always printed as text, so the
- * bars only carry proportion and never colour alone: they are aria-hidden, the
- * list is the accessible content.
- *
- * - <SplitBreakdown>: one whole split into parts (room status). A donut with the total on top,
- *   then one full-width row per part: swatch, name, count, share.
- * - <RankedBreakdown>: items ranked largest first (tickets or staff per department).
- *   One row per item: name, its split and its total, and a bar that is that item's own
- *   100% split by series (each row reads on its own; volume is the bold total and the
- *   order). One legend and a grand total for the whole list.
- */
-
 export interface Series {
   key: string;
   label: string;
-  /** CSS colour, from theme tokens (e.g. "var(--success)"). */
   color: string;
 }
 
-/** Segments laid end to end with a 2px gap; any non-zero part stays visible. */
 function StackBar({ segments, className }: { segments: { key: string; value: number; color: string }[]; className?: string }) {
   const total = segments.reduce((a, s) => a + s.value, 0);
   return (
@@ -49,7 +34,6 @@ function Swatch({ color }: { color: string }) {
   return <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />;
 }
 
-/** "340 rooms": the whole the chart adds up to. */
 function Total({ value, unit }: { value: number; unit: readonly [string, string] }) {
   return (
     <p className="text-sm tabular-nums text-fg-secondary">
@@ -71,14 +55,11 @@ export function Legend({ series }: { series: readonly Series[] }) {
   );
 }
 
-/* ───────────── one whole, split into parts ───────────── */
-
 const DONUT_R = 42;
 const DONUT_C = 2 * Math.PI * DONUT_R;
-const SLICE_GAP = 2.5; // surface gap between slices, in px of circumference
-const MIN_SLICE = 3; // a non-zero part stays visible
+const SLICE_GAP = 2.5;
+const MIN_SLICE = 3;
 
-/** Donut of the parts with the total in the middle. Decorative: the list beside it carries the figures. */
 function Donut({ parts, total, unit }: { parts: readonly (Series & { value: number })[]; total: number; unit: readonly [string, string] }) {
   const shown = parts.filter((p) => p.value > 0);
   const gap = shown.length > 1 ? SLICE_GAP : 0;
@@ -121,14 +102,11 @@ export const SplitBreakdown = memo(function SplitBreakdown({
   unit,
 }: {
   parts: readonly (Series & { value: number })[];
-  /** Accessible name of the list, e.g. "Room status". */
   label: string;
-  /** Singular and plural noun for the total, e.g. ["room", "rooms"]. */
   unit: readonly [string, string];
 }) {
   const total = parts.reduce((a, p) => a + p.value, 0);
   return (
-    // stacked: donut on top, the list full width below (same shape on phones and desktop)
     <div className="flex w-full flex-col items-center gap-5">
       <Donut parts={parts} total={total} unit={unit} />
       <ul className="flex w-full flex-col divide-y divide-border" aria-label={label}>
@@ -145,8 +123,6 @@ export const SplitBreakdown = memo(function SplitBreakdown({
   );
 });
 
-/* ───────────── items compared, each split by series ───────────── */
-
 export interface RankedRow {
   label: string;
   values: Record<string, number>;
@@ -161,7 +137,6 @@ export const RankedBreakdown = memo(function RankedBreakdown({
   rows: readonly RankedRow[];
   series: readonly Series[];
   label: string;
-  /** Singular and plural noun for the grand total, e.g. ["ticket", "tickets"]. */
   unit: readonly [string, string];
 }) {
   const totals = rows.map((r) => series.reduce((a, s) => a + (r.values[s.key] ?? 0), 0));
@@ -178,7 +153,6 @@ export const RankedBreakdown = memo(function RankedBreakdown({
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="min-w-0 truncate text-fg">{r.label}</span>
               <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
-                {/* per-series split, muted; the row total, bold */}
                 <span className="text-xs text-fg-muted">
                   {series.map((s) => `${r.values[s.key] ?? 0} ${s.label.toLowerCase()}`).join(" · ")}
                 </span>

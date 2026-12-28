@@ -12,22 +12,15 @@ import { formatWallDate, hotelParts, pad2 as pad, parseWallTime } from "@/lib/da
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
 
-/**
- * The picker works in hotel wall-clock time: `date` is a calendar day (a Date at
- * that day's local midnight, only used for its year/month/day and the Calendar),
- * plus the hour and minute. Real moments (now, maxDate) enter through `partsAt`.
- */
 type Parts = { date: Date | null; hour: number; minute: number };
 
 const roundDown5 = (minute: number) => Math.floor(minute / 5) * 5;
 
-/** The hotel calendar day and time of an instant. */
 function partsAt(instant: Date | number): Parts {
   const w = hotelParts(instant);
   return { date: new Date(w.year, w.month - 1, w.day), hour: w.hour, minute: roundDown5(w.minute) };
 }
 
-/** "YYYY-MM-DDTHH:mm" hotel wall-clock value (converted to an instant on save). */
 function parse(value: string): Parts {
   const w = parseWallTime(value);
   if (!w) return { date: null, hour: 9, minute: 0 };
@@ -41,27 +34,19 @@ const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 const weekdayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "short" });
-/** "Mon, 23/11/2026" for a calendar day. */
 const dayLabel = (d: Date) => `${weekdayFmt.format(d)}, ${formatWallDate({ year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() })}`;
 
-/** Latest allowed hour/minute on `date` (only limited on the max day). */
 function limits(date: Date | null, max?: Parts) {
   if (!date || !max?.date || !sameDay(date, max.date)) return { hour: 23, minute: (_h: number) => 55 };
   return { hour: max.hour, minute: (h: number) => (h === max.hour ? max.minute : 55) };
 }
 
-/** Pull a time back inside the allowed range after the day changes. */
 function clamp(p: Parts, max?: Parts): Parts {
   const l = limits(p.date, max);
   const hour = Math.min(p.hour, l.hour);
   return { ...p, hour, minute: Math.min(p.minute, l.minute(hour)) };
 }
 
-/**
- * Themed date + time field. One trigger like every other input; the popover
- * (portal, flips/clamps, docks to the bottom on phones) holds the easyui
- * Calendar and hour / 5-minute lists. Changes apply immediately.
- */
 export function DateTimeField({
   id,
   label,
@@ -74,7 +59,6 @@ export function DateTimeField({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  /** Latest selectable moment (e.g. now, for past incidents). */
   maxDate?: Date;
   required?: boolean;
 }) {
@@ -82,13 +66,11 @@ export function DateTimeField({
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  // the latest allowed moment, in hotel time
   const max = useMemo(() => (maxDate ? partsAt(maxDate) : undefined), [maxDate]);
   const lim = limits(parts.date, max);
 
   const update = (next: Partial<Parts>) => {
     const merged = { ...parts, ...next };
-    // picking a time before a day: assume the hotel's today (or the max day)
     if (!merged.date) merged.date = (max ?? partsAt(Date.now())).date;
     onChange(serialize(clamp(merged, max)));
   };
@@ -170,7 +152,6 @@ function PanelBody({
   summary,
 }: {
   parts: Parts;
-  /** Last selectable calendar day (hotel time). */
   maxDay?: Date;
   maxHour: number;
   maxMinute: (hour: number) => number;
@@ -183,14 +164,12 @@ function PanelBody({
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // move focus into the panel; the calendar takes it on its selected day
   useEffect(() => {
     const el = rootRef.current;
     const day = el?.querySelector<HTMLElement>('[role="grid"] [tabindex="0"]');
     (day ?? el)?.focus({ preventScroll: true });
   }, []);
 
-  // keep Tab inside the panel
   const trap = (e: KeyboardEvent) => {
     if (e.key !== "Tab" || !rootRef.current) return;
     const nodes = [...rootRef.current.querySelectorAll<HTMLElement>('button:not([disabled]),[tabindex="0"]')];
@@ -222,7 +201,6 @@ function PanelBody({
           locale="fr-FR"
           className="mx-auto shrink-0"
         />
-        {/* phones: two scrolling rows under the calendar; sm+: two columns beside it, as tall as the calendar */}
         <div className="border-t border-border p-3 sm:relative sm:w-36 sm:border-l sm:border-t-0 sm:p-0">
           <div className="flex flex-col gap-3 sm:absolute sm:inset-0 sm:flex-row sm:gap-0 sm:divide-x sm:divide-border">
             <TimeList label="Heure" options={hourOptions} value={parts.hour} onSelect={onHour} />
@@ -245,7 +223,6 @@ function PanelBody({
   );
 }
 
-/** Single-choice list of times: vertical column on sm+, horizontal row on phones. Roving focus, arrow keys. */
 function TimeList({
   label,
   options,
@@ -261,7 +238,6 @@ function TimeList({
   const labelId = useId();
   const selected = Math.max(0, options.findIndex((o) => o.value === value));
 
-  // bring the selected time into view (centred) on open and when it changes
   useEffect(() => {
     const list = listRef.current;
     const el = list?.children[selected] as HTMLElement | undefined;

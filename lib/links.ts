@@ -1,12 +1,8 @@
-/** A piece of plain text: words, or a web address to show as a link. */
 export type TextPart = { text: string; href?: string };
 
-// http(s)://… or www.…, up to the next space
 const ADDRESS = /\b(?:https?:\/\/|www\.)[^\s<>"]+/gi;
-// punctuation that ends a sentence, not the address
 const TRAILING = /[.,;:!?…»”’'"]+$/;
 
-/** Drops a closing bracket the address did not open: « (voir https://x.tn/a) ». */
 function trimBrackets(url: string): string {
   for (const [open, close] of [["(", ")"], ["[", "]"]]) {
     while (url.endsWith(close) && url.split(open).length < url.split(close).length) url = url.slice(0, -1);
@@ -14,7 +10,6 @@ function trimBrackets(url: string): string {
   return url;
 }
 
-/** Splits text into plain parts and http(s) links; any other scheme stays plain text. */
 export function splitLinks(text: string): TextPart[] {
   const parts: TextPart[] = [];
   let last = 0;

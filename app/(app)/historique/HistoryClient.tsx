@@ -20,7 +20,6 @@ import type { Reclamation } from "@/utils/roomsData";
 import { reopenRequest } from "@/app/actions";
 import { workHistory } from "@/app/work-actions";
 
-/** « Aujourd’hui », « Hier », then « Lundi 21 décembre », with the year when it is another one. */
 function dayTitle(resolvedAt: string): string {
   const { relative } = formatIncidentDate(resolvedAt);
   if (relative === "Aujourd’hui" || relative === "Hier") return relative;
@@ -29,7 +28,6 @@ function dayTitle(resolvedAt: string): string {
   return `${formatDayTitle(day)}${year === toHotelDateTimeValue(Date.now()).slice(0, 4) ? "" : ` ${year}`}`;
 }
 
-/** Requests resolved the same day, under its name; the list is already newest first. */
 function byDay(tickets: readonly Reclamation[]): { title: string; tickets: Reclamation[] }[] {
   const days: { title: string; tickets: Reclamation[] }[] = [];
   for (const ticket of tickets) {
@@ -42,20 +40,13 @@ function byDay(tickets: readonly Reclamation[]): { title: string; tickets: Recla
 
 export type HistoryPerson = { id: number; full_name: string; department: string };
 
-/** The tab with every service. */
 const ALL = "";
 
-/**
- * What was resolved, newest first, with the note left each time (app/work-actions.ts
- * workHistory decides whose). `services`: a tab for each listed one, given to whoever sees
- * them all; `people`: the filter by person, empty for someone who sees their own work.
- */
 export function HistoryClient({ services, people, mayReopen }: { services: readonly { code: string; name: string; listed: boolean }[]; people: readonly HistoryPerson[]; mayReopen: boolean }) {
   const { run, refused, flash, isPending } = useActions();
   const catalog = useProblems();
   const [service, setService] = useState(ALL);
   const [room, setRoom] = useState("");
-  /** 0: everyone. */
   const [person, setPerson] = useState(0);
   const [limit, setLimit] = useState(HISTORY_PAGE);
   const [loaded, setLoaded] = useState<{ tickets: Reclamation[]; more: boolean } | "failed" | null>(null);
@@ -68,7 +59,6 @@ export function HistoryClient({ services, people, mayReopen }: { services: reado
 
   useEffect(() => {
     let current = true;
-    // a room number being typed: one read once it is there
     const timer = setTimeout(
       () =>
         workHistory({ department: service || undefined, room: room.trim(), staffId: person || undefined, limit })
@@ -80,7 +70,6 @@ export function HistoryClient({ services, people, mayReopen }: { services: reado
       current = false;
       clearTimeout(timer);
     };
-    // `people` is new each time the page's data is: the list is then read again
   }, [service, room, person, limit, people, attempt]);
 
   const search = (

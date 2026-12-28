@@ -5,7 +5,6 @@ import { WORKSPACES } from "@/lib/workspaces";
 
 export const metadata: Metadata = { title: "Maintenance" };
 
-/** The technical team's workspace: the service's requests, to take in charge and resolve. */
 export default async function MaintenancePage() {
   const workspace = WORKSPACES.maintenance;
   const data = await loadWorkspace(workspace);

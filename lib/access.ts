@@ -1,12 +1,5 @@
 import { ADMIN_ONLY, type Capability } from "./permissions";
 
-/**
- * The capabilities of lib/permissions.ts, described for people: each with a label,
- * grouped by section of the app, and the rights
- * that need another one (REQUIRES), so the admin cannot give a role a button whose
- * page it cannot open. Read by « Droits d’accès » (components/features/AccessMatrix.tsx).
- */
-
 const CAPABILITY_LABEL: Record<Capability, string> = {
   "dashboard.view": "Ouvrir le tableau de bord",
 
@@ -64,7 +57,6 @@ export interface AccessSection {
   capabilities: readonly Capability[];
 }
 
-/** Every capability belongs to exactly one section (checked by lib/access.test.ts). */
 export const SECTIONS: readonly AccessSection[] = [
   { id: "dashboard", label: "Tableau de bord", capabilities: ["dashboard.view"] },
   { id: "rooms", label: "Chambres", capabilities: ["rooms.view", "rooms.stay", "rooms.headcount", "rooms.cleaning", "rooms.service", "rooms.inventory"] },
@@ -84,11 +76,6 @@ export const SECTIONS: readonly AccessSection[] = [
 
 export const capabilityLabel = (capability: Capability) => CAPABILITY_LABEL[capability];
 
-/**
- * Rights that need others: what the page or the data behind a capability needs. Ticking
- * a right on « Droits d’accès » ticks what it needs; unticking one unticks what needs it
- * (withRight, withoutRight). Every role's defaults already respect it (lib/access.test.ts).
- */
 export const REQUIRES: Partial<Record<Capability, readonly Capability[]>> = {
   "dashboard.view": ["rooms.view", "requests.view"],
   "analytics.view": ["requests.view"],
@@ -96,7 +83,6 @@ export const REQUIRES: Partial<Record<Capability, readonly Capability[]>> = {
   "analytics.staff": ["analytics.view"],
   "rooms.stay": ["rooms.view"],
   "rooms.headcount": ["rooms.view"],
-  // the rooms and blocks are tabs of « Configuration »
   "rooms.inventory": ["rooms.view", "lists.manage"],
   "requests.create": ["requests.view"],
   "requests.dispatch": ["requests.create"],
@@ -112,10 +98,8 @@ export const REQUIRES: Partial<Record<Capability, readonly Capability[]>> = {
   "messages.history": ["messages.use"],
 };
 
-/** Whether the admin may give or take this right from a role (access.manage stays the admin's). */
 export const isEditableCapability = (capability: Capability) => !ADMIN_ONLY.includes(capability);
 
-/** The rights with one added, and everything it needs, recursively. */
 export function withRight(rights: readonly Capability[], capability: Capability): Capability[] {
   const out = new Set(rights);
   const seen = new Set<Capability>();
@@ -129,7 +113,6 @@ export function withRight(rights: readonly Capability[], capability: Capability)
   return ORDER.filter((c) => out.has(c));
 }
 
-/** The rights with one removed, and everything that needs it, recursively. */
 export function withoutRight(rights: readonly Capability[], capability: Capability): Capability[] {
   const out = new Set(rights);
   const remove = (c: Capability) => {
@@ -140,5 +123,4 @@ export function withoutRight(rights: readonly Capability[], capability: Capabili
   return ORDER.filter((c) => out.has(c));
 }
 
-/** The capabilities in the order of the page (section by section). */
 const ORDER: readonly Capability[] = SECTIONS.flatMap((s) => s.capabilities);

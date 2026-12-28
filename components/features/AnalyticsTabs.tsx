@@ -17,12 +17,10 @@ import { REQUEST_KINDS, type RequestKind } from "@/lib/request-kinds";
 import { roomLocation } from "@/lib/rooms";
 import { summarizeRooms } from "@/utils/roomAnalytics";
 
-/** Lines a list of a tab shows; the rest is behind « En détail ». */
 const TOP = 5;
 
 const versusOf = (period: Period) => `${period.days.length} j avant`;
 
-/** The dates shown, and the choice of others. */
 export function PeriodMenu({ period, onPick }: { period: Period; onPick: (id: PeriodId) => void }) {
   return (
     <OriginDropdown
@@ -46,8 +44,7 @@ export function PeriodMenu({ period, onPick }: { period: Period; onPick: (id: Pe
   );
 }
 
-/** Réclamations or interventions over the period: four numbers, the most reported problems, then the services or the busy hours. */
-export function RequestsTab({ kind, tickets, periodTickets, period, departmentName }: { kind: Exclude<RequestKind, "demand">; /** Of this type, whatever their date. */ tickets: readonly Reclamation[]; /** Of this type, received over the period. */ periodTickets: readonly Reclamation[]; period: Period; departmentName: (code: string) => string }) {
+export function RequestsTab({ kind, tickets, periodTickets, period, departmentName }: { kind: Exclude<RequestKind, "demand">; tickets: readonly Reclamation[]; periodTickets: readonly Reclamation[]; period: Period; departmentName: (code: string) => string }) {
   const now = useMemo(() => summarize(tickets, period.from, period.to), [tickets, period]);
   const before = useMemo(() => summarize(tickets, period.prevFrom, period.prevTo), [tickets, period]);
   const perHour = useMemo(() => receivedByHour(periodTickets, period.from, period.to), [periodTickets, period]);
@@ -119,8 +116,7 @@ export function RequestsTab({ kind, tickets, periodTickets, period, departmentNa
   );
 }
 
-/** The rooms over the period: how full, which ones keep having problems, and what the gouvernante was asked for. */
-export function RoomsTab({ rooms, demands, periodTickets, periodDemands, period, occupancy }: { rooms: HotelRoom[]; /** Every request received over the period, whatever its type. */ periodTickets: Reclamation[]; /** The demandes, whatever their date. */ demands: readonly Reclamation[]; periodDemands: readonly Reclamation[]; period: Period; /** Mean occupancy now and before (0–1). */ occupancy: { now: number; before: number } }) {
+export function RoomsTab({ rooms, demands, periodTickets, periodDemands, period, occupancy }: { rooms: HotelRoom[]; periodTickets: Reclamation[]; demands: readonly Reclamation[]; periodDemands: readonly Reclamation[]; period: Period; occupancy: { now: number; before: number } }) {
   const blocks = useBlocks();
   const summary = useMemo(() => summarizeRooms(rooms, periodTickets), [rooms, periodTickets]);
   const done = useMemo(() => summarize(demands, period.from, period.to), [demands, period]);
@@ -179,12 +175,7 @@ export function ChartBox({ children }: { children: ReactNode }) {
   return <div className="rounded-xl border border-border bg-surface px-4 pb-3 pt-6 shadow-card">{children}</div>;
 }
 
-/**
- * The change against the period before, with an arrow. `better` says which way is
- * good (fewer minutes to resolve, more resolved); without it the change is neutral
- * (more requests is neither good nor bad).
- */
-function Trend({ now, before, versus, better, bare = false }: { now: number | null; before: number | null; versus?: string; better?: "up" | "down"; /** Nothing at all without a comparison. */ bare?: boolean }): ReactNode {
+function Trend({ now, before, versus, better, bare = false }: { now: number | null; before: number | null; versus?: string; better?: "up" | "down"; bare?: boolean }): ReactNode {
   const pct = change(now, before);
   if (pct === null) return bare ? null : <span className="text-fg-muted">Pas de comparaison</span>;
   const tone = pct === 0 || !better ? "text-fg-muted" : (pct > 0) === (better === "up") ? "text-success" : "text-danger";

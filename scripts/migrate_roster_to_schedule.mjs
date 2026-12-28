@@ -1,14 +1,3 @@
-/**
- * One-off: moves the weekly roster that was saved in Storage (bucket "hotel-data",
- * roster/<staffId>.json = { "1": "MORNING", … "7": "OFF" }) into the table
- * work_schedule, as exact hours (Matin 07:00–15:00, Soir 15:00–23:00, Nuit 23:00–07:00,
- * Repos = no row). Employees who already have hours in the table are left alone, so it
- * is safe to run again. The Storage files are not deleted: the app no longer reads them.
- *
- *   node scripts/migrate_roster_to_schedule.mjs
- *
- * Needs SUPABASE_SECRET_KEY in .env.local.
- */
 import { adminClient } from "./accounts_lib.mjs";
 import { scheduleRows, staffWithSchedule, writeSchedule } from "./schedule_lib.mjs";
 

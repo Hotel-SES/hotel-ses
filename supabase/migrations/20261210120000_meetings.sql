@@ -1,22 +1,7 @@
--- =====================================================================
--- MIGRATION: meetings
---
--- A meeting started from a conversation (video through LiveKit, docs/reunion_plan.md):
---   * meetings: one per start; at most one live meeting per conversation.
---   * meeting_people: who came in (written when they join).
---   * messages.kind / meeting_id: the conversation shows a meeting line, written here,
---     never edited or deleted, left out of search (its body is empty).
---   * meeting_start(): a member starts one (or gets the live one), the other members'
---     inbox channels ring. meeting_join(): a member's way in. meeting_end(): the
---     server's, when the LiveKit room is empty.
--- Only adds: the deployed app reads messages as before.
--- =====================================================================
-
 create table public.meetings (
   id bigint generated always as identity primary key,
   hotel_id bigint not null references public.hotels(id),
   conversation_id bigint not null references public.conversations(id) on delete cascade,
-  -- the LiveKit room: not guessable, so a pass for one room says nothing about another
   room text not null unique default gen_random_uuid()::text,
   started_by bigint references public.staff(id) on delete set null,
   started_at timestamptz not null default now(),
@@ -34,7 +19,6 @@ create table public.meeting_people (
 
 alter table public.meetings enable row level security;
 alter table public.meeting_people enable row level security;
--- read like the conversation; written only by the functions below
 create policy meetings_read on public.meetings for select to authenticated using (public.can_see_conversation(conversation_id));
 create policy meeting_people_read on public.meeting_people for select to authenticated
   using (exists (select 1 from public.meetings m where m.id = meeting_id and public.can_see_conversation(m.conversation_id)));
@@ -46,12 +30,10 @@ alter table public.messages
   add constraint messages_meeting_line check ((kind = 'meeting') = (meeting_id is not null));
 create index messages_meeting_id on public.messages (meeting_id) where meeting_id is not null;
 
--- people write text messages; meeting lines come from meeting_start()
 drop policy chat_send_message on public.messages;
 create policy chat_send_message on public.messages for insert to authenticated
   with check (public.is_conversation_member(conversation_id) and sender_staff_id = public.app_staff_id() and kind = 'text');
 
--- the same guard, plus: a meeting line never changes
 create or replace function public.message_guard()
 returns trigger
 language plpgsql
@@ -78,7 +60,6 @@ begin
   if old.deleted_at is not null then
     raise exception 'A deleted message cannot be changed' using errcode = '42501';
   end if;
-  -- what was written stays put
   new.sender_staff_id := old.sender_staff_id;
   new.sender_name := old.sender_name;
   new.conversation_id := old.conversation_id;
@@ -87,7 +68,6 @@ begin
   new.kind := old.kind;
   new.meeting_id := old.meeting_id;
 
-  -- where it was, for the journal: a group's name, or who a direct conversation is between
   select coalesce(c.name, 'Discussion ' || (
            select string_agg(s.full_name, ' / ' order by s.id = old.sender_staff_id desc, s.full_name)
            from public.conversation_members m join public.staff s on s.id = m.staff_id
@@ -102,7 +82,6 @@ begin
       into v_files from public.message_attachments a where a.message_id = old.id;
     insert into public.message_revisions (message_id, conversation_id, kind, body, attachments, changed_by)
       values (old.id, old.conversation_id, 'delete', old.body, v_files, public.app_staff_id());
-    -- members lose the files; the stored objects stay, for the history
     delete from public.message_attachments where message_id = old.id;
     new.deleted_at := now();
     new.body := '';
@@ -126,7 +105,6 @@ begin
   return new;
 end $$;
 
--- A group's name, or who a direct conversation is between (for the journal).
 create or replace function public.conversation_label(p_conversation bigint)
 returns text
 language sql
@@ -142,7 +120,6 @@ as $$
 $$;
 revoke all on function public.conversation_label(bigint) from public, anon, authenticated;
 
-/** A member starts a meeting in a conversation, or gets the one already live there. */
 create or replace function public.meeting_start(p_conversation bigint)
 returns public.meetings
 language plpgsql
@@ -166,7 +143,6 @@ begin
       select c.hotel_id, c.id, v_me from public.conversations c where c.id = p_conversation
       returning * into v;
   exception when unique_violation then
-    -- someone else started it at the same moment: theirs is the meeting
     select * into v from public.meetings where conversation_id = p_conversation and ended_at is null;
     return v;
   end;
@@ -178,7 +154,6 @@ begin
     values (v.hotel_id, v_name, 'meeting.start', 'meeting', v.id::text,
             jsonb_build_object('conversation_id', p_conversation, 'conversation', public.conversation_label(p_conversation)));
 
-  -- every other member's app rings, on whatever page is open
   for m in select staff_id from public.conversation_members where conversation_id = p_conversation and staff_id <> v_me loop
     perform realtime.send(jsonb_build_object('meeting_id', v.id, 'conversation_id', p_conversation, 'by', v_name),
                           'meeting', 'inbox:' || m.staff_id, true);
@@ -188,7 +163,6 @@ end $$;
 revoke all on function public.meeting_start(bigint) from public, anon;
 grant execute on function public.meeting_start(bigint) to authenticated;
 
-/** A member's way into a live meeting: notes that they came, returns its room; nothing when it is over. */
 create or replace function public.meeting_join(p_meeting bigint)
 returns table (room text, conversation_id bigint)
 language plpgsql
@@ -206,7 +180,6 @@ end $$;
 revoke all on function public.meeting_join(bigint) from public, anon;
 grant execute on function public.meeting_join(bigint) to authenticated;
 
-/** The server ends a meeting once its LiveKit room is empty: the line updates, rings stop. */
 create or replace function public.meeting_end(p_meeting bigint)
 returns void
 language plpgsql
@@ -222,7 +195,6 @@ begin
   update public.meetings set ended_at = now() where id = p_meeting and ended_at is null returning * into v;
   if not found then return; end if;
   select count(*) into v_people from public.meeting_people where meeting_id = v.id;
-  -- logged under the name of whoever started it
   insert into public.activity_log (hotel_id, actor_name, action, entity, entity_id, details)
     select v.hotel_id, coalesce(s.full_name, 'Réunion'), 'meeting.end', 'meeting', v.id::text,
            jsonb_build_object('conversation_id', v.conversation_id, 'conversation', public.conversation_label(v.conversation_id),
@@ -240,8 +212,6 @@ end $$;
 revoke all on function public.meeting_end(bigint) from public, anon, authenticated;
 grant execute on function public.meeting_end(bigint) to service_role;
 
--- The conversation list says « Réunion » when the last message is a meeting line:
--- my_conversations() also returns last_meeting (dropped and created again: its columns change).
 drop function if exists public.my_conversations();
 create or replace function public.my_conversations()
 returns table (

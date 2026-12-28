@@ -10,19 +10,13 @@ import type { Rights } from "@/lib/permissions";
 export interface NavTabItem {
   id: string;
   label: string;
-  /** Label for the mobile bottom bar when `label` is too long for its narrow tabs. */
   shortLabel?: string;
-  /** A lucide icon element, e.g. <BedDouble aria-hidden /> */
   icon: ReactNode;
-  /** Omitted or 0 hides the badge. */
   badge?: number;
-  /** "alert" = something needs action (danger colour); "neutral" = informational count. */
   badgeTone?: "neutral" | "alert";
-  /** Its menu section (lib/routes.ts navSections). */
   group?: NavGroup;
   onClick: () => void;
   isActive: boolean;
-  /** Entries under this one, which then opens nothing itself. */
   children?: NavTabItem[];
 }
 
@@ -53,11 +47,6 @@ const REVIEWS_PATH = "/marketing/reviews";
 
 export type NavBadges = { attention: number; messages: number; calendar: number } & Record<RequestKind, number>;
 
-/**
- * The menu and the top-bar pages of an account (its rights), from the route table (lib/routes.ts):
- * each entry is a page, active when the URL is in it (detail pages included). Pages
- * are prefetched so switching is instant.
- */
 export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
   const pathname = usePathname();
   const router = useRouter();
@@ -85,13 +74,11 @@ export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
   );
   const items = useMemo(() => menu.map(toItem), [menu, toItem]);
   const barItems = useMemo(() => bar.map(toItem), [bar, toItem]);
-  // not in `items`: those are the app's pages, which the search opens too
   const sections = useMemo(() => {
     const links = linksFor(rights).map((l): NavTabItem => ({ id: l.href, label: l.label, icon: <ExternalLink aria-hidden />, isActive: false, onClick: () => window.open(l.href, "_blank", "noopener,noreferrer") }));
     if (links.length) links.push({ id: REVIEWS_PATH, label: "Réclamations", icon: ICONS.complaint, isActive: active === REVIEWS_PATH, onClick: () => router.push(REVIEWS_PATH) });
     const marketing = items.filter((i) => i.group === "marketing");
     if (links.length) marketing.unshift({ id: "reviews", label: "Avis clients", icon: <Star aria-hidden />, isActive: false, onClick: () => {}, children: links });
-    // Marketing always has its title, however short the menu; it comes first for whoever works there
     const own = marketing.length ? [{ title: "Marketing", items: marketing }] : [];
     const others = navSections(items.filter((i) => i.group !== "marketing"));
     return rights.role === "marketing" ? [...own, ...others] : [...others, ...own];

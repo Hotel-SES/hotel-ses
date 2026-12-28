@@ -1,13 +1,5 @@
--- Phone alerts for what the database sends on its own (reminders, event rappels, the ring
--- of a planned meeting), so they reach a device whose app is closed:
---   * those alerts are queued in push_outbox;
---   * the queue wakes the app (pg_net → POST /api/push/dispatch), which claims the rows
---     and sends them with the app's own sender (lib/server/notify.ts);
---   * a row not marked sent within 2 minutes can be claimed again; after 10 minutes it is dropped.
-
 create extension if not exists pg_net;
 
--- The app's address, for the wake-up call (vault: the one place for settings of this kind).
 do $$
 begin
   if not exists (select 1 from vault.secrets where name = 'app_url') then
@@ -29,10 +21,8 @@ create table if not exists public.push_outbox (
 );
 create index if not exists push_outbox_pending_idx on public.push_outbox (created_at) where sent_at is null;
 alter table public.push_outbox enable row level security;
--- no rule, no grant: only the database's own functions and the secret key touch it
 revoke all on public.push_outbox from anon, authenticated;
 
--- Wakes the app when there is something to send (no body: the app reads the queue itself).
 create or replace function public.push_kick()
 returns void
 language plpgsql
@@ -70,10 +60,8 @@ drop trigger if exists push_outbox_kick on public.push_outbox;
 create trigger push_outbox_kick after insert on public.push_outbox
   for each statement execute function public.push_outbox_kick();
 
--- Retries what a failed wake-up left behind.
 select cron.schedule('push-outbox', '* * * * *', 'select public.push_kick()');
 
--- The app's side: takes the rows to send now (secret key only).
 create or replace function public.push_outbox_claim()
 returns setof public.push_outbox
 language sql
@@ -103,7 +91,6 @@ $$;
 revoke all on function public.push_outbox_sent(bigint[]) from public, anon, authenticated;
 grant execute on function public.push_outbox_sent(bigint[]) to service_role;
 
--- Reminders and rappels are written by the database only: each one also goes to the phone.
 create or replace function public.notification_to_push()
 returns trigger
 language plpgsql
@@ -126,10 +113,8 @@ create trigger notification_to_push after insert on public.notifications
   referencing new table as new_rows
   for each statement execute function public.notification_to_push();
 
--- A rappel is due at its minute: checked every minute (was every 5).
 select cron.schedule('send-due-event-alerts', '* * * * *', 'select public.send_due_event_rappels()');
 
--- The ring of a planned meeting reaches closed apps too (as 20261210150000, plus the queue).
 create or replace function public.ring_due_planned_meetings()
 returns integer
 language plpgsql

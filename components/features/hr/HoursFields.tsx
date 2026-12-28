@@ -5,13 +5,8 @@ import { SHIFT_PRESETS } from "@/lib/calendar";
 import { formatDuration, shiftMinutes } from "@/lib/hours";
 import { cn } from "@/lib/utils";
 
-/** The three usual shifts, as shortcuts that fill both times. */
 const SHORTCUTS = SHIFT_PRESETS;
 
-/**
- * A start and an end time, with shortcuts for the usual shifts and the resulting
- * length written under them (a night shift is counted past midnight).
- */
 export function HoursFields({
   id,
   start,

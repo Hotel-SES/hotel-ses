@@ -38,27 +38,16 @@ import { OTHER_PROBLEM_LABEL, PROBLEM_LABEL_MAX, PROBLEM_LABEL_MIN, byPosition, 
 import { InventoryClient } from "./InventoryClient";
 
 type Result = { success: boolean; error?: string; stale?: true; data?: unknown };
-/**
- * Runs one change and says how it went (`done`: the words, or built from the result).
- * `after` (closing a form) runs once it saved, and also when it was refused because the
- * screen was out of date: the latest data is then loaded, and an open form would hide it.
- */
 type Change = (send: () => Promise<Result>, done: string | ((res: Result) => string), after?: () => void) => void;
 
 type TabId = "problems" | "deadlines" | "services" | "jobs" | "rooms" | "blocks" | "channels";
 
 const CONFIG_FILTERS = { tab: "problems" };
 
-/** The accesses a fonction may give: every one but the administrator's (« Administrateur » only). */
 const ACCESS_OPTIONS = ROLES.filter((r) => r !== "admin").map((r) => ({ value: r, label: ROLE_LABEL[r] }));
 
 const COLUMNS = "grid grid-cols-1 items-start gap-x-8 gap-y-6 lg:grid-cols-2";
 
-/**
- * « Configuration »: how the hotel is set up, one tab each, as simple lists. A tap on a
- * line opens what can be changed. Items are archived, never deleted: what already names
- * them keeps them. Chambres and Blocs are the admin's; « Administrateur » is locked.
- */
 export function ConfigClient({
   rooms,
   problems,
@@ -71,7 +60,6 @@ export function ConfigClient({
   suggestDays,
   suggestMin,
 }: {
-  /** null: this role does not manage the rooms (no Chambres or Blocs tab). */
   rooms: HotelRoom[] | null;
   problems: ProblemItem[];
   jobs: JobItem[];
@@ -166,7 +154,6 @@ export function ConfigClient({
   );
 }
 
-/** « + Ajouter » beside a list's title. */
 function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Button variant="outline" size="touch" onClick={onClick} aria-label={label} leftIcon={<Plus className="size-4" aria-hidden />}>
@@ -175,7 +162,6 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-/** The form of a sheet: its fields, then « Enregistrer » at full width, then the other things to do. */
 function SheetForm({ submit, disabled, onSubmit, children, more }: { submit: string; disabled: boolean; onSubmit: () => void; children: ReactNode; more?: ReactNode }) {
   return (
     <div className="flex flex-col gap-4">
@@ -209,16 +195,13 @@ function ArchiveButton({ disabled, onClick }: { disabled: boolean; onClick: () =
 
 const PRIORITY_KEYS = Object.keys(DEADLINE_PRIORITY) as (keyof typeof DEADLINE_PRIORITY)[];
 
-/** The time at the end of a line. */
 const Delay = ({ minutes }: { minutes: number }) => <span className="shrink-0 text-sm font-semibold tabular-nums">{delayLabel(minutes)}</span>;
 
-/** « Délais »: the time to resolve a request, by priority or for one problem, and when the direction hears of a late one. */
 function DeadlineLists({ deadlines, problems, services, pending, change }: { deadlines: Deadlines; problems: ProblemItem[]; services: Service[]; pending: boolean; change: Change }) {
   const [openKey, setOpenKey] = useState<DeadlineKey | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const minutesOf = new Map(deadlines.problems.map((p) => [p.id, p.minutes]));
-  // in the order of the « Problèmes » tab
   const offered = services.flatMap((service) => problems.filter((p) => p.department === service.code && !p.archived_at).sort(byPosition).map((p) => ({ ...p, service: service.name })));
   const own = offered.filter((p) => minutesOf.has(p.id));
   const opened = own.find((p) => p.id === openId);
@@ -287,7 +270,6 @@ function DeadlineLists({ deadlines, problems, services, pending, change }: { dea
 
 const delayOptions = (choices: number[]) => choices.map((m) => ({ value: String(m), label: delayLabel(m) }));
 
-/** Changes one time. `seen` is the one shown when the sheet opened, since a live update may change `current` meanwhile. */
 function DeadlineForm({ current, choices, pending, onSubmit, more }: { current: number; choices: number[]; pending: boolean; onSubmit: (minutes: number, seen: number) => void; more?: (seen: number) => ReactNode }) {
   const id = useId();
   const [seen] = useState(current);
@@ -354,7 +336,6 @@ function ServiceList({ services, jobs, pending, change }: { services: Service[];
 
 function ServiceSheet({ service, pending, change, close }: { service: Service; pending: boolean; change: Change; close: () => void }) {
   const id = useId();
-  // as shown when the sheet opened: what the save says it saw, since a live update may change `service` meanwhile
   const [seen] = useState({ name: service.name, receives: service.receives_requests });
   const [name, setName] = useState(seen.name);
   const [receives, setReceives] = useState(seen.receives);
@@ -396,7 +377,6 @@ function ServiceSheet({ service, pending, change, close }: { service: Service; p
   );
 }
 
-/** Adds an item by its name, and for a fonction the access it gives. */
 function NameForm({ withAccess = false, pending, onSubmit }: { withAccess?: boolean; pending: boolean; onSubmit: (name: string, access: Role) => void }) {
   const id = useId();
   const [name, setName] = useState("");
@@ -416,12 +396,9 @@ function NameForm({ withAccess = false, pending, onSubmit }: { withAccess?: bool
 }
 
 interface ListRules {
-  /** What one item is: « problème ». */
   noun: string;
   feminine?: boolean;
-  /** The access each item gives (fonctions). */
   access?: { of: (item: ProblemItem) => Role; send: (id: number, access: Role, seen: Role) => Promise<Result> };
-  /** The groups an item may move to (a fonction to another service). */
   moveTo?: { label: string; options: { value: string; label: string }[]; send: (id: number, group: string, seen: string) => Promise<Result> };
   pending: boolean;
   change: Change;
@@ -460,7 +437,6 @@ function ItemList({ title, items, add, ...rules }: ListRules & { title: string; 
 
 function ItemSheet({ item, active, access, moveTo, pending, change, close }: ListRules & { item: ProblemItem; active: ProblemItem[]; close: () => void }) {
   const id = useId();
-  // as shown when the sheet opened: what the save says it saw, since a live update may change `item` meanwhile
   const [seen] = useState({ label: item.label, group: item.department ?? "", access: access?.of(item) ?? "staff" });
   const [label, setLabel] = useState(seen.label);
   const [group, setGroup] = useState(seen.group);
@@ -542,7 +518,6 @@ function ItemSheet({ item, active, access, moveTo, pending, change, close }: Lis
   );
 }
 
-/** The « Autre » that keep coming back, to add to the list. */
 function Suggestions({ suggestions, services, days, min, pending, change }: { suggestions: OtherSuggestion[]; services: Service[]; days: number; min: number; pending: boolean; change: Change }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const opened = suggestions.find((s) => s.key === openKey);
@@ -584,7 +559,6 @@ function SuggestionForm({ suggestion, services, pending, change, close }: { sugg
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        // the count the server moved: requests may have been written or edited since this screen loaded
         change(
           () => adoptOtherProblem({ department, label, names: chosen, move }),
           (res) => {

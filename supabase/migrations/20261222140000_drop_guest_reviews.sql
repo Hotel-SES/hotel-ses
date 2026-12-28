@@ -1,6 +1,3 @@
--- Undoes 20261222100000_guest_reviews.sql: reviews are read and answered on the sites
--- themselves, reached by links in marketing's menu (lib/routes.ts REVIEW_LINKS).
-
 do $$
 begin
   if exists (select 1 from public.guest_reviews) then

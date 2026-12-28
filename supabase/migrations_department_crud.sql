@@ -1,8 +1,3 @@
--- =====================================================================
--- MIGRATION: Departments CRUD Table & Cross-Hotel Operations
--- =====================================================================
-
--- 1. Create departments table with full CRUD fields
 create table if not exists public.departments (
   id bigint generated always as identity primary key,
   code text unique not null,
@@ -14,7 +9,6 @@ create table if not exists public.departments (
   updated_at timestamptz not null default now()
 );
 
--- 2. Enable RLS and setup permissive policies for hotel system
 alter table public.departments enable row level security;
 drop policy if exists "Allow read access to departments" on public.departments;
 drop policy if exists "Allow all access to departments" on public.departments;
@@ -22,7 +16,6 @@ drop policy if exists "Allow all access to departments" on public.departments;
 create policy "Allow read access to departments" on public.departments for select using (true);
 create policy "Allow all access to departments" on public.departments for all using (true) with check (true);
 
--- 3. Seed all core hotel operational departments
 insert into public.departments (code, name, icon, description, head_of_department)
 values
   ('RECEPTION', 'Reception & Front Desk', '🛎️', 'Guest check-in/out, switchboard, inquiries and concierge dispatches', 'Salma Gharbi'),
@@ -42,5 +35,4 @@ on conflict (code) do update set
   description = excluded.description,
   head_of_department = excluded.head_of_department;
 
--- 4. Drop restrictive reclamation department check constraint so any department can receive requests/tickets
 alter table public.reclamations drop constraint if exists reclamations_department_check;

@@ -4,12 +4,6 @@ import { RadioTower, WifiOff } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { useOnline, useRealtimeState } from "@/lib/connection";
 
-/**
- * Tells staff when what they see may be out of date, above every portal page.
- * Offline: changes are refused (useActions). Live updates down: changes still
- * work, but other people's changes are not arriving until it reconnects.
- * Both refetch automatically on recovery.
- */
 export function ConnectionBanner() {
   const online = useOnline();
   const realtime = useRealtimeState();

@@ -9,11 +9,6 @@ const ROOMS_SHOWN = 6;
 const REQUESTS_SHOWN = 6;
 const PEOPLE_SHOWN = 6;
 
-/**
- * The search of the top bar (⌘K): rooms, requests and people matching the words
- * typed, each only for an account that may open them (lib/permissions.ts), and read
- * under its own row rules. Pages are matched in the browser (they are already known).
- */
 export async function searchApp(query: string): Promise<SearchHits> {
   const none: SearchHits = { rooms: [], requests: [], people: [] };
   const session = await getSession();
@@ -35,7 +30,6 @@ export async function searchApp(query: string): Promise<SearchHits> {
   const requests = async () => {
     if (!can(rights, "requests.view")) return [];
     const columns = "id, status, priority, department, category, other_problem, description, created_at, room:rooms!inner(room_number)";
-    // the problems whose name matches: requests are stored with the problem's code
     const { data: problems } = await supabase.from("list_items").select("code").eq("list", "problem").ilike("label", contains).limit(20);
     const codes = (problems ?? []).map((p) => p.code as string);
     const found = await Promise.all([
@@ -54,14 +48,12 @@ export async function searchApp(query: string): Promise<SearchHits> {
         byId.set(row.id, { ...rest, room_number: room?.room_number ?? "" });
       }
     }
-    // open ones first, then the most recent
     return [...byId.values()]
       .sort((a, b) => Number(a.status === "RESOLVED") - Number(b.status === "RESOLVED") || b.created_at.localeCompare(a.created_at))
       .slice(0, REQUESTS_SHOWN);
   };
 
   const people = async () => {
-    // HR opens the directory, IT the accounts; nobody else has a list of people to open
     const directory = can(rights, "staff.manage") ? "staff" : can(rights, "accounts.manage") ? "accounts" : null;
     if (!directory) return [];
     const { data, error } = await supabase.from("staff").select("id, full_name, role, department, username").is("approval_requested_at", null).ilike("full_name", contains).order("full_name").limit(PEOPLE_SHOWN);

@@ -1,24 +1,11 @@
--- =====================================================================
--- MIGRATION: notifications
---
---   notifications        one line per person and event ("a request was given to
---                        you", "your hours changed"…), read or not
---   push_subscriptions   the devices on which a person asked to be alerted
---
--- A person reads their own notifications and can only mark them read. Nobody writes
--- a notification from the browser: the server does, with the secret key, after the
--- action that causes it. A person manages their own devices.
--- Only adds; re-runnable.
--- =====================================================================
-
 create table if not exists public.notifications (
   id bigint generated always as identity primary key,
   hotel_id bigint not null default public.app_hotel_id() references public.hotels (id),
   staff_id bigint not null references public.staff (id) on delete cascade,
-  kind text not null,          -- 'request.assigned', 'request.resolved', 'hours.changed'…
+  kind text not null,
   title text not null,
   body text,
-  link text,                   -- page to open, inside the app ("/requests/291")
+  link text,
   created_at timestamptz not null default now(),
   read_at timestamptz,
   check (link is null or link like '/%')
@@ -34,7 +21,6 @@ create policy notifications_read on public.notifications for select to authentic
 create policy notifications_mark_read on public.notifications for update to authenticated
   using (staff_id = public.app_staff_id())
   with check (staff_id = public.app_staff_id());
--- only the read mark can change, and nothing is inserted or deleted from the browser
 revoke insert, update, delete on public.notifications from authenticated, anon;
 grant update (read_at) on public.notifications to authenticated;
 
@@ -57,7 +43,6 @@ create policy push_own on public.push_subscriptions for all to authenticated
   with check (staff_id = public.app_staff_id());
 revoke all on public.push_subscriptions from anon;
 
--- Live delivery: each person receives their own lines only (the rule above).
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')

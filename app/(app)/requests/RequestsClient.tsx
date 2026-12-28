@@ -17,7 +17,6 @@ import type { RequestKind } from "@/lib/request-kinds";
 
 const NO_ROOMS: never[] = [];
 
-/** The requests list; the role's buttons follow its permissions, a request opens at /requests/<id>. */
 export function RequestsClient({ kind, tickets, departments }: { kind?: RequestKind; tickets: Reclamation[]; departments: Department[] }) {
   const rights = useRights();
   const router = useRouter();
@@ -28,12 +27,10 @@ export function RequestsClient({ kind, tickets, departments }: { kind?: RequestK
   const codes = useMemo(() => departments.map((d) => d.code), [departments]);
   const open = useCallback((t: Reclamation) => router.push(`/requests/${t.id}`, { scroll: false }), [router]);
 
-  // the selected requests: take them in charge or resolve them in one go (with « Annuler »)
   const mayTake = can(rights, "requests.acknowledge");
   const mayResolve = can(rights, "requests.resolve");
   const { bulkAcknowledge, bulkResolve } = mutations;
   const pending = p.isPending;
-  /** The selection waiting for its note, and how to empty it. */
   const [resolving, setResolving] = useState<{ ids: number[]; clear: () => void } | null>(null);
   const bulkActions = useCallback(
     (ids: number[], clear: () => void) => (

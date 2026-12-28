@@ -11,9 +11,7 @@ interface ResponsiveSheetProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
-  /** Sticky action row under the scrolling body. */
   footer?: ReactNode;
-  /** Dialog width from sm up; on a phone the sheet is always full width. */
   size?: "md" | "lg" | "xl";
   className?: string;
   children: ReactNode;
@@ -25,7 +23,6 @@ const DESKTOP_WIDTH = {
   xl: "max-w-[56rem]",
 } as const;
 
-/** easyui Sheet: bottom sheet on phones, a centred modal dialog from sm (640px) up. */
 export function ResponsiveSheet({
   open,
   onOpenChange,
@@ -36,7 +33,6 @@ export function ResponsiveSheet({
   className,
   children,
 }: ResponsiveSheetProps) {
-  // a bottom sheet only on a phone; a narrow window gets the centred dialog, with the side-by-side actions SheetActions shows from sm
   const desktop = useMediaQuery(SM_UP);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -48,7 +44,6 @@ export function ResponsiveSheet({
           className
         )}
       >
-        {/* one inset for header, body and footer, so their text starts on the same line (the close button keeps the header's right side) */}
         <SheetHeader className="border-b border-border sm:pl-6">
           <SheetTitle className="text-lg">{title}</SheetTitle>
           {description && <SheetDescription className="text-fg-muted">{description}</SheetDescription>}
@@ -62,8 +57,6 @@ export function ResponsiveSheet({
   );
 }
 
-/** Sheet footer: Cancel plus the primary action; stacked on phones (primary on top), a row from sm.
- *  `secondary` (e.g. Delete) sits apart: at the far left from sm, at the bottom on phones. */
 export function SheetActions({
   onCancel,
   cancelDisabled,
@@ -73,10 +66,8 @@ export function SheetActions({
 }: {
   onCancel: () => void;
   cancelDisabled?: boolean;
-  /** « Fermer » on a sheet that only reads. */
   cancelLabel?: string;
   secondary?: ReactNode;
-  /** The primary button. */
   children?: ReactNode;
 }) {
   return (

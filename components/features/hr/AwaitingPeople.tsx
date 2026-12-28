@@ -10,11 +10,9 @@ import { Button } from "@/components/ui/button";
 import { useActions } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 
-/** « À valider »: the people a chef added. Their account opens once accepted; refused, they are removed. */
 export function AwaitingPeople({ people }: { people: readonly Staff[] }) {
   const jobs = useJobs();
   const { run, refused, flash, isPending } = useActions();
-  /** The person whose « Refuser » asks for a second click. */
   const [refusing, setRefusing] = useState<number | null>(null);
   if (!people.length) return null;
   const decide = (member: Staff, accept: boolean) =>

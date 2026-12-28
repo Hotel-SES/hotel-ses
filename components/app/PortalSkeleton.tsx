@@ -1,15 +1,9 @@
 import { cn } from "@/lib/utils";
 
-/** One placeholder block (pulses unless the user prefers reduced motion). */
 export function Bone({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return <div className={cn("rounded-lg bg-surface-hover motion-safe:animate-pulse", className)} style={style} />;
 }
 
-/**
- * Loading state for portal routes while the server loads rooms and tickets:
- * the shell's shape (sidebar, top bar, KPI row, panels), so nothing jumps when
- * the real page arrives. Announced to screen readers as busy.
- */
 export function PortalSkeleton() {
   return (
     <div className="flex min-h-dvh" aria-busy="true" aria-live="polite">
@@ -46,7 +40,6 @@ export function PortalSkeleton() {
   );
 }
 
-/** Loading state for single-column pages (settings). */
 export function PageSkeleton() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-20" aria-busy="true" aria-live="polite">
@@ -57,7 +50,6 @@ export function PageSkeleton() {
   );
 }
 
-/** Loading state inside the app shell (the shell stays on screen): KPI row and panels. */
 export function ContentSkeleton() {
   return (
     <div className="flex w-full flex-col gap-section" aria-busy="true" aria-live="polite">

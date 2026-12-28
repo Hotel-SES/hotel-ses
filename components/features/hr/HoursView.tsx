@@ -28,15 +28,8 @@ const HOURS_FILTERS = { q: "", service: "ALL" };
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 const NO_DATED_ROWS = { entries: [], absences: [] };
 
-/** Someone's whole usual week as shown: the sheet can apply to any of its days (app/schedule-actions.ts). */
 const weekSeen = (index: CalendarIndex, staffId: number): UsualSeen[] => WEEKDAYS.map((weekday) => ({ weekday, hours: usualHours(index, staffId, weekday) }));
 
-/**
- * HR « Horaires »: each employee's usual week, with exact hours per day. A cell opens
- * its editor (start, end, or a day off, and the other days to apply it to); a week can
- * be copied to colleagues. A particular date (other hours, hours worked, an absence)
- * is set in the planning (/planning).
- */
 export const HoursView = memo(function HoursView({
   staff,
   usual: serverUsual,
@@ -51,7 +44,6 @@ export const HoursView = memo(function HoursView({
   const { run, refused, flash, isPending } = useActions();
   const [usual, setUsual] = useSyncedState(serverUsual);
   const [filters, setFilters] = useUrlFilters(HOURS_FILTERS);
-  // what the screen showed when a sheet opened: the save applies only where it still holds
   const [editing, setEditing] = useState<{ person: Staff; weekday: number; seen: UsualSeen[] } | null>(null);
   const [copying, setCopying] = useState<{ person: Staff; seen: UsualDay[] } | null>(null);
 
@@ -69,12 +61,11 @@ export const HoursView = memo(function HoursView({
     run(async () => {
       const res = await setUsualHours(person.id, weekdays, hours, seen);
       if (!res.success) {
-        // changed since: the sheet was built on old hours, so it closes on the latest ones
         if ("stale" in res) setEditing(null);
         return refused(res, res.error || "Impossible d’enregistrer les horaires.");
       }
       const saved = res.data.weekdays;
-      if (res.data.skipped) router.refresh(); // show what the other days are now
+      if (res.data.skipped) router.refresh();
       setUsual((prev) => [
         ...prev.filter((u) => !(u.staff_id === person.id && saved.includes(u.weekday))),
         ...(hours ? saved.map((weekday) => ({ staff_id: person.id, weekday, start_time: hours.start, end_time: hours.end })) : []),
@@ -92,8 +83,7 @@ export const HoursView = memo(function HoursView({
         return refused(res, res.error || "Impossible de copier la semaine.");
       }
       const copied = res.data.copied;
-      if (res.data.skipped) router.refresh(); // show the weeks left as they were
-      // the week shown is the one copied: the server refuses otherwise
+      if (res.data.skipped) router.refresh();
       const week = seen.filter((u) => u.staff_id === from.id);
       setUsual((prev) => [...prev.filter((u) => !copied.includes(u.staff_id)), ...copied.flatMap((staff_id) => week.map((day) => ({ ...day, staff_id })))]);
       setCopying(null);
@@ -238,7 +228,6 @@ export const HoursView = memo(function HoursView({
   );
 });
 
-/** One day of someone's usual week: hours or a day off, applied to the days ticked. */
 function HoursSheet({
   person,
   weekday,
@@ -340,7 +329,6 @@ function HoursSheet({
   );
 }
 
-/** Copies one employee's usual week onto the colleagues ticked (same service first). */
 function CopyWeekSheet({
   from,
   weekMinutes,

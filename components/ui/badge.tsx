@@ -41,11 +41,8 @@ const dots: Record<BadgeTone, string> = {
 export type BadgeProps = Omit<HTMLMotionProps<"span">, "children"> & {
   variant?: BadgeVariant;
   tone?: BadgeTone;
-  /** Leading status dot. */
   dot?: boolean;
-  /** Soft ping on the dot, use for live status only. */
   pulse?: boolean;
-  /** Shows an × button (chip). */
   onRemove?: () => void;
   children?: React.ReactNode;
 };
@@ -60,7 +57,6 @@ export function Badge({
   children,
   ...props
 }: BadgeProps) {
-  // strings & numbers roll when they change (counts, status labels)
   const roll = typeof children === "string" || typeof children === "number";
 
   return (

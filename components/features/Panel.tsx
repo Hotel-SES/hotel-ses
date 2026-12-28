@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** Card surface used for every section of every portal. */
 export function Panel({
   title,
   description,
@@ -17,7 +16,6 @@ export function Panel({
   actions?: ReactNode;
   icon?: ReactNode;
   className?: string;
-  /** e.g. `w-full sm:w-auto`: a toolbar that spans the header on a phone */
   actionsClassName?: string;
   bodyClassName?: string;
   children: ReactNode;
@@ -34,7 +32,6 @@ export function Panel({
               {description && <p className="mt-0.5 text-sm text-fg-muted">{description}</p>}
             </div>
           </div>
-          {/* never wider than the header: on a phone the buttons wrap instead of spilling out */}
           {actions && <div className={cn("flex max-w-full flex-wrap items-center gap-2", actionsClassName)}>{actions}</div>}
         </header>
       )}
@@ -43,7 +40,6 @@ export function Panel({
   );
 }
 
-/** Vertical rhythm for a portal view: same gaps everywhere. */
 export function PageStack({ className, children }: { className?: string; children: ReactNode }) {
   return <div className={cn("flex flex-col gap-section", className)}>{children}</div>;
 }

@@ -1,32 +1,13 @@
--- =====================================================================
--- MIGRATION: reactions on messages
---
---   message_reactions   one reaction per person per message (as in WhatsApp): picking
---                       another emoji replaces it, removing it deletes the row.
---                       conversation_id is copied from the message by a trigger, so the
---                       rules and live updates need no join; nobody can set it.
---   rules               members of the conversation read its reactions; each person
---                       adds, changes and removes only their own, and only while a
---                       member. Not on a deleted message.
---   deleted message     its reactions go with it (trigger on messages.deleted_at).
---   live                added to supabase_realtime; the app refreshes on any change.
---
--- Only adds: the deployed app does not read it until the release that uses it.
--- Re-runnable. Applied with `supabase db push --remote` (README, Database).
--- =====================================================================
-
 create table if not exists public.message_reactions (
   message_id bigint not null references public.messages (id) on delete cascade,
   staff_id bigint not null default public.app_staff_id() references public.staff (id) on delete cascade,
   conversation_id bigint not null references public.conversations (id) on delete cascade,
-  -- one emoji: a few code points at most (skin tones, joiners), never text
   emoji text not null check (char_length(emoji) between 1 and 16 and emoji !~ '[[:alnum:][:space:]]'),
   created_at timestamptz not null default now(),
   primary key (message_id, staff_id)
 );
 create index if not exists idx_message_reactions_conversation on public.message_reactions (conversation_id);
 
--- conversation_id always comes from the message; a deleted message takes no reaction
 create or replace function public.message_reaction_fill()
 returns trigger
 language plpgsql
@@ -55,7 +36,6 @@ drop trigger if exists message_reaction_fill on public.message_reactions;
 create trigger message_reaction_fill before insert or update on public.message_reactions
   for each row execute function public.message_reaction_fill();
 
--- a deleted message keeps its place (« Message supprimé ») but loses its reactions
 create or replace function public.message_deleted_drop_reactions()
 returns trigger
 language plpgsql
@@ -73,7 +53,6 @@ create trigger message_deleted_drop_reactions after update of deleted_at on publ
   for each row when (old.deleted_at is null and new.deleted_at is not null)
   execute function public.message_deleted_drop_reactions();
 
--- Rules: the row's own columns only (conversation_id is on the row)
 alter table public.message_reactions enable row level security;
 
 drop policy if exists reactions_read on public.message_reactions;
@@ -97,8 +76,6 @@ grant insert (message_id, emoji) on public.message_reactions to authenticated;
 grant update (emoji) on public.message_reactions to authenticated;
 grant delete on public.message_reactions to authenticated;
 
--- Set or remove my reaction in one statement (null removes it). Runs as the caller
--- (security invoker): the rules above decide.
 create or replace function public.set_message_reaction(p_message bigint, p_emoji text)
 returns void
 language plpgsql
@@ -116,7 +93,6 @@ end $$;
 revoke all on function public.set_message_reaction(bigint, text) from public, anon;
 grant execute on function public.set_message_reaction(bigint, text) to authenticated, service_role;
 
--- Live: the app refreshes the open conversation when a reaction changes
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')

@@ -54,7 +54,6 @@ const TABS = [
   { id: "chambres", kind: "demand", label: "Chambres" },
 ] as const;
 
-/** What « En détail » opens, in the address (?detail=…). */
 const DETAIL_LABEL = {
   times: "Jours et heures d’affluence",
   problems: "Tous les problèmes signalés",
@@ -66,14 +65,6 @@ type DetailId = keyof typeof DETAIL_LABEL;
 
 const count = (n: number) => String(n);
 
-/**
- * Analytics over a period, compared with the one just before, in three tabs: réclamations,
- * interventions, and the rooms with the demandes to the gouvernante. Each shows its numbers
- * and its lists, the rest behind « En détail ». The rooms need their own right; the
- * headcount is for HR. The tab, the period and the open detail are in the address, so a
- * view can be shared. « Exporter » covers every type: the official report
- * (AnalyticsReport) or a workbook.
- */
 export function AnalyticsClient({
   exportedBy,
   today,
@@ -84,7 +75,6 @@ export function AnalyticsClient({
   stays,
   readers,
 }: {
-  /** Who is signed in, for the report: « Mohamed Ben Ali, Direction ». */
   exportedBy: string;
   today: string;
   rooms: HotelRoom[];
@@ -92,7 +82,6 @@ export function AnalyticsClient({
   staff: Staff[];
   departments: Department[];
   stays: StayFacts[];
-  /** Who the report can be sent to. */
   readers: ReportReader[];
 }) {
   const rights = useRights();
@@ -125,7 +114,6 @@ export function AnalyticsClient({
   const tab = tabs.find((t) => t.id === params.get("tab")) ?? tabs[0];
   const ofKind = useMemo(() => tickets.filter((t) => requestKind(t.department) === tab.kind), [tickets, tab.kind]);
 
-  // the week's busy hours, for every service or one: where to put people (the planning)
   const [heatService, setHeatService] = useState("ALL");
   const heat = useMemo(() => receivedByWeekdayHour(ofKind, period.from, period.to, heatService === "ALL" ? undefined : heatService), [ofKind, period, heatService]);
   const heatOptions = useMemo(() => [{ value: "ALL", label: "Tous les services" }, ...departmentsRows.filter((r) => requestKind(r.department) === tab.kind).map((r) => ({ value: r.department, label: deptName(r.department) }))], [departmentsRows, tab.kind, deptName]);
@@ -151,7 +139,6 @@ export function AnalyticsClient({
     if (id) next.set("detail", id);
     return next.size ? `${pathname}?${next.toString()}` : pathname;
   };
-  // the page already holds the three tabs' data: no server round trip
   const pickTab = (id: string) => {
     setHeatService("ALL");
     window.history.replaceState(null, "", hrefFor(null, id));
@@ -164,15 +151,12 @@ export function AnalyticsClient({
       sheets={() => requestsWorkbook({ tickets: periodTickets, departments: departmentsRows, departmentName: deptName, problemLabel: problems.label, staff: withStaff ? staff : undefined })}
     />
   );
-  // the PDF's suggested name: ISO dates, which survive as a file name
   const exportedAt = usePrintReport(`Rapport d'analyse ${APP_NAME} ${period.from} au ${period.to}`);
-  // a label under every column for a week; about six across a longer period
   const step = Math.max(1, Math.ceil(period.days.length / 6));
   const dayTicks = period.days.map((d, i) => (i % step === 0 ? (period.days.length <= 7 ? WEEKDAY_NAMES[weekdayOf(d) - 1].slice(0, 3) + " " + Number(d.slice(8)) : formatDay(d).slice(0, 5)) : ""));
 
   return (
     <>
-      {/* on paper, the report instead of the screen */}
       <AnalyticsReport
         period={period}
         exportedBy={exportedBy}
@@ -258,7 +242,6 @@ export function AnalyticsClient({
   );
 }
 
-/** HR: the headcount as it is today (not tied to the period). */
 function Headcount({ staff, departments }: { staff: Staff[]; departments: Department[] }) {
   const names = useMemo(() => new Map(departments.map((d) => [d.code, d.name])), [departments]);
   const name = useCallback((code: string) => names.get(code) ?? departmentLabel(code), [names]);

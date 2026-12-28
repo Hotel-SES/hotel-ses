@@ -1,8 +1,3 @@
--- « Défaut constaté »: whoever holds requests.report (housekeeping by default) reports a fault
--- found in a room to the technical service. Only that: a new, open request of the service
--- technique, nobody on it, in their own name. They see what they reported (to add its photos),
--- nothing else of that service. Re-runnable.
-
 alter table public.role_capabilities drop constraint if exists role_capabilities_capability_check;
 alter table public.role_capabilities add constraint role_capabilities_capability_check check (capability in (
     'dashboard.view', 'analytics.view', 'analytics.rooms', 'analytics.staff', 'rooms.view', 'rooms.stay', 'rooms.headcount', 'rooms.cleaning', 'rooms.inventory', 'hotel.manage', 'requests.view', 'requests.create', 'requests.dispatch', 'requests.report', 'requests.acknowledge', 'requests.resolve', 'requests.edit', 'requests.delete', 'maintenance.work', 'housekeeping.work', 'calendar.view', 'reminders.assign', 'events.manage', 'marketing.view', 'planning.view', 'planning.edit', 'messages.use', 'messages.history', 'groups.manage', 'channels.manage', 'staff.manage', 'accounts.manage', 'access.view', 'access.manage', 'audit.view', 'lists.manage'
@@ -30,5 +25,3 @@ alter policy platform_read_reclamations on public.reclamations
     or ((select public.app_can('requests.report')) and created_by_staff_id = (select public.app_staff_id()))
   );
 
--- Check after running:
---   select capability from role_capabilities where role = 'housekeeping' and capability = 'requests.report';   -- 1 row

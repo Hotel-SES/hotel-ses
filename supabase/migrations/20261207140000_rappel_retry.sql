@@ -1,20 +1,3 @@
--- =====================================================================
--- MIGRATION: event rappels are retried until the event starts
---
--- Before: a rappel whose moment had passed more than 15 minutes ago was never sent,
--- so a late or paused cron run lost it for good.
--- Now a due rappel is sent at the next run as long as its occurrence has not started
--- (a timed event: up to 15 minutes after its start; an all-day event: until the end
--- of its day). Each (event, rappel, occurrence) still goes out once
--- (calendar_rappel_sends).
---   * A rappel added after its moment had already passed is still not sent: rappels
---     now carry created_at, and a rappel is due only from its creation on. Existing
---     rappels get the time of this migration, so nothing old goes out at deploy.
---   * A rappel sent late says how long is really left (« Dans 3 h »), not the delay
---     it was set for (« Dans 1 jour »).
--- Re-runnable.
--- =====================================================================
-
 alter table public.calendar_event_rappels add column if not exists created_at timestamptz not null default now();
 
 create or replace function public.send_due_event_rappels()
@@ -47,7 +30,6 @@ begin
     returning event_id, minutes_before, occurrence_start
   ),
   fresh as (
-    -- the delay the title speaks of: the one set, or, when sent late, what is really left
     select due.*,
            case
              when now() - due.rappel_at <= interval '15 minutes' then due.minutes_before

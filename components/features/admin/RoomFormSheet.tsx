@@ -12,17 +12,11 @@ import { INPUT_ICON } from "@/lib/styles";
 
 export type RoomFormInput = { room_number: string; floor: number; block: string };
 
-/** A floor typed in a number field: the number, or null while it is empty or not a whole number. */
 export const typedFloor = (text: string) => (/^-?\d+$/.test(text.trim()) ? Number(text.trim()) : null);
 
-/** The floor field's hint: what the typed floor means, or what is wrong with it. */
 export const floorHint = (floor: number | null) =>
   floor === null ? `De ${FLOOR_MIN} à ${FLOOR_MAX} : 0 pour le rez-de-chaussée, moins pour un sous-sol.` : (floorProblem(floor) ?? floorLabel(floor));
 
-/**
- * Add or edit a room of the inventory: its number, floor and block, as the hotel names
- * them. Blocks come from « Configuration ». Render with `key={room?.id ?? "new"}`.
- */
 export function RoomFormSheet({
   open,
   onOpenChange,

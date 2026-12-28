@@ -4,17 +4,8 @@ import { type NextRequest, NextResponse } from "next/server";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
-/**
- * Supabase client for the proxy (one per request). Refreshed session cookies are
- * written to both the request (so server components of this request see them) and
- * the response, with the no-cache headers Supabase sends alongside them, so no CDN
- * or proxy ever serves one person's session to another.
- * `response()` returns the response to send; `redirect()` carries the same cookies
- * and headers.
- */
 export const createClient = (request: NextRequest) => {
   let supabaseResponse = NextResponse.next({ request });
-  // given with the first cookie write only, so kept for every response built after it
   let cacheHeaders: Record<string, string> = {};
 
   const supabase = createServerClient(supabaseUrl, supabaseKey, {

@@ -12,14 +12,8 @@ import { shrinkImage } from "@/lib/image-shrink";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 
-/** A photo on its way: shown at once from the device, while it is shrunk and sent. */
 type Sending = { key: string; preview: string };
 
-/**
- * The photos of a request: what the problem looks like. Anyone who sees the request
- * adds some (the camera on a phone, a file or a drop on a computer); each person
- * removes their own. A tap opens the photo full size.
- */
 export function RequestPhotos({ requestId, className }: { requestId: number; className?: string }) {
   const flash = useFlash();
   const reduce = useReducedMotion();
@@ -49,8 +43,6 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
         const item = { key: `${file.name}-${file.size}-${Math.random()}`, preview: URL.createObjectURL(file) };
         setSending((prev) => [...prev, item]);
         try {
-          // lighter before it goes (lib/image-shrink.ts); a format this browser cannot
-          // draw (HEIC on a computer) goes as it is, if the server takes it
           const blob = await shrinkImage(file);
           const problem = photoProblem(blob.type, blob.size);
           if (problem) return flash("danger", problem);
@@ -160,7 +152,6 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
   );
 }
 
-/** « Photos » folded under a request in a list: the photos load only once it is opened. */
 export function RequestPhotosDisclosure({ requestId }: { requestId: number }) {
   const [open, setOpen] = useState(false);
   return (

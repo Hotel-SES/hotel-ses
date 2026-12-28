@@ -1,18 +1,3 @@
--- =====================================================================
--- MIGRATION: planned meetings
---
--- A planned meeting is a calendar event of the layer 'meeting', tied to a conversation:
---   * its guests are the conversation's members, always (no list of its own): they see
---     it in their calendar and get its rappels;
---   * any member plans one (meeting_plan_save); its author changes or cancels it
---     (meeting_plan_save, meeting_plan_delete), never through the calendar's own rules;
---   * the conversation gets a line (messages.kind 'plan', event_id), written here;
---   * at each occurrence's start the members' apps ring (ring_due_planned_meetings, every
---     minute); the first to join opens its meeting (meeting_start_planned).
--- Only adds: the deployed app reads events and messages as before.
--- =====================================================================
-
--- 1. Events: the layer 'meeting' ------------------------------------------------------------
 alter table public.calendar_events add column if not exists conversation_id bigint references public.conversations (id) on delete cascade;
 alter table public.calendar_events drop constraint if exists calendar_events_layer_check;
 alter table public.calendar_events add constraint calendar_events_layer_check check (layer in ('hotel', 'service', 'marketing', 'meeting'));
@@ -20,7 +5,6 @@ alter table public.calendar_events drop constraint if exists calendar_events_mee
 alter table public.calendar_events add constraint calendar_events_meeting check ((layer = 'meeting') = (conversation_id is not null));
 create index if not exists idx_calendar_events_conversation on public.calendar_events (conversation_id) where conversation_id is not null;
 
--- the calendar's own writes never touch a meeting (only the functions below do)
 create or replace function public.calendar_can_edit(p_layer text, p_department text, p_author bigint)
 returns boolean
 language sql
@@ -34,7 +18,6 @@ as $$
   )
 $$;
 
--- a meeting is seen by the members of its conversation
 drop policy if exists calendar_events_read on public.calendar_events;
 create policy calendar_events_read on public.calendar_events for select to authenticated
   using (
@@ -67,18 +50,15 @@ as $$
   )
 $$;
 
--- 2. Meetings and lines know their plan ---------------------------------------------------
 alter table public.meetings
   add column if not exists event_id bigint references public.calendar_events (id) on delete set null,
   add column if not exists occurrence_start timestamptz;
 
 alter table public.messages drop constraint if exists messages_kind_check;
 alter table public.messages add constraint messages_kind_check check (kind in ('text', 'meeting', 'plan'));
--- the plan's title when it was planned stays in body: the line still names a cancelled one
 alter table public.messages add column if not exists event_id bigint references public.calendar_events (id) on delete set null;
 create index if not exists messages_event_id on public.messages (event_id) where event_id is not null;
 
--- the message guard as 20261210120000, letting a cancelled plan's line lose its link
 create or replace function public.message_guard()
 returns trigger
 language plpgsql
@@ -100,7 +80,6 @@ begin
   end if;
 
   if old.kind <> 'text' then
-    -- a cancelled plan (ON DELETE SET NULL): its line loses the link, nothing else
     if old.kind = 'plan' and old.event_id is not null and new.event_id is null then
       new := old;
       new.event_id := null;
@@ -111,7 +90,6 @@ begin
   if old.deleted_at is not null then
     raise exception 'A deleted message cannot be changed' using errcode = '42501';
   end if;
-  -- what was written stays put
   new.sender_staff_id := old.sender_staff_id;
   new.sender_name := old.sender_name;
   new.conversation_id := old.conversation_id;
@@ -120,7 +98,6 @@ begin
   new.kind := old.kind;
   new.meeting_id := old.meeting_id;
 
-  -- where it was, for the journal: a group's name, or who a direct conversation is between
   select coalesce(c.name, 'Discussion ' || (
            select string_agg(s.full_name, ' / ' order by s.id = old.sender_staff_id desc, s.full_name)
            from public.conversation_members m join public.staff s on s.id = m.staff_id
@@ -135,7 +112,6 @@ begin
       into v_files from public.message_attachments a where a.message_id = old.id;
     insert into public.message_revisions (message_id, conversation_id, kind, body, attachments, changed_by)
       values (old.id, old.conversation_id, 'delete', old.body, v_files, public.app_staff_id());
-    -- members lose the files; the stored objects stay, for the history
     delete from public.message_attachments where message_id = old.id;
     new.deleted_at := now();
     new.body := '';
@@ -159,8 +135,6 @@ begin
   return new;
 end $$;
 
--- 3. Planning ----------------------------------------------------------------------------
--- Refreshes a plan's lines on screen (its time or title changed, or it was cancelled).
 create or replace function public.meeting_plan_touch(p_event bigint)
 returns void
 language plpgsql
@@ -176,8 +150,6 @@ begin
 end $$;
 revoke all on function public.meeting_plan_touch(bigint) from public, anon, authenticated;
 
--- p_id null: a member plans a meeting in p_conversation (a line in it). Otherwise its
--- author changes it (the whole series). Returns the event.
 create or replace function public.meeting_plan_save(
   p_id bigint,
   p_conversation bigint,
@@ -223,7 +195,6 @@ begin
        set title = btrim(p_title), note = nullif(btrim(p_note), ''), starts_at = p_starts, ends_at = p_ends, recurrence = p_recurrence
      where id = p_id
     returning id into v_id;
-    -- cancelled occurrences no longer match once the time or the repetition moves
     if (v_old.starts_at, v_old.recurrence) is distinct from (p_starts, p_recurrence) then
       delete from public.calendar_event_exceptions x where x.event_id = p_id;
     end if;
@@ -242,8 +213,6 @@ end $$;
 revoke all on function public.meeting_plan_save(bigint, bigint, text, text, timestamptz, timestamptz, jsonb, integer[]) from public, anon;
 grant execute on function public.meeting_plan_save(bigint, bigint, text, text, timestamptz, timestamptz, jsonb, integer[]) to authenticated;
 
--- Its author cancels one occurrence of a series (p_occurrence) or the whole meeting.
--- False when it is gone or not theirs.
 create or replace function public.meeting_plan_delete(p_id bigint, p_occurrence timestamptz default null)
 returns boolean
 language plpgsql
@@ -273,9 +242,6 @@ end $$;
 revoke all on function public.meeting_plan_delete(bigint, timestamptz) from public, anon;
 grant execute on function public.meeting_plan_delete(bigint, timestamptz) to authenticated;
 
--- 4. Joining a planned meeting --------------------------------------------------------------
--- From 10 minutes before an occurrence to its end, a member opens its meeting, or gets the
--- one already live in the conversation. Nobody is rung here: the start already rang.
 create or replace function public.meeting_start_planned(p_event bigint, p_occurrence timestamptz)
 returns public.meetings
 language plpgsql
@@ -322,7 +288,6 @@ end $$;
 revoke all on function public.meeting_start_planned(bigint, timestamptz) from public, anon;
 grant execute on function public.meeting_start_planned(bigint, timestamptz) to authenticated;
 
--- 5. The ring at the start ----------------------------------------------------------------
 create table if not exists public.meeting_rings (
   event_id bigint not null references public.calendar_events (id) on delete cascade,
   occurrence_start timestamptz not null,
@@ -330,10 +295,8 @@ create table if not exists public.meeting_rings (
   primary key (event_id, occurrence_start)
 );
 alter table public.meeting_rings enable row level security;
--- no rule, no grant: only the ringer (security definer) touches it
 revoke all on public.meeting_rings from anon, authenticated;
 
--- Every minute: each occurrence that started in the last 2 minutes rings its members' apps once.
 create or replace function public.ring_due_planned_meetings()
 returns integer
 language plpgsql
@@ -376,8 +339,6 @@ revoke all on function public.ring_due_planned_meetings() from public, anon, aut
 
 select cron.schedule('ring-planned-meetings', '* * * * *', 'select public.ring_due_planned_meetings()');
 
--- 6. Rappels: a meeting's go to the members of its conversation -----------------------------
--- As 20261207140000, plus those members.
 create or replace function public.send_due_event_rappels()
 returns integer
 language plpgsql
@@ -451,7 +412,6 @@ end;
 $$;
 revoke all on function public.send_due_event_rappels() from public, anon, authenticated;
 
--- 7. The list says « Réunion » for a plan's line too (same columns: replaced in place) ----------
 create or replace function public.my_conversations()
 returns table (
   id bigint,

@@ -9,8 +9,6 @@ export const metadata: Metadata = {
   description: `Règles d’utilisation de ${APP_NAME} par le personnel de l’hôtel : comptes, rôles, confidentialité et traçabilité.`,
 };
 
-/* Keep in step with the app: roles and what they may do come from lib/permissions.ts. */
-
 export default async function TermsOfServicePage() {
   const hotel = await loadHotelIdentity();
   return (

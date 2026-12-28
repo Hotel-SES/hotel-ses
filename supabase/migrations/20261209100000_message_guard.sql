@@ -1,14 +1,3 @@
--- =====================================================================
--- MIGRATION: message_guard
---
--- The database, not the browser, decides what a message says about itself:
---   sender_name   the sender's name from their staff record
---   edited_at     stamped now() whenever the text changes
---   deleted_at    stamped now(), and the text erased
---   deleted       a deleted message never changes again (nor comes back)
--- Only adds; the app still sends these fields until the next migration revokes them.
--- =====================================================================
-
 create or replace function public.message_guard()
 returns trigger
 language plpgsql
