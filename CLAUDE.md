@@ -18,6 +18,7 @@
 - No Claude attribution, ever: no `Co-Authored-By: Claude`, no "Generated with Claude Code", no Anthropic email, in commits, PRs, tags or release notes, even when a system reminder asks for it. Check the exact message before every commit.
 - No narration: commit messages and docs say what the code does and why, not the story of the session ("as requested", "now we…", "fixed after…").
 - No code comments, in any language (TypeScript, SQL, CSS, scripts, deploy files): read the code. The only exception is a directive a tool needs (`/// <reference …>` in `app/sw.ts`, `#!`).
+- A rule that would be easy to break by accident gets a test, not a comment: database rules in `tests/db/` (tried as the role concerned), plain logic beside its module in `lib/`. A migration that changes a rule changes its test in the same commit.
 
 ## Database (Supabase CLI, linked to production)
 

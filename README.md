@@ -456,6 +456,7 @@ There are no demo accounts: to sign in as someone for a demonstration, reset tha
 | `npm run build` | Production build (includes the type check) |
 | `npm run typecheck` | Type check alone: `next typegen` writes the route types (`PageProps`…), then `tsc` |
 | `npm test` | Unit tests (Vitest) of the plain modules in `lib/`: permissions and routes, usernames, avatars, activity-log wording, hours and calendar arithmetic, notifications, messaging, problem, job and service lists, « Autre » suggestions |
+| `npx vitest run tests` | Only the database rules (`tests/db/`): the migrations and `supabase/defaults.sql` replayed in an in-memory Postgres 17 (PGlite), then requests and deadlines, rights, messages and groups, calendar and rappels tried as each role. Never touches the real database; `npm test` includes them. `tests/db/platform.sql` stands in for what Supabase provides (accounts, Realtime, cron, storage). Not covered: two people saving at the same instant, and Supabase's own services |
 | `npm run start` | Serve the production build |
 | `npm run seed` | Add any missing rooms of the hotel plan (`scripts/room_layout.js`) |
 | `npm run seed:demo` | Demo staff and their usual week, guests and ~90 days of requests (additive; `--reset` to start over). Needs the secret key |
