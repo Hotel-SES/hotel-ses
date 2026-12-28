@@ -4,7 +4,7 @@ import { ThreadView } from "@/components/features/messages/MessagesView";
 import { loadConversations, loadThread } from "@/lib/server/messages";
 import { requireRoute } from "@/lib/server/session";
 
-export const metadata: Metadata = { title: "Messages · Hotel SES" };
+export const metadata: Metadata = { title: "Messages" };
 
 /**
  * One conversation (/messages/<id>), the only part of the messenger that loads again

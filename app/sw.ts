@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 /**
- * Hotel SES service worker (Serwist), bundled and served by app/serwist/[path]/route.ts.
+ * Maho service worker (Serwist), bundled and served by app/serwist/[path]/route.ts.
  *
  * Rules: operational data must never be stale.
  * - Precache (cache-first, replaced on every deploy): build JS/CSS/fonts, icons, the
@@ -14,6 +14,7 @@
  */
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { NetworkOnly, Serwist } from "serwist";
+import { APP_NAME } from "../lib/brand";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -53,7 +54,7 @@ serwist.addEventListeners();
 // An alert with a tag replaces the one with the same tag still on screen, without
 // ringing again: that is how a « résolue » alert becomes « rouverte » after an undo.
 self.addEventListener("push", (event) => {
-  let data: { title?: string; body?: string; link?: string; tag?: string } = {};
+  let data: { title?: string; body?: string; link?: string; tag?: string; ring?: boolean } = {};
   try {
     data = event.data?.json() ?? {};
   } catch {
@@ -61,13 +62,22 @@ self.addEventListener("push", (event) => {
   }
   const link = typeof data.link === "string" && /^\/(?!\/)/.test(data.link) ? data.link : "/";
   event.waitUntil(
-    self.registration.showNotification(data.title || "Hotel SES", {
-      body: data.body || undefined,
-      icon: "/icons/icon-192x192.png",
-      badge: "/icons/icon-128x128.png",
-      data: { link },
-      ...(typeof data.tag === "string" && data.tag ? { tag: data.tag } : {}),
-    })
+    (async () => {
+      // an incoming meeting on a device where the app is on screen: its ring is already there
+      if (data.ring === true) {
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        if (windows.some((w) => (w as WindowClient).visibilityState === "visible")) return;
+      }
+      await self.registration.showNotification(data.title || APP_NAME, {
+        body: data.body || undefined,
+        icon: "/brand/icon-192.png",
+        badge: "/brand/icon-128.png",
+        data: { link },
+        ...(typeof data.tag === "string" && data.tag ? { tag: data.tag } : {}),
+        // an incoming meeting stays until answered and buzzes like a call
+        ...(data.ring === true ? { requireInteraction: true, renotify: true, vibrate: [400, 200, 400, 200, 400] } : {}),
+      } as NotificationOptions);
+    })()
   );
 });
 

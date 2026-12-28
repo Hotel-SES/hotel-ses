@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
 import { useBlocks, useHotel, useProblems } from "@/components/app/HotelLists";
 import { HotelLogo } from "@/components/app/HotelLogo";
+import { APP_NAME } from "@/lib/brand";
 import { headcountByDepartment } from "@/components/features/hr/staff";
 import { change, formatDuration, type DepartmentRow, type Period, type RequestSummary } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";
@@ -111,13 +112,13 @@ export function AnalyticsReport({
         </thead>
         <tbody>
           <tr>
-            <td>Demandes reçues</td>
+            <td>Requêtes reçues</td>
             <td className="r">{now.received}</td>
             <td className="r">{before.received}</td>
             <td className="r">{signed(change(now.received, before.received))}</td>
           </tr>
           <tr>
-            <td>Demandes résolues</td>
+            <td>Requêtes résolues</td>
             <td className="r">{now.resolved}</td>
             <td className="r">{before.resolved}</td>
             <td className="r">{signed(change(now.resolved, before.resolved))}</td>
@@ -146,13 +147,13 @@ export function AnalyticsReport({
           {roomRows && (
             <>
               <tr>
-                <td>Chambres avec au moins une demande</td>
+                <td>Chambres avec au moins une requête</td>
                 <td className="r">{roomRows.concerned}</td>
                 <td className="r">—</td>
                 <td className="r">—</td>
               </tr>
               <tr>
-                <td>Chambres avec 2 demandes ou plus</td>
+                <td>Chambres avec 2 requêtes ou plus</td>
                 <td className="r">{roomRows.repeated}</td>
                 <td className="r">—</td>
                 <td className="r">—</td>
@@ -167,18 +168,18 @@ export function AnalyticsReport({
   if (now.received) {
     const step = Math.max(1, Math.ceil(period.days.length / 6));
     sections.push({
-      title: "Évolution des demandes",
+      title: "Évolution des requêtes",
       body: (
         <div className="charts">
           <figure>
             <figcaption>
-              Demandes reçues par jour <span>· {now.received} sur la période</span>
+              Requêtes reçues par jour <span>· {now.received} sur la période</span>
             </figcaption>
             <Bars values={perDay} labels={period.days.map((d, i) => (i % step === 0 ? formatDay(d).slice(0, 5) : ""))} />
           </figure>
           <figure>
             <figcaption>
-              Demandes par heure de la journée {peakHour !== null && <span>· pic vers {peakHour} h</span>}
+              Requêtes par heure de la journée {peakHour !== null && <span>· pic vers {peakHour} h</span>}
             </figcaption>
             <Bars values={perHour} labels={perHour.map((_, h) => (h % 3 === 0 ? `${h} h` : ""))} />
           </figure>
@@ -188,7 +189,7 @@ export function AnalyticsReport({
   }
 
   sections.push({
-    title: "Demandes par service",
+    title: "Requêtes par service",
     body: departmentsRows.length ? (
       <table>
         <thead>
@@ -223,7 +224,7 @@ export function AnalyticsReport({
         </tbody>
       </table>
     ) : (
-      <p className="empty">Aucune demande sur cette période.</p>
+      <p className="empty">Aucune requête sur cette période.</p>
     ),
   });
 
@@ -242,7 +243,7 @@ export function AnalyticsReport({
               <th className="r">N°</th>
               <th>Problème</th>
               <th>Service</th>
-              <th className="r">Demandes</th>
+              <th className="r">Requêtes</th>
               <th className="r">Part</th>
             </tr>
           </thead>
@@ -286,7 +287,7 @@ export function AnalyticsReport({
         <p className="note">« Hors liste » : problème signalé sous « Autre », avec les mots de la réception ; il ne figure pas encore dans la liste de l’hôtel.</p>
       </>
     ) : (
-      <p className="empty">Aucune demande sur cette période.</p>
+      <p className="empty">Aucune requête sur cette période.</p>
     ),
   });
 
@@ -300,7 +301,7 @@ export function AnalyticsReport({
               <tr>
                 <th>Chambre</th>
                 <th className="nw">Étage · Bloc</th>
-                <th className="r">Demandes</th>
+                <th className="r">Requêtes</th>
                 <th className="r">Résolues</th>
                 <th className="r">Ouvertes</th>
                 <th className="r nw">Délai moyen</th>
@@ -328,13 +329,13 @@ export function AnalyticsReport({
           </table>
           <p className="note">
             {roomRows.concerned > roomRows.listed.length
-              ? `Les ${roomRows.listed.length} chambres ayant reçu le plus de demandes, sur ${roomRows.concerned} concernées.`
+              ? `Les ${roomRows.listed.length} chambres ayant reçu le plus de requêtes, sur ${roomRows.concerned} concernées.`
               : `Les ${roomRows.concerned} chambres concernées.`}{" "}
-            « — » : aucune demande résolue, ou aucun pic.
+            « — » : aucune requête résolue, ou aucun pic.
           </p>
         </>
       ) : (
-        <p className="empty">Aucune chambre avec des demandes sur cette période.</p>
+        <p className="empty">Aucune chambre avec des requêtes sur cette période.</p>
       ),
     });
   }
@@ -384,12 +385,14 @@ export function AnalyticsReport({
 
   return (
     <article className="print-report hidden print:block">
+      {/* the footer of every printed page (the rest of @page report is in app/globals.css) */}
+      <style>{`@page report { @bottom-left { content: "${APP_NAME} · Rapport d’analyse des requêtes"; font-size: 7.5pt; color: #666; } }`}</style>
       <header>
         <p className="hotel">
           <HotelLogo hotel={hotel} className="logo" />
           {hotel.name}
         </p>
-        <h1>Rapport d’analyse des demandes</h1>
+        <h1>Rapport d’analyse des requêtes</h1>
         <dl>
           <dt>Période</dt>
           <dd>

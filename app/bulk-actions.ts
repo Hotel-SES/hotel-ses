@@ -5,7 +5,7 @@ import { db, failed, ok, record, recordMany, refuse, revalidateApp } from "@/lib
 import { stale } from "@/lib/server/clash";
 import { deny, getOwnStaffId, getSession, NOT_ALLOWED } from "@/lib/server/session";
 import { notifyRequestResolved, withdrawRequestResolved } from "@/lib/server/notify";
-import { BULK_MAX, ROOMS_BULK_MAX, REQUEST_STATUS_COLUMNS, undoRefusal, type RequestStatusFields } from "@/lib/tickets";
+import { BULK_MAX, NOTE_NEEDED, ROOMS_BULK_MAX, REQUEST_STATUS_COLUMNS, cleanResolutionNote, undoRefusal, type RequestStatusFields } from "@/lib/tickets";
 import { CLEANING_LABEL, skippedRoomsNote } from "@/lib/rooms";
 
 /**
@@ -22,12 +22,12 @@ export async function acknowledgeRequests(ids: number[]) {
   const denied = await deny("requests.acknowledge");
   if (denied) return denied;
   const wanted = cleanIds(ids);
-  if (!wanted.length || wanted.length > BULK_MAX) return refuse(`Choisissez de 1 à ${BULK_MAX} demandes.`);
+  if (!wanted.length || wanted.length > BULK_MAX) return refuse(`Choisissez de 1 à ${BULK_MAX} requêtes.`);
   const supabase = await db();
   const { data: before, error: readError } = await supabase.from("reclamations").select(REQUEST_STATUS_COLUMNS).in("id", wanted).eq("status", "OPEN");
   if (readError) return failed("read requests", readError);
   const changed = (before ?? []) as RequestStatusFields[];
-  if (!changed.length) return refuse("Aucune de ces demandes n’est à prendre en charge.");
+  if (!changed.length) return refuse("Aucune de ces requêtes n’est à prendre en charge.");
 
   const me = await getOwnStaffId();
   const { error } = await supabase
@@ -42,26 +42,28 @@ export async function acknowledgeRequests(ids: number[]) {
   return ok({ before: changed });
 }
 
-/** Resolves several requests (the unresolved ones among them); whoever created each is told. */
-export async function resolveRequests(ids: number[]) {
+/** Resolves several requests (the unresolved ones among them) with one note on what was done; whoever created each is told. */
+export async function resolveRequests(ids: number[], note: string) {
   const denied = await deny("requests.resolve");
   if (denied) return denied;
+  const resolution_note = cleanResolutionNote(note);
+  if (!resolution_note) return refuse(NOTE_NEEDED);
   const wanted = cleanIds(ids);
-  if (!wanted.length || wanted.length > BULK_MAX) return refuse(`Choisissez de 1 à ${BULK_MAX} demandes.`);
+  if (!wanted.length || wanted.length > BULK_MAX) return refuse(`Choisissez de 1 à ${BULK_MAX} requêtes.`);
   const supabase = await db();
   const { data: before, error: readError } = await supabase.from("reclamations").select(REQUEST_STATUS_COLUMNS).in("id", wanted).neq("status", "RESOLVED");
   if (readError) return failed("read requests", readError);
   const changed = (before ?? []) as RequestStatusFields[];
-  if (!changed.length) return refuse("Ces demandes sont déjà résolues.");
+  if (!changed.length) return refuse("Ces requêtes sont déjà résolues.");
 
   const { error } = await supabase
     .from("reclamations")
-    .update({ status: "RESOLVED", resolved_at: new Date().toISOString(), resolved_by_staff_id: await getOwnStaffId() })
+    .update({ status: "RESOLVED", resolved_at: new Date().toISOString(), resolved_by_staff_id: await getOwnStaffId(), resolution_note })
     .in("id", changed.map((r) => r.id))
     .neq("status", "RESOLVED");
   if (error) return failed("resolve requests", error);
 
-  await Promise.all(changed.flatMap((r) => [notifyRequestResolved(r.id), record("request.resolve", r.id, { bulk: changed.length })]));
+  await Promise.all(changed.flatMap((r) => [notifyRequestResolved(r.id), record("request.resolve", r.id, { bulk: changed.length, note: resolution_note })]));
   revalidateApp();
   return ok({ before: changed });
 }
@@ -85,7 +87,7 @@ export async function undoRequestStatus(before: RequestStatusFields[]) {
   const at = Date.now();
   for (const b of before) {
     const row = current.get(b.id);
-    const refusal = row ? undoRefusal(b, row, me, at) : "Demande introuvable.";
+    const refusal = row ? undoRefusal(b, row, me, at) : "Requête introuvable.";
     if (refusal) return refuse(refusal);
   }
   for (const b of before) {
@@ -98,12 +100,13 @@ export async function undoRequestStatus(before: RequestStatusFields[]) {
         assigned_staff_id: b.assigned_staff_id ?? null,
         resolved_at: b.resolved_at,
         resolved_by_staff_id: b.resolved_by_staff_id ?? null,
+        resolution_note: null, // `before` is never resolved (undoRefusal)
       })
       .eq("id", b.id)
       .eq("status", current.get(b.id)!.status) // still the change undoRefusal checked
       .select("id");
     if (error) return failed("undo request status", error);
-    if (!undone?.length) return stale("Cette demande a été modifiée entre-temps : ce changement ne peut plus être annulé.");
+    if (!undone?.length) return stale("Cette requête a été modifiée entre-temps : ce changement ne peut plus être annulé.");
     await record("request.undo", b.id, { status: b.status });
     // a resolve taken back: its « résolue » notification is no longer true
     const was = current.get(b.id);

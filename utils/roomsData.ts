@@ -9,6 +9,9 @@ export interface HotelRoom {
   block: string;
   is_occupied: boolean;
   cleaning_status: "DIRTY" | "CLEANING" | "INSPECTING" | "CLEAN";
+  /** Out of service since then, and why; both empty while it can be given to a client. */
+  out_of_service_at?: string | null;
+  out_of_service_reason?: string | null;
   qr_code_hash?: string;
   adult_count?: number;
   child_count?: number;
@@ -46,6 +49,8 @@ export interface Staff {
   app_role?: string | null;
   /** Chef de service: plans their service (set in Personnel, written by the server). */
   is_supervisor?: boolean;
+  /** Added by a chef, waiting for HR: the account stays closed. */
+  approval_requested_at?: string | null;
 }
 
 export interface Department {
@@ -59,9 +64,13 @@ export interface Department {
   updated_at?: string;
 }
 
+/** What the page of a request shows of one linked to it. */
+export type LinkedRequest = Pick<Reclamation, "id" | "department" | "category" | "other_problem" | "status">;
+
 export interface Reclamation {
   id: number;
-  room_id: number;
+  /** Empty only for a guest review that does not say which room. */
+  room_id: number | null;
   resident_id?: number | null;
   created_by_staff_id?: number | null;
   assigned_staff_id?: number | null;
@@ -81,10 +90,20 @@ export interface Reclamation {
   created_at?: string;
   acknowledged_at?: string;
   resolved_at?: string;
+  /** What was done, written when it was marked resolved. */
+  resolution_note?: string | null;
+  /** The last time it was reopened (« Rouvrir »), and by whom. */
+  reopened_at?: string | null;
+  reopened_by_staff_id?: number | null;
+  /** The réclamation an intervention answers. */
+  complaint_id?: number | null;
+  /** Noted from a guest review. */
+  source?: "review" | null;
   room?: { room_number: string };
   resident?: { first_name: string; last_name: string };
   created_by?: { full_name: string; role: string; username?: string | null };
   assigned_to?: { full_name: string; role: string; username?: string | null };
   acknowledged_by?: { full_name: string; username?: string | null } | null;
   resolved_by?: { full_name: string; username?: string | null } | null;
+  reopened_by?: { full_name: string; username?: string | null } | null;
 }

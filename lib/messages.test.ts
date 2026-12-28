@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { canCreateGroups, canManageGroup, isBefore, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, personMatches, servicePicked, servicesOf, toggleService, unreadTotal, canStillEdit, canStillDelete, EDIT_WINDOW_MINUTES, DELETE_WINDOW_MINUTES, snippetParts } from "./messages";
+import { canCreateGroups, canManageGroup, isBefore, canPickForGroup, conversationKindLabel, groupReactions, isReactionEmoji, nextReaction, conversationTitle, formatBytes, isAllowedAttachment, isViewableImage, lastMessagePreview, pickLimit, ATTACHMENT_MAX_BYTES, IMAGE_PICK_MAX_BYTES, safeFileName, personMatches, servicePicked, servicesOf, toggleService, unreadTotal, canStillEdit, canStillDelete, EDIT_WINDOW_MINUTES, DELETE_WINDOW_MINUTES, snippetParts, meetingDuration, meetingLine } from "./messages";
 
 describe("snippetParts", () => {
   it("cuts a found passage into text and the words found", () => {
@@ -63,16 +63,21 @@ describe("conversations", () => {
     expect(canPickForGroup(all, "HOUSEKEEPING", { department: "MANAGEMENT" })).toBe(true);
     expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "HOUSEKEEPING" })).toBe(true);
     expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "MANAGEMENT" })).toBe(false);
+    // guests of an automatic group, by the chef of that service only
+    expect(canPickForGroup(chef, "HOUSEKEEPING", { department: "MANAGEMENT" }, "service")).toBe(true);
+    expect(canPickForGroup(chef, "TECHNICAL", { department: "MANAGEMENT" }, "service")).toBe(false);
+    expect(canPickForGroup(chef, null, { department: "HOUSEKEEPING" }, "chefs")).toBe(false);
   });
 
   it("previews the last message with who said it", () => {
-    const last = { last_body: "Bonjour", last_sender: "Nour Sassi", last_deleted: false };
+    const last = { last_body: "Bonjour", last_sender: "Nour Sassi", last_deleted: false, last_voice: false };
     expect(lastMessagePreview({ kind: "direct", ...last }, "Ahmed Dridi")).toBe("Bonjour");
     expect(lastMessagePreview({ kind: "group", ...last }, "Ahmed Dridi")).toBe("Nour : Bonjour");
     expect(lastMessagePreview({ kind: "group", ...last }, "Nour Sassi")).toBe("Vous : Bonjour");
-    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: false }, "x")).toBe("Pièce jointe");
-    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: true }, "x")).toBe("Message supprimé");
-    expect(lastMessagePreview({ kind: "direct", last_body: null, last_sender: null, last_deleted: null }, "x")).toBe("Aucun message pour l’instant");
+    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: false, last_voice: false }, "x")).toBe("Pièce jointe");
+    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: false, last_voice: true }, "x")).toBe("Message vocal");
+    expect(lastMessagePreview({ kind: "direct", last_body: "", last_sender: "Nour Sassi", last_deleted: true, last_voice: false }, "x")).toBe("Message supprimé");
+    expect(lastMessagePreview({ kind: "direct", last_body: null, last_sender: null, last_deleted: null, last_voice: null }, "x")).toBe("Aucun message pour l’instant");
   });
 
   it("counts unread messages without the muted conversations", () => {
@@ -193,5 +198,24 @@ describe("isBefore", () => {
     expect(isBefore(at("2026-12-09T10:00:00Z", 1), at("2026-12-09T10:00:00Z", 2))).toBe(true);
     expect(isBefore(at("2026-12-09T10:00:00Z", 2), at("2026-12-09T10:00:00Z", 2))).toBe(false);
     expect(isBefore(at("2026-12-09T11:00:00+01:00", 1), at("2026-12-09T10:00:00.5Z", 1))).toBe(true);
+  });
+});
+
+describe("meetings", () => {
+  const at = (s: number) => new Date(Date.UTC(2026, 11, 10, 9, 0, s)).toISOString();
+  it("says how long a meeting lasted", () => {
+    expect(meetingDuration(at(0), at(45))).toBe("45 s");
+    expect(meetingDuration(at(0), at(12 * 60 + 10))).toBe("12 min");
+    expect(meetingDuration(at(0), at(65 * 60))).toBe("1 h 05");
+  });
+  it("sums a meeting up, going on or over", () => {
+    expect(meetingLine({ id: 1, started_at: at(0), ended_at: null, people: [7] }, 7, true)).toEqual({ label: "Réunion en cours", details: "", missed: false });
+    expect(meetingLine({ id: 1, started_at: at(0), ended_at: at(32 * 60), people: [7, 8, 9, 10] }, 7, false)).toEqual({ label: "Réunion", details: "32 min · 4 personnes", missed: false });
+    expect(meetingLine({ id: 1, started_at: at(0), ended_at: at(90), people: [7] }, 7, false).label).toBe("Réunion manquée");
+    expect(meetingLine({ id: 1, started_at: at(0), ended_at: at(90), people: [] }, 7, true).label).toBe("Réunion sans réponse");
+    expect(meetingLine({ id: 1, started_at: at(0), ended_at: at(25), people: [8] }, 7, true).details).toBe("25 s · 1 personne");
+  });
+  it("previews a meeting line in the list", () => {
+    expect(lastMessagePreview({ kind: "group", last_body: "", last_sender: "Nour Sassi", last_deleted: false, last_voice: false, last_meeting: true }, "x")).toBe("Nour : Réunion");
   });
 });

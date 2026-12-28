@@ -67,20 +67,23 @@ export function ResponsiveSheet({
 export function SheetActions({
   onCancel,
   cancelDisabled,
+  cancelLabel = "Annuler",
   secondary,
   children,
 }: {
   onCancel: () => void;
   cancelDisabled?: boolean;
+  /** « Fermer » on a sheet that only reads. */
+  cancelLabel?: string;
   secondary?: ReactNode;
   /** The primary button. */
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
       {secondary && <div className="sm:mr-auto">{secondary}</div>}
       <Button variant="outline" onClick={onCancel} disabled={cancelDisabled} className="justify-center">
-        Annuler
+        {cancelLabel}
       </Button>
       {children}
     </div>

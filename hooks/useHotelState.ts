@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { countOpenTickets, countRoomsNeedingAttention } from "@/lib/tickets";
+import { countOpenTickets } from "@/lib/tickets";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import type { RoomLogMode } from "@/components/features/room/RoomLogForms";
 import { useActions, useSyncedState, type Actions } from "./useActions";
@@ -21,7 +21,6 @@ export interface HotelState extends Actions {
   setLogMode: (mode: RoomLogMode) => void;
 
   openCount: number;
-  attentionCount: number;
 }
 
 /**
@@ -56,7 +55,6 @@ export function useHotelState({
   const [logMode, setLogMode] = useState<RoomLogMode>("NEW");
 
   const openCount = useMemo(() => countOpenTickets(tickets), [tickets]);
-  const attentionCount = useMemo(() => countRoomsNeedingAttention(liveRooms, tickets), [liveRooms, tickets]);
 
-  return { ...actions, tickets, setTickets, liveRooms, patchRoom, selectedRoom, logMode, setLogMode, openCount, attentionCount };
+  return { ...actions, tickets, setTickets, liveRooms, patchRoom, selectedRoom, logMode, setLogMode, openCount };
 }

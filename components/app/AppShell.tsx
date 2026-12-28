@@ -3,13 +3,13 @@
 import { memo, useCallback, useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, LogOut, Settings } from "lucide-react";
+import { ChevronRight, History, LogOut, Settings } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Sidebar, useSidebar, type SidebarItem, type SidebarSection } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { signOutToLogin } from "@/lib/session";
 import { ROLE_BADGE, ROLE_LABEL, type Role } from "@/lib/roles";
-import { homeFor, NAV_GROUPS } from "@/lib/routes";
+import { homeFor } from "@/lib/routes";
 import { useRights } from "./RightsProvider";
 import { NotificationButton } from "./NotificationBell";
 import { CommandSearch } from "./CommandSearch";
@@ -19,9 +19,12 @@ import { HotelLogo } from "./HotelLogo";
 import { useHotel } from "./HotelLists";
 import { AppBadge } from "./AppBadge";
 import { ConnectionBanner } from "./ConnectionBanner";
+import { CallBanner } from "@/components/features/meetings/MiniCall";
 import { BottomNav, MenuButton } from "./BottomNav";
 import { useAppNav, type NavBadges, type NavTabItem } from "./nav";
+import { useQuickDispatch } from "./QuickDispatch";
 import { useLiveCounts } from "./LiveBadges";
+import { APP_NAME } from "@/lib/brand";
 
 const TONE_TEXT = { muted: "text-fg-muted", success: "text-success", special: "text-special" } as const;
 
@@ -61,7 +64,11 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const live = useLiveCounts();
   const badges = useMemo<NavBadges>(() => ({ ...pageBadges, ...live }), [pageBadges, live]);
   const rights = useRights();
-  const { items, barItems, title, crumb } = useAppNav(rights, chef, badges);
+  const { items, sections: pageSections, barItems, title, crumb } = useAppNav(rights, chef, badges);
+  const quick = useQuickDispatch();
+  const navSections: { title?: string; items: NavTabItem[] }[] = quick
+    ? pageSections.map((s, i) => (i === 0 ? { ...s, items: [...s.items, { id: "backfill", label: "Incident passé", icon: <History aria-hidden />, isActive: false, onClick: quick.openBackfill }] } : s))
+    : pageSections;
   const pathname = usePathname();
 
   // Phone: tabs for home, messages, the calendar and the bell; « Menu » (top right) has
@@ -69,25 +76,25 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
   const home = homeFor(rights);
   const homeItem = [...items, ...barItems].find((i) => i.id === home);
   const messagesItem = barItems.find((i) => i.id === "/messages");
-  const menuItems = items;
   const searchPages = useMemo(() => [...items, ...barItems], [items, barItems]);
 
   // Latest items behind a ref so the sidebar callback never changes identity.
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
+  const entries = navSections.flatMap((s) => s.items.flatMap((i) => [i, ...(i.children ?? [])]));
+  const itemsRef = useRef(entries);
+  itemsRef.current = entries;
   const activeId = items.find((i) => i.isActive)?.id ?? "";
   const onActiveChange = useCallback((id: string) => {
     itemsRef.current.find((i) => i.id === id)?.onClick();
   }, []);
 
-  // Rebuild sidebar data only when what it displays changes.
-  // One section per group (Opérations, Équipe, Pilotage, Administration); titles only when there are several.
-  const navKey = items.map((i) => `${i.id}:${i.label}:${i.badge ?? ""}`).join("|");
+  // Rebuild sidebar data only when what it displays changes (lib/routes.ts navSections).
+  const navKey = entries.map((i) => `${i.id}:${i.label}:${i.badge ?? ""}`).join("|");
+  const sectionsRef = useRef(navSections);
+  sectionsRef.current = navSections;
   const sections = useMemo<SidebarSection[]>(
     () => {
-      const toItem = (i: NavTabItem): SidebarItem => ({ id: i.id, label: i.label, icon: i.icon, badge: i.badge ? i.badge : undefined, badgeTone: i.badgeTone });
-      const groups = NAV_GROUPS.map((g) => ({ title: g.title, items: itemsRef.current.filter((i) => i.group === g.id).map(toItem) })).filter((g) => g.items.length);
-      return groups.length > 1 ? groups : groups.map((g) => ({ items: g.items }));
+      const toItem = (i: NavTabItem): SidebarItem => ({ id: i.id, label: i.label, icon: i.icon, badge: i.badge ? i.badge : undefined, badgeTone: i.badgeTone, children: i.children?.map((c) => ({ id: c.id, label: c.label, icon: c.icon })), defaultOpen: true });
+      return sectionsRef.current.map((s) => ({ title: s.title, items: s.items.map(toItem) }));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [navKey]
@@ -121,7 +128,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
             ))}
             <NotificationButton />
           </div>
-          <MenuButton className="md:hidden" menu={menuItems} user={user} who={<WhoIsSignedIn role={role} user={user} />} onSignOut={signOut} />
+          <MenuButton className="md:hidden" menu={navSections} user={user} who={<WhoIsSignedIn role={role} user={user} />} onSignOut={signOut} />
         </div>
       </div>
     </header>
@@ -152,6 +159,7 @@ export default function AppShell({ role, chef, user, badges: pageBadges, tour, c
         <main id="main" className={pinned ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex-1 px-page pb-[calc(5rem+var(--safe-bottom))] pt-section md:pb-8 print:p-0!"}>
           <div className={pinned ? "flex min-h-0 flex-1 flex-col" : "mx-auto flex w-full max-w-screen-2xl flex-col gap-section"}>
             <ConnectionBanner />
+            <CallBanner />
             {children}
           </div>
         </main>
@@ -196,14 +204,19 @@ const ShellSidebar = memo(function ShellSidebar({
   );
 });
 
-/** The hotel's logo and "Hotel SES": sidebar header and mobile top bar. */
-/** `wordmarkClassName` lets the phone top bar keep only the logo, to leave room for the name. */
+/** The hotel's logo and name, with the product under it: sidebar header and mobile top bar. */
+/** `wordmarkClassName` lets the phone top bar keep only the logo, to leave room for the page's name. */
 export const Brand = memo(function Brand({ className, wordmarkClassName }: { className?: string; wordmarkClassName?: string }) {
   const hotel = useHotel();
   return (
     <div className={cn("flex min-w-0 shrink-0 items-center gap-3", className)} title={hotel.name}>
       <HotelLogo hotel={hotel} className="size-8 rounded-lg text-sm" />
-      <p className={cn("truncate text-sm font-semibold tracking-tight", wordmarkClassName)}>Hotel SES</p>
+      <span className={cn("flex min-w-0 flex-col leading-tight", wordmarkClassName)}>
+        <span className="truncate text-sm font-semibold tracking-tight text-fg">{hotel.name}</span>
+        <span className="truncate text-xs text-fg-muted">
+          Propulsé par <span className="uppercase">{APP_NAME}</span>
+        </span>
+      </span>
     </div>
   );
 });

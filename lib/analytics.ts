@@ -68,7 +68,7 @@ export interface RequestFacts {
   created_at?: string | null;
   resolved_at?: string | null;
   department: string;
-  room_id: number;
+  room_id: number | null;
 }
 
 export interface RequestSummary {

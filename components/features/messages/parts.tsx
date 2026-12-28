@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode, type RefObject } from "react";
+import { type ReactNode, type RefObject } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { AnchoredPopover } from "@/components/ui/anchored-popover";
 import { CheckCircle } from "@/components/ui/check-circle";
@@ -14,22 +14,21 @@ import { cn } from "@/lib/utils";
 /** A round icon button (back, ⋮, the camera…). */
 export const ICON_BUTTON = "focus-ring grid size-10 shrink-0 place-items-center rounded-full text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50 [&>svg]:size-5";
 
-/** What meetings will do, said wherever they are offered until they exist. */
-export const MEETINGS_SOON = {
-  start: "Réunions vidéo : bientôt, une réunion démarrée tout de suite, avec qui vous voulez.",
-  plan: "Planifier une réunion : bientôt, elle sera aussi dans le calendrier de chacun.",
-  /** From a conversation: with its people. */
-  startWith: (isGroup: boolean) => `Réunions vidéo : bientôt, la caméra démarrera une réunion avec ${isGroup ? "les membres du groupe" : "cette personne"}.`,
-  planWith: "Planifier une réunion avec les membres : bientôt, elle sera aussi dans le calendrier de chacun.",
-};
-
 /** A person: face, name, then job and service. `compact`: in a sheet; `suffix`: e.g. « Vous ». */
-export function PersonLine({ person, compact = false, suffix }: { person: ChatPerson; compact?: boolean; suffix?: string }) {
+/** The green dot on an avatar: this person has the app open on screen (useOnline). */
+export function OnlineDot() {
+  return <span className="absolute bottom-0 right-0 size-3 rounded-full bg-success ring-2 ring-surface" role="img" aria-label="En ligne" />;
+}
+
+export function PersonLine({ person, compact = false, suffix, online = false }: { person: ChatPerson; compact?: boolean; suffix?: string; online?: boolean }) {
   const jobs = useJobs();
   const services = useServices();
   return (
     <>
-      <Avatar src={avatarSrc({ username: person.username })} name={person.full_name} size="md" className={compact ? "size-10" : "size-12"} />
+      <span className="relative grid shrink-0">
+        <Avatar src={avatarSrc({ username: person.username })} name={person.full_name} size="md" className={compact ? "size-10" : "size-12"} />
+        {online && <OnlineDot />}
+      </span>
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-fg", compact ? "text-sm font-medium" : "text-base")}>
           {person.full_name}
@@ -77,10 +76,7 @@ export function MenuItem({ icon, label, onClick, tone, badge }: { icon: ReactNod
   );
 }
 
-/**
- * A menu under its button. An entry for what is coming says so in place of the menu
- * (`soon(text)`) instead of doing nothing; closing forgets it.
- */
+/** A menu under its button. */
 export function Menu({
   open,
   onClose,
@@ -94,16 +90,11 @@ export function Menu({
   anchorRef: RefObject<HTMLElement | null>;
   label: string;
   className?: string;
-  children: (soon: (text: string) => void) => ReactNode;
+  children: ReactNode;
 }) {
-  const [note, setNote] = useState<string | null>(null);
-  const close = () => {
-    setNote(null);
-    onClose();
-  };
   return (
-    <AnchoredPopover open={open} onClose={close} anchorRef={anchorRef} align="end" role="menu" aria-label={label} className={cn("w-72 max-w-[calc(100vw-1.5rem)] p-1", className)}>
-      {note ? <p className="px-3 py-2 text-sm text-fg-secondary">{note}</p> : children(setNote)}
+    <AnchoredPopover open={open} onClose={onClose} anchorRef={anchorRef} align="end" role="menu" aria-label={label} className={cn("w-72 max-w-[calc(100vw-1.5rem)] p-1", className)}>
+      {children}
     </AnchoredPopover>
   );
 }

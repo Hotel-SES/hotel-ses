@@ -35,19 +35,22 @@ const spring = { type: "spring", stiffness: 420, damping: 36, mass: 0.8 } as con
 const EXPANDED = 248;
 const COLLAPSED = 56;
 
-export type SidebarChild = { id: string; label: string; badge?: string | number };
+/** Maho: `icon` follows the label (a link to another site). */
+export type SidebarChild = { id: string; label: string; badge?: string | number; icon?: React.ReactNode };
 export type SidebarItem = {
   id: string;
   label: string;
   icon?: React.ReactNode;
   badge?: string | number;
-  /** Hotel SES: "alert" renders the badge in the danger colour (actionable counts). */
+  /** Maho: "alert" renders the badge in the danger colour (actionable counts). */
   badgeTone?: "neutral" | "alert";
   children?: SidebarChild[];
+  /** Maho: its children show from the start. */
+  defaultOpen?: boolean;
 };
 export type SidebarSection = { title?: string; items: SidebarItem[] };
 
-/** Hotel SES: `showTip` / `hideTip` let footer controls use the same tooltip as nav items
+/** Maho: `showTip` / `hideTip` let footer controls use the same tooltip as nav items
  *  (the rail clips overflow, so the tooltip is fixed-positioned and owned by the panel).
  *  It shows whenever asked: the caller decides (an icon-only button always, a labelled row only on the rail). */
 const SidebarContext = React.createContext<{
@@ -209,7 +212,7 @@ function Panel({
       new Set(
         sections
           .flatMap((s) => s.items)
-          .filter((i) => i.children?.some((c) => c.id === activeId))
+          .filter((i) => i.children?.length && (i.defaultOpen || i.children.some((c) => c.id === activeId)))
           .map((i) => i.id)
       )
   );
@@ -354,6 +357,7 @@ function Panel({
                         />
                       )}
                       <span className="flex-1 truncate text-left">{c.label}</span>
+                      {c.icon && <span className="shrink-0 text-fg-subtle [&>svg]:size-3.5">{c.icon}</span>}
                       {c.badge !== undefined && (
                         <span className="text-xs tabular-nums text-fg-muted">{c.badge}</span>
                       )}
@@ -371,7 +375,7 @@ function Panel({
   return (
     <SidebarContext.Provider value={ctx}>
       <div className="flex h-full flex-col">
-        {/* Hotel SES: brand + collapse toggle in the header. Collapsed, the brand is
+        {/* Maho: brand + collapse toggle in the header. Collapsed, the brand is
             hidden and the (expand) toggle takes its place. */}
         {(header || onToggle) && (
           <div className={cn("flex h-14 shrink-0 items-center gap-2 overflow-hidden", collapsed ? "justify-center px-2" : "pl-4 pr-2")}>
@@ -432,7 +436,7 @@ function Panel({
         {footer && <div className="shrink-0 space-y-1 border-t border-border p-2">{footer}</div>}
       </div>
 
-      {/* Hotel SES: in a portal on <body>. Inside the animated sidebar, the tooltip's z-index
+      {/* Maho: in a portal on <body>. Inside the animated sidebar, the tooltip's z-index
           only counted within the sidebar's own stacking context, so page content covered it. */}
       {portalReady &&
         createPortal(

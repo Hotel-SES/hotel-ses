@@ -1,27 +1,27 @@
 "use client";
 
-import { useBlocks } from "@/components/app/HotelLists";
-import { memo, useMemo } from "react";
+import { useBlocks, useProblems } from "@/components/app/HotelLists";
+import { memo, useMemo, useState } from "react";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import { BedDouble, ChartColumn, Clock, Repeat, RotateCcw } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
-import { Button } from "@/components/ui/button";
-import { EmptyState, Panel } from "@/components/features/Panel";
-import { Kpi, KpiGrid } from "@/components/features/Kpi";
-import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
-import { ProblemBars } from "@/components/features/RoomDetail";
+import { Card, CardGrid, Section, ShowMore } from "@/components/features/PageParts";
+import { SearchAndFilters, SearchInput, SelectField } from "@/components/features/Filters";
 import { ToneBadge } from "@/components/features/StatusBadges";
 import { blockOptions, floorOptions as floorOptionsFor, roomHeadline, roomLocation, ticketStatsByRoom } from "@/lib/rooms";
-import { formatMinutes, plural } from "@/lib/format";
+import { formatDuration } from "@/lib/analytics";
+import { plural } from "@/lib/format";
 import { computeAllRoomsAnalytics, type RoomAnalyticsSummary } from "@/utils/roomAnalytics";
 
 const ANALYTICS_FILTERS = { q: "", floor: "ALL", block: "ALL", sort: "MOST_TICKETS" };
 
+/** Cards shown at first, and added by « Afficher plus ». */
+const PAGE = 12;
+
 type AnalyticsSort = "MOST_TICKETS" | "OPEN_TICKETS" | "RUSH_HOUR" | "ROOM_NUMBER";
 
 const SORT_OPTIONS = [
-  { value: "MOST_TICKETS", label: "Plus de demandes" },
-  { value: "OPEN_TICKETS", label: "Plus de demandes ouvertes" },
+  { value: "MOST_TICKETS", label: "Plus de requêtes" },
+  { value: "OPEN_TICKETS", label: "Plus de requêtes ouvertes" },
   { value: "RUSH_HOUR", label: "Pic le plus élevé" },
   { value: "ROOM_NUMBER", label: "Numéro de chambre" },
 ] as const satisfies readonly { value: AnalyticsSort; label: string }[];
@@ -76,67 +76,35 @@ export const AnalyticsView = memo(function AnalyticsView({
       });
   }, [analytics, rooms, search, floor, block, sort]);
 
-  const summary = useMemo(() => {
-    if (!analytics) return null;
-    let withIssues = 0;
-    let withRush = 0;
-    let repeated = 0;
-    let top: { room: string; count: number } | null = null;
-    analytics.forEach((s) => {
-      if (s.totalTickets > 0) {
-        withIssues++;
-        if (s.totalTickets >= 2) repeated++;
-        if (!top || s.totalTickets > top.count) top = { room: s.roomNumber, count: s.totalTickets };
-      }
-      if (s.rushHour) withRush++;
-    });
-    return { withIssues, withRush, repeated, top: top as { room: string; count: number } | null };
-  }, [analytics]);
+  const [limit, setLimit] = useState(PAGE);
 
-  if (!analytics || !summary) return null;
+  if (!analytics) return null;
 
   return (
-    <>
-      <KpiGrid>
-        <Kpi label="Chambres avec demandes" value={summary.withIssues} hint={`sur ${plural(rooms.length, "chambre")}`} icon={<BedDouble />} />
-        <Kpi label="Heures de pointe détectées" value={summary.withRush} hint="Chambres avec une heure de pointe" icon={<Clock />} />
-        <Kpi
-          label="Chambre la plus signalée"
-          value={summary.top ? summary.top.room : "–"}
-          hint={summary.top ? plural(summary.top.count, "demande") : "Aucune demande pour le moment"}
-          tone={summary.top ? "warning" : "neutral"}
-          icon={<Repeat />}
-        />
-        <Kpi label="Chambres à demandes répétées" value={summary.repeated} hint="2 demandes ou plus" icon={<RotateCcw />} />
-      </KpiGrid>
-
-      <Panel title="Tendances par chambre" description="Heures de pointe des réclamations et problèmes récurrents par chambre" icon={<ChartColumn />}>
-        <div className="mb-5">
-          <FilterBar>
-            <SearchInput label="Rechercher une chambre" placeholder="Numéro de chambre" value={search} onChange={setSearch} />
-            <SelectField label="Étage" value={floor} onChange={setFloor} options={floorOptions} />
-            <SelectField label="Bloc" value={block} onChange={setBlock} options={blockOptionsList} />
-            <SelectField label="Trier" value={sort} onChange={setSort} options={SORT_OPTIONS} />
-          </FilterBar>
-        </div>
+      <Section title="Chambres" count={listed.length}>
+        <SearchAndFilters
+          className="mb-3"
+          active={(floor === "ALL" ? 0 : 1) + (block === "ALL" ? 0 : 1) + (sort === "MOST_TICKETS" ? 0 : 1)}
+          search={<SearchInput label="Rechercher une chambre" placeholder="Numéro de chambre" value={search} onChange={setSearch} />}
+        >
+          <SelectField label="Étage" value={floor} onChange={setFloor} options={floorOptions} />
+          <SelectField label="Bloc" value={block} onChange={setBlock} options={blockOptionsList} />
+          <SelectField label="Trier" value={sort} onChange={setSort} options={SORT_OPTIONS} />
+        </SearchAndFilters>
 
         {listed.length === 0 ? (
-          <EmptyState icon={<ChartColumn />} title="Aucune chambre avec des demandes" description="Les tendances apparaissent dès que des problèmes sont signalés dans les chambres." />
+          <p className="text-sm text-fg-muted">Aucune chambre à afficher.</p>
         ) : (
-          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {listed.map((room) => (
-                <RoomPatternCard
-                  key={room.id}
-                  room={room}
-                  stats={analytics.get(room.id)!}
-                  headline={roomHeadline(room, roomStats.get(room.id))}
-                  onOpen={onOpenRoom}
-                />
+          <>
+            <CardGrid>
+              {listed.slice(0, limit).map((room) => (
+                <RoomPatternCard key={room.id} room={room} stats={analytics.get(room.id)!} headline={roomHeadline(room, roomStats.get(room.id))} onOpen={onOpenRoom} />
               ))}
-            </ul>
+            </CardGrid>
+            <ShowMore left={listed.length - limit} onClick={() => setLimit((n) => n + PAGE)} />
+          </>
         )}
-      </Panel>
-    </>
+      </Section>
   );
 });
 
@@ -152,52 +120,24 @@ const RoomPatternCard = memo(function RoomPatternCard({
   onOpen: (room: HotelRoom) => void;
 }) {
   const blockList = useBlocks();
-  const figures: [string, string | number][] = [
-    ["Total", s.totalTickets],
-    ["Résolues", s.resolvedTickets],
-    ["Ouvertes", s.openTickets],
-    ["Délai moyen", formatMinutes(s.avgResolutionMinutes)],
-  ];
+  const top = s.topProblems[0];
+  const problems = useProblems();
   return (
-    <li className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface-raised p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-lg font-semibold tabular-nums tracking-tight">Chambre {room.room_number}</p>
-          <p className="text-xs text-fg-muted">
-            {roomLocation(room, blockList.label)}
-          </p>
-        </div>
+    <Card onClick={() => onOpen(room)}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-2xl font-semibold leading-none tabular-nums tracking-tight">{room.room_number}</span>
         <ToneBadge tone={headline.tone}>{headline.label}</ToneBadge>
-      </div>
-
-      <div className="rounded-lg border border-border bg-surface p-3">
-        <p className="flex items-center gap-2 text-xs text-fg-muted">
-          <Clock className="size-3.5" aria-hidden /> Heure de pointe
-        </p>
-        {s.rushHour ? (
-          <p className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
-            <span className="font-semibold tabular-nums">{s.rushHour.hourRange}</span>
-            <span className="text-xs text-fg-muted">{s.rushHour.date}</span>
-          </p>
-        ) : (
-          <p className="mt-1 text-sm text-fg-muted">Aucun pic pour le moment</p>
-        )}
-      </div>
-
-      <ProblemBars problems={s.topProblems.slice(0, 3)} />
-
-      <dl className="grid grid-cols-4 gap-2 border-t border-border pt-3 text-center">
-        {figures.map(([k, v]) => (
-          <div key={k}>
-            <dt className="text-xs text-fg-muted">{k}</dt>
-            <dd className="mt-0.5 font-semibold tabular-nums">{v}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <Button variant="secondary" size="touch" onClick={() => onOpen(room)} className="w-full justify-center">
-        Ouvrir la chambre
-      </Button>
-    </li>
+      </span>
+      <span className="mt-2 block font-medium">
+        {plural(s.totalTickets, "requête")}
+        {s.openTickets > 0 && `, ${plural(s.openTickets, "ouverte")}`}
+      </span>
+      {top && (
+        <span className="mt-0.5 block text-sm text-fg-muted">
+          {problems.label(top)} ({top.count}×)
+        </span>
+      )}
+      <span className="mt-0.5 block text-sm text-fg-muted">{[roomLocation(room, blockList.label), s.avgResolutionMinutes !== null && `résolue en ${formatDuration(s.avgResolutionMinutes)}`].filter(Boolean).join(" · ")}</span>
+    </Card>
   );
 });

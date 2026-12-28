@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { authEmail, isValidUsername, normalizeUsername, temporaryPasswordExpiry } from "@/lib/accounts";
+import { authEmail, isValidUsername, normalizeUsername } from "@/lib/accounts";
 import { isRole, type Role } from "@/lib/roles";
 import { blockRefusal, db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
 import { floorProblem, rangeNumbers, roomNumberProblem, type RoomRange } from "@/lib/rooms";
@@ -9,8 +9,9 @@ import { stale, stillAs } from "@/lib/server/clash";
 import { loadHotel } from "@/lib/server/hotel";
 import { deny, getSession } from "@/lib/server/session";
 import { ACCOUNT_COLUMNS, toAccount, type AccountRow } from "@/lib/server/accounts";
-import { otherActiveAdmins, setAppMetadata, temporaryPassword } from "@/lib/server/people";
+import { CLOSED, leaveLiveMeetings, otherActiveAdmins, renewPassword, setAppMetadata } from "@/lib/server/people";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { notifyRequestsReleased } from "@/lib/server/notify";
 
 /**
  * Administration: accounts (capability accounts.manage: the IT manager and the admin)
@@ -127,15 +128,10 @@ export async function resetAccountPassword(id: string) {
   const current = await accountRow(admin, id);
   if (!current) return refuse("Compte introuvable.");
   if (current.app_role === "admin" && session?.role !== "admin") return refuse(ADMIN_ONLY);
-  const password = temporaryPassword();
-  const expiresAt = temporaryPasswordExpiry();
-  const { error } = await admin.auth.admin.updateUserById(id, { password });
-  if (error) return failed("reset password", error);
-  const metaError = await setAppMetadata(admin, id, { must_change_password: true, temporary_password_expires_at: expiresAt });
-  if (metaError) return failed("flag password change", metaError);
-  await admin.from("staff").update({ must_change_password: true }).eq("user_id", id);
+  const renewed = await renewPassword(admin, id);
+  if ("error" in renewed) return failed("reset password", renewed.error);
   await record("account.reset_password", current.id, { username: current.username });
-  return ok({ temporaryPassword: password, expiresAt });
+  return ok({ temporaryPassword: renewed.password, expiresAt: renewed.expiresAt });
 }
 
 /** Disables (sign-in refused) or re-enables an account. Never yourself, never the last admin. */
@@ -147,14 +143,24 @@ export async function setAccountActive(id: string, active: boolean) {
   const current = await accountRow(admin, id);
   if (!current) return refuse("Compte introuvable.");
   if (current.app_role === "admin" && session?.role !== "admin") return refuse(ADMIN_ONLY);
+  if (current.approval_requested_at) return refuse("Ce compte attend la validation des RH.");
   if (!active) {
     if (id === session?.userId) return refuse("Vous ne pouvez pas désactiver votre propre compte.");
     if (current.app_role === "admin" && (await otherActiveAdmins(admin, id)) === 0) return refuse("Il doit toujours rester au moins un administrateur actif.");
   }
-  // ~100 years: Supabase refuses sign-in for a banned user; "none" lifts it
-  const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h" });
+  const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : CLOSED });
   if (error) return failed("change account status", error);
-  await admin.from("staff").update({ is_active: active }).eq("user_id", id);
+  // its open requests, which the database gives back to the service (trigger on staff)
+  const { count: released } = active
+    ? { count: 0 }
+    : await admin.from("reclamations").select("id", { count: "exact", head: true }).eq("assigned_staff_id", current.id).in("status", ["OPEN", "ACKNOWLEDGED", "IN_PROGRESS"]);
+  // the database then refuses everything to this account, ends its sessions and reloads its screens
+  const { error: staffError } = await admin.from("staff").update({ is_active: active }).eq("user_id", id);
+  if (staffError) return failed("change account status", staffError);
+  if (!active) {
+    await leaveLiveMeetings(admin, id);
+    await notifyRequestsReleased(current.department, released ?? 0);
+  }
   await record(active ? "account.enable" : "account.disable", current.id, { username: current.username });
   return ok();
 }
@@ -300,7 +306,7 @@ export async function deleteRoom(id: number, seen: RoomSeen) {
   ]);
   if (requests || guests)
     return refuse(
-      `Cette chambre a ${[requests ? `${requests} demande${requests > 1 ? "s" : ""}` : "", guests ? `${guests} client${guests > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")} : suppression impossible.`
+      `Cette chambre a ${[requests ? `${requests} requête${requests > 1 ? "s" : ""}` : "", guests ? `${guests} client${guests > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")} : suppression impossible.`
     );
   const { data: deleted, error } = await stillAs(supabase.from("rooms").delete().eq("id", id), seen).select("id");
   if (error) return failed("delete room", error);

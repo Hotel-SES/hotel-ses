@@ -1,7 +1,9 @@
+import { APP_NAME } from "./brand";
+
 /**
  * The hotel's own identity and settings (table hotels): what the admin changes in the
  * app (Paramètres › Hôtel, « Parc des chambres ») instead of the code. One hotel per
- * deployment today. « Hotel SES » is the product, not the hotel.
+ * deployment today. The product's name (lib/brand.ts) is not the hotel's.
  * Plain module: the server, the pages and the tests.
  */
 
@@ -27,7 +29,7 @@ export const HOTEL_IDENTITY_COLUMNS = "id, name, description, city, country, log
 export const HOTEL_COLUMNS = `${HOTEL_IDENTITY_COLUMNS}, room_sides_by_parity`;
 
 /** What the app shows when the hotel cannot be read: the product, not a wrong hotel. */
-export const NO_HOTEL: Hotel = { id: 0, name: "Hotel SES", description: "", city: "", country: "", logo_path: null, room_sides_by_parity: false };
+export const NO_HOTEL: Hotel = { id: 0, name: APP_NAME, description: "", city: "", country: "", logo_path: null, room_sides_by_parity: false };
 
 /** The logo's public bucket (migration 20261204150000_hotel_identity.sql). */
 export const HOTEL_BUCKET = "hotel-public";
@@ -46,6 +48,15 @@ export function hotelLogoUrl(hotel: Pick<HotelIdentity, "logo_path">): string | 
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
   return hotel.logo_path && base ? `${base}/storage/v1/object/public/${HOTEL_BUCKET}/${hotel.logo_path}` : null;
 }
+
+/** The name without its « Hôtel » prefix: « Hôtel Méditerranée » → « Méditerranée ». */
+const withoutPrefix = (name: string) => name.replace(/^(h[oô]tel|the)\s+/i, "").trim();
+
+/** The letter shown in place of a missing logo: « Hôtel Méditerranée » → « M ». */
+export const hotelInitial = (name: string) => withoutPrefix(name).charAt(0).toUpperCase() || "H";
+
+/** Under the home-screen icon, where about 12 characters fit: « Méditerranée ». */
+export const hotelShortName = (name: string) => withoutPrefix(name) || name.trim();
 
 /** « Hammamet, Tunisie », or what of it is known. */
 export const hotelPlace = (hotel: Pick<HotelIdentity, "city" | "country">) => [hotel.city.trim(), hotel.country.trim()].filter(Boolean).join(", ");

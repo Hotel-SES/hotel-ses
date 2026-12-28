@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -24,7 +24,6 @@ import {
   LogOut,
   MessageSquarePlus,
   MessageSquareText,
-  Mic,
   Paperclip,
   Pencil,
   Plus,
@@ -41,16 +40,17 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { AnchoredPopover } from "@/components/ui/anchored-popover";
-import { AnimatedTabs } from "@/components/ui/animated-tabs";
+import { TabBar } from "@/components/ui/tab-bar";
 import { Button } from "@/components/ui/button";
 import { ImageViewer } from "@/components/ui/image-viewer";
 import { SearchField } from "@/components/features/Forms";
 import { useJobs, useServices } from "@/components/app/HotelLists";
 import { useActions, useSyncedState } from "@/hooks/useActions";
-import { useLiveCounts } from "@/components/app/LiveBadges";
+import { useLiveCounts, useOnline } from "@/components/app/LiveBadges";
 import { useRights } from "@/components/app/RightsProvider";
 import { can } from "@/lib/permissions";
 import { subscribeSignedIn } from "@/utils/supabase/realtime";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { avatarSrc } from "@/lib/avatar";
 import { formatDate, formatTime } from "@/lib/datetime";
 
@@ -64,6 +64,9 @@ import {
   canStillDelete,
   type MessageRevision,
   SEARCH_MIN_LENGTH,
+  isVoice,
+  VOICE_MAX_SECONDS,
+  VOICE_MIN_MS,
   snippetParts,
   type MessageHit,
   conversationKindLabel,
@@ -84,14 +87,29 @@ import {
   type Message,
   groupReactions,
   nextReaction,
+  meetingDuration,
 } from "@/lib/messages";
+import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import { shrinkImage } from "@/lib/image-shrink";
-import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, findMessages, leaveConversation, loadAroundMessage, loadOlderMessages, loadOneMessage, markConversationRead, messageHistory, myConversations, revisionFileLink, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
+import { addGroupMembers, attachmentLink, deleteMessage, imageLinks, editMessage, findMessages, voiceLink, leaveConversation, loadAroundMessage, loadOlderMessages, loadOneMessage, markConversationRead, messageHistory, myConversations, revisionFileLink, prepareAttachment, reactToMessage, sendMessage, setConversationMuted, type AttachmentInput } from "@/app/message-actions";
 import { GroupMembers } from "./GroupMembers";
+import { VoicePlayer, VoiceRecorder, type VoiceRecording } from "@/components/ui/voice-note";
+import { LinkedText } from "@/components/ui/linked-text";
+import { ConversationCall } from "@/components/features/meetings/ConversationCall";
+import { PlanMeetingSheet, PlannedMeetingSheet } from "@/components/features/meetings/PlanMeetingSheet";
+import { PlanLine } from "./PlanLine";
+import { myMeetings, type MeetingListItem } from "@/app/meeting-actions";
+import { useCall } from "@/components/features/meetings/CallProvider";
+import { JOIN_LOOK } from "@/components/features/meetings/CallParts";
+import { meetingOpen, plannedWhen, type CalendarEvent } from "@/lib/events";
+import { StartMeetingButton } from "@/components/features/meetings/StartMeetingButton";
+import { MeetingLine } from "./MeetingLine";
+import { MentionList, type MentionChoice } from "./MentionList";
+import { EVERYONE, findMentions, mentionMatches, mentionQuery } from "@/lib/mentions";
 import { NewChatPanel, type NewChatStep } from "./NewChatPanel";
-import { ICON_BUTTON, MEETINGS_SOON, Menu, MenuItem } from "./parts";
+import { ICON_BUTTON, Menu, MenuItem, OnlineDot } from "./parts";
 import { matchesWords } from "@/lib/search";
 
 export interface Thread {
@@ -99,25 +117,20 @@ export interface Thread {
   /** The newest page; `more`: older ones remain, loaded while scrolling up. */
   messages: Message[];
   more: boolean;
-  /** With when each one last read the conversation (read receipts, the « nouveaux messages » mark). */
-  members: (ChatPerson & { is_owner: boolean; last_read_at: string; joined_at: string })[];
+  /** With when each one last read the conversation (read receipts, the « nouveaux messages » mark); `stays`: belongs to this automatic group, not a guest. */
+  members: (ChatPerson & { is_owner: boolean; last_read_at: string; joined_at: string; stays: boolean })[];
 }
 
 type Me = { staffId: number; name: string; username: string | null };
 
 /** Filters above the list. */
-type Filter = "all" | "unread" | "groups" | "meetings";
+type Filter = "all" | "groups" | "meetings";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Toutes" },
-  { id: "unread", label: "Non lues" },
   { id: "groups", label: "Groupes" },
   // meetings sit beside the conversations, not in a tab of their own (MeetingsPane)
   { id: "meetings", label: "Réunions" },
 ];
-const matchesFilter = (c: ConversationSummary, filter: Filter) =>
-  filter === "all" || (filter === "unread" ? c.unread > 0 : filter === "groups" && c.kind === "group");
-
-
 /** Who is signed in, every sender's username, the directory and what one may do with groups: shared by the list and the open conversation. */
 const MessengerContext = createContext<{ me: Me; usernames: Map<number, string | null>; people: ChatPerson[]; groupRights: GroupRights } | null>(null);
 const useMessenger = () => {
@@ -164,6 +177,7 @@ export function MessengerShell({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [newChat, setNewChat] = useState<NewChatStep | null>(null);
+  const [planAny, setPlanAny] = useState(false);
   const activeId = conversationInPath(pathname);
   const [opening, startOpening] = useTransition();
   const [openingId, setOpeningId] = useState<number | null>(null);
@@ -196,13 +210,21 @@ export function MessengerShell({
 
   const shown = useMemo(() => {
     const q = search.trim();
-    return conversations.filter((c) => matchesFilter(c, filter) && (!q || matchesWords(conversationTitle(c), q)));
+    return conversations.filter((c) => (filter !== "groups" || c.kind === "group") && (!q || matchesWords(conversationTitle(c), q)));
   }, [conversations, search, filter]);
 
   const found = useMessageSearch(filter === "meetings" ? "" : search);
   const byConversation = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations]);
 
-  const unreadCount = conversations.filter((c) => c.unread > 0).length;
+  const unread = shown.filter((c) => c.unread > 0);
+  // while searching, one list; otherwise what is waiting comes first
+  const lists =
+    found.hits !== null
+      ? [{ label: "Discussions", count: undefined, rows: shown }]
+      : [
+          { label: "Non lues", count: unread.length, rows: unread },
+          { label: unread.length ? "Lues" : null, count: undefined, rows: shown.filter((c) => c.unread === 0) },
+        ];
   // the same box on every filter, so nothing moves. « Réunions » has no list to search yet:
   // typing there brings back all the discussions, where the results are
   const searchField = (
@@ -221,7 +243,8 @@ export function MessengerShell({
   return (
     // on a phone the app's tab bar is under the list (AppShell) and steps aside in a conversation, whose composer then sits on the safe area
     // side by side from xl (1280px): below it the app's menu leaves a conversation too little room, so the list and a conversation take turns as on a phone
-    <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-surface pt-[var(--safe-top)] xl:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] md:pt-0", activeId !== null && "pb-[var(--safe-bottom)]")}>
+    <div className={cn("grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-bg pt-[var(--safe-top)] xl:grid-cols-[23.25rem_minmax(0,1fr)] md:pt-0", activeId !== null && "pb-[var(--safe-bottom)]")}>
+      {planAny && <PlanMeetingSheet conversationId={null} conversations={conversations} event={null} onClose={() => setPlanAny(false)} />}
       <aside className={cn("flex min-h-0 flex-col border-border xl:border-r", activeId !== null && "hidden xl:flex")} aria-label="Discussions">
         {newChat ? (
           <NewChatPanel
@@ -240,27 +263,19 @@ export function MessengerShell({
         ) : (
           <>
             {/* phone: the page's title (the app's top bar steps aside); computer: the top bar has it, so the search comes up beside « + » */}
-            <div className="flex h-16 shrink-0 items-center gap-2 pl-4 pr-3">
-              <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
+            <div className="flex h-16 shrink-0 items-center gap-2 px-4 md:h-[4.5rem]">
+              <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-fg md:sr-only">Messages</h1>
               <div className="hidden min-w-0 flex-1 md:block">{searchField}</div>
-              <NewMenu canGroup={canCreateGroups(groupRights)} onNew={setNewChat} />
+              <NewMenu canGroup={canCreateGroups(groupRights)} onNew={setNewChat} onPlan={() => setPlanAny(true)} />
             </div>
-            <div className="px-3 pb-2 md:hidden">{searchField}</div>
-            <div className="px-3 pb-2">
-              <AnimatedTabs
-                tabs={FILTERS.map((f) => ({ id: f.id, label: f.label, badge: f.id === "unread" && unreadCount ? unreadCount : undefined }))}
-                activeTab={filter}
-                onChange={(id) => setFilter(id as Filter)}
-                renderContent={false}
-                tabsContainerClassName="no-scrollbar max-w-full overflow-x-auto"
-              />
+            <div className="px-4 pb-3 md:hidden">{searchField}</div>
+            <div className="px-4 pb-1">
+              <TabBar label="Discussions affichées" tabs={FILTERS} value={filter} onChange={setFilter} />
             </div>
             {filter === "meetings" ? (
-              <MeetingsPane />
+              <MeetingsPane byConversation={byConversation} inbox={inbox} onOpen={openConversation} />
             ) : (
               <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-                {found.hits !== null && <li className={SECTION_LABEL}>Discussions</li>}
-                {found.hits !== null && shown.length === 0 && <li className="px-3 pb-2 text-sm text-fg-muted">Aucune discussion à ce nom.</li>}
                 {found.hits === null && shown.length === 0 && (
                   <li className="px-6 py-12 text-center">
                     <MessageSquareText className="mx-auto size-8 text-fg-subtle" aria-hidden />
@@ -268,14 +283,27 @@ export function MessengerShell({
                     {!search && filter === "all" && <p className="mt-1 text-sm text-fg-muted">Écrivez à un collègue avec le bouton « + ».</p>}
                   </li>
                 )}
-                {shown.map((c) => (
-                  <li key={c.id}>
-                    <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
-                  </li>
-                ))}
+                {lists.map(
+                  (list) =>
+                    (list.rows.length > 0 || found.hits !== null) && (
+                      <li key={list.label ?? "read"}>
+                        {list.label && <ListTitle count={list.count}>{list.label}</ListTitle>}
+                        {list.rows.length === 0 && <p className="px-2 pb-2 text-sm text-fg-muted">Aucune discussion à ce nom.</p>}
+                        <ul>
+                          {list.rows.map((c) => (
+                            <li key={c.id}>
+                              <ConversationRow conversation={c} active={c.id === activeId} opening={c.id === pendingId} onOpen={openConversation} myName={me.name} />
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    )
+                )}
                 {found.hits !== null && (
                   <>
-                    <li className={cn(SECTION_LABEL, "mt-2")}>Messages</li>
+                    <li>
+                      <ListTitle>Messages</ListTitle>
+                    </li>
                     <FoundMessages
                       found={found}
                       meId={me.staffId}
@@ -303,10 +331,9 @@ export function MessengerShell({
 
 /**
  * « + » above the list: a conversation, a group (for whoever manages groups), and
- * meetings, which live beside the conversations rather than in a tab of their own: a
- * meeting started now (there are no phone calls) or planned. Meetings say « Bientôt ».
+ * a planned meeting (« Bientôt »). A meeting now starts from a conversation's camera.
  */
-function NewMenu({ canGroup, onNew }: { canGroup: boolean; onNew: (step: NewChatStep) => void }) {
+function NewMenu({ canGroup, onNew, onPlan }: { canGroup: boolean; onNew: (step: NewChatStep) => void; onPlan: () => void }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
@@ -316,42 +343,121 @@ function NewMenu({ canGroup, onNew }: { canGroup: boolean; onNew: (step: NewChat
         <Plus className="size-5" aria-hidden />
       </Button>
       <Menu open={open} onClose={close} anchorRef={anchor} label="Nouveau">
-        {(soon) => (
-          <>
-            <MenuItem icon={<MessageSquarePlus />} label="Nouvelle discussion" onClick={() => (close(), onNew("start"))} />
-            {canGroup && <MenuItem icon={<UsersRound />} label="Nouveau groupe" onClick={() => (close(), onNew("group"))} />}
-            <span className="my-1 block h-px bg-border" aria-hidden />
-            <MenuItem icon={<Video />} label="Démarrer une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.start)} />
-            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.plan)} />
-          </>
-        )}
+        <MenuItem icon={<MessageSquarePlus />} label="Nouvelle discussion" onClick={() => (close(), onNew("start"))} />
+        {canGroup && <MenuItem icon={<UsersRound />} label="Nouveau groupe" onClick={() => (close(), onNew("group"))} />}
+        <span className="my-1 block h-px bg-border" aria-hidden />
+        <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" onClick={() => (close(), onPlan())} />
       </Menu>
     </>
   );
 }
 
 /**
- * « Réunions », a filter of the list: meetings live beside the conversations. Until
- * they exist it says what they will be; « + » and a conversation's camera offer them too.
+ * « Réunions », a filter of the list: meetings going on, those planned (next 60 days),
+ * those held (last 30 days), each in its conversation. Read when shown and when the inbox
+ * says something changed.
  */
-function MeetingsPane() {
-  return (
-    <div className="chat-scroll flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pb-6 pt-12 text-center">
-      <span className="grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">
-        <Video aria-hidden />
-      </span>
-      <p className="mt-4 text-base font-medium text-fg">Réunions vidéo</p>
-      <p className="mt-1 max-w-72 text-sm text-fg-muted">Les réunions en cours et à venir s’afficheront ici. Démarrez-en une tout de suite ou planifiez-la ; depuis une discussion, la caméra la lance avec ses membres.</p>
-      <div className="mt-6 flex w-full max-w-72 flex-col gap-2">
-        <Button variant="primary" disabled leftIcon={<Video className="size-4" aria-hidden />} className="justify-center">
-          Démarrer une réunion
-        </Button>
-        <Button variant="outline" disabled leftIcon={<CalendarPlus className="size-4" aria-hidden />} className="justify-center">
-          Planifier une réunion
-        </Button>
+/** « 13:09 » today, else « Hier · 13:09 », « 05/12 · 13:09 ». */
+const pastDay = (at: string) => {
+  const day = shortWhen(at);
+  return day.includes(":") ? day : `${day} · ${formatTime(at)}`;
+};
+
+function MeetingsPane({ byConversation, inbox, onOpen }: { byConversation: Map<number, ConversationSummary>; inbox: number; onOpen: (id: number) => void }) {
+  const { prepare, call } = useCall();
+  const [items, setItems] = useState<MeetingListItem[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let stale = false;
+    void myMeetings().then((res) => {
+      if (stale) return;
+      if (res.success) setItems(res.data);
+      else setError(res.error);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [inbox]);
+
+  const shown = (items ?? []).filter((m) => byConversation.has(m.conversationId));
+  const sections: { label: string; rows: MeetingListItem[] }[] = [
+    { label: "En cours", rows: shown.filter((m) => m.state === "live") },
+    { label: "À venir", rows: shown.filter((m) => m.state === "upcoming") },
+    { label: "Passées", rows: shown.filter((m) => m.state === "past") },
+  ];
+  const hint = <p className="px-3 pb-4 pt-2 text-xs text-fg-muted">Pour en planifier une, ouvrez une discussion ou un groupe : ⋮ › Planifier une réunion. La caméra en haut en démarre une tout de suite.</p>;
+
+  if (items === null && !error) {
+    return (
+      <div className="flex flex-1 items-center justify-center text-fg-muted" role="status">
+        <LoaderCircle className="size-5 animate-spin" aria-hidden />
+        <span className="sr-only">Chargement…</span>
       </div>
-      <p className="mt-3 rounded-full bg-surface-hover px-3 py-0.5 text-xs font-medium text-fg-secondary">Bientôt disponible</p>
-    </div>
+    );
+  }
+  if (error) return <p className="px-6 py-12 text-center text-sm text-danger">{error}</p>;
+  if (shown.length === 0) {
+    return (
+      <div className="chat-scroll flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pb-6 pt-12 text-center">
+        <span className="grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">
+          <Video aria-hidden />
+        </span>
+        <p className="mt-4 text-base font-medium text-fg">Aucune réunion</p>
+        <p className="mt-1 max-w-72 text-sm text-fg-muted">Pour en planifier une, ouvrez une discussion ou un groupe : ⋮ › Planifier une réunion. La caméra en haut en démarre une tout de suite.</p>
+      </div>
+    );
+  }
+  return (
+    <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      {sections.map(
+        (section) =>
+          section.rows.length > 0 && (
+            <li key={section.label}>
+              <ListTitle count={section.rows.length}>{section.label}</ListTitle>
+              <ul>
+                {section.rows.map((m) => {
+                  const c = byConversation.get(m.conversationId)!;
+                  const open = m.state === "live" || (m.state === "upcoming" && m.end !== null && meetingOpen({ starts_at: m.start, ends_at: m.end }));
+                  const join = open && call?.conversationId !== m.conversationId;
+                  const when =
+                    m.state === "live"
+                      ? `En cours depuis ${formatTime(m.start)}`
+                      : m.state === "upcoming" && m.end
+                        ? plannedWhen({ starts_at: m.start, ends_at: m.end })
+                        : `${pastDay(m.start)}${m.end ? ` · ${meetingDuration(m.start, m.end)}` : ""} · ${m.people > 1 ? `${m.people} personnes` : "sans réponse"}`;
+                  return (
+                    <li key={m.key} className="flex items-center gap-1 rounded-xl pr-2 transition-colors hover:bg-surface-hover/60">
+                      <button type="button" onClick={() => onOpen(m.conversationId)} className="focus-ring flex h-[4.5rem] min-w-0 flex-1 items-center gap-3 rounded-xl px-2 text-left">
+                        <ConversationAvatar conversation={c} size="lg" />
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="truncate text-sm font-medium text-fg">{m.title ?? conversationTitle(c)}</span>
+                          <span className={cn("truncate text-sm", m.state === "live" ? "font-medium text-success" : "text-fg-muted")}>
+                            {m.title ? `${conversationTitle(c)} · ` : ""}
+                            {when}
+                          </span>
+                        </span>
+                      </button>
+                      {join && (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            prepare({ meetingId: m.meetingId, conversationId: m.conversationId, plan: m.plan ?? undefined });
+                            onOpen(m.conversationId);
+                          }}
+                          className={cn(JOIN_LOOK, "shrink-0 rounded-full")}
+                        >
+                          Rejoindre
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          )
+      )}
+      <li>{hint}</li>
+    </ul>
   );
 }
 
@@ -381,9 +487,9 @@ function ConversationRow({
       }}
       aria-current={active ? "page" : undefined}
       aria-busy={opening || undefined}
-      className={cn("focus-ring flex h-[4.5rem] items-center gap-3 rounded-xl px-3 transition-colors", active || opening ? "bg-surface-hover" : "hover:bg-surface-hover/60")}
+      className={cn("focus-ring flex h-[4.5rem] items-center gap-3 rounded-xl px-2 transition-colors", active || opening ? "bg-surface-hover" : "hover:bg-surface-hover/60")}
     >
-      <span className="relative shrink-0">
+      <span className="relative grid shrink-0">
         <ConversationAvatar conversation={c} size="lg" />
         {opening && (
           <span className="absolute inset-0 grid place-items-center rounded-full bg-surface/70">
@@ -394,14 +500,14 @@ function ConversationRow({
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-base text-fg">{conversationTitle(c)}</span>
+          <span className={cn("min-w-0 flex-1 truncate text-sm text-fg", unread ? "font-bold" : "font-medium")}>{conversationTitle(c)}</span>
           <span className={cn("shrink-0 text-xs tabular-nums", unread && !c.muted ? "font-medium text-fg" : "text-fg-muted")}>{shortWhen(c.last_message_at)}</span>
         </span>
         <span className="flex items-center gap-2">
-          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "text-fg-secondary" : "text-fg-muted")}>{lastMessagePreview(c, myName)}</span>
+          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "text-fg" : "text-fg-muted")}>{lastMessagePreview(c, myName)}</span>
           {c.muted && <BellOff className="size-3.5 shrink-0 text-fg-subtle" aria-label="En sourdine" />}
           {unread && (
-            <span className={cn("grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-2 text-xs font-semibold tabular-nums", c.muted ? "bg-surface-hover text-fg-muted" : "bg-brand text-brand-foreground")}>
+            <span className={cn("grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-xs font-semibold tabular-nums", c.muted ? "bg-surface-hover text-fg-muted" : "bg-danger-solid text-white")}>
               {c.unread > 99 ? "99+" : c.unread}
               <span className="sr-only"> non lus</span>
             </span>
@@ -412,7 +518,14 @@ function ConversationRow({
   );
 }
 
-const SECTION_LABEL = "px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-fg-muted";
+/** « Non lues (2) »: the title of a part of the list. */
+function ListTitle({ count, children }: { count?: number; children: ReactNode }) {
+  return (
+    <h2 className="px-2 pb-1 pt-4 text-base font-semibold tracking-tight">
+      {children} {count !== undefined && <span className="font-normal tabular-nums text-fg-muted">({count})</span>}
+    </h2>
+  );
+}
 
 /**
  * Messages found by their words (search_messages: only what I may read), asked once
@@ -467,7 +580,7 @@ function FoundMessages({ found, meId, titleOf, onOpen }: { found: ReturnType<typ
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{titleOf ? titleOf(hit) : sender}</span>
                 <span className="shrink-0 text-xs tabular-nums text-fg-muted">{shortWhen(hit.created_at)}</span>
               </span>
-              <span className="line-clamp-2 text-[13px] leading-snug text-fg-secondary">
+              <span className="line-clamp-2 text-sm leading-snug text-fg-secondary">
                 {titleOf && <span className="text-fg-muted">{sender} : </span>}
                 {snippetParts(hit.snippet).map((p, i) =>
                   p.hit ? (
@@ -510,8 +623,16 @@ function nameColor(staffId: number | null): string {
 
 function ConversationAvatar({ conversation, size }: { conversation: ConversationSummary; size: "md" | "lg" }) {
   const box = size === "lg" ? "size-12" : "size-10";
+  const online = useOnline();
   if (conversation.kind === "direct") {
-    return <Avatar src={avatarSrc({ username: conversation.other_username })} name={conversationTitle(conversation)} size="md" className={box} />;
+    const here = conversation.other_staff_id !== null && online.has(conversation.other_staff_id);
+    return (
+      // a box of its own (grid), so the dot sits on the avatar wherever it is placed
+      <span className="relative grid shrink-0">
+        <Avatar src={avatarSrc({ username: conversation.other_username })} name={conversationTitle(conversation)} size="md" className={box} />
+        {here && <OnlineDot />}
+      </span>
+    );
   }
   return (
     <span className={cn("grid shrink-0 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-5", box)} aria-hidden>
@@ -520,18 +641,20 @@ function ConversationAvatar({ conversation, size }: { conversation: Conversation
   );
 }
 
-/** The line under a conversation's name: for a person, their job and service; for a group, who is in it ("Amira, Sami, Vous"). */
-function headerLine(thread: Thread, me: Me, jobLabel: (code: string) => string, serviceName: (code: string) => string): string {
-  const { conversation, members } = thread;
-  if (conversation.kind === "direct") {
-    const other = members.find((m) => m.id !== me.staffId);
-    return other ? `${jobLabel(other.role)} · ${serviceName(other.department)}` : conversationKindLabel(conversation, serviceName);
-  }
-  const names = members
-    .filter((m) => m.id !== me.staffId)
-    .map((m) => m.full_name.split(" ")[0])
-    .sort((a, b) => a.localeCompare(b, "fr"));
-  return (conversation.is_member ? [...names, "Vous"] : names).join(", ");
+/** « écrit… » (a direct conversation), « Amira écrit… », « Amira et Sami écrivent… », « 3 personnes écrivent… ». */
+function typingLine(thread: Thread, typing: readonly number[]): string | null {
+  const names = thread.members.filter((m) => typing.includes(m.id)).map((m) => m.full_name.split(" ")[0]);
+  if (!names.length) return null;
+  if (thread.conversation.kind === "direct") return "écrit…";
+  if (names.length === 1) return `${names[0]} écrit…`;
+  return names.length === 2 ? `${names[0]} et ${names[1]} écrivent…` : `${names.length} personnes écrivent…`;
+}
+
+/** The line under a conversation's name: a person's job and service, or how many a group has. */
+function headerLine({ conversation, members }: Thread, me: Me, jobLabel: (code: string) => string, serviceName: (code: string) => string): string {
+  if (conversation.kind === "group") return plural(members.length, "membre");
+  const other = members.find((m) => m.id !== me.staffId);
+  return other ? `${jobLabel(other.role)} · ${serviceName(other.department)}` : conversationKindLabel(conversation, serviceName);
 }
 
 /* ───────────── the open conversation ───────────── */
@@ -562,7 +685,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
 /** No conversation open (/messages): an invitation, on a computer only. */
 export function NoConversation() {
   return (
-    <div className="grid flex-1 place-items-center bg-surface-raised p-6">
+    <div className="grid flex-1 place-items-center p-6">
       <div className="max-w-md text-center">
         <span className="mx-auto grid size-20 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-9">
           <MessageSquareText aria-hidden />
@@ -637,12 +760,24 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     setUrlSeen(fromUrl);
     if (fromUrl) setFocus({ id: fromUrl, n: (focus?.n ?? 0) + 1 });
   }
-  const older = useThreadMessages(conversation.id, thread.messages, thread.more, focus?.id ?? null);
+  const older = useThreadMessages(conversation.id, thread.messages, thread.more, focus?.id ?? null, me.staffId);
+  const typingNow = typingLine(thread, older.typing);
+  const online = useOnline();
+  const otherOnline = conversation.kind === "direct" && conversation.other_staff_id !== null && online.has(conversation.other_staff_id);
   const messages = older.all;
+  const incoming = messages.reduce((n, m) => (m.sender_staff_id !== me.staffId ? n + 1 : n), 0);
   const canSeeHistory = can(useRights(), "messages.history");
   // the admin reading a group they are not in: no writing, reacting or read marks
   const reading = !conversation.is_member;
+  // « Annonces »: everyone reads and reacts, the direction, HR and the chefs write
+  const silent = !reading && !conversation.can_write;
   const [text, setText] = useState("");
+  const [caret, setCaret] = useState(0);
+  const mentionListId = useId();
+  /** The choice reached with the arrows; null: the first person, never « @tous » by default. */
+  const [mentionActive, setMentionActive] = useState<number | null>(null);
+  /** Where the @ whose list was closed (Escape) is. */
+  const [mentionClosed, setMentionClosed] = useState<number | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -694,6 +829,8 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   const lastId = messages.at(-1)?.id ?? 0;
   const isGroup = conversation.kind === "group";
   const [membersOpen, setMembersOpen] = useState<false | "members" | "rename">(false);
+  // « Planifier une réunion » (new), or a planned one opened from its line
+  const [planning, setPlanning] = useState<CalendarEvent | "new" | null>(null);
   const somethingToSend = Boolean(text.trim()) || files.length > 0;
   const outboxSize = outbox.length;
 
@@ -799,16 +936,55 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     if (fileInput.current) fileInput.current.value = "";
   };
 
-  /** Puts an emoji where the cursor is. */
-  const insert = (emoji: string) => {
+  /** Writes something at the cursor, or over the text from `from` up to it. */
+  const insert = (added: string, from?: number) => {
     const el = input.current;
-    const start = el?.selectionStart ?? text.length;
+    const start = from ?? el?.selectionStart ?? text.length;
     const end = el?.selectionEnd ?? text.length;
-    setText((t) => (t.slice(0, start) + emoji + t.slice(end)).slice(0, MESSAGE_MAX_LENGTH));
+    setText((t) => (t.slice(0, start) + added + t.slice(end)).slice(0, MESSAGE_MAX_LENGTH));
+    setCaret(start + added.length);
     requestAnimationFrame(() => {
       el?.focus();
-      el?.setSelectionRange(start + emoji.length, start + emoji.length);
+      el?.setSelectionRange(start + added.length, start + added.length);
     });
+  };
+
+  // an @ being typed in a group: whom it may tag
+  const typed = isGroup && !reading ? mentionQuery(text, caret) : null;
+  const choices: MentionChoice[] =
+    typed && typed.start !== mentionClosed
+      ? [
+          ...(canManageGroup(groupRights, conversation.department) && mentionMatches(EVERYONE, typed.query) ? [{ key: "all", name: EVERYONE, detail: "Tout le groupe", person: null }] : []),
+          ...thread.members
+            .filter((m) => m.id !== me.staffId && mentionMatches(m.full_name, typed.query))
+            .sort((a, b) => a.full_name.localeCompare(b.full_name, "fr"))
+            .map((m) => ({ key: String(m.id), name: m.full_name, detail: `${jobs.label(m.role)} · ${services.name(m.department)}`, person: { id: m.id, username: m.username } })),
+        ]
+      : [];
+  const activeChoice = Math.min(mentionActive ?? Math.max(0, choices.findIndex((c) => c.person)), choices.length - 1);
+  const pickMention = (choice: MentionChoice) => {
+    insert(`@${choice.name} `, typed!.start);
+    setMentionActive(null);
+  };
+  const onMentionKey = (e: ReactKeyboardEvent) => {
+    if (!choices.length || e.nativeEvent.isComposing) return false;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") setMentionActive((activeChoice + (e.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length);
+    else if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") pickMention(choices[activeChoice]);
+    else if (e.key === "Escape") setMentionClosed(typed!.start);
+    else return false;
+    e.preventDefault();
+    return true;
+  };
+
+  /** The names a message tags, as written in it. */
+  const mentionNames = useMemo(() => {
+    const names = new Map([...people, ...thread.members].map((p) => [p.id, p.full_name]));
+    return (ids: readonly number[], everyone: boolean) => [...ids.flatMap((id) => names.get(id) ?? []), ...(everyone ? [EVERYONE] : [])];
+  }, [people, thread.members]);
+  const namesIn = (body: string) => {
+    if (!isGroup) return [];
+    const found = findMentions(body, thread.members.filter((m) => m.id !== me.staffId));
+    return mentionNames(found.ids, found.everyone && canManageGroup(groupRights, conversation.department));
   };
 
   const patchOutgoing = (key: string, change: (e: Outgoing) => Partial<Outgoing>) => setOutbox((o) => o.map((e) => (e.key === key ? { ...e, ...change(e) } : e)));
@@ -850,7 +1026,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           setFileState(key, i, { state: "failed" });
           throw new Error(`Impossible d’envoyer ${f.file.name}.`);
         }
-        const uploaded = { path: ticket.data.path, name: ticket.data.name, mimeType: file.type, size: file.size };
+        const uploaded = { path: ticket.data.path, name: ticket.data.name, mimeType: file.type, size: file.size, ...(f.voice && { durationMs: f.voice.durationMs, waveform: f.voice.waveform }) };
         setFileState(key, i, { state: "sent", uploaded });
         attachments.push(uploaded);
       }
@@ -890,6 +1066,16 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
     setFiles([]);
     setReplyTo(null);
     input.current?.focus();
+    await deliver(key);
+  };
+
+  /** A recorded voice message leaves at once, as its own message (the text being typed stays). */
+  const sendVoice = async ({ file, durationMs, waveform }: VoiceRecording) => {
+    const key = `out-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const entry: Outgoing = { key, body: "", replyToId: replyTo?.id ?? null, files: [{ file, state: "waiting", voice: { durationMs, waveform } }], state: "sending" };
+    outboxRef.current = [...outboxRef.current, entry];
+    setOutbox(outboxRef.current);
+    setReplyTo(null);
     await deliver(key);
   };
 
@@ -979,19 +1165,26 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
   let previousDay = "";
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-3 bg-surface-raised px-2 md:px-4">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-border px-2 md:h-[4.5rem] md:gap-3 md:px-4">
         <Link href="/messages" aria-label="Retour aux discussions" className={cn(ICON_BUTTON, "xl:hidden")}>
           <ArrowLeft aria-hidden />
         </Link>
         <ConversationAvatar conversation={conversation} size="md" />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-medium leading-tight text-fg">{conversationTitle(conversation)}</h2>
-          <p className="truncate text-sm leading-tight text-fg-muted">{headerLine(thread, me, jobs.label, services.name)}</p>
+          <h2 className="truncate text-base font-semibold leading-tight tracking-tight text-fg">{conversationTitle(conversation)}</h2>
+          {typingNow ? (
+            <p className="truncate text-sm leading-tight text-brand" aria-live="polite">
+              {typingNow}
+            </p>
+          ) : (
+            <p className="truncate text-sm leading-tight text-fg-muted">
+              {otherOnline && <span className="text-success">En ligne · </span>}
+              {headerLine(thread, me, jobs.label, services.name)}
+            </p>
+          )}
         </div>
-        <SoonButton label="Démarrer une réunion" soon={MEETINGS_SOON.startWith(isGroup)}>
-          <Video aria-hidden />
-        </SoonButton>
-        <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
+        <div className="flex shrink-0 md:gap-1">
+        {conversation.can_write && <StartMeetingButton conversationId={conversation.id} className={ICON_BUTTON} />}
         <button
           type="button"
           onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
@@ -1007,11 +1200,12 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             <UsersRound aria-hidden />
           </button>
         ) : (
-          <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={() => void leave()} onMembers={() => setMembersOpen("members")} onRename={canManageGroup(groupRights, conversation.department) ? () => setMembersOpen("rename") : undefined} />
+          <ThreadMenu muted={mutedNow} isGroup={isGroup} disabled={leaving} onToggleMute={() => void toggleMute()} onLeave={conversation.can_leave ? () => void leave() : undefined} onMembers={() => setMembersOpen("members")} onRename={!conversation.automatic && canManageGroup(groupRights, conversation.department) ? () => setMembersOpen("rename") : undefined} onPlan={conversation.can_write ? () => setPlanning("new") : undefined} />
         )}
+        </div>
       </header>
       {searchOpen && (
-        <div className="relative z-10 shrink-0 border-b border-border bg-surface-raised px-3 pb-2">
+        <div className="relative z-10 shrink-0 border-b border-border bg-bg px-3 py-2">
           <div className="flex items-center gap-2">
             <SearchField
               label="Rechercher dans la discussion"
@@ -1044,15 +1238,18 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
           )}
         </div>
       )}
+      {!reading && <ConversationCall conversationId={conversation.id} title={conversationTitle(conversation)} me={{ name: me.name, username: me.username ?? "" }} incoming={incoming} />}
+      {planning === "new" && <PlanMeetingSheet conversationId={conversation.id} event={null} onClose={() => setPlanning(null)} />}
+      {planning && planning !== "new" && <PlannedMeetingSheet event={planning} me={me.staffId} inConversation onClose={() => setPlanning(null)} />}
       {isGroup && <GroupMembers open={membersOpen !== false} renaming={membersOpen === "rename"} onClose={() => setMembersOpen(false)} conversation={conversation} members={thread.members} meId={me.staffId} people={people} rights={groupRights} />}
       {leaving && (
-        <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border bg-surface-raised py-2 text-sm text-fg-secondary" role="status">
+        <p className="flex shrink-0 items-center justify-center gap-2 border-b border-border py-2 text-sm text-fg-secondary" role="status">
           <LoaderCircle className="size-4 animate-spin" aria-hidden />
           Vous quittez la discussion…
         </p>
       )}
 
-      <div ref={older.scroller} className="chat-scroll min-h-0 flex-1 overflow-y-auto bg-bg [overflow-anchor:none]" role="log" aria-live="polite">
+      <div ref={older.scroller} className="chat-scroll min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]" role="log" aria-live="polite">
         <div className="flex flex-col px-3 py-3 md:px-[5%]">
           {older.more ? (
             <p ref={older.top} className="flex justify-center py-2 text-fg-muted" role="status">
@@ -1062,17 +1259,17 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             shown.length > 0 && <p className="mb-1 self-center px-3 py-1 text-xs text-fg-muted">Début de la discussion</p>
           )}
           {shown.length === 0 && outbox.length === 0 && (
-            <p className="mx-auto mt-8 rounded-lg bg-surface px-4 py-2 text-center text-sm text-fg-muted shadow-sm">{reading ? "Aucun message pour l’instant." : "Aucun message pour l’instant. Écrivez le premier."}</p>
+            <p className="mx-auto mt-8 rounded-lg bg-surface px-4 py-2 text-center text-sm text-fg-muted shadow-sm">{!conversation.can_write ? "Aucun message pour l’instant." : "Aucun message pour l’instant. Écrivez le premier."}</p>
           )}
           {shown.map((message, i) => {
             const day = formatDate(message.created_at);
             const newDay = day !== previousDay;
             previousDay = day;
             const prev = shown[i - 1];
-            const firstOfRun = newDay || !prev || prev.sender_staff_id !== message.sender_staff_id;
+            const firstOfRun = newDay || !prev || prev.kind !== "text" || prev.sender_staff_id !== message.sender_staff_id;
             return (
               <div key={message.id} data-message-id={message.id} className={cn("-mx-2 flex flex-col rounded-xl px-2 transition-colors duration-700", lit === message.id && "bg-brand-subtle")}>
-                {newDay && <p className="my-3 self-center rounded-lg bg-surface px-3 py-1 text-xs font-medium text-fg-secondary shadow-sm">{dayLabel(day)}</p>}
+                {newDay && <p className="my-3 self-center rounded-full bg-surface px-3 py-1 text-xs font-medium text-fg-secondary shadow-sm">{dayLabel(day)}</p>}
                 {i === firstNewIndex && (
                   <p ref={newMark} className="my-3 flex scroll-mt-4 items-center gap-3 text-xs font-medium text-fg-secondary" role="separator">
                     <span className="h-px flex-1 bg-border-strong" aria-hidden />
@@ -1080,8 +1277,14 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                     <span className="h-px flex-1 bg-border-strong" aria-hidden />
                   </p>
                 )}
+                {message.kind === "meeting" ? (
+                  <MeetingLine message={message} mine={message.sender_staff_id === me.staffId} group={isGroup} canJoin={!reading} />
+                ) : message.kind === "plan" ? (
+                  <PlanLine message={message} mine={message.sender_staff_id === me.staffId} group={isGroup} canJoin={!reading} onOpen={setPlanning} />
+                ) : (
                 <Bubble
                   message={message}
+                  mentions={edits.has(message.id) ? namesIn(message.body) : mentionNames(message.mentions, message.mentions_all)}
                   mine={message.sender_staff_id === me.staffId}
                   firstOfRun={firstOfRun}
                   showSender={isGroup}
@@ -1090,7 +1293,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                   readBy={message.sender_staff_id === me.staffId ? readersOf(message).length > 0 : null}
                   onOpenAttachment={openAttachment}
                   images={images}
-                  onReply={reply}
+                  onReply={conversation.can_write ? reply : undefined}
                   onEdit={edit}
                   onDelete={(m) => void remove(m)}
                   me={me.staffId}
@@ -1099,31 +1302,35 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
                   readOnly={reading}
                   canSeeHistory={canSeeHistory}
                 />
+                )}
               </div>
             );
           })}
           {outbox.map((e) => (
-            <OutgoingBubble key={e.key} entry={e} quoted={e.replyToId ? byId.get(e.replyToId) : undefined} onRetry={() => void deliver(e.key)} onDiscard={() => discard(e.key)} />
+            <OutgoingBubble key={e.key} entry={e} mentions={namesIn(e.body)} quoted={e.replyToId ? byId.get(e.replyToId) : undefined} onRetry={() => void deliver(e.key)} onDiscard={() => discard(e.key)} />
           ))}
           <div ref={bottom} />
         </div>
       </div>
 
       {reading ? (
-        <div className="flex shrink-0 flex-col items-center gap-2 border-t border-border bg-surface px-4 py-3 sm:flex-row sm:justify-between">
+        <div className="flex shrink-0 flex-col items-center gap-2 border-t border-border px-4 py-3 sm:flex-row sm:justify-between">
           <p className="text-center text-sm text-fg-secondary sm:text-left">Vous lisez ce groupe sans en être membre.</p>
           <Button size="sm" leftIcon={<UserPlus aria-hidden />} onClick={join} disabled={isPending} className="w-full sm:w-auto">
             M’ajouter pour écrire
           </Button>
         </div>
+      ) : silent ? (
+        <p className="shrink-0 border-t border-border px-4 py-4 text-center text-sm text-fg-secondary">Seuls la direction, les RH et les chefs écrivent ici.</p>
       ) : (
       <form
-        className="shrink-0 border-t border-border bg-surface px-2 py-2 md:px-4"
+        className="relative shrink-0 px-3 pb-3 pt-1 md:px-4 md:pb-4"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
+        {choices.length > 0 && <MentionList id={mentionListId} choices={choices} active={activeChoice} onPick={pickMention} />}
         {(replyTo || editing || files.length > 0) && (
           <div className="mb-2 rounded-xl border border-border bg-surface-raised px-2 pb-1 pt-2">
             {(replyTo || editing) && (
@@ -1166,7 +1373,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         )}
 
         {/* one pill: attach, emoji, the text, then the microphone or send */}
-        <div className="flex min-h-12 items-end gap-0.5 rounded-xl border border-border-strong bg-surface px-2 focus-within:border-[var(--accent-ring)]">
+        <div className="flex min-h-12 items-end gap-0.5 rounded-2xl border border-border-strong bg-bg px-1.5 focus-within:border-[var(--accent-ring)]">
           <input ref={fileInput} type="file" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" onChange={(e) => pick(e.target.files)} />
           {!editing && (
             <button
@@ -1188,8 +1395,19 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
               rows={1}
               value={text}
               maxLength={MESSAGE_MAX_LENGTH}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                setCaret(e.target.selectionStart);
+                setMentionActive(null);
+                if (!e.target.value.includes("@")) setMentionClosed(null);
+                if (e.target.value.trim() && !reading) older.sendTyping();
+              }}
+              onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+              aria-autocomplete={isGroup ? "list" : undefined}
+              aria-controls={choices.length ? mentionListId : undefined}
+              aria-activedescendant={choices.length ? `${mentionListId}-${activeChoice}` : undefined}
               onKeyDown={(e) => {
+                if (onMentionKey(e)) return;
                 // Enter sends on a keyboard; Shift+Enter makes a new line. On a phone, Enter makes a new line.
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
                   e.preventDefault();
@@ -1211,9 +1429,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
               {editing ? <Check aria-hidden /> : <SendHorizontal aria-hidden />}
             </button>
           ) : (
-            <SoonButton label="Message vocal" soon="Les messages vocaux arrivent bientôt." className="my-0.5 size-11 [&>svg]:size-[22px]">
-              <Mic aria-hidden />
-            </SoonButton>
+            <VoiceRecorder onRecorded={(recording) => void sendVoice(recording)} onError={(message) => flash("danger", message)} maxSeconds={VOICE_MAX_SECONDS} minMs={VOICE_MIN_MS} className="my-0.5 size-11 [&>svg]:size-[22px]" />
           )}
         </div>
       </form>
@@ -1267,16 +1483,19 @@ function ThreadMenu({
   onLeave,
   onMembers,
   onRename,
+  onPlan,
 }: {
   muted: boolean;
   /** A group: its members, and leaving it (a direct conversation is never left). */
   isGroup: boolean;
   disabled: boolean;
   onToggleMute: () => void;
-  onLeave: () => void;
+  /** Left out where one cannot leave: an automatic group. */
+  onLeave?: () => void;
   onMembers: () => void;
   /** Whoever manages the group renames it. */
   onRename?: () => void;
+  onPlan?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -1287,36 +1506,12 @@ function ThreadMenu({
         <EllipsisVertical aria-hidden />
       </button>
       <Menu open={open} onClose={close} anchorRef={anchor} label="Options de la discussion" className="w-64">
-        {(soon) => (
-          <>
-            {isGroup && <MenuItem icon={<UsersRound />} label="Membres du groupe" onClick={() => (close(), onMembers())} />}
-            {isGroup && onRename && <MenuItem icon={<Pencil />} label="Renommer le groupe" onClick={() => (close(), onRename())} />}
-            <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" badge="Bientôt" onClick={() => soon(MEETINGS_SOON.planWith)} />
-            <MenuItem icon={muted ? <BellRing /> : <BellOff />} label={muted ? "Réactiver les alertes" : "Mettre en sourdine"} onClick={() => (close(), onToggleMute())} />
-            {isGroup && <MenuItem icon={<LogOut />} label="Quitter le groupe" tone="danger" onClick={() => (close(), onLeave())} />}
-          </>
-        )}
+        {isGroup && <MenuItem icon={<UsersRound />} label="Membres du groupe" onClick={() => (close(), onMembers())} />}
+        {isGroup && onRename && <MenuItem icon={<Pencil />} label="Renommer le groupe" onClick={() => (close(), onRename())} />}
+        {onPlan && <MenuItem icon={<CalendarPlus />} label="Planifier une réunion" onClick={() => (close(), onPlan())} />}
+        <MenuItem icon={muted ? <BellRing /> : <BellOff />} label={muted ? "Réactiver les alertes" : "Mettre en sourdine"} onClick={() => (close(), onToggleMute())} />
+        {isGroup && onLeave && <MenuItem icon={<LogOut />} label="Quitter le groupe" tone="danger" onClick={() => (close(), onLeave())} />}
       </Menu>
-    </>
-  );
-}
-
-/**
- * A button for what is coming (calls, meetings, voice messages, search): it is there,
- * and says so when pressed instead of doing nothing.
- */
-function SoonButton({ label, soon, className, children }: { label: string; soon: string; className?: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <button ref={anchor} type="button" onClick={() => setOpen(true)} aria-label={`${label} (bientôt disponible)`} title={label} aria-haspopup="dialog" aria-expanded={open} className={cn(ICON_BUTTON, className)}>
-        {children}
-      </button>
-      <AnchoredPopover open={open} onClose={() => setOpen(false)} anchorRef={anchor} align="end" role="status" className="w-64 p-3">
-        <p className="text-sm font-medium text-fg">{label}</p>
-        <p className="mt-0.5 text-sm text-fg-muted">{soon}</p>
-      </AnchoredPopover>
     </>
   );
 }
@@ -1364,7 +1559,7 @@ function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: bo
           {revisions.map((r) => (
             <li key={r.id} className="border-b border-border px-3 py-2 last:border-b-0">
               <p className="text-xs text-fg-muted">{r.kind === "delete" ? `Supprimé le ${when(r.changed_at)}` : `Modifié le ${when(r.changed_at)}, avant :`}</p>
-              {r.body ? <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg">{r.body}</p> : r.files.length === 0 && <p className="mt-0.5 text-sm italic text-fg-muted">Sans texte</p>}
+              {r.body ? <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg"><LinkedText text={r.body} /></p> : r.files.length === 0 && <p className="mt-0.5 text-sm italic text-fg-muted">Sans texte</p>}
               {r.files.length > 0 && (
                 <ul className="mt-1 space-y-0.5">
                   {r.files.map((f, i) => (
@@ -1383,7 +1578,7 @@ function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: bo
           {!message.deleted_at && (
             <li className="px-3 py-2">
               <p className="text-xs text-fg-muted">Version actuelle :</p>
-              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg">{message.body}</p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg"><LinkedText text={message.body} /></p>
             </li>
           )}
           {revisions.length === 0 && <li className="px-3 py-2 text-sm text-fg-muted">Aucune version antérieure enregistrée (modifié avant la mise en place de l’historique).</li>}
@@ -1399,7 +1594,7 @@ function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: bo
  * pushed out of that page, and what the conversation's private channel brings live
  * (migration 20261209120000): each event names a message, read again as it is now.
  */
-function useThreadMessages(conversationId: number, page: Message[], pageMore: boolean, focusId: number | null) {
+function useThreadMessages(conversationId: number, page: Message[], pageMore: boolean, focusId: number | null, meId: number) {
   const router = useRouter();
   const [live, setLive] = useState<ReadonlyMap<number, Message>>(new Map());
   const [reads, setReads] = useState<ReadonlyMap<number, string>>(new Map());
@@ -1407,6 +1602,10 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
   const [keptMore, setKeptMore] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
+  // who is typing, until when (ms); nothing is stored, a « typing » broadcast lasts TYPING_SHOWN
+  const [typingUntil, setTypingUntil] = useState<ReadonlyMap<number, number>>(new Map());
+  const channel = useRef<RealtimeChannel | null>(null);
+  const lastTypingSent = useRef(0);
   const sought = useRef<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLParagraphElement>(null);
@@ -1449,10 +1648,17 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
       if (disposed || asked.get(id) !== turn || !res.success || !res.data) return;
       const message = res.data;
       setLive((l) => new Map(l).set(id, message));
+      // their message arrived: they are no longer typing
+      const sender = message.sender_staff_id;
+      if (sender !== null) setTypingUntil((t) => (t.has(sender) ? new Map([...t].filter(([s]) => s !== sender)) : t));
     };
     const build = () =>
-      supabase
+      (channel.current = supabase
         .channel(`conversation:${conversationId}`, { config: { private: true } })
+        .on("broadcast", { event: "typing" }, ({ payload }) => {
+          const staffId = Number(payload?.staff_id);
+          if (Number.isInteger(staffId) && staffId !== meId) setTypingUntil((t) => new Map(t).set(staffId, Date.now() + TYPING_SHOWN));
+        })
         .on("broadcast", { event: "message" }, ({ payload }) => void fetchMessage(Number(payload?.message_id)))
         .on("broadcast", { event: "read" }, ({ payload }) => {
           const staffId = Number(payload?.staff_id);
@@ -1460,7 +1666,7 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
           if (Number.isInteger(staffId) && !Number.isNaN(Date.parse(at))) setReads((r) => new Map(r).set(staffId, at));
         })
         // members or name changed: rare, the page is read again
-        .on("broadcast", { event: "details" }, () => router.refresh());
+        .on("broadcast", { event: "details" }, () => router.refresh()));
     const leave = subscribeSignedIn(supabase, build, (status) => {
       if (disposed) return;
       if (status === "SUBSCRIBED") {
@@ -1470,9 +1676,27 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
     });
     return () => {
       disposed = true;
+      channel.current = null;
       leave();
     };
-  }, [conversationId, router]);
+  }, [conversationId, router, meId]);
+
+  // an indicator goes when its time is up
+  useEffect(() => {
+    if (!typingUntil.size) return;
+    const next = Math.min(...typingUntil.values());
+    const wait = setTimeout(() => setTypingUntil((t) => new Map([...t].filter(([, until]) => until > Date.now()))), Math.max(next - Date.now(), 0) + 50);
+    return () => clearTimeout(wait);
+  }, [typingUntil]);
+  const typing = useMemo(() => [...typingUntil.keys()], [typingUntil]);
+
+  /** Tells the others I am typing: at most once every TYPING_RESEND, while I type. */
+  const sendTyping = useCallback(() => {
+    const now = Date.now();
+    if (!channel.current || now - lastTypingSent.current < TYPING_RESEND) return;
+    lastTypingSent.current = now;
+    void channel.current.send({ type: "broadcast", event: "typing", payload: { staff_id: meId } });
+  }, [meId]);
 
   const load = useCallback(async () => {
     const first = all[0];
@@ -1514,12 +1738,15 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
     });
   }, [focusId, all, conversationId]);
 
-  return { all, more, scroller, top, reads, missing };
+  return { all, more, scroller, top, reads, missing, typing, sendTyping };
 }
+
+const TYPING_RESEND = 3000;
+const TYPING_SHOWN = 5000;
 
 /* ───────────── a message on its way ───────────── */
 
-type OutgoingFile = { file: File; state: "waiting" | "uploading" | "sent" | "failed"; uploaded?: AttachmentInput };
+type OutgoingFile = { file: File; state: "waiting" | "uploading" | "sent" | "failed"; uploaded?: AttachmentInput; voice?: { durationMs: number; waveform: number[] } };
 interface Outgoing {
   key: string;
   body: string;
@@ -1534,7 +1761,7 @@ interface Outgoing {
 const FILE_STATE: Record<OutgoingFile["state"], string> = { waiting: "En attente", uploading: "Envoi…", sent: "Envoyé", failed: "Échec" };
 
 /** My message as it leaves: « Envoi… » with each file's progress, or the failure and a retry. */
-function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing; quoted?: Message; onRetry: () => void; onDiscard: () => void }) {
+function OutgoingBubble({ entry, mentions, quoted, onRetry, onDiscard }: { entry: Outgoing; mentions: string[]; quoted?: Message; onRetry: () => void; onDiscard: () => void }) {
   const failed = entry.state === "failed";
   return (
     <div className="mt-0.5 flex flex-col items-end" aria-live="polite">
@@ -1552,8 +1779,13 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
         )}
         {entry.files.length > 0 && (
           <ul className="mb-1 flex flex-col gap-1">
-            {entry.files.map((f, i) => (
-              <li key={`${f.file.name}-${i}`} className="flex min-w-48 items-center gap-3 rounded-md bg-[var(--chat-quote)] px-3 py-2">
+            {entry.files.map((f, i) =>
+              f.voice ? (
+                <li key={`${f.file.name}-${i}`}>
+                  <VoicePlayer durationMs={f.voice.durationMs} waveform={f.voice.waveform} status={f.state === "failed" ? "Échec" : "Envoi…"} />
+                </li>
+              ) : (
+              <li key={`${f.file.name}-${i}`} className="flex min-w-48 items-center gap-2.5 rounded-md bg-[var(--chat-quote)] px-2.5 py-2">
                 <span className="grid size-8 shrink-0 place-items-center rounded bg-black/15 [&>svg]:size-4">
                   {f.state === "uploading" ? <LoaderCircle className="animate-spin" aria-hidden /> : f.state === "failed" ? <CircleAlert className="text-danger" aria-hidden /> : isImage(f.file.type) ? <ImageIcon aria-hidden /> : <FileText aria-hidden />}
                 </span>
@@ -1567,7 +1799,7 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
             ))}
           </ul>
         )}
-        {entry.body && <p className="whitespace-pre-wrap break-words">{entry.body}</p>}
+        {entry.body && <p className="whitespace-pre-wrap break-words"><LinkedText text={entry.body} mentions={mentions} /></p>}
         <p className={cn("mt-0.5 flex items-center justify-end gap-1 text-xs", failed ? "text-danger" : "text-[var(--chat-meta)]")}>
           {failed ? <CircleAlert className="size-3.5" aria-hidden /> : entry.sentId ? <Check className="size-3.5" aria-hidden /> : <Clock className="size-3.5" aria-hidden />}
           {failed ? "Non envoyé" : entry.sentId ? "Envoyé" : "Envoi…"}
@@ -1593,6 +1825,7 @@ function OutgoingBubble({ entry, quoted, onRetry, onDiscard }: { entry: Outgoing
 
 function Bubble({
   message,
+  mentions,
   mine,
   firstOfRun,
   showSender,
@@ -1611,6 +1844,8 @@ function Bubble({
   canSeeHistory = false,
 }: {
   message: Message;
+  /** The names it tags. */
+  mentions: string[];
   mine: boolean;
   firstOfRun: boolean;
   /** Groups: the sender's name and face on the first message of their run. */
@@ -1622,7 +1857,8 @@ function Bubble({
   onOpenAttachment: (a: Attachment) => void;
   /** The thread's picture links (useImageLinks). */
   images: ReturnType<typeof useImageLinks>;
-  onReply: (m: Message) => void;
+  /** Left out where one only reads. */
+  onReply?: (m: Message) => void;
   onEdit: (m: Message) => void;
   onDelete: (m: Message) => void;
   /** My staff id: my reaction is marked and can be taken back. */
@@ -1680,13 +1916,12 @@ function Bubble({
   const reactors = [...message.reactions].sort((a, b) => Number(b.staff_id === me) - Number(a.staff_id === me));
   const withFace = showSender && !mine;
   const time = `${message.edited_at && !deleted ? "modifié " : ""}${formatTime(message.created_at)}`;
-  const color = nameColor(message.sender_staff_id);
 
   // A phone has no hover: a tap on the bubble opens its menu. The menu and the reaction
   // bar are portals, so React still bubbles their clicks up to here: only a tap on the
   // bubble itself counts, or picking « Réagir » or an emoji would reopen the menu.
   const tapToOpen = (e: ReactMouseEvent) => {
-    if (!bubble.current?.contains(e.target as Node)) return;
+    if (!bubble.current?.contains(e.target as Node) || (e.target as Element).closest("a")) return;
     if ((!deleted || hasHistory) && window.matchMedia("(hover: none)").matches) openMenu();
   };
 
@@ -1718,7 +1953,7 @@ function Bubble({
         )}
       >
         {withFace && firstOfRun && (
-          <p className="mb-0.5 truncate pr-6 text-sm font-medium" style={{ color }}>
+          <p className="mb-0.5 truncate pr-6 text-xs font-semibold text-fg-muted">
             {message.sender_name}
           </p>
         )}
@@ -1761,6 +1996,10 @@ function Bubble({
                     <span className={cn(IMAGE_BOX, "block animate-pulse bg-black/10 motion-reduce:animate-none")} aria-hidden />
                   )}
                 </li>
+              ) : isVoice(a.mime_type) ? (
+              <li key={a.id}>
+                <VoicePlayer source={() => voiceLink(a.id).then((res) => (res.success ? res.data.url : null))} durationMs={a.duration_ms} waveform={a.waveform} />
+              </li>
               ) : (
               <li key={a.id}>
                 <button
@@ -1791,7 +2030,7 @@ function Bubble({
               Message supprimé
             </>
           ) : (
-            message.body
+            <LinkedText text={message.body} mentions={mentions} />
           )}
           <span className="invisible inline-block select-none pl-3 text-xs" aria-hidden>
             {meta}
@@ -1811,7 +2050,7 @@ function Bubble({
             aria-expanded={menuOpen}
             className={cn(
               "focus-ring absolute right-1 top-1 grid size-6 place-items-center rounded-full text-[var(--chat-meta)] opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:hidden",
-              mine ? "bg-[var(--chat-mine-bg)]" : "bg-[var(--surface)]",
+              mine ? "bg-brand" : "bg-[var(--surface)]",
               menuOpen && "opacity-100"
             )}
           >
@@ -1873,7 +2112,7 @@ function Bubble({
         </AnchoredPopover>
 
         <AnchoredPopover open={menuOpen} onClose={closeMenu} anchorRef={bubble} align={mine ? "end" : "start"} role="menu" aria-label="Actions sur le message" className="w-56 p-1">
-          {!readOnly && !deleted && <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />}
+          {!readOnly && !deleted && onReply && <MenuItem icon={<CornerUpLeft />} label="Répondre" onClick={() => (closeMenu(), onReply(message))} />}
           {message.body && <MenuItem icon={<Copy />} label="Copier" onClick={() => void copy()} />}
           {!readOnly && !deleted && <MenuItem icon={<SmilePlus />} label="Réagir" onClick={() => (closeMenu(), setReactOpen(true))} />}
           {hasHistory && <MenuItem icon={<History />} label="Historique" onClick={() => (closeMenu(), setHistoryOpen(true))} />}

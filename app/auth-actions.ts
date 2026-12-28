@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authEmail, normalizeUsername, passwordProblem, temporaryPasswordExpired } from "@/lib/accounts";
 import { isRole } from "@/lib/roles";
-import { homeFor, PASSWORD_PATH } from "@/lib/routes";
+import { afterSignIn, homeFor, PASSWORD_PATH } from "@/lib/routes";
 import { db, record } from "@/lib/server/actions-kit";
 import { getSession } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -28,7 +28,9 @@ export async function signInWithForm(_prev: FormState, formData: FormData): Prom
   const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail(username), password });
   if (error || !data.user) {
     // same answer for unknown user and wrong password; a disabled account says so
-    return { error: error?.code === "user_banned" ? "Ce compte est désactivé. Contactez l’administrateur." : WRONG_CREDENTIALS };
+    if (error?.code !== "user_banned") return { error: WRONG_CREDENTIALS };
+    const { data: waiting } = await createAdminClient().from("staff").select("id").eq("username", username).not("approval_requested_at", "is", null).maybeSingle();
+    return { error: waiting ? "Ce compte attend la validation des RH." : "Ce compte est désactivé. Contactez l’administrateur." };
   }
   const app = data.user.app_metadata ?? {};
   if (!isRole(app.role)) {
@@ -40,8 +42,8 @@ export async function signInWithForm(_prev: FormState, formData: FormData): Prom
     return { error: "Ce mot de passe temporaire a expiré. Demandez-en un nouveau au responsable informatique." };
   }
   revalidatePath("/", "layout");
-  // the root sends the account home, by the rights its role has now (app/page.tsx)
-  redirect(app.must_change_password === true ? PASSWORD_PATH : "/");
+  // the page they were opening (?next=), else the root, which sends the account home
+  redirect(app.must_change_password === true ? PASSWORD_PATH : (afterSignIn(formData.get("next")) ?? "/"));
 }
 
 export async function signOut() {

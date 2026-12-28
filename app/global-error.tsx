@@ -6,6 +6,7 @@ import { RotateCw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusScreen } from "@/components/app/StatusScreen";
 import { resolvedTheme } from "@/lib/theme";
+import { APP_NAME, pageTitle } from "@/lib/brand";
 
 /**
  * Last-resort error page when the root layout itself fails. It replaces the whole
@@ -19,11 +20,11 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
   return (
     <html lang="fr" data-theme={typeof window === "undefined" ? "dark" : resolvedTheme()} suppressHydrationWarning>
       <body>
-        <title>Une erreur est survenue · Hotel SES</title>
+        <title>{pageTitle("Une erreur est survenue")}</title>
         <StatusScreen
           icon={<TriangleAlert />}
           tone="danger"
-          title="Hotel SES n’a pas pu démarrer"
+          title={`${APP_NAME} n’a pas pu démarrer`}
           actions={
             <Button variant="primary" size="lg" onClick={retry} leftIcon={<RotateCw className="size-4" aria-hidden />} className="w-full justify-center">
               Réessayer

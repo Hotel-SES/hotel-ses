@@ -7,7 +7,7 @@ import { loadHotel } from "@/lib/server/hotel";
 import { NoticeProvider } from "@/components/app/notice";
 import { SettingsView } from "@/components/features/settings/SettingsView";
 
-export const metadata: Metadata = { title: "Paramètres · Hotel SES" };
+export const metadata: Metadata = { title: "Paramètres" };
 
 /** Settings for whoever is signed in (any role); the admin also edits the hotel's identity. The proxy also guards this route. */
 export default async function SettingsPage() {

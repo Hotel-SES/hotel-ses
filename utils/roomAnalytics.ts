@@ -172,3 +172,12 @@ export function computeAllRoomsAnalytics(
   }
   return map;
 }
+
+/** The rooms with requests, most first; `repeated`: those with two or more. */
+export function summarizeRooms(rooms: readonly HotelRoom[], tickets: readonly Reclamation[]) {
+  const reported = rooms
+    .map((room) => ({ room, count: tickets.filter((t) => isTicketForRoom(t, room)).length }))
+    .filter((r) => r.count > 0)
+    .sort((a, b) => b.count - a.count || a.room.room_number.localeCompare(b.room.room_number, undefined, { numeric: true }));
+  return { reported, repeated: reported.filter((r) => r.count >= 2) };
+}

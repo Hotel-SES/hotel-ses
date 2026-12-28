@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { PROBLEM_COLUMNS, problemCatalog, type ProblemCatalog, type ProblemItem } from "@/lib/problems";
 import { JOB_COLUMNS, SERVICE_COLUMNS, type BlockItem, type ChannelItem, type JobItem, type Service } from "@/lib/lists";
+import type { Deadlines } from "@/lib/deadlines";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -57,4 +58,16 @@ export async function orEmpty<T>(load: Promise<T[]>): Promise<T[]> {
     console.error(error);
     return [];
   }
+}
+
+/** The deadlines the hotel set, for « Configuration ». */
+export async function loadDeadlines(): Promise<Deadlines> {
+  const supabase = createClient(await cookies());
+  const [hotel, own] = await Promise.all([
+    supabase.from("hotels").select("emergency:deadline_emergency, high:deadline_high, standard:deadline_standard, direction:deadline_direction").limit(1).single(),
+    supabase.from("list_items").select("id, minutes:resolve_minutes").eq("list", "problem").not("resolve_minutes", "is", null),
+  ]);
+  const error = hotel.error ?? own.error;
+  if (error) throw new Error(`Could not load the deadlines: ${error.message}`);
+  return { ...(hotel.data as Omit<Deadlines, "problems">), problems: own.data as Deadlines["problems"] };
 }

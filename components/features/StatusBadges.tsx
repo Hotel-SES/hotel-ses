@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDot, Clock, Eye, OctagonAlert, ArrowUp, type LucideIcon } from "lucide-react";
+import { ArrowUp, CircleCheck, CircleDot, Clock, Crown, Eye, OctagonAlert, type LucideIcon } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import type { Reclamation } from "@/utils/roomsData";
 import type { Tone } from "@/lib/rooms";
@@ -37,6 +37,17 @@ const STATUS_ICON: Record<Reclamation["status"], LucideIcon> = {
   RESOLVED: CircleCheck,
 };
 const PRIORITY_ICON: Partial<Record<Reclamation["priority"], LucideIcon>> = { EMERGENCY: OctagonAlert, HIGH: ArrowUp };
+
+
+/** Marks the chef de service, wherever people are listed. */
+export function ChefBadge() {
+  return (
+    <span title="Chef de service" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-subtle px-2 text-xs font-medium leading-5 text-brand">
+      <Crown className="size-3" aria-hidden />
+      Chef
+    </span>
+  );
+}
 
 export function TicketStatusBadge({ status }: { status: Reclamation["status"] }) {
   const s = TICKET_STATUS[status] ?? { label: status, tone: "neutral" as Tone };

@@ -5,7 +5,7 @@ export const SEARCH_MAX = 60;
 
 /** What the search of the top bar finds on the server (app/search-actions.ts). */
 export interface SearchHits {
-  rooms: Pick<HotelRoom, "id" | "room_number" | "floor" | "is_occupied" | "cleaning_status">[];
+  rooms: Pick<HotelRoom, "id" | "room_number" | "floor" | "is_occupied" | "cleaning_status" | "out_of_service_at">[];
   requests: (Pick<Reclamation, "id" | "status" | "priority" | "department" | "category" | "other_problem" | "description"> & { created_at: string; room_number: string })[];
   /** `directory`: where the person opens (HR: Personnel; IT: Comptes). */
   people: { id: number; full_name: string; role: string; department: string; username: string | null; directory: "staff" | "accounts" }[];

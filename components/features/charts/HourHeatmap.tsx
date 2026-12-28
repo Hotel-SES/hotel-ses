@@ -35,7 +35,7 @@ export function HourHeatmap({ grid, label, unit }: { grid: number[][]; label: st
     ? `${WEEKDAY_NAMES[active.day]}, ${active.from} h – ${active.to} h : ${count(active.count)}`
     : peak.count
       ? `Le plus chargé : ${WEEKDAY_NAMES[peak.day].toLowerCase()}, ${peak.hour} h – ${peak.hour + 1} h (${count(peak.count)})`
-      : "Aucune demande sur la période";
+      : "Aucune requête sur la période";
 
   const rows = (cells: number[][], hoursPer: number, top: number, className: string) => (
     <div

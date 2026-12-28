@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { REQUIRES, SECTIONS, accessLevel, capabilityLabel, isEditableCapability, withRight, withoutRight } from "./access";
+import { REQUIRES, SECTIONS, capabilityLabel, isEditableCapability, withRight, withoutRight } from "./access";
 import { ADMIN_ONLY, CAPABILITIES, can, defaultCapabilities, defaultRights, type Capability } from "./permissions";
 import { ROLES, type Role } from "./roles";
-import { ROUTES, barFor, canOpenPath, homeFor, navFor } from "./routes";
+import { ROUTES, afterSignIn, barFor, canOpenPath, homeFor, linksFor, navFor, navSections } from "./routes";
 import { WORKSPACES, isTeamMember, workspaceForDepartment } from "./workspaces";
 
 const section = (id: string) => SECTIONS.find((s) => s.id === id)!;
@@ -33,7 +33,8 @@ describe("permissions", () => {
   it("pairs each team workspace with one service", () => {
     expect(workspaceForDepartment("TECHNICAL")?.id).toBe("maintenance");
     expect(workspaceForDepartment("HOUSEKEEPING")?.id).toBe("housekeeping");
-    expect(workspaceForDepartment("FOOD_AND_BEVERAGE")).toBeUndefined();
+    expect(workspaceForDepartment("FOOD_AND_BEVERAGE")).toMatchObject({ path: "/service", department: "FOOD_AND_BEVERAGE", capability: "service.work" });
+    expect(workspaceForDepartment("RECEPTION")).toBeUndefined();
     for (const workspace of Object.values(WORKSPACES)) {
       expect(ROLES.filter((role) => can(defaultRights(role), workspace.capability))).toEqual([workspace.id, "admin"]);
       expect(isTeamMember({ department: workspace.department }, workspace)).toBe(true);
@@ -65,22 +66,6 @@ describe("sections", () => {
     for (const capability of every) expect(listed).toContain(capability);
   });
 
-  it("gives the admin full access to every section", () => {
-    for (const s of SECTIONS) expect(accessLevel(defaultRights("admin"), s)).toBe("full");
-  });
-
-  it("tells view-only from partial and none", () => {
-    const levels = (id: string) => Object.fromEntries(ROLES.map((role) => [role, accessLevel(defaultRights(role), section(id))])) as Record<Role, string>;
-    // HR sees rooms and advances cleaning; management reads requests and closes them
-    const none = { maintenance: "none", housekeeping: "none", staff: "none", it: "none", marketing: "none" };
-    expect(levels("rooms")).toEqual({ ...none, reception: "partial", rh: "partial", gm: "partial", housekeeping: "partial", admin: "full" });
-    expect(levels("staff")).toEqual({ ...none, reception: "none", rh: "full", gm: "none", admin: "full" });
-    expect(levels("analytics")).toEqual({ ...none, reception: "view", rh: "view", gm: "view", admin: "full" });
-    expect(levels("dashboard")).toEqual({ ...none, reception: "full", rh: "none", gm: "full", admin: "full" });
-    // the hotel's identity (hotel.manage) is the admin's alone: the IT manager has the rest of the section
-    expect(levels("administration")).toEqual({ ...none, reception: "none", rh: "none", gm: "view", it: "partial", admin: "full" });
-    expect(levels("work")).toEqual({ ...none, reception: "none", rh: "none", gm: "none", maintenance: "partial", housekeeping: "partial", admin: "full" });
-  });
 });
 
 describe("routes", () => {
@@ -106,21 +91,32 @@ describe("routes", () => {
     expect(ROLES.filter((role) => canOpenPath(defaultRights(role), "/housekeeping"))).toEqual(["housekeeping", "admin"]);
     for (const role of ["maintenance", "housekeeping"] as const) {
       const workspace = role === "maintenance" ? "/maintenance" : "/housekeeping";
-      expect(navFor(defaultRights(role)).map((r) => r.path)).toEqual([workspace]);
-      expect(navFor(defaultRights(role), true).map((r) => r.path)).toEqual([workspace, "/planning"]);
+      expect(navFor(defaultRights(role)).map((r) => r.path)).toEqual([workspace, "/historique"]);
+      expect(navFor(defaultRights(role), true).map((r) => r.path)).toEqual(role === "maintenance" ? [workspace, "/historique", "/maintenance/accounts", "/planning"] : [workspace, "/historique", "/planning"]);
       for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/analytics", "/admin/accounts", "/admin/activity"]) expect(canOpenPath(defaultRights(role), path)).toBe(false);
     }
     expect(homeFor(defaultRights("maintenance"))).toBe("/maintenance");
     expect(homeFor(defaultRights("housekeeping"))).toBe("/housekeeping");
   });
 
-  it("gives the basic role its messages and its calendar (its hours there), nothing else", () => {
-    expect(listed.filter((capability) => can(defaultRights("staff"), capability))).toEqual(["calendar.view", "messages.use"]);
-    expect(navFor(defaultRights("staff")).map((r) => r.path)).toEqual([]);
-    expect(barFor(defaultRights("staff")).map((r) => r.path)).toEqual(["/messages", "/calendar"]);
-    expect(homeFor(defaultRights("staff"))).toBe("/calendar");
-    expect(canOpenPath(defaultRights("staff"), "/planning")).toBe(false);
-    for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/maintenance", "/housekeeping", "/analytics", "/admin/accounts"]) expect(canOpenPath(defaultRights("staff"), path)).toBe(false);
+  it("gives the basic role the page of its service when that service receives requests; the admin has every request already", () => {
+    expect(navFor(defaultRights("staff"), true).map((r) => r.path)).toEqual(["/service", "/historique", "/planning"]);
+    expect(homeFor(defaultRights("staff"))).toBe("/service");
+    expect(ROLES.filter((role) => canOpenPath(defaultRights(role), "/service"))).toEqual(["staff"]);
+  });
+
+  it("opens « Historique » to whoever resolves or follows requests", () => {
+    expect(ROLES.filter((role) => canOpenPath(defaultRights(role), "/historique"))).toEqual(ROLES.filter((role) => role !== "it" && role !== "marketing"));
+  });
+
+  it("gives the basic role its messages and its calendar (its hours there), nothing else, in the other services", () => {
+    const elsewhere = { ...defaultRights("staff"), capabilities: defaultRights("staff").capabilities.filter((c) => c !== "service.work") };
+    expect(listed.filter((capability) => can(elsewhere, capability))).toEqual(["calendar.view", "messages.use"]);
+    expect(navFor(elsewhere).map((r) => r.path)).toEqual([]);
+    expect(barFor(elsewhere).map((r) => r.path)).toEqual(["/messages", "/calendar"]);
+    expect(homeFor(elsewhere)).toBe("/calendar");
+    expect(canOpenPath(elsewhere, "/planning")).toBe(false);
+    for (const path of ["/dashboard", "/rooms", "/requests", "/staff", "/maintenance", "/housekeeping", "/analytics", "/admin/accounts"]) expect(canOpenPath(elsewhere, path)).toBe(false);
   });
 
   it("gives everyone their agenda; the planning to HR, management, IT and the admin, and to any chef de service", () => {
@@ -141,9 +137,20 @@ describe("routes", () => {
     expect(ROLES.filter((role) => can(defaultRights(role), "reminders.assign"))).toEqual(direction);
     expect(ROLES.filter((role) => can(defaultRights(role), "events.manage"))).toEqual(direction);
     expect(ROLES.filter((role) => can(defaultRights(role), "marketing.view"))).toEqual(direction);
-    // nobody lands on the planning; only the roles with no working page (basic, marketing) on their calendar
+    // nobody lands on the planning, nor on the calendar everyone has
     for (const role of ROLES) expect(homeFor(defaultRights(role))).not.toBe("/planning");
-    for (const role of ROLES) expect(homeFor(defaultRights(role)) === "/calendar").toBe(role === "staff" || role === "marketing");
+    for (const role of ROLES) expect(homeFor(defaultRights(role))).not.toBe("/calendar");
+  });
+
+  it("lists the editorial calendar for marketing alone, its home; direction may open it", () => {
+    expect(homeFor(defaultRights("marketing"))).toBe("/marketing/calendar");
+    expect(ROLES.filter((role) => navFor(defaultRights(role)).some((r) => r.path === "/marketing/calendar"))).toEqual(["marketing"]);
+    expect(ROLES.filter((role) => canOpenPath(defaultRights(role), "/marketing/calendar")).sort()).toEqual(["admin", "gm", "it", "marketing"]);
+  });
+
+  it("links marketing and the admin to the review sites", () => {
+    expect(ROLES.filter((role) => linksFor(defaultRights(role)).length > 0).sort()).toEqual(["admin", "marketing"]);
+    expect(linksFor(defaultRights("marketing")).map((l) => l.label)).toEqual(["Tripadvisor", "HolidayCheck"]);
   });
 
   it("gives everyone messaging, and the groups of every service to direction, HR and the admin", () => {
@@ -190,7 +197,7 @@ describe("editable rights", () => {
     expect(can(staffWithRooms, "rooms.view")).toBe(true);
     expect(canOpenPath(staffWithRooms, "/rooms/12")).toBe(true);
     expect(homeFor(staffWithRooms)).toBe("/rooms");
-    expect(navFor(staffWithRooms).map((r) => r.path)).toEqual(["/rooms"]);
+    expect(navFor(staffWithRooms).map((r) => r.path)).toEqual(["/rooms", "/service", "/historique"]);
     const receptionWithout = { role: "reception" as const, capabilities: defaultCapabilities("reception").filter((c) => c !== "requests.delete") };
     expect(can(receptionWithout, "requests.delete")).toBe(false);
     // the admin has everything whatever is stored
@@ -236,14 +243,51 @@ describe("editable rights", () => {
     // and the message history was given (20261209130000_message_history.sql)
     const history = readFileSync(new URL("../supabase/migrations/20261209130000_message_history.sql", import.meta.url), "utf8");
     const grant = /^select h\.id, v\.role, '([a-z.]+)'\nfrom public\.hotels h, \(values (.+)\) as v \(role\)$/m;
-    const given = [groups.match(grant), history.match(grant)];
+    // and « Défaut constaté » (20261211100000_report_fault.sql)
+    const report = readFileSync(new URL("../supabase/migrations/20261211100000_report_fault.sql", import.meta.url), "utf8");
+    // and one's own service's requests (20261222210000_one_chef_service_work.sql)
+    const work = readFileSync(new URL("../supabase/migrations/20261222210000_one_chef_service_work.sql", import.meta.url), "utf8");
+    // and « Chambres » in Analyses for HR (20261226100000_rh_room_analytics.sql)
+    const rh = readFileSync(new URL("../supabase/migrations/20261226100000_rh_room_analytics.sql", import.meta.url), "utf8");
+    const service = [...`${work}\n${rh}`.matchAll(/^select h\.id, '([a-z]+)', '([a-z.]+)' from public\.hotels h$/gm)].map(([, role, capability]) => `${role} ${capability}`);
+    // and rooms out of service, réclamations from reviews (20261225160000_out_of_service_reviews_approval.sql)
+    const latest = readFileSync(new URL("../supabase/migrations/20261225160000_out_of_service_reviews_approval.sql", import.meta.url), "utf8");
+    const pairs = [...latest.match(/^from public\.hotels h, \(values (.+)\) as v \(role, capability\)$/m)![1].matchAll(/\('([a-z]+)', '([a-z.]+)'\)/g)].map(([, role, capability]) => `${role} ${capability}`);
+    const given = [groups.match(grant), history.match(grant), report.match(grant)];
     expect(dropped).toEqual(["channels.manage"]);
-    expect(given.map((g) => g?.[1])).toEqual(["groups.manage", "messages.history"]);
+    expect(given.map((g) => g?.[1])).toEqual(["groups.manage", "messages.history", "requests.report"]);
     const rows = [
       ...seeded.filter((row) => !dropped.includes(row.split(" ")[1])),
+      ...service,
+      ...pairs,
       ...given.flatMap((g) => [...g![2].matchAll(/'([a-z]+)'/g)].map(([, role]) => `${role} ${g![1]}`)),
     ];
     const expected = editable.flatMap((role) => defaultCapabilities(role).map((capability) => `${role} ${capability}`));
     expect(rows.sort()).toEqual(expected.sort());
+  });
+});
+
+describe("afterSignIn", () => {
+  it("returns to a page of this app, nothing else", () => {
+    expect(afterSignIn("/meetings/12")).toBe("/meetings/12");
+    expect(afterSignIn("/messages/8?m=3")).toBe("/messages/8?m=3");
+    for (const bad of ["//evil.tn", "https://evil.tn", "/\\evil.tn", "/login", "/", "", null, 7]) expect(afterSignIn(bad)).toBeNull();
+  });
+});
+
+describe("navSections", () => {
+  const sections = (role: Role, chef = false) => navSections(navFor(defaultRights(role), chef).map((r) => ({ path: r.path, group: r.nav!.group }))).map((s) => [s.title ?? "", s.items.map((i) => i.path)]);
+  it("titles the sections of a long menu, the home page's first and untitled", () => {
+    expect(sections("admin")).toEqual([
+      ["", ["/dashboard", "/rooms", "/reclamations", "/interventions", "/demandes", "/maintenance", "/housekeeping"]],
+      ["Équipe", ["/staff", "/planning"]],
+      ["Pilotage", ["/analytics", "/historique"]],
+      ["Administration", ["/admin/accounts", "/admin/config", "/admin/access", "/admin/activity"]],
+    ]);
+    expect(sections("rh")[0]).toEqual(["", ["/staff", "/planning"]]);
+  });
+  it("keeps a short menu one list", () => {
+    expect(sections("housekeeping", true)).toEqual([["", ["/housekeeping", "/historique", "/planning"]]]);
+    expect(sections("staff")).toEqual([["", ["/service", "/historique"]]]);
   });
 });

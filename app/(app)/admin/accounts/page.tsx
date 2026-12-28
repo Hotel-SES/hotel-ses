@@ -3,7 +3,7 @@ import { requireRoute } from "@/lib/server/session";
 import { loadAccounts } from "@/lib/server/accounts";
 import { AccountsClient } from "./AccountsClient";
 
-export const metadata: Metadata = { title: "Comptes · Hotel SES" };
+export const metadata: Metadata = { title: "Comptes" };
 
 export default async function AccountsPage() {
   const session = await requireRoute("/admin/accounts");

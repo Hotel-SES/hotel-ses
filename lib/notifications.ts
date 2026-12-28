@@ -8,16 +8,25 @@ import { workspaceForDepartment } from "./workspaces";
 
 export type NotificationKind =
   | "request.assigned" // a request was given to you
+  | "request.waiting" // a request in your service waits for someone to take it
   | "request.resolved" // a request you created is resolved
+  | "request.overdue" // (heads of service, direction) a request is past its deadline (written by the database)
   | "request.reopened" // (phone alert only) that resolve was undone: replaces the « résolue » alert
+  | "room.service" // (reception) a room is out of service, or back
+  | "report.sent" // someone sent you the report of a period
   | "hours.changed" // your usual week, one of your days or an absence changed
+  | "account.pending" // (HR) a chef added a person, to approve
+  | "account.decided" // (that chef) HR approved or refused them
   | "account.created" // (IT managers) a person was added, with their account
   | "message.new" // a message in one of your conversations
+  | "message.mention" // a message tags you, or everyone in the group
   | "conversation.added" // you were added to a conversation
   | "reminder.left" // a colleague left you a reminder
   | "reminder" // one of your reminders is due (written by the database)
   | "event.invited" // you were added to the people concerned by an event
-  | "event.soon"; // an event you are concerned by is coming (written by the database)
+  | "event.soon" // an event you are concerned by is coming (written by the database)
+  | "meeting.started" // someone started a meeting in one of your conversations
+  | "meeting.planned"; // a meeting planned, moved or cancelled in one of your conversations
 
 /** A notification as the bell reads it. */
 export interface NotificationLine {
@@ -34,7 +43,7 @@ export interface NotificationLine {
 export const NOTIFICATIONS_SHOWN = 30;
 
 /** "Chambre 1204 · Climatisation inefficace": how a request is named in a notification (`problem`: its label, lib/problems.ts). */
-export const requestLabel = (roomNumber: string | null | undefined, problem: string) => `${roomNumber ? `Chambre ${roomNumber}` : "Demande"} · ${problem}`;
+export const requestLabel = (roomNumber: string | null | undefined, problem: string, source?: string | null) => `${roomNumber ? `Chambre ${roomNumber}` : source === "review" ? "Avis client" : "Requête"} · ${problem}`;
 
 /**
  * Where the person a request is given to opens it: their team's workspace when their

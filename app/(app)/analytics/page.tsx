@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { requireRoute } from "@/lib/server/session";
+import { loadReportReaders } from "@/lib/server/reports";
+import { getOwnStaffId, requireRoute } from "@/lib/server/session";
 import { can } from "@/lib/permissions";
 import { ROLE_BADGE } from "@/lib/roles";
 import { hotelParts, pad2 } from "@/lib/datetime";
@@ -9,7 +10,7 @@ import { createClient } from "@/utils/supabase/server";
 import { loadHotelData } from "@/utils/loadHotelData";
 import { AnalyticsClient } from "./AnalyticsClient";
 
-export const metadata: Metadata = { title: "Analyses · Hotel SES" };
+export const metadata: Metadata = { title: "Analyses" };
 
 /**
  * Analytics over a period chosen in the address (?period=7|30|month|custom&from&to):
@@ -21,9 +22,10 @@ export default async function AnalyticsPage() {
   const session = await requireRoute("/analytics");
   const withStaff = can(session.rights, "analytics.staff");
   const withRooms = can(session.rights, "analytics.rooms");
-  const [data, stays] = await Promise.all([
+  const [data, stays, readers] = await Promise.all([
     loadHotelData({ rooms: true, tickets: true, staff: withStaff, departments: true }),
     withRooms ? loadStays() : Promise.resolve([] as StayFacts[]),
+    getOwnStaffId().then(loadReportReaders),
   ]);
   const now = hotelParts(Date.now());
 
@@ -36,6 +38,7 @@ export default async function AnalyticsPage() {
       staff={data.staffList}
       departments={data.departmentsList}
       stays={stays}
+      readers={readers}
     />
   );
 }

@@ -9,7 +9,7 @@ import { HamburgerMenu } from "@/components/ui/hamburger-menu";
 import { BellBadge, bellLabel, bellShake, NotificationBell } from "@/components/ui/notification-bell";
 import { OriginDropdown } from "@/components/ui/origin-dropdown";
 import { cn } from "@/lib/utils";
-import { NAV_GROUPS } from "@/lib/routes";
+import { PHONE_PANEL_ABOVE_TAB_BAR, PHONE_PANEL_BELOW_TOP_BAR } from "@/lib/styles";
 import { useNotifications } from "./NotificationBell";
 import type { NavTabItem } from "./nav";
 
@@ -72,7 +72,7 @@ export function BottomNav({
           <NotificationBell
             {...bell}
             // the whole width above the bar: a phone has no room for a panel beside the tab
-            panelClassName="fixed inset-x-3 bottom-[calc(4.5rem+var(--safe-bottom))] max-h-[calc(100dvh-var(--safe-top)-8.5rem-var(--safe-bottom))] origin-bottom"
+            panelClassName={PHONE_PANEL_ABOVE_TAB_BAR}
             renderTrigger={({ open, toggle, unread, shaking, panelId }) => (
               <Tab
                 active={open}
@@ -104,15 +104,15 @@ export function BottomNav({
  * the button when one of the pages has something to do.
  */
 export function MenuButton({
-  menu: items,
+  menu,
   user,
   who,
   onSignOut,
   settingsActive,
   className,
 }: {
-  /** The role's pages (messages and the calendar are tabs, not listed here). */
-  menu: NavTabItem[];
+  /** The role's pages in their sections (messages and the calendar are tabs, not listed here). */
+  menu: { title?: string; items: NavTabItem[] }[];
   user: { name: string; avatar: string | null };
   /** Name and role, at the top of the menu. */
   who: ReactNode;
@@ -122,7 +122,7 @@ export function MenuButton({
 }) {
   const router = useRouter();
   // a dot, not a total: rooms and requests counted together would mean nothing
-  const needsAttention = items.some((i) => i.badgeTone === "alert" && !!i.badge);
+  const needsAttention = menu.flatMap((s) => s.items).some((i) => i.badgeTone === "alert" && !!i.badge);
 
   return (
     <OriginDropdown
@@ -130,8 +130,8 @@ export function MenuButton({
       panelRole="region"
       panelLabel="Menu"
       className={className}
-      // the screen's width less the header's margins; scrolls between the two bars
-      panelClassName="flex w-[calc(100vw-2rem)] max-w-sm flex-col max-h-[calc(100dvh-var(--safe-top)-9rem-var(--safe-bottom))] overflow-hidden"
+      // the same place as the notifications panel; scrolls between the two bars
+      panelClassName={cn(PHONE_PANEL_BELOW_TOP_BAR, "flex flex-col overflow-hidden")}
       trigger={({ open, setOpen, panelId }) => (
         <span className="relative inline-grid">
           <HamburgerMenu
@@ -164,11 +164,11 @@ export function MenuButton({
               {who}
             </button>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-              {NAV_GROUPS.filter((g) => items.some((i) => i.group === g.id)).map((g, n, shown) => (
-                <div key={g.id}>
-                  {shown.length > 1 && <p className={cn("px-3 pb-1 text-xs font-medium text-fg-muted", n > 0 && "pt-3")}>{g.title}</p>}
-                  <MenuList items={items.filter((i) => i.group === g.id)} onPick={go} />
-                </div>
+              {menu.map((section) => (
+                <section key={section.title ?? ""} aria-label={section.title}>
+                  {section.title && <p className="px-3 pb-1 pt-3 text-xs font-medium text-fg-muted">{section.title}</p>}
+                  <MenuList items={section.items} onPick={go} />
+                </section>
               ))}
             </div>
             <div className="flex shrink-0 flex-col gap-1 border-t border-border p-2">
@@ -187,7 +187,19 @@ function MenuList({ items, onPick }: { items: NavTabItem[]; onPick: (onClick: ()
     <ul className="flex flex-col gap-1">
       {items.map((item) => (
         <li key={item.id}>
-          <MenuRow icon={item.icon} label={item.label} active={item.isActive} badge={item.badgeTone === "alert" ? item.badge : undefined} onClick={() => onPick(item.onClick)} />
+          {item.children ? (
+            <>
+              <p className="flex min-h-10 items-center gap-3 px-3 text-sm font-medium text-fg [&_svg]:size-5">
+                {item.icon}
+                {item.label}
+              </p>
+              <div className="ml-[22px] border-l border-border pl-2">
+                <MenuList items={item.children} onPick={onPick} />
+              </div>
+            </>
+          ) : (
+            <MenuRow icon={item.icon} label={item.label} active={item.isActive} badge={item.badgeTone === "alert" ? item.badge : undefined} onClick={() => onPick(item.onClick)} />
+          )}
         </li>
       ))}
     </ul>

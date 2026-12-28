@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { ShieldCheck } from "lucide-react";
-import { Panel, PageStack } from "@/components/features/Panel";
+import { PageStack } from "@/components/features/Panel";
 import { AccessMatrix, type RoleRights } from "@/components/features/AccessMatrix";
 import { can, isCapability, type Capability } from "@/lib/permissions";
 import { ROLES, isRole, type Role } from "@/lib/roles";
 import { requireRoute } from "@/lib/server/session";
 import { createClient } from "@/utils/supabase/server";
 
-export const metadata: Metadata = { title: "Droits d’accès · Hotel SES" };
+export const metadata: Metadata = { title: "Droits d’accès" };
 
 /**
  * What each access role can see and do (components/features/AccessMatrix.tsx), from
@@ -34,18 +33,7 @@ export default async function AccessPage() {
   const editable = can(session.rights, "access.manage");
   return (
     <PageStack>
-      <Panel
-        title="Droits d’accès"
-        description={
-          editable
-            ? "Ce que chaque accès permet de voir et de faire, pour tous ceux qui l’ont : modifiez-le ici. Une personne reçoit l’accès de sa fonction quand elle est ajoutée dans Personnel ; le responsable informatique le change dans Comptes."
-            : "Ce que chaque accès permet de voir et de faire. L’administrateur le modifie ici. Une personne reçoit l’accès de sa fonction quand elle est ajoutée dans Personnel ; le responsable informatique le change dans Comptes."
-        }
-        icon={<ShieldCheck />}
-        bodyClassName="p-0 md:p-0"
-      >
-        <AccessMatrix saved={saved as RoleRights} accounts={counts} editable={editable} />
-      </Panel>
+      <AccessMatrix saved={saved as RoleRights} accounts={counts} editable={editable} />
     </PageStack>
   );
 }

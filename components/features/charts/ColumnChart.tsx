@@ -63,7 +63,7 @@ export function ColumnChart({
               <span
                 className={cn(
                   "block w-full max-w-6 rounded-t-[4px] transition-colors",
-                  i === active ? "bg-fg" : i === highlight ? "bg-fg-secondary" : "bg-fg-muted/60",
+                  i === highlight ? "bg-fg" : i === active ? "bg-fg-secondary" : "bg-fg-muted/60",
                   v === 0 && "h-px rounded-none bg-border-strong"
                 )}
                 style={v === 0 ? undefined : { height: pct(v) }}

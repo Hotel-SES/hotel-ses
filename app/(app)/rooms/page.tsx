@@ -3,7 +3,7 @@ import { requireRoute } from "@/lib/server/session";
 import { loadHotelData } from "@/utils/loadHotelData";
 import { RoomsClient } from "./RoomsClient";
 
-export const metadata: Metadata = { title: "Chambres · Hotel SES" };
+export const metadata: Metadata = { title: "Chambres" };
 
 export default async function RoomsPage() {
   await requireRoute("/rooms");

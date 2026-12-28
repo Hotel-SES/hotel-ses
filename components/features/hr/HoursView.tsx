@@ -2,16 +2,17 @@
 
 import { memo, useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Clock, Copy, Moon, Save, UserX } from "lucide-react";
+import { CalendarDays, ChevronLeft, Copy, Save } from "lucide-react";
 import type { Staff } from "@/utils/roomsData";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
+import { ChefBadge } from "@/components/features/StatusBadges";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { DataTable, ROW_ICON_BUTTON, type DataTableColumn } from "@/components/ui/data-table";
-import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
-import { Kpi, KpiGrid } from "@/components/features/Kpi";
-import { EmptyState, Panel } from "@/components/features/Panel";
+import { SearchAndFilters, SearchInput, SelectField } from "@/components/features/Filters";
+import { SummaryLine } from "@/components/features/PageParts";
+import { EmptyState } from "@/components/features/Panel";
 import { useActions, useSyncedState } from "@/hooks/useActions";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { avatarSrc } from "@/lib/avatar";
@@ -62,15 +63,7 @@ export const HoursView = memo(function HoursView({
     );
   }, [staff, filters.service, filters.q, jobs]);
 
-  const summary = useMemo(() => {
-    const known = new Set(staff.map((s) => s.id));
-    const mine = usual.filter((u) => known.has(u.staff_id));
-    return {
-      minutes: staff.reduce((sum, s) => sum + usualWeekMinutes(index, s.id), 0),
-      without: staff.filter((s) => !mine.some((u) => u.staff_id === s.id)).length,
-      nights: mine.filter((u) => u.end_time < u.start_time).length,
-    };
-  }, [staff, usual, index]);
+  const without = useMemo(() => staff.filter((s) => !usual.some((u) => u.staff_id === s.id)).length, [staff, usual]);
 
   const save = (person: Staff, weekdays: number[], hours: Hours | null, seen: UsualSeen[]) =>
     run(async () => {
@@ -120,7 +113,10 @@ export const HoursView = memo(function HoursView({
             <Avatar src={avatarSrc({ username: m.username, staffId: m.id })} name={m.full_name} />
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg">{m.full_name}</span>
-              <span className="block truncate text-xs font-normal text-fg-muted">{jobs.label(m.role)}</span>
+              <span className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-fg-muted">
+                {m.is_supervisor && <ChefBadge />}
+                <span className="truncate">{jobs.label(m.role)}</span>
+              </span>
             </span>
           </span>
         ),
@@ -187,27 +183,21 @@ export const HoursView = memo(function HoursView({
 
   return (
     <>
-      <KpiGrid>
-        <Kpi label="Heures par semaine" value={formatDuration(summary.minutes)} hint={`Pour ${plural(staff.length, "employé")}`} tone="info" icon={<Clock />} />
-        <Kpi label="Sans horaires" value={summary.without} hint="Employés sans aucun jour saisi" tone={summary.without ? "warning" : "neutral"} icon={<UserX />} />
-        <Kpi label="Nuits" value={summary.nights} hint="Services qui finissent le lendemain" tone="special" icon={<Moon />} />
-        <Kpi label="Jours travaillés" value={usual.length} hint="Sur la semaine, tous employés" tone="neutral" icon={<CalendarDays />} />
-      </KpiGrid>
-
-      <Panel
-        title="Semaine type"
-        description="Les horaires habituels de chacun, jour par jour. Pour un jour précis (autre horaire, heures réellement faites, absence), ouvrez l’emploi du temps."
-        icon={<CalendarDays />}
-        actions={
-          <ButtonLink href="/planning" variant="outline" size="touch" leftIcon={<CalendarDays className="size-4" aria-hidden />}>
-            Planning
-          </ButtonLink>
-        }
-      >
-        <FilterBar className="mb-4">
-          <SearchInput label="Rechercher un employé par nom ou poste" placeholder="Rechercher un employé" value={filters.q} onChange={(q) => setFilters({ q })} />
+      <div className="flex flex-col gap-3">
+        <SummaryLine
+          action={
+            <ButtonLink href="/staff" variant="outline" size="touch" leftIcon={<ChevronLeft className="size-4" aria-hidden />}>
+              Personnel
+            </ButtonLink>
+          }
+        >
+          Semaine type
+          {without > 0 && ` · ${without} sans horaires`}
+        </SummaryLine>
+        <SearchAndFilters active={filters.service === "ALL" ? 0 : 1} search={<SearchInput label="Rechercher un employé par nom ou poste" placeholder="Nom ou fonction" value={filters.q} onChange={(q) => setFilters({ q })} />}>
           <SelectField label="Service" value={filters.service} onChange={(service) => setFilters({ service })} options={departmentOptions} />
-        </FilterBar>
+        </SearchAndFilters>
+      </div>
         <DataTable<Staff>
           rows={rows}
           columns={columns}
@@ -221,7 +211,6 @@ export const HoursView = memo(function HoursView({
           emptyState={<EmptyState icon={<CalendarDays />} title={filters.q ? "Aucun employé ne correspond à la recherche" : "Aucun employé dans ce service"} />}
           ariaLabel="Semaine type"
         />
-      </Panel>
 
       {editing && (
         <HoursSheet

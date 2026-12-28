@@ -34,7 +34,7 @@ export async function requestPhotos(requestId: number) {
   const me = await who();
   if (!me) return NOT_ALLOWED;
   const supabase = await visibleRequest(requestId);
-  if (!supabase) return refuse("Demande introuvable.");
+  if (!supabase) return refuse("Requête introuvable.");
   const { data, error } = await supabase.from("reclamation_photos").select("id, path, created_by_staff_id, created_at").eq("reclamation_id", requestId).order("created_at");
   if (error) return failed("read request photos", error);
   if (!data.length) return ok({ photos: [] as RequestPhoto[] });
@@ -53,9 +53,9 @@ export async function preparePhoto(requestId: number, file: { type: string; size
   const problem = photoProblem(file.type, file.size);
   if (problem) return refuse(problem);
   const supabase = await visibleRequest(requestId);
-  if (!supabase) return refuse("Demande introuvable.");
+  if (!supabase) return refuse("Requête introuvable.");
   const { count } = await supabase.from("reclamation_photos").select("id", { count: "exact", head: true }).eq("reclamation_id", requestId);
-  if ((count ?? 0) >= PHOTOS_PER_REQUEST) return refuse(`${PHOTOS_PER_REQUEST} photos au plus par demande.`);
+  if ((count ?? 0) >= PHOTOS_PER_REQUEST) return refuse(`${PHOTOS_PER_REQUEST} photos au plus par requête.`);
 
   const admin = createAdminClient();
   const { error: bucketError } = await admin.storage.createBucket(PHOTOS_BUCKET, { public: false, fileSizeLimit: PHOTO_MAX_BYTES, allowedMimeTypes: Object.keys(PHOTO_TYPES) });
@@ -84,7 +84,7 @@ export async function addPhoto(requestId: number, photo: { path: string; type: s
   const { error } = await supabase.from("reclamation_photos").insert({ reclamation_id: requestId, path: photo.path, mime_type: photo.type, size_bytes: photo.size, created_by_staff_id: me.staffId });
   if (error) {
     await admin.storage.from(PHOTOS_BUCKET).remove([photo.path]);
-    return /Six photos/.test(error.message) ? refuse(`${PHOTOS_PER_REQUEST} photos au plus par demande.`) : failed("add request photo", error);
+    return /Six photos/.test(error.message) ? refuse(`${PHOTOS_PER_REQUEST} photos au plus par requête.`) : failed("add request photo", error);
   }
   return ok();
 }

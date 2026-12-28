@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVITY_ENTITY_LABEL, ACTIVITY_LABEL, activityEntity, activityLabel, type ActivityAction } from "./activity";
+import { ACTIVITY_ENTITY_LABEL, ACTIVITY_PHRASE, activityEntity, activityPhrase, type ActivityAction } from "./activity";
 import { activityDetail } from "./activity-text";
 import { problemCatalog } from "./problems";
 
@@ -10,16 +10,23 @@ const problems = problemCatalog([
 
 describe("activity vocabulary", () => {
   it("files every action under a known rubrique", () => {
-    for (const action of Object.keys(ACTIVITY_LABEL) as ActivityAction[]) expect(ACTIVITY_ENTITY_LABEL[activityEntity(action)]).toBeTruthy();
+    for (const action of Object.keys(ACTIVITY_PHRASE) as ActivityAction[]) expect(ACTIVITY_ENTITY_LABEL[activityEntity(action)]).toBeTruthy();
   });
 
   it("shows an action it does not know as it was stored", () => {
-    expect(activityLabel("request.resolve")).toBe("Demande résolue");
-    expect(activityLabel("message.send")).toBe("message.send");
+    expect(activityPhrase("request.resolve", "508")).toBe("a résolu la requête 508");
+    expect(activityPhrase("staff.edit", "Ahmed Dridi")).toBe("a modifié la fiche d’Ahmed Dridi");
+    expect(activityPhrase("staff.edit", "Sarra Bouslama")).toBe("a modifié la fiche de Sarra Bouslama");
+    expect(activityPhrase("message.send", "1")).toBe("message.send");
   });
 });
 
 describe("activityDetail", () => {
+  it("describes a changed deadline by its time and the one before", () => {
+    expect(activityDetail({ action: "list.deadline", details: { label: "Haute", minutes: 45, previous_minutes: 60 } })).toBe("45 min · avant : 1 h");
+    expect(activityDetail({ action: "list.deadline", details: { label: "Minibar", minutes: null, previous_minutes: 90 } })).toBe("retiré · avant : 1 h 30");
+  });
+
   it("describes a new request by service, problem and priority", () => {
     expect(activityDetail({ action: "request.create", details: { department: "TECHNICAL", category: "A/C", priority: "HIGH" } }, problems)).toBe("Service technique · Climatisation · Haute");
     expect(activityDetail({ action: "request.create", details: { department: "HOUSEKEEPING", category: "Towels", priority: "STANDARD" } }, problems)).toBe("Gouvernance · Serviettes");

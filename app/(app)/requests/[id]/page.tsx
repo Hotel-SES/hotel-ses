@@ -6,7 +6,7 @@ import { loadRequestDetail } from "@/utils/loadHotelData";
 
 export async function generateMetadata({ params }: PageProps<"/requests/[id]">): Promise<Metadata> {
   const { id } = await params;
-  return { title: `Demande n° ${id} · Hotel SES` };
+  return { title: `N° ${id}` };
 }
 
 /** A request as a full page (refresh, shared link); from inside the app it opens as a modal instead. */
@@ -15,5 +15,5 @@ export default async function RequestPage({ params }: PageProps<"/requests/[id]"
   const detail = await loadRequestDetail(session.rights, (await params).id);
   if (!detail) notFound();
   if ("gone" in detail) return <RequestGone frame="page" />;
-  return <RequestDetailView role={session.role} ticket={detail.ticket} staff={detail.staff} frame="page" />;
+  return <RequestDetailView ticket={detail.ticket} staff={detail.staff} linked={detail.linked} frame="page" />;
 }

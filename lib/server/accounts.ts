@@ -18,6 +18,8 @@ export interface Account {
   /** Team lead: may act on behalf of the members of their service. */
   is_supervisor: boolean;
   is_active: boolean;
+  /** Added by a chef, waiting for HR: closed until then. */
+  awaits_approval: boolean;
   must_change_password: boolean;
   /** Deadline of the temporary password, while there is one. */
   password_expires_at: string | null;
@@ -25,7 +27,7 @@ export interface Account {
 }
 
 /** The staff columns an account is read from. */
-export const ACCOUNT_COLUMNS = "id, user_id, username, full_name, app_role, department, role, is_active, must_change_password, is_supervisor";
+export const ACCOUNT_COLUMNS = "id, user_id, username, full_name, app_role, department, role, is_active, must_change_password, is_supervisor, approval_requested_at";
 
 export interface AccountRow {
   id: number;
@@ -38,6 +40,7 @@ export interface AccountRow {
   is_active: boolean;
   must_change_password: boolean;
   is_supervisor: boolean;
+  approval_requested_at: string | null;
 }
 
 export function toAccount(row: AccountRow, lastSignIn: string | null, passwordExpiresAt: string | null = null): Account {
@@ -52,6 +55,7 @@ export function toAccount(row: AccountRow, lastSignIn: string | null, passwordEx
     job: row.role,
     is_supervisor: row.is_supervisor === true,
     is_active: row.is_active,
+    awaits_approval: row.approval_requested_at !== null,
     must_change_password: row.must_change_password,
     password_expires_at: row.must_change_password ? passwordExpiresAt : null,
     last_sign_in_at: lastSignIn,

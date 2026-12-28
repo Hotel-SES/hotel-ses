@@ -1,132 +1,189 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardList, ConciergeBell, History, Hotel, Send, Sparkles, Timer, TriangleAlert } from "lucide-react";
+import { ChevronRight, ConciergeBell, MessageSquareWarning, Wrench } from "lucide-react";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import { useQuickDispatch } from "@/components/app/QuickDispatch";
 import { Button } from "@/components/ui/button";
 import { Kpi, KpiGrid } from "@/components/features/Kpi";
-import { Panel } from "@/components/features/Panel";
-import { useTicketActions } from "@/components/features/TicketActions";
-import { RoomStatusPanel } from "@/components/features/charts/RoomStatusChart";
-import { TicketsByDepartmentChart } from "@/components/features/charts/TicketsByDepartmentChart";
-import { UrgentTicketsPanel } from "@/components/features/views/UrgentTicketsPanel";
+import { CardGrid, Figure, Figures, Line, Lines, Section, SummaryLine } from "@/components/features/PageParts";
+import { DeadlineBadge } from "@/components/features/DeadlineBadge";
+import { RequestCard } from "@/components/features/RequestCard";
+import { useServices } from "@/components/app/HotelLists";
+import { ButtonLink } from "@/components/ui/button-link";
+import { RequestLine } from "@/components/features/RequestLine";
 import { useHotelState } from "@/hooks/useHotelState";
-import { useTicketMutations } from "@/hooks/useTicketMutations";
-import { can } from "@/lib/permissions";
-import { useRights } from "@/components/app/RightsProvider";
 import type { Role } from "@/lib/roles";
-import { averageResolutionMinutes, isUrgentOpenTicket } from "@/lib/tickets";
+import { ALL_KINDS, KIND_ORDER, REQUEST_KINDS, type RequestKind } from "@/lib/request-kinds";
+import { byUrgency, isOpenTicket, minutesLate } from "@/lib/tickets";
+import { useNow } from "@/hooks/useNow";
+import { cn } from "@/lib/utils";
 import { roomStatusCounts } from "@/lib/rooms";
-import { formatMinutes, percent, plural } from "@/lib/format";
+import { percent, plural } from "@/lib/format";
+
+/** The most late cards of the home page; the rest is behind « Voir les … ». */
+const LATE_CARDS = 3;
 
 /**
- * Home page. Front desk (Reception): quick actions, today's room counts, urgent
- * requests. Management (Direction, admin): occupancy, resolution and urgent requests.
- * Every number links to the matching filtered list.
+ * Home page. Front desk (Reception): create, what is late, the room counts. Management
+ * (Direction, admin): what is late, the rooms, then each service. Every number links to
+ * the matching filtered list.
  */
 export function DashboardClient({ role, rooms, tickets }: { role: Role; rooms: HotelRoom[]; tickets: Reclamation[] }) {
-  const rights = useRights();
   const router = useRouter();
   const p = useHotelState({ rooms, reclamations: tickets });
-  const mutations = useTicketMutations(p, role === "reception" ? "Réception" : "Direction");
-  const actions = useTicketActions({
-    pending: p.isPending,
-    onAcknowledge: can(rights, "requests.acknowledge") ? mutations.acknowledge : undefined,
-    onResolve: can(rights, "requests.resolve") ? mutations.resolve : undefined,
-  });
+  const serviceName = useServices().name;
 
   const counts = useMemo(() => roomStatusCounts(p.liveRooms), [p.liveRooms]);
-  const urgent = useMemo(() => p.tickets.filter(isUrgentOpenTicket), [p.tickets]);
+  const now = useNow();
+  const late = useMemo(() => p.tickets.filter((t) => minutesLate(t, now) != null).sort(byUrgency), [p.tickets, now]);
+  const services = useMemo(() => {
+    const open = new Map<string, Reclamation[]>();
+    for (const t of p.tickets.filter(isOpenTicket)) open.set(t.department, [...(open.get(t.department) ?? []), t]);
+    const lateness = (t: Reclamation) => minutesLate(t, now) ?? -1;
+    return [...open].map(([code, list]) => ({ code, count: list.length, worst: list.reduce((a, b) => (lateness(b) > lateness(a) ? b : a)) })).sort((a, b) => b.count - a.count);
+  }, [p.tickets, now]);
   const go = (href: string) => () => router.push(href);
-  const openRequest = (t: Reclamation) => router.push(`/requests/${t.id}`);
+  const openRequest = (t: Reclamation) => router.push(`/requests/${t.id}`, { scroll: false });
 
-  const urgentPanel = (
-    <UrgentTicketsPanel
-      title="Demandes urgentes"
-      description={`${plural(urgent.length, "demande ouverte", "demandes ouvertes")} en priorité urgente ou haute`}
-      tickets={urgent.slice(0, 5)}
-      actions={actions}
-      onViewAll={go("/requests")}
-      onOpenTicket={openRequest}
-    />
-  );
+  if (role === "reception") return <FrontDesk p={p} counts={counts} late={late} go={go} onOpen={openRequest} />;
 
-  if (role === "reception") return <FrontDesk p={p} counts={counts} urgentCount={urgent.length} go={go} urgentPanel={urgentPanel} />;
-
-  const mttr = averageResolutionMinutes(p.tickets);
   return (
     <>
-      <KpiGrid>
-        <Kpi label="Taux d’occupation" value={percent(counts.occupied, p.liveRooms.length)} hint={`${counts.occupied} sur ${plural(p.liveRooms.length, "chambre")}`} icon={<Hotel />} onClick={go("/rooms?status=OCCUPIED")} />
-        <Kpi label="Prêtes à la vente" value={counts.vacantClean} hint="Libres et propres" tone="success" icon={<Sparkles />} onClick={go("/rooms?status=VACANT_CLEAN")} />
-        <Kpi label="À traiter" value={p.attentionCount} hint="À nettoyer ou demande ouverte" tone={p.attentionCount ? "warning" : "neutral"} icon={<TriangleAlert />} onClick={go("/rooms?status=ATTENTION")} />
-        <Kpi
-          label="Demandes ouvertes"
-          value={p.openCount}
-          hint={mttr != null ? `Résolution moyenne : ${formatMinutes(mttr)}` : "Aucune demande résolue pour l’instant"}
-          tone={p.openCount ? "danger" : "neutral"}
-          icon={<ClipboardList />}
-          onClick={go("/requests")}
-        />
-      </KpiGrid>
+      <SummaryLine>
+        {plural(p.openCount, "ouverte")}
+        {late.length > 0 && <span className="text-danger"> · {late.length} en retard</span>}
+        {` · ${percent(counts.occupied, p.liveRooms.length)} d’occupation`}
+      </SummaryLine>
 
-      <div className="grid grid-cols-1 gap-section lg:grid-cols-2">
-        <RoomStatusPanel rooms={p.liveRooms} />
-        <Panel title="Résolution" description="Demandes clôturées et délai de résolution" icon={<Timer />}>
-          <KpiGrid columns={2}>
-            <Kpi label="Résolues" value={percent(p.tickets.length - p.openCount, p.tickets.length)} hint={plural(p.tickets.length, "demande")} tone="success" />
-            <Kpi label="Délai moyen de résolution" value={formatMinutes(mttr)} hint="Demandes résolues" />
-          </KpiGrid>
-          <div className="mt-5">
-            <TicketsByDepartmentChart tickets={p.tickets} />
-          </div>
-        </Panel>
-      </div>
+      <Section title="En retard" count={late.length || undefined}>
+        {late.length ? (
+          <CardGrid className="max-xl:[&>li:nth-child(n+3)]:hidden">
+            {late.slice(0, LATE_CARDS).map((t) => (
+              <RequestCard key={t.id} ticket={t} onOpen={openRequest} person={t.assigned_to?.full_name ?? "À prendre"} />
+            ))}
+          </CardGrid>
+        ) : (
+          <p className="text-sm text-fg-muted">Rien en retard.</p>
+        )}
+        {late.length > 2 && (
+          <ButtonLink href="/requests" variant="ghost" size="touch" className={cn("-ml-3 mt-1", late.length <= LATE_CARDS && "xl:hidden")}>
+            Voir les {late.length}
+            <ChevronRight className="size-4" aria-hidden />
+          </ButtonLink>
+        )}
+      </Section>
 
-      {urgentPanel}
+      <Section title="Chambres" count={p.liveRooms.length}>
+        <Figures>
+          <Figure value={counts.vacantClean} label="Prêtes" tone="success" href="/rooms?status=VACANT_CLEAN" />
+          <Figure value={counts.occupied} label="Occupées" href="/rooms?status=OCCUPIED" />
+          <Figure value={counts.inCleaning} label="En nettoyage" tone={counts.inCleaning ? "warning" : "neutral"} href="/rooms?status=IN_CLEANING" />
+          <Figure value={counts.dirty} label="À nettoyer" tone={counts.dirty ? "danger" : "neutral"} href="/rooms?status=DIRTY" />
+        </Figures>
+        <OutOfServiceLine count={counts.outOfService} />
+      </Section>
+
+      {services.length > 0 && (
+        <Section title="Par service">
+          <Lines>
+            {services.map((s) => (
+              <Line key={s.code} title={serviceName(s.code)} detail={plural(s.count, "ouverte")} trailing={<DeadlineBadge ticket={s.worst} />} chevron href={`/requests?service=${s.code}`} />
+            ))}
+          </Lines>
+        </Section>
+      )}
     </>
   );
 }
 
+function OutOfServiceLine({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <Lines>
+      <Line title={`${plural(count, "chambre")} hors service`} detail="À ne pas donner à un client" href="/rooms?status=OUT_OF_SERVICE" chevron />
+    </Lines>
+  );
+}
+
+const TILES: Record<RequestKind, { icon: ReactNode; tone: string }> = {
+  complaint: { icon: <MessageSquareWarning aria-hidden />, tone: "bg-warning-subtle text-warning" },
+  intervention: { icon: <Wrench aria-hidden />, tone: "bg-special-subtle text-special" },
+  demand: { icon: <ConciergeBell aria-hidden />, tone: "bg-success-subtle text-success" },
+};
+const LATE_SHOWN = 5;
+
+/** Reception's home: create in one tap, what is late, then the rooms. */
 function FrontDesk({
   p,
   counts,
-  urgentCount,
+  late,
   go,
-  urgentPanel,
+  onOpen,
 }: {
   p: ReturnType<typeof useHotelState>;
   counts: ReturnType<typeof roomStatusCounts>;
-  urgentCount: number;
+  late: Reclamation[];
   go: (href: string) => () => void;
-  urgentPanel: React.ReactNode;
+  onOpen: (ticket: Reclamation) => void;
 }) {
   const quick = useQuickDispatch();
+  const [all, setAll] = useState(false);
   return (
     <>
       {quick && (
-        <Panel title="Réception" description="État des chambres en direct, demandes des clients et transmission aux services." icon={<ConciergeBell />}>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="primary" size="lg" onClick={quick.openDispatch} leftIcon={<Send className="size-4" aria-hidden />} className="justify-center">
-              Créer la demande
-            </Button>
-            <Button variant="outline" size="lg" onClick={quick.openBackfill} leftIcon={<History className="size-4" aria-hidden />} className="justify-center">
-              Incident passé
-            </Button>
+        <section aria-labelledby="create-title" data-tour="fab">
+          <h2 id="create-title" className="mb-2 text-base font-semibold tracking-tight">
+            Créer
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-3">
+          {KIND_ORDER.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              onClick={() => quick.openDispatch(kind)}
+              className="focus-ring flex min-h-20 items-center gap-3.5 rounded-xl border border-border bg-surface p-3.5 text-left shadow-card transition-colors hover:border-border-hover hover:bg-surface-hover"
+            >
+              <span className={cn("grid size-12 shrink-0 place-items-center rounded-xl [&>svg]:size-6", TILES[kind].tone)}>{TILES[kind].icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-semibold tracking-tight">{REQUEST_KINDS[kind].label}</span>
+                <span className="block text-sm text-fg-muted">{REQUEST_KINDS[kind].hint}</span>
+              </span>
+              <ChevronRight className="size-5 shrink-0 text-fg-muted" aria-hidden />
+            </button>
+          ))}
           </div>
-        </Panel>
+        </section>
       )}
 
-      <KpiGrid>
-        <Kpi label="Chambres occupées" value={counts.occupied} hint={`${percent(counts.occupied, p.liveRooms.length)} sur ${plural(p.liveRooms.length, "chambre")}`} icon={<Hotel />} onClick={go("/rooms?status=OCCUPIED")} />
-        <Kpi label="Libres et propres" value={counts.vacantClean} hint="Prêtes pour l’arrivée" tone="success" icon={<Sparkles />} onClick={go("/rooms?status=VACANT_CLEAN")} />
-        <Kpi label="Chambres à nettoyer" value={counts.dirty} hint="En attente de la gouvernance" tone={counts.dirty ? "danger" : "neutral"} icon={<TriangleAlert />} onClick={go("/rooms?status=DIRTY")} />
-        <Kpi label="Demandes ouvertes" value={p.openCount} hint={plural(urgentCount, "urgente")} tone={p.openCount ? "warning" : "neutral"} icon={<ClipboardList />} onClick={go("/requests")} />
-      </KpiGrid>
+      <section aria-label="En retard">
+        <h2 className="mb-1 text-base font-semibold tracking-tight">
+          En retard {late.length > 0 && <span className="text-danger tabular-nums">({late.length})</span>}
+        </h2>
+        {late.length ? (
+          <ul className="divide-y divide-border">
+            {(all ? late : late.slice(0, LATE_SHOWN)).map((t) => (
+              <RequestLine key={t.id} ticket={t} onOpen={onOpen} showKind />
+            ))}
+          </ul>
+        ) : (
+          <p className="py-3 text-sm text-fg-muted">Rien en retard.</p>
+        )}
+        {!all && late.length > LATE_SHOWN && (
+          <Button size="lg" variant="outline" className="mt-2 w-full justify-center sm:w-auto" onClick={() => setAll(true)}>
+            Tout afficher
+          </Button>
+        )}
+      </section>
 
-      {urgentPanel}
+      <OutOfServiceLine count={counts.outOfService} />
+      <KpiGrid>
+        <Kpi label="Libres et propres" value={counts.vacantClean} hint="Prêtes pour l’arrivée" tone="success" onClick={go("/rooms?status=VACANT_CLEAN")} />
+        <Kpi label="À nettoyer" value={counts.dirty} hint="En attente de la gouvernance" tone={counts.dirty ? "danger" : "neutral"} onClick={go("/rooms?status=DIRTY")} />
+        <Kpi className="max-sm:hidden" label="Occupées" value={counts.occupied} hint={`${percent(counts.occupied, p.liveRooms.length)} sur ${plural(p.liveRooms.length, "chambre")}`} onClick={go("/rooms?status=OCCUPIED")} />
+        <Kpi className="max-sm:hidden" label="Problèmes ouverts" value={p.openCount} hint={ALL_KINDS} onClick={go("/requests")} />
+      </KpiGrid>
     </>
   );
 }

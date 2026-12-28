@@ -4,13 +4,15 @@ import { requestLabel, requestLinkForAssignee, safeLink, timeAgo } from "./notif
 describe("notifications", () => {
   it("names a request by its room and problem", () => {
     expect(requestLabel("1204", "Climatisation inefficace")).toBe("Chambre 1204 · Climatisation inefficace");
-    expect(requestLabel(null, "Autre · Odeur d’humidité")).toBe("Demande · Autre · Odeur d’humidité");
+    expect(requestLabel(null, "Climatisation inefficace", "review")).toBe("Avis client · Climatisation inefficace");
+    expect(requestLabel(null, "Autre · Odeur d’humidité")).toBe("Requête · Autre · Odeur d’humidité");
   });
 
-  it("sends a team member to their workspace, anyone else to the request", () => {
+  it("sends a team member to their workspace, the reception to the request", () => {
     expect(requestLinkForAssignee("TECHNICAL", 291)).toBe("/maintenance");
     expect(requestLinkForAssignee("HOUSEKEEPING", 291)).toBe("/housekeeping");
-    expect(requestLinkForAssignee("CONCIERGE", 291)).toBe("/requests/291");
+    expect(requestLinkForAssignee("CONCIERGE", 291)).toBe("/service");
+    expect(requestLinkForAssignee("RECEPTION", 291)).toBe("/requests/291");
   });
 
   it("follows a link only inside the app", () => {

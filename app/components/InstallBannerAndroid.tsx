@@ -1,45 +1,36 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Download, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { dismissedRecently, InstallCard, isStandaloneApp, rememberDismissal } from "@/components/app/InstallCard";
+import { installApp, useInstallState } from "@/components/app/install";
+import { dismissedRecently, InstallCard, rememberDismissal } from "@/components/app/InstallCard";
 
 const KEY = "hotel-pwa-dismissed";
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
+/** `appName`: the hotel's, as the installed app is named. */
+export default function InstallBannerAndroid({ appName }: { appName: string }) {
+  const state = useInstallState();
+  const [closed, setClosed] = useState(false);
 
-export default function InstallBannerAndroid() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-
-  useEffect(() => {
-    if (isStandaloneApp() || dismissedRecently(KEY)) return;
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
-
-  if (!deferredPrompt) return null;
+  if (state !== "prompt" || closed || dismissedRecently(KEY)) return null;
 
   const dismiss = () => {
     rememberDismissal(KEY);
-    setDeferredPrompt(null);
+    setClosed(true);
   };
   const install = async () => {
-    await deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    setDeferredPrompt(null);
+    try {
+      if (!(await installApp())) dismiss();
+    } catch (err) {
+      console.error("Failed to install the app:", err);
+      dismiss();
+    }
   };
 
   return (
     <InstallCard
-      title="Installer Hotel SES"
+      title={`Installer ${appName}`}
       icon={<Smartphone />}
       onDismiss={dismiss}
       actions={
@@ -53,7 +44,7 @@ export default function InstallBannerAndroid() {
         </>
       }
     >
-      Ouvrez-la depuis votre écran d’accueil, en plein écran et plus rapidement.
+      En plein écran, depuis son icône.
     </InstallCard>
   );
 }

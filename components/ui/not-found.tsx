@@ -5,11 +5,12 @@ import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } fro
 import { ArrowLeft, House } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
+import { APP_NAME, pageTitle } from "@/lib/brand";
 
 /*
  * The 404 page, after easyui « Not Found » (easyui.site/components/not-found): a
  * frosted-glass folder over a big « 404 », with pointer parallax on a computer.
- * Adapted to Hotel SES: French, the app's monochrome tokens instead of easyui's
+ * Adapted to Maho: French, the app's monochrome tokens instead of easyui's
  * orange and blue (so it follows the light and dark themes): a quiet surface panel,
  * the digits in ink (the brightest thing, as easyui's white), the app's buttons and
  * next/link. It renders inside the app shell (which owns <main>), so it is a section.
@@ -227,10 +228,10 @@ function Illustration() {
 
 export function NotFound({
   title = "Cette page n’existe pas.",
-  description = "Cette adresse n’existe pas dans Hotel SES. Elle a peut-être été mal saisie ou déplacée.",
+  description = `Cette adresse n’existe pas dans ${APP_NAME}. Elle a peut-être été mal saisie ou déplacée.`,
   homeHref = "/",
   homeLabel = "Retour à mon espace",
-  documentTitle = "Page introuvable · Hotel SES",
+  documentTitle = pageTitle("Page introuvable"),
 }: {
   title?: string;
   /** The tab title. Set on the page's one <title>, where AppBadge adds the unread count. */
@@ -285,11 +286,11 @@ export function NotFound({
           id="not-found-title"
           tabIndex={-1}
           {...rise(0.22)}
-          className="mt-3 bg-gradient-to-b from-fg to-fg-muted bg-clip-text text-3xl font-semibold leading-[1.1] tracking-[-0.03em] text-balance text-transparent outline-none sm:text-[42px]"
+          className="mt-3 bg-gradient-to-b from-fg to-fg-muted bg-clip-text text-2xl font-semibold leading-[1.1] tracking-[-0.03em] text-balance text-transparent outline-none"
         >
           {title}
         </motion.h1>
-        <motion.p {...rise(0.3)} className="mt-4 max-w-md text-base leading-relaxed text-fg-muted sm:text-base">
+        <motion.p {...rise(0.3)} className="mt-4 max-w-md text-sm leading-relaxed text-fg-muted sm:text-base">
           {description}
         </motion.p>
 

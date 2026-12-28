@@ -1,6 +1,8 @@
 import { matchesWords, stripAccents } from "./search";
 import { departmentLabel } from "./format";
 import { isShrinkable } from "./image-shrink";
+import { DAY_MS } from "./datetime";
+import { expandOccurrences, type Recurrence } from "./events";
 
 /**
  * Messaging: the shapes the screens read and the words they show. A conversation is
@@ -25,6 +27,10 @@ export interface ConversationSummary {
   last_body: string | null;
   last_sender: string | null;
   last_deleted: boolean | null;
+  /** The last message is a voice message. */
+  last_voice: boolean | null;
+  /** The last message is a meeting line. */
+  last_meeting: boolean | null;
   unread: number;
   /** Direct conversations: the other person. */
   other_staff_id: number | null;
@@ -33,6 +39,12 @@ export interface ConversationSummary {
   member_count: number;
   /** False only for the admin, on a group they are not in: they read it, they don't write in it. */
   is_member: boolean;
+  /** Kept by the database: a service's people, all staff (« Annonces »), the chefs with HR and the direction, or the three services of the rooms. Null: a group made by hand. */
+  automatic: "service" | "everyone" | "chefs" | "rooms" | null;
+  /** False in « Annonces », for whoever only reads it. */
+  can_write: boolean;
+  /** False in the automatic groups one belongs to. */
+  can_leave: boolean;
 }
 
 export interface Attachment {
@@ -40,6 +52,10 @@ export interface Attachment {
   name: string;
   mime_type: string;
   size_bytes: number;
+  /** A voice message's length, as recorded. */
+  duration_ms: number | null;
+  /** A voice message's waveform (lib/voice.ts). */
+  waveform: number[] | null;
 }
 
 /** A person's reaction to a message: one per person per message (as in WhatsApp). */
@@ -48,12 +64,48 @@ export interface Reaction {
   emoji: string;
 }
 
+/** The meeting a meeting line stands for (supabase/migrations/20261210120000_meetings.sql). */
+export interface MeetingInfo {
+  id: number;
+  started_at: string;
+  /** Null while it is going on. */
+  ended_at: string | null;
+  /** Who came in (staff ids). */
+  people: number[];
+}
+
+/** A planned meeting, as its line in the conversation reads it (calendar_events, layer "meeting"). */
+export interface PlanInfo {
+  id: number;
+  title: string;
+  note: string | null;
+  /** The first occurrence's instants, ISO. */
+  starts_at: string;
+  ends_at: string;
+  recurrence: Recurrence | null;
+  created_by_staff_id: number | null;
+  /** Occurrences cancelled one by one. */
+  exceptions: string[];
+  rappels: number[];
+}
+
 export interface Message {
   id: number;
+  /**
+   * "meeting": a line saying a meeting was started (by the sender); "plan": a meeting the
+   * sender planned (its title then in body). Neither is something they wrote.
+   */
+  kind: "text" | "meeting" | "plan";
+  meeting: MeetingInfo | null;
+  /** A plan's meeting; null once cancelled. */
+  plan: PlanInfo | null;
   conversation_id: number;
   sender_staff_id: number | null;
   sender_name: string;
   body: string;
+  /** Members the text tags (lib/mentions.ts); `mentions_all`: « @tous ». */
+  mentions: number[];
+  mentions_all: boolean;
   reply_to_id: number | null;
   created_at: string;
   edited_at: string | null;
@@ -196,15 +248,17 @@ export const canCreateGroups = (rights: GroupRights) => rights.all || rights.dep
 export const canManageGroup = (rights: GroupRights, groupDepartment: string | null) =>
   rights.all || (groupDepartment !== null && rights.department === groupDepartment);
 
-/** Whether these rights may add this person to (or take them out of) a group of this service. */
-export const canPickForGroup = (rights: GroupRights, groupDepartment: string | null, person: Pick<ChatPerson, "department">) =>
-  canManageGroup(rights, groupDepartment) && (rights.all || person.department === groupDepartment);
+/**
+ * Whether these rights may add this person to (or take them out of) a group of this service.
+ * An automatic group already has its service's people: its chef adds guests from any other.
+ */
+export const canPickForGroup = (rights: GroupRights, groupDepartment: string | null, person: Pick<ChatPerson, "department">, automatic: ConversationSummary["automatic"] = null) =>
+  canManageGroup(rights, groupDepartment) && (rights.all || automatic === "service" || person.department === groupDepartment);
 
 /**
  * The services among the people a group may take, each with who is in it, by service
- * name: picking a service picks its people at that moment. A group stays a list of
- * people (no membership that follows a service, unlike an event's « Services
- * concernés »): someone who joins the service later is added by hand.
+ * name: picking a service picks its people at that moment. A group made by hand stays a
+ * list of people: only the automatic groups follow Personnel.
  */
 export function servicesOf(people: readonly Pick<ChatPerson, "id" | "department">[], name: (code: string) => string): { department: string; ids: number[] }[] {
   const by = new Map<string, number[]>();
@@ -238,9 +292,9 @@ export function personMatches(
 }
 
 /** The line under a conversation's name in the list: who said what last. */
-export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted">, myName: string): string {
+export function lastMessagePreview(c: Pick<ConversationSummary, "kind" | "last_body" | "last_sender" | "last_deleted" | "last_voice"> & { last_meeting?: boolean | null }, myName: string): string {
   if (c.last_sender === null) return "Aucun message pour l’instant";
-  const text = c.last_deleted ? "Message supprimé" : c.last_body || "Pièce jointe";
+  const text = c.last_meeting ? "Réunion" : c.last_deleted ? "Message supprimé" : c.last_body || (c.last_voice ? "Message vocal" : "Pièce jointe");
   if (c.last_sender === myName) return `Vous : ${text}`;
   return c.kind === "direct" ? text : `${c.last_sender.split(" ")[0]} : ${text}`;
 }
@@ -264,9 +318,15 @@ export function safeFileName(name: string): string {
   return (clean || "fichier").slice(-120);
 }
 
-/** True when a file may be attached: an image, a PDF, an office or a text document. */
+/** A voice message: what the browsers record in (VoiceRecorder). */
+export const isVoice = (mimeType: string) => /^audio\/(webm|mp4|ogg)$/.test(mimeType);
+export const VOICE_MAX_SECONDS = 300;
+export const VOICE_MIN_MS = 700;
+
+/** True when a file may be attached: an image, a PDF, an office or a text document, a voice message. */
 export function isAllowedAttachment(mimeType: string): boolean {
   return (
+    isVoice(mimeType) ||
     /^image\/(png|jpeg|webp|gif|heic|heif)$/.test(mimeType) ||
     mimeType === "application/pdf" ||
     mimeType === "text/plain" ||
@@ -283,3 +343,32 @@ export const isViewableImage = (mimeType: string) => /^image\/(png|jpeg|webp|gif
 
 /** At most this many picture links asked for at once (one thread's worth). */
 export const IMAGE_LINKS_MAX = 100;
+
+/** "45 s", "12 min", "1 h 05": how long a meeting lasted. */
+export function meetingDuration(startedAt: string, endedAt: string): string {
+  const seconds = Math.max(0, Math.round((new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/**
+ * A meeting's line in the thread, around its start time: `label · HH:MM · details`.
+ * Nobody but the one who started it came: « manquée » for the others, « sans réponse » for them.
+ */
+export function meetingLine(meeting: MeetingInfo, starter: number | null, mine: boolean): { label: string; details: string; missed: boolean } {
+  if (!meeting.ended_at) return { label: "Réunion en cours", details: "", missed: false };
+  if (meeting.people.every((id) => id === starter)) return { label: mine ? "Réunion sans réponse" : "Réunion manquée", details: "", missed: true };
+  const came = meeting.people.length;
+  return { label: "Réunion", details: `${meetingDuration(meeting.started_at, meeting.ended_at)} · ${came === 1 ? "1 personne" : `${came} personnes`}`, missed: false };
+}
+
+/** The occurrence of a plan a line speaks of: the current or next one, else the last one; null when none is left at all. */
+export function planOccurrence(plan: PlanInfo, now = Date.now()): { start: string; end: string; past: boolean } | null {
+  const from = new Date(now).toISOString();
+  const next = expandOccurrences(plan, plan.exceptions, from, new Date(now + 400 * DAY_MS).toISOString())[0];
+  if (next) return { ...next, past: false };
+  const last = expandOccurrences(plan, plan.exceptions, plan.starts_at, from).at(-1);
+  return last ? { ...last, past: true } : null;
+}

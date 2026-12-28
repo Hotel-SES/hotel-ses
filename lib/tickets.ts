@@ -1,6 +1,6 @@
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import { departmentLabel } from "@/lib/format";
-import { hotelDayNumber } from "@/lib/datetime";
+import { formatDate, formatTime, hotelDayNumber } from "@/lib/datetime";
 import type { Tone } from "@/lib/rooms";
 
 /** A ticket is open until it is resolved (OPEN, ACKNOWLEDGED or IN_PROGRESS). */
@@ -12,19 +12,67 @@ export function countOpenTickets(tickets: readonly Pick<Reclamation, "status">[]
   return tickets.filter(isOpenTicket).length;
 }
 
-/** Rooms that need someone: dirty, or with at least one open ticket. */
+/** Rooms that need someone: dirty, out of service, or with at least one open ticket. */
 export function countRoomsNeedingAttention(
-  rooms: readonly Pick<HotelRoom, "id" | "cleaning_status">[],
+  rooms: readonly Pick<HotelRoom, "id" | "cleaning_status" | "out_of_service_at">[],
   tickets: readonly Pick<Reclamation, "room_id" | "status">[]
 ): number {
   const withOpenTicket = new Set(tickets.filter(isOpenTicket).map((t) => t.room_id));
-  return rooms.filter((r) => r.cleaning_status === "DIRTY" || withOpenTicket.has(r.id)).length;
+  return rooms.filter((r) => r.cleaning_status === "DIRTY" || Boolean(r.out_of_service_at) || withOpenTicket.has(r.id)).length;
+}
+
+type Located = Pick<Reclamation, "source"> & { room?: { room_number?: string | null } | null };
+/** What stands for the room, in large: its number, or « Avis » for a guest review that does not say. */
+export const roomNumberOf = (t: Located) => t.room?.room_number ?? (t.source === "review" ? "Avis" : "?");
+/** The same in a sentence: « Chambre 1204 », « Avis client ». */
+export const roomNameOf = (t: Located) => (t.room?.room_number ? `Chambre ${t.room.room_number}` : t.source === "review" ? "Avis client" : "Chambre ?");
+
+export type DeadlineState = { kind: "ok" | "soon"; minutesLeft: number } | { kind: "late"; minutesLate: number };
+
+/**
+ * Where an open request stands against its deadline (set by the database, from the
+ * hotel's times: lib/deadlines.ts): time left, « soon » in the last quarter of its window (at least the last
+ * 5 minutes), or late. The window starts at the last reopen, else the creation.
+ */
+export function deadlineState(ticket: Pick<Reclamation, "status" | "sla_deadline" | "created_at" | "reopened_at">, at: number): DeadlineState | null {
+  if (!isOpenTicket(ticket) || !ticket.sla_deadline) return null;
+  const deadline = Date.parse(ticket.sla_deadline);
+  const late = minutesLate(ticket, at);
+  if (late != null) return { kind: "late", minutesLate: late };
+  const minutesLeft = Math.max(0, Math.ceil((deadline - at) / 60_000));
+  const start = Date.parse(ticket.reopened_at ?? ticket.created_at ?? "");
+  const window = Number.isNaN(start) ? 0 : (deadline - start) / 60_000;
+  return { kind: minutesLeft <= Math.max(5, window / 4) ? "soon" : "ok", minutesLeft };
+}
+
+/** Minutes past its deadline for an open request, null when it is not late. */
+export function minutesLate(ticket: Pick<Reclamation, "status" | "sla_deadline">, at: number): number | null {
+  if (!isOpenTicket(ticket) || !ticket.sla_deadline) return null;
+  const late = Math.floor((at - Date.parse(ticket.sla_deadline)) / 60_000);
+  return late >= 1 ? late : null;
+}
+
+/** « avant 14:30 » today, « avant le 12/12/2026 à 09:00 » another day (hotel time). */
+export function deadlineBy(deadline: string, at: number): string {
+  const time = formatTime(deadline);
+  return hotelDayNumber(deadline) === hotelDayNumber(at) ? `avant ${time}` : `avant le ${formatDate(deadline)} à ${time}`;
+}
+
+/** "25 min", "2 h", "3 j": a duration, rounded down (how late, how long left). */
+export function lateFor(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h`;
+  return `${Math.floor(minutes / (24 * 60))} j`;
 }
 
 /** Open and emergency or high priority. */
 export function isUrgentOpenTicket(ticket: Pick<Reclamation, "status" | "priority">): boolean {
   return isOpenTicket(ticket) && (ticket.priority === "EMERGENCY" || ticket.priority === "HIGH");
 }
+
+/** What to do first: the highest priority, then the oldest. */
+export const byUrgency = (a: Reclamation, b: Reclamation) =>
+  (TICKET_PRIORITY[a.priority]?.order ?? 9) - (TICKET_PRIORITY[b.priority]?.order ?? 9) || (a.created_at ?? "").localeCompare(b.created_at ?? "");
 
 export type DateRange = "ALL" | "TODAY" | "WEEK" | "MONTH" | "ARCHIVE";
 
@@ -91,25 +139,6 @@ export function inDateRange(ticket: Pick<Reclamation, "created_at">, range: Date
   return days >= 30;
 }
 
-/** Open and resolved counts per department, busiest first. */
-export function ticketsByDepartment(
-  tickets: readonly Pick<Reclamation, "department" | "status">[],
-  limit = 6,
-  serviceName: (code: string) => string = departmentLabel
-): { label: string; open: number; resolved: number }[] {
-  const counts = new Map<string, { open: number; resolved: number }>();
-  for (const t of tickets) {
-    const c = counts.get(t.department) ?? { open: 0, resolved: 0 };
-    if (isOpenTicket(t)) c.open++;
-    else c.resolved++;
-    counts.set(t.department, c);
-  }
-  return [...counts.entries()]
-    .sort((a, b) => b[1].open + b[1].resolved - (a[1].open + a[1].resolved))
-    .slice(0, limit)
-    .map(([dept, c]) => ({ label: serviceName(dept), open: c.open, resolved: c.resolved }));
-}
-
 /** Time from creation to resolution, in ms; null when unknown or inconsistent. */
 export function resolutionMs(ticket: Pick<Reclamation, "status" | "created_at" | "resolved_at">): number | null {
   if (ticket.status !== "RESOLVED" || !ticket.created_at || !ticket.resolved_at) return null;
@@ -117,19 +146,32 @@ export function resolutionMs(ticket: Pick<Reclamation, "status" | "created_at" |
   return Number.isFinite(ms) && ms >= 0 ? ms : null;
 }
 
-/** Average time to fix over resolved tickets, in whole minutes; null when none qualify. */
-export function averageResolutionMinutes(tickets: readonly Pick<Reclamation, "status" | "created_at" | "resolved_at">[]): number | null {
-  let total = 0;
-  let n = 0;
-  for (const t of tickets) {
-    const ms = resolutionMs(t);
-    if (ms != null) {
-      total += ms;
-      n++;
-    }
-  }
-  return n ? Math.round(total / n / 60000) : null;
+/** How long after it was resolved a request can still be reopened (also checked by the database). */
+export const REOPEN_DAYS = 7;
+
+/** Whether a request can be reopened now: resolved, less than REOPEN_DAYS ago. */
+export function reopenable(ticket: Pick<Reclamation, "status" | "resolved_at">, at: number = Date.now()): boolean {
+  if (ticket.status !== "RESOLVED" || !ticket.resolved_at) return false;
+  return at - Date.parse(ticket.resolved_at) < REOPEN_DAYS * 24 * 3_600_000;
 }
+
+/** Longest note on what was done to resolve a request (also checked by the database). */
+export const RESOLUTION_NOTE_MAX = 500;
+
+/** Said when a request is marked resolved without a usable note. */
+export const NOTE_NEEDED = `Dites ce qui a été fait, en ${RESOLUTION_NOTE_MAX} caractères au plus.`;
+
+/** The note as it is stored, or null when there is none or it is too long. */
+export function cleanResolutionNote(note: unknown): string | null {
+  const text = typeof note === "string" ? note.trim() : "";
+  return text && text.length <= RESOLUTION_NOTE_MAX ? text : null;
+}
+
+/** How many lines « Historique » shows at first, and adds each time. */
+export const HISTORY_PAGE = 30;
+
+/** Who did the work: whoever had the request, else whoever marked it resolved. */
+export const doneBy = (ticket: Pick<Reclamation, "assigned_to" | "resolved_by">) => ticket.assigned_to?.full_name ?? ticket.resolved_by?.full_name;
 
 /** A request's status as a status change leaves it: what an undo puts back. */
 export type RequestStatusFields = Pick<Reclamation, "id" | "status" | "acknowledged_by_staff_id" | "assigned_staff_id" | "resolved_by_staff_id"> & {
@@ -192,7 +234,7 @@ export const ROOMS_BULK_MAX = 500;
  * `me`) within the undo window; and `before` is an open state, earlier than now.
  */
 export function undoRefusal(before: RequestStatusFields, now: RequestStatusFields, me: number, at: number = Date.now()): string | null {
-  if (before.id !== now.id) return "Demande introuvable.";
+  if (before.id !== now.id) return "Requête introuvable.";
   if (before.status === "RESOLVED" || !(before.status in TICKET_STATUS)) return "État d’origine non valide.";
   const recent = (iso: string | null) => iso !== null && at - Date.parse(iso) <= UNDO_WINDOW_MS && Date.parse(iso) <= at;
   const mine =

@@ -1,93 +1,89 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import Link from "next/link";
-import { ChevronRight, CircleHelp, Repeat } from "lucide-react";
 import type { Reclamation } from "@/utils/roomsData";
-import { EmptyState, Panel } from "@/components/features/Panel";
-import { ProblemBars, type ProblemBar } from "@/components/features/RoomDetail";
+import { useProblems } from "@/components/app/HotelLists";
+import { Line, Lines, Section } from "@/components/features/PageParts";
+import { ProblemBars, type ProblemBar } from "@/components/features/ProblemBars";
 import { hotelDay } from "@/lib/analytics";
 import { formatDay } from "@/lib/calendar";
-import { plural } from "@/lib/format";
+import { REQUEST_KINDS, type RequestKind } from "@/lib/request-kinds";
 import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
 
 /** How many problems the ranking shows. */
 const TOP = 8;
 
-/** The requests behind a problem over the period, on /requests. */
-export function requestsFor(key: string, period: { from: string; to: string }): string {
-  return `/requests?${new URLSearchParams({ problem: key, from: period.from, to: period.to }).toString()}`;
+/** The requests of a type over the period, on its page; with `problem` (a problemKey), those of one problem. */
+export function requestsFor(kind: RequestKind, period: { from: string; to: string }, problem?: string): string {
+  return `${REQUEST_KINDS[kind].path}?${new URLSearchParams({ ...(problem && { problem }), from: period.from, to: period.to }).toString()}`;
+}
+
+/** The most reported problems, each with its share of the requests. */
+export function topProblems(tickets: readonly Reclamation[], limit: number): ProblemBar[] {
+  return countProblems(tickets)
+    .slice(0, limit)
+    .map((c) => ({ ...c, percentage: (c.count / tickets.length) * 100 }));
 }
 
 /**
- * Analyses: what was reported over the period. The most reported problems, each
+ * Analyses: what was reported over the period, for one type of request. The most reported problems, each
  * « Autre » name on its own; then every « Autre » name, the problems the list does not
  * have yet. Each line opens the requests behind it.
  */
 export const ProblemsReport = memo(function ProblemsReport({
+  kind,
   tickets,
   period,
   departmentName,
 }: {
-  /** The requests received over the period. */
+  kind: RequestKind;
+  /** The requests of this type received over the period. */
   tickets: readonly Reclamation[];
   period: { from: string; to: string };
   departmentName: (code: string) => string;
 }) {
+  const problems = useProblems();
   const counts = useMemo(() => countProblems(tickets), [tickets]);
-  const top: ProblemBar[] = useMemo(
-    () => counts.slice(0, TOP).map((c) => ({ ...c, percentage: tickets.length ? (c.count / tickets.length) * 100 : 0 })),
-    [counts, tickets.length]
-  );
+  const top = useMemo(() => topProblems(tickets, TOP), [tickets]);
   const others = useMemo(() => counts.filter((c) => c.category === OTHER_PROBLEM), [counts]);
-  const otherTotal = others.reduce((n, c) => n + c.count, 0);
+
+  const reviews = useMemo(() => tickets.filter((t) => t.source === "review"), [tickets]);
+  const fromReviews = useMemo(() => countProblems(reviews), [reviews]);
 
   return (
-    <div className="grid grid-cols-1 gap-section xl:grid-cols-2">
-      <Panel
-        title="Problèmes les plus signalés"
-        description={`Sur ${plural(tickets.length, "demande")} reçue${tickets.length > 1 ? "s" : ""}. Chaque « ${OTHER_PROBLEM_LABEL} » compte à part, sous son nom.`}
-        icon={<Repeat />}
-      >
-        {top.length ? <ProblemBars problems={top} href={(p) => requestsFor(p.key, period)} /> : <EmptyState icon={<Repeat />} title="Aucune demande sur cette période" />}
-      </Panel>
+    <div className="grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-2">
+      <Section title="Les plus signalés">
+        {top.length ? <ProblemBars problems={top} href={(p) => requestsFor(kind, period, p.key)} /> : <p className="text-sm text-fg-muted">Aucune requête sur cette période.</p>}
+      </Section>
 
-      <Panel
-        title={`Problèmes hors liste (« ${OTHER_PROBLEM_LABEL} »)`}
-        description={
-          others.length
-            ? `${plural(others.length, "problème")} que la liste ne prévoit pas, sur ${plural(otherTotal, "demande")}. S’il revient souvent, il peut être ajouté à la liste.`
-            : "Ce que la réception signale sous « Autre », avec ses mots."
-        }
-        icon={<CircleHelp />}
-      >
+      <Section title={`Hors liste (« ${OTHER_PROBLEM_LABEL} »)`} count={others.length}>
         {others.length ? (
-          <ul className="-mx-2 flex flex-col">
+          <Lines>
             {others.map((c) => (
-              <li key={c.key}>
-                <Link
-                  href={requestsFor(c.key, period)}
-                  className="flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm" title={c.other_problem ?? undefined}>
-                      {c.other_problem}
-                    </span>
-                    <span className="block truncate text-xs text-fg-muted">
-                      {c.departments.map(departmentName).join(", ")}
-                      {c.lastAt && ` · dernière le ${formatDay(hotelDay(c.lastAt))}`}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-sm tabular-nums text-fg-secondary">{c.count}×</span>
-                  <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
-                </Link>
-              </li>
+              <Line
+                key={c.key}
+                href={requestsFor(kind, period, c.key)}
+                title={c.other_problem}
+                detail={[c.departments.map(departmentName).join(", "), c.lastAt && `dernière le ${formatDay(hotelDay(c.lastAt))}`].filter(Boolean).join(" · ")}
+                trailing={<span className="shrink-0 text-sm tabular-nums text-fg-secondary">{c.count}×</span>}
+                chevron
+              />
             ))}
-          </ul>
+          </Lines>
         ) : (
-          <EmptyState icon={<CircleHelp />} title={`Aucun problème « ${OTHER_PROBLEM_LABEL} » sur cette période`} description="Tout ce qui a été signalé figurait dans la liste." />
+          <p className="text-sm text-fg-muted">Tout ce qui a été signalé figurait dans la liste.</p>
         )}
-      </Panel>
+      </Section>
+
+      {fromReviews.length > 0 && (
+        <Section title="Dans les avis clients" count={reviews.length}>
+          <Lines>
+            {fromReviews.map((c) => (
+              <Line key={c.key} href={requestsFor(kind, period, c.key)} title={problems.label(c)} detail={c.departments.map(departmentName).join(", ")} trailing={<span className="shrink-0 text-sm tabular-nums text-fg-secondary">{c.count}×</span>} chevron />
+            ))}
+          </Lines>
+        </Section>
+      )}
     </div>
   );
 });

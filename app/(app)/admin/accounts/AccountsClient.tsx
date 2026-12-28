@@ -2,6 +2,7 @@
 
 import type { Account } from "@/lib/server/accounts";
 import { AccountsView } from "@/components/features/admin/AccountsView";
+import { PageStack } from "@/components/features/Panel";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useActions } from "@/hooks/useActions";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -20,7 +21,7 @@ export function AccountsClient({
   const confirm = useConfirm(actions);
   const list = useAccounts(actions, accounts, isAdmin, confirm.ask);
   return (
-    <>
+    <PageStack>
       <AccountsView
         accounts={list.accounts}
         currentUserId={currentUserId}
@@ -32,6 +33,6 @@ export function AccountsClient({
       />
       {list.elements}
       {confirm.element}
-    </>
+    </PageStack>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import { useRouter } from "next/navigation";
 import type { HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
 import type { NewTicketInput, PastIncidentInput, ProblemChoice } from "@/components/features/Forms";
 import {
@@ -8,19 +9,19 @@ import {
   createHistoricalReclamation,
   createRapidReclamation,
   deleteReclamation,
+  reopenRequest,
   resolveReclamation,
   updateReclamation,
 } from "@/app/actions";
 import { acknowledgeRequests, resolveRequests, undoRequestStatus } from "@/app/bulk-actions";
 import { requestSeen, type RequestStatusFields } from "@/lib/tickets";
-import { plural } from "@/lib/format";
+import { kindWords } from "@/lib/request-kinds";
 import type { HotelState } from "./useHotelState";
-import { useProblems } from "@/components/app/HotelLists";
 
 /**
  * Every ticket write a portal can make, implemented once (was copied in all three
  * portals, with drift: some new tickets lacked their room number, one resolve always
- * reported success). `actor` names the portal in the default description of new tickets.
+ * reported success).
  *
  * - acknowledge / resolve: optimistic, reverted (with a message) if the server refuses.
  * - createTicket / recordPast: for any room (quick-dispatch sheets) and, bound to the
@@ -31,9 +32,9 @@ import { useProblems } from "@/components/app/HotelLists";
 /** What the request editor can change (status has its own actions). */
 export type TicketEditInput = ProblemChoice & { priority: Reclamation["priority"]; description: string };
 
-export function useTicketMutations(p: HotelState, actor: string) {
+export function useTicketMutations(p: HotelState) {
   const { run, runForResult, refused, setTickets, flash, selectedRoom } = p;
-  const problems = useProblems();
+  const router = useRouter();
 
   /**
    * « Annuler » after a status change: the server puts the requests back as they were
@@ -46,7 +47,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
         if (!res.success) return refused(res, res.error || "Impossible d’annuler.");
         const old = new Map(rows.map((t) => [t.id, t]));
         setTickets((prev) => prev.map((t) => old.get(t.id) ?? t));
-        flash("success", rows.length > 1 ? `Annulé : les ${rows.length} demandes sont revenues à leur état d’avant.` : "Annulé : la demande est revenue à son état d’avant.");
+        flash("success", rows.length > 1 ? `Annulé : les ${rows.length} sont revenues à leur état d’avant.` : "Annulé : tout est comme avant.");
       }),
     [run, refused, setTickets, flash]
   );
@@ -78,12 +79,12 @@ export function useTicketMutations(p: HotelState, actor: string) {
 
   /** Takes or resolves the selected requests at once, with « Annuler ». */
   const bulkStatus = useCallback(
-    (ids: number[], step: "acknowledge" | "resolve") =>
+    (ids: number[], step: "acknowledge" | "resolve", note = "") =>
       run(async () => {
         const wanted = new Set(ids);
         // the rows as they were (a map: an updater may run twice)
         const rows = new Map<number, Reclamation>();
-        const patch: Partial<Reclamation> = step === "acknowledge" ? { status: "IN_PROGRESS" } : { status: "RESOLVED", resolved_at: new Date().toISOString() };
+        const patch: Partial<Reclamation> = step === "acknowledge" ? { status: "IN_PROGRESS" } : { status: "RESOLVED", resolved_at: new Date().toISOString(), resolution_note: note };
         setTickets((prev) =>
           prev.map((t) => {
             if (!wanted.has(t.id) || t.status === "RESOLVED" || (step === "acknowledge" && t.status !== "OPEN")) return t;
@@ -91,14 +92,14 @@ export function useTicketMutations(p: HotelState, actor: string) {
             return { ...t, ...patch };
           })
         );
-        const res = step === "acknowledge" ? await acknowledgeRequests(ids) : await resolveRequests(ids);
+        const res = step === "acknowledge" ? await acknowledgeRequests(ids) : await resolveRequests(ids, note);
         if (!res.success) {
           setTickets((prev) => prev.map((t) => rows.get(t.id) ?? t));
-          return flash("danger", res.error || "Impossible de mettre à jour ces demandes.");
+          return flash("danger", res.error || "Impossible de mettre à jour la sélection.");
         }
         const changed = res.data.before;
         const done = step === "acknowledge" ? "prise(s) en charge" : "résolue(s)";
-        flash("success", `${plural(changed.length, "demande")} ${done.replace("(s)", changed.length > 1 ? "s" : "")}.`, {
+        flash("success", `${changed.length} ${done.replace("(s)", changed.length > 1 ? "s" : "")}.`, {
           label: "Annuler",
           onClick: () => undoStatus(changed, changed.flatMap((c) => rows.get(c.id) ?? [])),
         });
@@ -106,21 +107,34 @@ export function useTicketMutations(p: HotelState, actor: string) {
     [run, setTickets, flash, undoStatus]
   );
   const bulkAcknowledge = useCallback((ids: number[]) => bulkStatus(ids, "acknowledge"), [bulkStatus]);
-  const bulkResolve = useCallback((ids: number[]) => bulkStatus(ids, "resolve"), [bulkStatus]);
+  const bulkResolve = useCallback((ids: number[], note: string) => bulkStatus(ids, "resolve", note), [bulkStatus]);
 
   const acknowledge = useCallback(
-    (id: number) => updateTicket(id, { status: "IN_PROGRESS" }, () => acknowledgeReclamation(id), "Demande passée en cours.", "Impossible de mettre à jour la demande."),
+    (id: number) => updateTicket(id, { status: "IN_PROGRESS" }, () => acknowledgeReclamation(id), "Passée en cours.", "Impossible de la mettre à jour."),
     [updateTicket]
   );
 
   const resolve = useCallback(
+    (id: number, note: string) =>
+      updateTicket(
+        id,
+        { status: "RESOLVED", resolved_at: new Date().toISOString(), resolution_note: note },
+        () => resolveReclamation(id, note),
+        "Résolue.",
+        "Impossible de la marquer résolue."
+      ),
+    [updateTicket]
+  );
+
+  /** « Rouvrir »: back to « À prendre », with nobody on it. */
+  const reopen = useCallback(
     (id: number) =>
       updateTicket(
         id,
-        { status: "RESOLVED", resolved_at: new Date().toISOString() },
-        () => resolveReclamation(id),
-        "Demande résolue.",
-        "Impossible de résoudre la demande."
+        { status: "OPEN", assigned_staff_id: null, assigned_to: undefined, resolved_at: undefined, resolved_by_staff_id: null, resolved_by: null, resolution_note: null, reopened_at: new Date().toISOString() },
+        () => reopenRequest(id),
+        "Rouverte : elle revient « À prendre » dans son service.",
+        "Impossible de la rouvrir."
       ),
     [updateTicket]
   );
@@ -140,8 +154,8 @@ export function useTicketMutations(p: HotelState, actor: string) {
           assigned_to: assignee ? { full_name: assignee.full_name, role: assignee.role } : undefined,
         },
         () => updateReclamation(ticket.id, { ...input, assignedStaffId: assignee?.id ?? null }, requestSeen(ticket)),
-        "Demande mise à jour.",
-        "Impossible de mettre à jour la demande."
+        "Modifications enregistrées.",
+        "Impossible de la mettre à jour."
       ),
     [updateTicket]
   );
@@ -158,10 +172,10 @@ export function useTicketMutations(p: HotelState, actor: string) {
           return prev.filter((t) => t.id !== id);
         });
         const res = await deleteReclamation(id, requestSeen(ticket));
-        if (res.success) return flash("success", "Demande supprimée.");
+        if (res.success) return flash("success", "Supprimée.");
         const back = removed;
         if (back) setTickets((prev) => [...prev.slice(0, back.index), back.ticket, ...prev.slice(back.index)]);
-        refused(res, "Impossible de supprimer la demande.");
+        refused(res, "Impossible de la supprimer.");
       }),
     [run, refused, setTickets, flash]
   );
@@ -180,15 +194,15 @@ export function useTicketMutations(p: HotelState, actor: string) {
           department: input.department,
           category: input.category,
           otherProblem: input.otherProblem,
-          description: input.description || `${problems.label({ category: input.category, other_problem: input.otherProblem })} (signalé par ${actor})`,
+          description: input.description,
           priority: input.priority,
           isConfidential: false,
         });
         if (res.success && res.data) addTicket(room, res.data);
-        flash(res.success ? "success" : "danger", res.success ? `Demande créée pour la chambre ${room.room_number}.` : res.error || "Impossible de créer la demande.");
+        flash(res.success ? "success" : "danger", res.success ? `${kindWords(input.department).label} créée pour la chambre ${room.room_number}.` : res.error || "Impossible de créer.", res.success ? { label: "Ajouter une photo", onClick: () => router.push(`/requests/${res.data.id}`) } : undefined);
         return Boolean(res.success);
       }),
-    [runForResult, addTicket, flash, actor, problems]
+    [runForResult, addTicket, flash, router]
   );
 
   const recordPast = useCallback(
@@ -199,7 +213,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
           department: input.department,
           category: input.category,
           otherProblem: input.otherProblem,
-          description: input.description || `Incident passé (${problems.label({ category: input.category, other_problem: input.otherProblem })}) enregistré par ${actor}`,
+          description: input.description,
           status: input.status,
           createdAt: input.createdAt,
           isConfidential: false,
@@ -208,7 +222,7 @@ export function useTicketMutations(p: HotelState, actor: string) {
         flash(res.success ? "success" : "danger", res.success ? `Incident passé enregistré pour la chambre ${room.room_number}.` : res.error || "Impossible d’enregistrer l’incident.");
         return Boolean(res.success);
       }),
-    [runForResult, addTicket, flash, actor, problems]
+    [runForResult, addTicket, flash]
   );
 
   const createInSelectedRoom = useCallback(
@@ -220,5 +234,5 @@ export function useTicketMutations(p: HotelState, actor: string) {
     [selectedRoom, recordPast]
   );
 
-  return { acknowledge, resolve, bulkAcknowledge, bulkResolve, editTicket, deleteTicket, createTicket, recordPast, createInSelectedRoom, recordInSelectedRoom };
+  return { acknowledge, resolve, reopen, bulkAcknowledge, bulkResolve, editTicket, deleteTicket, createTicket, recordPast, createInSelectedRoom, recordInSelectedRoom };
 }

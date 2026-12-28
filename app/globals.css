@@ -14,7 +14,7 @@
 }
 
 /* =====================================================================
-   HOTEL SES DESIGN TOKENS: easyui.site monochrome
+   MAHO DESIGN TOKENS: easyui.site monochrome
    Values are easyui's own tokens (src/styles/tokens.css), so registry
    components look exactly as designed. Primary emphasis ("brand") is
    black on light / white on dark. Status colours are kept because they
@@ -75,11 +75,12 @@
   --info-subtle: rgba(161, 161, 166, 0.12);
   --special: #c4b5fd;
   --special-subtle: rgba(196, 181, 253, 0.12);
-  /* Calendar layers (« Moi » is the brand): three hues told apart with any colour vision
-     (dataviz validate_palette.js, all pairs, on --surface; checked 08/12/2026) */
+  /* Calendar layers (« Moi » is the brand): four hues told apart with any colour vision
+     (dataviz validate_palette.js, all pairs, on --surface; meeting added 10/12/2026) */
   --layer-hotel: #3987e5;
   --layer-service: #d95926;
   --layer-marketing: #199e70;
+  --layer-meeting: #b5479b;
 
   /* easyui navbar pill tokens */
   --pill-bg-scrolled: rgba(17, 17, 19, 0.85);
@@ -159,6 +160,7 @@
   --layer-hotel: #2a78d6;
   --layer-service: #eb6834;
   --layer-marketing: #1baf7a;
+  --layer-meeting: #b5479b;
 
   --pill-bg-scrolled: rgba(255, 255, 255, 0.85);
   --pill-bg-idle: rgba(255, 255, 255, 0);
@@ -227,6 +229,7 @@
   --color-layer-hotel: var(--layer-hotel);
   --color-layer-service: var(--layer-service);
   --color-layer-marketing: var(--layer-marketing);
+  --color-layer-meeting: var(--layer-meeting);
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -426,27 +429,32 @@ body:has([data-fab]) #main {
   .print-slip__note { margin-top: 0.6cm; font-size: 10pt; color: #444; }
 }
 
-/* Messaging (components/features/messages): the app's easyui look, two neutral tones.
-   My messages are filled a step lighter than the page; others' look like the app's
-   cards (surface and hairline border). Text keeps the normal text colours. */
+/* Messaging (components/features/messages): the app's easyui look.
+   My messages take the brand's fill (white on dark, black on light); others' look like
+   the app's cards (surface and hairline border). */
 @media screen {
   :root:not([data-theme="light"]) {
     --chat-name-lightness: 72%;
     --chat-read: #53bdeb;
-    --chat-mine-bg: #34343a;
+    --chat-mine-read: #0b7fc0;
+    --chat-mine-name-lightness: 36%;
   }
 }
 :root,
 [data-theme="light"] {
   --chat-name-lightness: 36%;
   --chat-read: #0b7fc0;
-  --chat-mine-bg: #e8e8eb;
+  --chat-mine-read: #53bdeb;
+  --chat-mine-name-lightness: 72%;
 }
 .chat-mine {
-  background: var(--chat-mine-bg);
-  color: var(--text-primary);
-  --chat-meta: var(--text-muted);
-  --chat-quote: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  background: var(--brand);
+  color: var(--brand-foreground);
+  --chat-read: var(--chat-mine-read);
+  --chat-name-lightness: var(--chat-mine-name-lightness);
+  --chat-meta: color-mix(in srgb, var(--brand-foreground) 68%, var(--brand));
+  --chat-quote: color-mix(in srgb, var(--brand-foreground) 9%, transparent);
+  --link: var(--chat-read);
 }
 .chat-theirs {
   background: var(--surface);
@@ -454,6 +462,7 @@ body:has([data-fab]) #main {
   box-shadow: inset 0 0 0 1px var(--border);
   --chat-meta: var(--text-muted);
   --chat-quote: var(--surface-hover);
+  --link: var(--chat-read);
 }
 .chat-scroll {
   scrollbar-width: thin;
@@ -475,7 +484,6 @@ body:has([data-fab]) #main {
   @page report {
     size: A4;
     margin: 16mm 14mm 18mm;
-    @bottom-left { content: "Hotel SES · Rapport d’analyse des demandes"; font-size: 7.5pt; color: #666; }
     @bottom-right { content: "Page " counter(page) " / " counter(pages); font-size: 7.5pt; color: #666; }
   }
   html:has(.print-report) body { background: #fff; }
@@ -508,4 +516,10 @@ body:has([data-fab]) #main {
   .print-report svg text { font-size: 6.5pt; fill: #555; }
   .print-report .sign { margin-top: 14pt; display: grid; grid-template-columns: 1fr 1fr; gap: 20pt; font-size: 8pt; color: #444; break-inside: avoid; }
   .print-report .sign p { border-top: .5pt solid #999; padding-top: 3pt; height: 34pt; }
+}
+
+/* The floating call (components/features/meetings/MiniCall.tsx) sits above the
+   floating action button when it takes a bottom corner. */
+body:has([data-fab]) {
+  --fab-room: 4.5rem;
 }

@@ -33,7 +33,7 @@ function useControllableState<T>(
 
 const spring = { type: "spring", stiffness: 380, damping: 38, mass: 0.9 } as const;
 
-/** Hotel SES: "center" is a modal dialog (desktop); the edges are drawers / bottom sheets. */
+/** Maho: "center" is a modal dialog (desktop); the edges are drawers / bottom sheets. */
 export type SheetSide = "right" | "left" | "top" | "bottom" | "center";
 
 const SIDES = {

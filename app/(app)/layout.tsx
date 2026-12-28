@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import AppShell from "@/components/app/AppShell";
 import { NotificationsProvider } from "@/components/app/NotificationBell";
 import { NoticeProvider } from "@/components/app/notice";
+import { PushAuto } from "@/components/app/PushAuto";
 import { HotelListsProvider } from "@/components/app/HotelLists";
 import { QuickDispatchProvider } from "@/components/app/QuickDispatch";
 import { RealtimeRefresh } from "@/components/app/RealtimeRefresh";
@@ -17,9 +18,13 @@ import { NO_HOTEL } from "@/lib/hotel";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { can } from "@/lib/permissions";
-import { countOpenTickets, countRoomsNeedingAttention } from "@/lib/tickets";
+import { countOpenByKind } from "@/lib/request-kinds";
+import { countRoomsNeedingAttention } from "@/lib/tickets";
 import { loadHotelData } from "@/utils/loadHotelData";
 import { tourEnabled } from "@/lib/tour";
+import { CallProvider } from "@/components/features/meetings/CallProvider";
+import { IncomingMeeting } from "@/components/features/meetings/IncomingMeeting";
+import { MiniCall } from "@/components/features/meetings/MiniCall";
 
 export const dynamic = "force-dynamic";
 
@@ -53,15 +58,19 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const staffId = me?.id ?? null;
   if (notifications.error) console.error("Failed to load notifications:", notifications.error);
   const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
-  const badges = { attention: countRoomsNeedingAttention(rooms, reclamationsList), open: countOpenTickets(reclamationsList) };
+  const badges = { attention: countRoomsNeedingAttention(rooms, reclamationsList), ...countOpenByKind(reclamationsList) };
 
   const page = (
     <NotificationsProvider staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]}>
       <LiveBadgesProvider staffId={staffId} messages={live.messages} calendar={live.calendar}>
-        <AppShell role={session.role} chef={me?.isSupervisor === true} user={user} badges={badges} tour={tourEnabled(process.env.PRODUCT_TOUR)}>
-          {children}
-          {modal}
-        </AppShell>
+        <CallProvider>
+          <AppShell role={session.role} chef={me?.isSupervisor === true} user={user} badges={badges} tour={tourEnabled(process.env.PRODUCT_TOUR)}>
+            {children}
+            {modal}
+          </AppShell>
+          <MiniCall />
+          <IncomingMeeting />
+        </CallProvider>
       </LiveBadgesProvider>
     </NotificationsProvider>
   );
@@ -73,6 +82,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
           {can(session.rights, "requests.dispatch") ? <QuickDispatchProvider rooms={rooms}>{page}</QuickDispatchProvider> : page}
         </HotelListsProvider>
         <RealtimeRefresh enabled={isLiveSupabase} />
+        <PushAuto />
       </NoticeProvider>
     </RightsProvider>
   );

@@ -9,7 +9,7 @@ import {
   anonymizeStaffRecord,
   createStaffMember,
   deleteStaffMember,
-  markStaffAbsentAndRedistribute,
+  markStaffAbsent,
   toggleStaffShift,
   undoStaffAbsence,
   updateStaffMember,
@@ -61,24 +61,24 @@ export function useStaffDirectory(
     [run, setStaff, flash]
   );
 
-  /* ───────────── absence: confirmed, requests move within the service, undo restores both ───────────── */
+  /* ───────────── absence: confirmed, requests go back to the service, undo restores both ───────────── */
   const markAbsent = useCallback(
     async (member: Staff) => {
-      const res = await markStaffAbsentAndRedistribute(member.id);
+      const res = await markStaffAbsent(member.id);
       if (!res.success) return flash("danger", `Impossible de déclarer ${member.full_name} absent(e).`);
-      const { previousShift, previousPresent, substituteId, movedTicketIds, unassignedCount } = res.data;
+      const { previousShift, previousPresent, releasedTicketIds } = res.data;
       setStaff((prev) => prev.map((s) => (s.id === member.id ? { ...s, shift_status: "OFF_SHIFT", is_present: false } : s)));
-      const detail = movedTicketIds.length
-        ? `${plural(movedTicketIds.length, "demande réassignée", "demandes réassignées")} dans son service.`
-        : unassignedCount
-          ? `Aucun collègue présent dans son service : ${plural(unassignedCount, "demande reste", "demandes restent")} à réassigner.`
-          : "Aucune demande ouverte à réassigner.";
+      const detail = releasedTicketIds.length
+        ? `${plural(releasedTicketIds.length, "requête remise", "requêtes remises")} à prendre dans son service.`
+        : "Aucune requête ouverte.";
       const undo = () =>
         run(async () => {
-          const back = await undoStaffAbsence(member.id, { shift: previousShift, present: previousPresent }, substituteId, movedTicketIds);
+          const back = await undoStaffAbsence(member.id, { shift: previousShift, present: previousPresent }, releasedTicketIds);
           if (back.success) {
             setStaff((prev) => prev.map((s) => (s.id === member.id ? { ...s, shift_status: previousShift, is_present: previousPresent } : s)));
-            flash("success", `Absence de ${member.full_name} annulée.`);
+            const taken = releasedTicketIds.length - back.data.returned;
+            const kept = taken ? ` ${plural(taken, "requête prise", "requêtes prises")} entre-temps ${taken > 1 ? "restent" : "reste"} à qui l’a prise.` : "";
+            flash("success", `Absence de ${member.full_name} annulée.${kept}`);
           } else flash("danger", `Impossible d’annuler l’absence de ${member.full_name}.`);
         });
       flash("success", `${member.full_name} déclaré(e) absent(e). ${detail}`, { label: "Annuler", onClick: undo });
@@ -90,7 +90,7 @@ export function useStaffDirectory(
     (member: Staff) =>
       ask({
         title: "Déclarer absent",
-        description: `Déclarer ${member.full_name} absent(e) aujourd’hui ? Ses demandes ouvertes passent à un collègue présent de son service.`,
+        description: `Déclarer ${member.full_name} absent(e) aujourd’hui ? Ses requêtes ouvertes reviennent à son service, à prendre.`,
         confirmLabel: "Déclarer absent",
         tone: "primary",
         action: () => markAbsent(member),
@@ -102,7 +102,7 @@ export function useStaffDirectory(
     (member: Staff) =>
       ask({
         title: "Retirer l’employé",
-        description: `Retirer ${member.full_name} du personnel ? Son compte est supprimé avec sa fiche et ses demandes deviennent non assignées. Cette action est irréversible.`,
+        description: `Retirer ${member.full_name} du personnel ? Son compte est supprimé avec sa fiche et ses requêtes deviennent non assignées. Cette action est irréversible.`,
         confirmLabel: "Retirer",
         pendingLabel: "Retrait en cours",
         tone: "danger",
@@ -131,7 +131,7 @@ export function useStaffDirectory(
       setForm((f) => ({ ...f, open: false }));
       ask({
         title: "Anonymiser la fiche",
-        description: `Remplacer le nom de ${member.full_name} par « Ancien collaborateur », effacer son téléphone et supprimer son compte ? L’historique des demandes est conservé. Cette action est irréversible.`,
+        description: `Remplacer le nom de ${member.full_name} par « Ancien collaborateur », effacer son téléphone et supprimer son compte ? L’historique des requêtes est conservé. Cette action est irréversible.`,
         confirmLabel: "Anonymiser",
         pendingLabel: "Anonymisation",
         tone: "danger",
@@ -156,7 +156,13 @@ export function useStaffDirectory(
       if (member) {
         const res = await updateStaffMember(member.id, { ...input, phone_number: input.phone_number ?? "" }, staffSeen(member));
         if (res.success) {
-          setStaff((prev) => prev.map((s) => (s.id === member.id ? { ...s, ...input, phone_number: input.phone_number ?? "" } : s)));
+          setStaff((prev) => prev.map((s) =>
+              s.id === member.id
+                ? { ...s, ...input, phone_number: input.phone_number ?? "" }
+                : input.is_supervisor && s.department === input.department
+                  ? { ...s, is_supervisor: false }
+                  : s
+            ));
           setFormOpen(false);
           flash("success", `La fiche de ${input.full_name} a été mise à jour.`);
         } else {
@@ -183,6 +189,7 @@ export function useStaffDirectory(
         onOpenChange={setFormOpen}
         member={form.member}
         isAdmin={isAdmin}
+        staff={staff}
         takenUsernames={takenUsernames}
         pending={isPending}
         onSubmit={save}

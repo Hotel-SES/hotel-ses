@@ -1,6 +1,7 @@
 "use server";
 
 import { PROBLEM_COLUMNS, PROBLEM_LABEL_MAX, codeFor, labelProblem, tidyLabel, type ProblemItem } from "@/lib/problems";
+import { DEADLINE_CHOICES, deadlineName, type DeadlineKey } from "@/lib/deadlines";
 import { JOB_COLUMNS } from "@/lib/lists";
 import { isRole, type Role } from "@/lib/roles";
 import type { Capability } from "@/lib/permissions";
@@ -120,7 +121,7 @@ export async function addProblem(department: string, label: string) {
   const problem = labelProblem(words);
   if (problem) return refuse(problem);
   const supabase = await db();
-  if (!(await receivesRequests(supabase, department))) return refuse("Ce service ne reçoit pas de demandes.");
+  if (!(await receivesRequests(supabase, department))) return refuse("Ce service ne reçoit pas de requêtes.");
 
   const added = await insertItem(supabase, "problem", department, words);
   if (!added.success) return added;
@@ -336,7 +337,7 @@ export async function setServiceReceivesRequests(code: string, receives: boolean
   const service = services?.find((s) => s.code === code);
   if (!service) return refuse("Service introuvable.");
   if (service.receives_requests === receives) return ok();
-  if (!receives && !services.some((s) => s.code !== code && s.receives_requests)) return refuse("Au moins un service doit recevoir les demandes.");
+  if (!receives && !services.some((s) => s.code !== code && s.receives_requests)) return refuse("Au moins un service doit recevoir les requêtes.");
 
   const { data: found, error } = await supabase.rpc("set_department_receives_requests", { p_code: code, p_receives: receives });
   if (error) return failed("switch a service's requests", error);
@@ -366,7 +367,7 @@ export async function adoptOtherProblem(input: { department: string; label: stri
   if (input.move && !names.length) return refuse("Choisissez au moins un nom à déplacer.");
 
   const supabase = await db();
-  if (!(await receivesRequests(supabase, input.department))) return refuse("Ce service ne reçoit pas de demandes.");
+  if (!(await receivesRequests(supabase, input.department))) return refuse("Ce service ne reçoit pas de requêtes.");
   const items = await itemsOf(supabase, "problem");
   if ("error" in items) return failed("read the list problem", items.error);
   const same = clash(items, "problem", input.department, words);
@@ -484,7 +485,7 @@ export async function setServiceArchived(code: string, archived: boolean) {
   if (Boolean(service.archived_at) === archived) return ok();
   if (archived) {
     if (service.system) return refuse(`${service.name} est utilisé par l’application : il ne peut pas être archivé.`);
-    if (service.receives_requests && !services.some((s) => s.code !== code && s.receives_requests)) return refuse("Au moins un service doit recevoir les demandes.");
+    if (service.receives_requests && !services.some((s) => s.code !== code && s.receives_requests)) return refuse("Au moins un service doit recevoir les requêtes.");
     // counted with the server's key: the IT manager does not read every employee
     const { count, error: countError } = await createAdminClient().from("staff").select("id", { count: "exact", head: true }).eq("department", code);
     if (countError) return failed("count a service's people", countError);
@@ -495,6 +496,40 @@ export async function setServiceArchived(code: string, archived: boolean) {
   const { error } = await supabase.from("departments").update({ ...change, updated_at: new Date().toISOString() }).eq("id", service.id);
   if (error) return failed(archived ? "archive a service" : "restore a service", error);
   await record(archived ? "service.archive" : "service.restore", service.id, { code, name: service.name });
+  revalidateApp();
+  return ok();
+}
+
+const isDeadline = (minutes: unknown) => typeof minutes === "number" && DEADLINE_CHOICES.includes(minutes);
+const DEADLINE_KEYS: readonly DeadlineKey[] = ["emergency", "high", "standard", "direction"];
+
+/** Changes the time of a priority, or when the direction is alerted. `seen`: the one on screen. */
+export async function setDeadline(key: DeadlineKey, minutes: number, seen: number) {
+  const denied = await deny("lists.manage");
+  if (denied) return denied;
+  if (!DEADLINE_KEYS.includes(key) || !isDeadline(minutes) || !Number.isSafeInteger(seen)) return refuse("Délai non valide.");
+  const { data: changed, error } = await (await db()).rpc("set_hotel_deadline", { p_which: key, p_minutes: minutes, p_seen: seen });
+  // the order of the priorities, changed by someone else since the choices were shown
+  if (error?.code === "23514") return stale("Une priorité plus urgente ne peut pas avoir plus de temps. Rien n’a été enregistré : voici les délais à jour.");
+  if (error) return failed("set a deadline", error);
+  if (!changed) return stale("Ce délai a été modifié entre-temps. Rien n’a été enregistré : voici la version à jour.");
+  await record("list.deadline", null, { list: "deadline", key, label: deadlineName(key), minutes, previous_minutes: seen });
+  revalidateApp();
+  return ok();
+}
+
+/** Gives a problem a time of its own; null: the time of the priority again. `seen`: the one on screen. */
+export async function setProblemDeadline(id: number, minutes: number | null, seen: number | null) {
+  const denied = await deny("lists.manage");
+  if (denied) return denied;
+  if (!Number.isSafeInteger(id) || (minutes !== null && !isDeadline(minutes)) || (seen !== null && !Number.isSafeInteger(seen))) return refuse("Délai non valide.");
+  const supabase = await db();
+  const { data: item } = await supabase.from("list_items").select("department, code, label").eq("id", id).eq("list", "problem").maybeSingle();
+  if (!item) return refuse("Élément introuvable.");
+  const { data, error } = await stillAs(supabase.from("list_items").update({ resolve_minutes: minutes }).eq("id", id), { resolve_minutes: seen }).select("id");
+  if (error) return failed("set a problem's deadline", error);
+  if (!data?.length) return itemChanged(supabase, "problem", id, item.label);
+  await record("list.deadline", id, { list: "problem", department: item.department, code: item.code, label: item.label, minutes, previous_minutes: seen });
   revalidateApp();
   return ok();
 }

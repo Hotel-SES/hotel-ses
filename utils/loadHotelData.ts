@@ -1,12 +1,12 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
-import type { Department, HotelRoom, Reclamation, Staff } from "@/utils/roomsData";
+import type { Department, HotelRoom, LinkedRequest, Reclamation, Staff } from "@/utils/roomsData";
 import { can, type Rights } from "@/lib/permissions";
 
 /** Tickets with the relations every ticket list shows (room number, reporter, assignee, who took and who resolved it). */
 export const TICKET_SELECT =
-  "*, room:rooms(room_number), resident:residents(first_name, last_name), created_by:staff!created_by_staff_id(full_name, role, username), assigned_to:staff!assigned_staff_id(full_name, role, username), acknowledged_by:staff!acknowledged_by_staff_id(full_name, username), resolved_by:staff!resolved_by_staff_id(full_name, username)";
+  "*, room:rooms(room_number), resident:residents(first_name, last_name), created_by:staff!created_by_staff_id(full_name, role, username), assigned_to:staff!assigned_staff_id(full_name, role, username), acknowledged_by:staff!acknowledged_by_staff_id(full_name, username), resolved_by:staff!resolved_by_staff_id(full_name, username), reopened_by:staff!reopened_by_staff_id(full_name, username)";
 
 type Result<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
@@ -58,7 +58,9 @@ export async function loadHotelData({
     isLiveSupabase: Boolean(rooms?.length),
     reclamationsList: tickets ?? [],
     departmentsList: departmentRows ?? [],
-    staffList: staffRows ?? [],
+    staffList: (staffRows ?? []).filter((s) => !s.approval_requested_at),
+    /** Added by a chef, to approve: not staff yet. */
+    awaitingStaff: (staffRows ?? []).filter((s) => s.approval_requested_at),
   };
 }
 
@@ -71,6 +73,14 @@ export async function loadRoomDetail(number: string) {
   const tickets = await rows<Reclamation>("room tickets", supabase.from("reclamations").select(TICKET_SELECT).eq("room_id", room.id).order("id", { ascending: true }) as unknown as Result<Reclamation>);
   if (tickets === null) throw new Error(`Could not load the requests of room ${number}.`);
   return { room: room as HotelRoom, tickets };
+}
+
+/** The réclamations noted from guest reviews, newest first. */
+export async function loadReviewRequests() {
+  const supabase = createClient(await cookies());
+  const { data, error } = await supabase.from("reclamations").select(TICKET_SELECT).eq("source", "review").order("created_at", { ascending: false }).limit(200);
+  if (error) throw new Error(`Could not load the review requests: ${error.message}`);
+  return data as unknown as Reclamation[];
 }
 
 /** One request (with its relations), for the request detail. Null when no such request. */
@@ -91,8 +101,16 @@ export async function loadRequestDetail(rights: Rights, rawId: string) {
   const id = Number(rawId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   const [ticket, data] = await Promise.all([loadRequest(id), loadHotelData({ staff: can(rights, "requests.edit") })]);
-  if (ticket) return { ticket, staff: data.staffList };
+  if (ticket) return { ticket, staff: data.staffList, linked: await loadLinked(ticket) };
   return (await requestWasDeleted(id)) ? ({ gone: true } as const) : null;
+}
+
+/** The réclamation an intervention answers, or the interventions made from a réclamation. */
+async function loadLinked(ticket: Reclamation): Promise<LinkedRequest[]> {
+  const linked = createClient(await cookies()).from("reclamations").select("id, department, category, other_problem, status");
+  const { data, error } = await (ticket.complaint_id ? linked.eq("id", ticket.complaint_id) : linked.eq("complaint_id", ticket.id)).order("id");
+  if (error) throw new Error(`Could not load the requests linked to ${ticket.id}: ${error.message}`);
+  return data as LinkedRequest[];
 }
 
 /**

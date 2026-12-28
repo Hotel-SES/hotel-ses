@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardList, DoorOpen, LayoutDashboard, ListChecks, MessageSquareText, ScrollText, ShieldCheck, Users, UsersRound, Wrench } from "lucide-react";
-import { barFor, navFor, routeFor, type AppRoute, type NavGroup, type NavIcon } from "@/lib/routes";
+import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardCheck, ConciergeBell, DoorOpen, ExternalLink, LayoutDashboard, ListChecks, ListTodo, Megaphone, MessageSquareText, MessageSquareWarning, ScrollText, ShieldCheck, Star, Users, UsersRound, Wrench } from "lucide-react";
+import { barFor, linksFor, navFor, navSections, routeFor, type AppRoute, type NavGroup, type NavIcon } from "@/lib/routes";
+import type { RequestKind } from "@/lib/request-kinds";
 import type { Rights } from "@/lib/permissions";
 
 export interface NavTabItem {
@@ -17,16 +18,20 @@ export interface NavTabItem {
   badge?: number;
   /** "alert" = something needs action (danger colour); "neutral" = informational count. */
   badgeTone?: "neutral" | "alert";
-  /** Menu section (lib/routes.ts NAV_GROUPS). */
-  group: NavGroup;
+  /** Its menu section (lib/routes.ts navSections). */
+  group?: NavGroup;
   onClick: () => void;
   isActive: boolean;
+  /** Entries under this one, which then opens nothing itself. */
+  children?: NavTabItem[];
 }
 
 const ICONS: Record<NavIcon, ReactNode> = {
   dashboard: <LayoutDashboard aria-hidden />,
   rooms: <BedDouble aria-hidden />,
-  requests: <ClipboardList aria-hidden />,
+  complaint: <MessageSquareWarning aria-hidden />,
+  intervention: <Wrench aria-hidden />,
+  demand: <ConciergeBell aria-hidden />,
   staff: <Users aria-hidden />,
   analytics: <ChartColumn aria-hidden />,
   accounts: <UsersRound aria-hidden />,
@@ -36,12 +41,17 @@ const ICONS: Record<NavIcon, ReactNode> = {
   lists: <ListChecks aria-hidden />,
   maintenance: <Wrench aria-hidden />,
   housekeeping: <BrushCleaning aria-hidden />,
+  service: <ListTodo aria-hidden />,
   calendar: <CalendarDays aria-hidden />,
   planning: <CalendarRange aria-hidden />,
   messages: <MessageSquareText aria-hidden />,
+  editorial: <Megaphone aria-hidden />,
+  history: <ClipboardCheck aria-hidden />,
 };
 
-export type NavBadges = { attention: number; open: number; messages: number; calendar: number };
+const REVIEWS_PATH = "/marketing/reviews";
+
+export type NavBadges = { attention: number; messages: number; calendar: number } & Record<RequestKind, number>;
 
 /**
  * The menu and the top-bar pages of an account (its rights), from the route table (lib/routes.ts):
@@ -67,7 +77,7 @@ export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
       icon: ICONS[r.nav!.icon],
       badge: r.nav!.badge ? badges[r.nav!.badge] : undefined,
       badgeTone: "alert" as const,
-      group: r.nav!.group ?? "operations",
+      group: r.nav!.group,
       isActive: r.path === active,
       onClick: () => router.push(r.path),
     }),
@@ -75,9 +85,20 @@ export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
   );
   const items = useMemo(() => menu.map(toItem), [menu, toItem]);
   const barItems = useMemo(() => bar.map(toItem), [bar, toItem]);
+  // not in `items`: those are the app's pages, which the search opens too
+  const sections = useMemo(() => {
+    const links = linksFor(rights).map((l): NavTabItem => ({ id: l.href, label: l.label, icon: <ExternalLink aria-hidden />, isActive: false, onClick: () => window.open(l.href, "_blank", "noopener,noreferrer") }));
+    if (links.length) links.push({ id: REVIEWS_PATH, label: "Réclamations", icon: ICONS.complaint, isActive: active === REVIEWS_PATH, onClick: () => router.push(REVIEWS_PATH) });
+    const marketing = items.filter((i) => i.group === "marketing");
+    if (links.length) marketing.unshift({ id: "reviews", label: "Avis clients", icon: <Star aria-hidden />, isActive: false, onClick: () => {}, children: links });
+    // Marketing always has its title, however short the menu; it comes first for whoever works there
+    const own = marketing.length ? [{ title: "Marketing", items: marketing }] : [];
+    const others = navSections(items.filter((i) => i.group !== "marketing"));
+    return rights.role === "marketing" ? [...own, ...others] : [...others, ...own];
+  }, [items, rights, active, router]);
 
-  const title = [...menu, ...bar].find((r) => r.path === active)?.nav?.label ?? "";
-  return { items, barItems, title, crumb: active ? crumbFor(pathname, active) : null };
+  const title = routeFor(pathname)?.nav?.label ?? routeFor(pathname)?.title ?? "";
+  return { items, sections, barItems, title, crumb: active ? crumbFor(pathname, active) : null };
 }
 
 /** A page below a menu entry (a request, a room, a conversation): its own name, for the breadcrumb. */
@@ -86,7 +107,7 @@ function crumbFor(pathname: string, base: string): { parent: string; label: stri
   if (!rest) return null;
   const id = decodeURIComponent(rest.split("/")[0]);
   const label =
-    base === "/requests" ? `Demande n° ${id}`
+    base === "/requests" ? `N° ${id}`
     : base === "/rooms" ? `Chambre ${id}`
     : base === "/messages" ? "Discussion"
     : base === "/staff" && id === "shifts" ? "Horaires"

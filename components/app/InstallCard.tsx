@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { DAY_MS } from "@/lib/format";
 
@@ -22,13 +23,6 @@ export function rememberDismissal(key: string): void {
   }
 }
 
-export function isStandaloneApp(): boolean {
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
-
 /** Install prompt card: above the mobile bottom nav, bottom-right on desktop. */
 export function InstallCard({
   title,
@@ -43,11 +37,13 @@ export function InstallCard({
   children: ReactNode;
   actions?: ReactNode;
 }) {
+  // Paramètres has its own install section
+  if (usePathname() === "/settings") return null;
   return (
     <aside
       role="dialog"
       aria-label={title}
-      className="fixed inset-x-4 bottom-[calc(5.5rem+var(--safe-bottom))] z-40 mx-auto max-w-md rounded-xl border border-border bg-surface p-4 shadow-float md:inset-x-auto md:bottom-6 md:right-6"
+      className="fixed inset-x-4 print:hidden [body:has([data-selection-bar])_&]:hidden bottom-[calc(5.5rem+var(--safe-bottom))] z-40 mx-auto max-w-md rounded-xl border border-border bg-surface p-4 shadow-float md:inset-x-auto md:bottom-6 md:right-6"
     >
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-hover text-fg [&>svg]:size-5" aria-hidden>

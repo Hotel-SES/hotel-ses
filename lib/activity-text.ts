@@ -1,3 +1,4 @@
+import { delayLabel } from "./deadlines";
 import { departmentLabel } from "./format";
 import { problemCatalog, type ProblemCatalog } from "./problems";
 import { ROLE_LABEL, isRole } from "./roles";
@@ -44,6 +45,8 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
   switch (line.action) {
     case "request.create":
     case "request.create_past":
+    case "request.report":
+    case "request.review":
     case "request.edit":
       if (d.department) parts.push(serviceName(text(d.department)));
       if (d.category) parts.push(problems.label({ category: text(d.category), other_problem: text(d.other_problem) || null }));
@@ -54,6 +57,9 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       break;
     case "room.cleaning":
       parts.push(CLEANING_LABEL[d.status as keyof typeof CLEANING_LABEL] ?? text(d.status));
+      break;
+    case "room.out":
+      parts.push(text(d.reason));
       break;
     case "room.headcount":
       parts.push(`${text(d.adults) || 0} adulte(s), ${text(d.children) || 0} enfant(s)`);
@@ -90,16 +96,20 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       parts.push(d.from === d.to ? day(d.from) : `du ${day(d.from)} au ${day(d.to)}`);
       break;
     case "staff.absent":
-      if (Number(d.moved_requests) > 0) parts.push(`${d.moved_requests} demande(s) confiée(s) à un collègue`);
-      if (Number(d.left_assigned) > 0) parts.push(`${d.left_assigned} demande(s) restée(s) assignée(s)`);
+      if (Number(d.moved_requests) > 0) parts.push(`${d.moved_requests} requête(s) confiée(s) à un collègue`);
+      if (Number(d.left_assigned) > 0) parts.push(`${d.left_assigned} requête(s) restée(s) assignée(s)`);
       break;
     case "staff.edit":
       if (Array.isArray(d.fields) && d.fields.length) parts.push((d.fields as unknown[]).map((f) => FIELDS[text(f)] ?? text(f)).join(", "));
       if (typeof d.chef === "boolean") parts.push(d.chef ? "devient chef de service" : "n’est plus chef de service");
+      if (d.replaced_chef) parts.push(`remplace ${text(d.replaced_chef)}`);
       break;
+    case "staff.approve":
+    case "staff.refuse":
     case "staff.create":
       if (d.department) parts.push(serviceName(text(d.department)));
       if (d.chef === true) parts.push("chef de service");
+      if (d.replaced_chef) parts.push(`remplace ${text(d.replaced_chef)}`);
       break;
     case "account.create":
       parts.push(roleText(d.role));
@@ -112,7 +122,7 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       parts.push(roleText(d.role));
       break;
     case "service.requests":
-      parts.push(d.receives_requests === true ? "reçoit des demandes" : "ne reçoit plus de demandes");
+      parts.push(d.receives_requests === true ? "reçoit des requêtes" : "ne reçoit plus de requêtes");
       break;
     case "service.edit":
       if (d.previous_name) parts.push(`avant : ${text(d.previous_name)}`);
@@ -126,6 +136,23 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       break;
     case "message.delete":
       if (typeof d.files === "number" && d.files > 0) parts.push(d.files > 1 ? `${d.files} fichiers` : "1 fichier");
+      break;
+    case "meeting.start":
+      parts.push(text(d.conversation));
+      break;
+    case "meeting.end":
+      parts.push(text(d.conversation));
+      if (typeof d.minutes === "number") parts.push(`${d.minutes} min`);
+      if (typeof d.people === "number") parts.push(d.people > 1 ? `${d.people} personnes` : `${d.people} personne`);
+      break;
+    case "meeting.plan":
+    case "meeting.plan_edit":
+    case "meeting.plan_cancel":
+      parts.push(text(d.title), text(d.conversation));
+      if (d.occurrence) parts.push("une seule fois");
+      break;
+    case "report.send":
+      parts.push(`du ${day(d.from)} au ${day(d.to)}`);
       break;
     case "list.service":
       parts.push(`${serviceName(text(d.previous_department))} → ${serviceName(text(d.department))}`);
@@ -148,9 +175,13 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       parts.push(listOf(d, serviceName));
       if (d.previous_label) parts.push(`avant : ${text(d.previous_label)}`);
       break;
+    case "list.deadline":
+      parts.push(d.minutes === null ? "retiré" : delayLabel(Number(d.minutes)));
+      if (typeof d.previous_minutes === "number") parts.push(`avant : ${delayLabel(d.previous_minutes)}`);
+      break;
     case "list.adopt":
       parts.push(listOf(d, serviceName));
-      if (typeof d.moved === "number") parts.push(d.moved > 0 ? `${d.moved} demande(s) déplacée(s)` : "demandes laissées en « Autre »");
+      if (typeof d.moved === "number") parts.push(d.moved > 0 ? `${d.moved} requête(s) déplacée(s)` : "requêtes laissées en « Autre »");
       if (Array.isArray(d.names) && d.names.length) parts.push(`noms : ${(d.names as unknown[]).map(text).join(" ; ")}`);
       break;
   }

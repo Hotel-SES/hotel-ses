@@ -2,63 +2,92 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { BedDouble, CalendarRange, CheckCircle2, ClipboardList, Hand, Inbox, UserRoundCheck, UsersRound } from "lucide-react";
+import { Check, Hand, Wrench } from "lucide-react";
+import { ResolveForm } from "@/components/features/ResolveForm";
+import { SentInterventions } from "@/components/features/work/SentInterventions";
+import { OutOfServiceRooms } from "@/components/features/work/OutOfServiceRooms";
+import { ReportFaultSheet } from "@/components/features/work/ReportFault";
+import { useQuickDispatch } from "@/components/app/QuickDispatch";
+import { useRights } from "@/components/app/RightsProvider";
+import { can } from "@/lib/permissions";
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import type { TeamMember } from "@/lib/server/workspace";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { ButtonLink } from "@/components/ui/button-link";
-import { EmptyState, PageStack, Panel } from "@/components/features/Panel";
-import { PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/features/StatusBadges";
+import { EmptyState, PageStack } from "@/components/features/Panel";
+import { ChefBadge, PriorityBadge, TicketStatusBadge, ToneBadge } from "@/components/features/StatusBadges";
+import { CardGrid, Section, SummaryLine } from "@/components/features/PageParts";
+import { RequestCard } from "@/components/features/RequestCard";
+import { DeadlineBadge } from "@/components/features/DeadlineBadge";
+import { useNow } from "@/hooks/useNow";
 import { useActions, useSyncedState } from "@/hooks/useActions";
 import { avatarSrc } from "@/lib/avatar";
 import { formatIncidentDate, plural } from "@/lib/format";
 import { useBlocks, useJobs, useProblems } from "@/components/app/HotelLists";
-import { categoryIcon } from "@/lib/icons";
-import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, roomLocation, skippedRoomsNote } from "@/lib/rooms";
-import { TICKET_PRIORITY } from "@/lib/tickets";
+import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, isOutOfService, roomLocation, skippedRoomsNote } from "@/lib/rooms";
+import { kindWords } from "@/lib/request-kinds";
+import { byUrgency, minutesLate, roomNameOf } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
-import { cycleRoomCleaning } from "@/app/actions";
+import { cycleRoomCleaning, returnRoomToService } from "@/app/actions";
 import { resolveRequest, takeRequest } from "@/app/work-actions";
 import { setRoomsCleaning, undoRequestStatus, undoRoomsCleaning } from "@/app/bulk-actions";
+import { TabBar } from "@/components/ui/tab-bar";
 import { SelectionBar } from "@/components/ui/selection-bar";
-import { RequestPhotosDisclosure } from "@/components/features/RequestPhotos";
+import { RequestPhotos } from "@/components/features/RequestPhotos";
 
-type TabId = "mine" | "open" | "team" | "rooms";
+type SectionId = "requests" | "sent" | "rooms";
 type Step = "take" | "resolve";
-
-const byUrgency = (a: Reclamation, b: Reclamation) =>
-  (TICKET_PRIORITY[a.priority]?.order ?? 9) - (TICKET_PRIORITY[b.priority]?.order ?? 9) || (a.created_at ?? "").localeCompare(b.created_at ?? "");
+const NO_ROOMS: readonly number[] = [];
 
 /**
- * A team's workspace, made for a phone: « Mes demandes » (assigned to me), « À
- * prendre » (nobody has them yet), and for a team lead « Équipe » (everything open in
- * the service, with the choice of who it is done for). Housekeeping also gets the
- * rooms to clean. Each change shows at once and is confirmed by the server.
+ * A team's workspace, made for a phone: one list, « Mes demandes » (assigned to me) then
+ * « À prendre » (nobody has them yet), one button per card; a tap on the card opens the
+ * rest. A team lead also sees what the others have. Housekeeping also gets the
+ * interventions it sent to maintenance and the rooms to clean. Each change shows at once
+ * and is confirmed by the server; what is resolved moves to « Historique » (/historique).
  */
 export function WorkspaceView({
   title,
+  department,
   tickets: serverTickets,
+  sent = [],
   rooms: serverRooms,
+  underRepair = NO_ROOMS,
   team,
   me,
   withRooms,
 }: {
   title: string;
+  /** The service it works on: its requests are interventions, demandes or réclamations. */
+  department: string;
   tickets: Reclamation[];
+  /** The interventions this person sent to maintenance. */
+  sent?: Reclamation[];
+  /** Not clean, or out of service. */
   rooms: HotelRoom[];
+  /** The rooms with an intervention still open. */
+  underRepair?: readonly number[];
   team: TeamMember[];
   me: { staffId: number | null; lead: boolean };
   withRooms: boolean;
 }) {
   const router = useRouter();
-  const { run, refused, flash, isPending } = useActions();
+  const { run, runForResult, refused, flash, isPending } = useActions();
+  const rights = useRights();
+  const canReport = can(rights, "requests.report");
+  /** The + button is there already (the administrator): no second one in the same place. */
+  const hasFab = useQuickDispatch() !== null;
+  /** « Nouvelle intervention » is open: for this room number, or "" to type it. */
+  const [reporting, setReporting] = useState<string | null>(null);
   const catalog = useProblems();
   const jobs = useJobs();
   const blocks = useBlocks();
   const [tickets, setTickets] = useSyncedState(serverTickets);
-  const [rooms, setRooms] = useSyncedState(serverRooms);
+  const [allRooms, setRooms] = useSyncedState(serverRooms);
+  const rooms = useMemo(() => allRooms.filter((r) => !isOutOfService(r)), [allRooms]);
+  const outOfService = useMemo(() => allRooms.filter(isOutOfService), [allRooms]);
+  const repairing = useMemo(() => new Set(underRepair), [underRepair]);
   /** Rooms ticked for one change at once. */
   const [picked, setPicked] = useState<Set<number>>(() => new Set());
   const togglePick = (id: number) =>
@@ -67,20 +96,33 @@ export function WorkspaceView({
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const [tab, setTab] = useState<TabId>(me.staffId ? "mine" : "team");
+  const words = kindWords(department);
+  const [section, setSection] = useState<SectionId>("requests");
+  /** The request whose details are open. */
+  const [detailId, setDetailId] = useState<number | null>(null);
   /** The request a team lead is choosing a person for. */
   const [choosing, setChoosing] = useState<{ ticket: Reclamation; step: Step } | null>(null);
 
   const open = useMemo(() => tickets.filter((t) => t.status !== "RESOLVED").sort(byUrgency), [tickets]);
   const mine = useMemo(() => open.filter((t) => me.staffId !== null && t.assigned_staff_id === me.staffId), [open, me.staffId]);
   const unassigned = useMemo(() => open.filter((t) => !t.assigned_staff_id), [open]);
-  const doneToday = tickets.length - open.length;
+  const others = useMemo(() => open.filter((t) => t.assigned_staff_id && t.assigned_staff_id !== me.staffId), [open, me.staffId]);
+  const now = useNow();
+  const late = open.filter((t) => minutesLate(t, now) != null).length;
+  /** The request being marked resolved, and the colleague it is done for. */
+  const [resolving, setResolving] = useState<{ ticket: Reclamation; forMember?: TeamMember } | null>(null);
+  const chef = team.find((m) => m.is_supervisor);
   const teamById = useMemo(() => new Map(team.map((m) => [m.id, m])), [team]);
 
-  const act = (ticket: Reclamation, step: Step, forMember?: TeamMember) =>
-    run(async () => {
-      const res = step === "take" ? await takeRequest(ticket.id, forMember?.id) : await resolveRequest(ticket.id, forMember?.id);
-      if (!res.success) return refused(res, res.error || "Action impossible.");
+  /** Takes a request, or resolves it when there is a `note`; true once done. */
+  const act = (ticket: Reclamation, forMember?: TeamMember, note?: string) =>
+    runForResult(async () => {
+      const step: Step = note === undefined ? "take" : "resolve";
+      const res = note === undefined ? await takeRequest(ticket.id, forMember?.id) : await resolveRequest(ticket.id, note, forMember?.id);
+      if (!res.success) {
+        refused(res, res.error || "Action impossible.");
+        return false;
+      }
       const assigned = res.data.assignedTo;
       setTickets((prev) =>
         prev.map((t) =>
@@ -96,16 +138,17 @@ export function WorkspaceView({
       );
       const who = forMember ? ` pour ${forMember.full_name}` : "";
       const before = res.data.before;
-      flash("success", step === "take" ? `Chambre ${ticket.room?.room_number ?? ""} : prise en charge${who}.` : `Chambre ${ticket.room?.room_number ?? ""} : résolue${who}.`, {
+      flash("success", step === "take" ? `${roomNameOf(ticket)} : prise en charge${who}.` : `${roomNameOf(ticket)} : résolue${who}.`, {
         label: "Annuler",
         onClick: () =>
           run(async () => {
             const undone = await undoRequestStatus([before]);
             if (!undone.success) return refused(undone, undone.error || "Impossible d’annuler.");
             setTickets((prev) => prev.map((t) => (t.id === ticket.id ? ticket : t)));
-            flash("success", `Annulé : chambre ${ticket.room?.room_number ?? ""}, la demande est revenue à son état d’avant.`);
+            flash("success", `Annulé : ${words.the} est revenue à son état d’avant.`);
           }),
       });
+      return true;
     });
 
   const advanceRoom = (room: HotelRoom) =>
@@ -125,6 +168,14 @@ export function WorkspaceView({
             flash("success", `Annulé : chambre ${room.room_number}, ${CLEANING_LABEL[room.cleaning_status].toLowerCase()}.`);
           }),
       });
+    });
+
+  const returnToService = (room: HotelRoom) =>
+    run(async () => {
+      const res = await returnRoomToService(room.id, room.out_of_service_at ?? "");
+      if (!res.success) return refused(res, res.error || "Impossible de remettre la chambre en service.");
+      setRooms((prev) => prev.filter((r) => r.id !== room.id || r.cleaning_status !== "CLEAN").map((r) => (r.id === room.id ? { ...r, out_of_service_at: null, out_of_service_reason: null } : r)));
+      flash("success", `Chambre ${room.room_number} de nouveau en service. La réception est prévenue.`);
     });
 
   /** Rooms back in the list as they were (an undo), in room order. */
@@ -163,123 +214,95 @@ export function WorkspaceView({
       } : undefined);
     });
 
-  const card = (ticket: Reclamation, showAssignee: boolean) => {
-    const Icon = categoryIcon(ticket.category);
-    const step: Step = ticket.status === "OPEN" ? "take" : "resolve";
-    const member = ticket.assigned_staff_id ? teamById.get(ticket.assigned_staff_id) : undefined;
-    const assignee = member?.full_name ?? ticket.assigned_to?.full_name ?? null;
+  const nameOf = (ticket: Reclamation) => teamById.get(ticket.assigned_staff_id ?? 0)?.full_name ?? ticket.assigned_to?.full_name;
+  const stepOf = (ticket: Reclamation): Step => (ticket.status === "OPEN" ? "take" : "resolve");
+
+  const mainButton = (ticket: Reclamation, after?: () => void) => {
+    const step = stepOf(ticket);
     return (
-      <li key={ticket.id} className="rounded-xl border border-border bg-surface p-4 shadow-card">
-        <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-hover text-fg-muted">
-            <Icon className="size-5" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-base font-semibold tracking-tight">Chambre {ticket.room?.room_number ?? "?"}</span>
-              <PriorityBadge priority={ticket.priority} />
-              {ticket.status !== "OPEN" && <TicketStatusBadge status={ticket.status} />}
-            </p>
-            <p className="mt-0.5 text-sm text-fg-secondary">
-              {catalog.label(ticket)} · <span className="text-fg-muted">{formatIncidentDate(ticket.created_at).relative}, {formatIncidentDate(ticket.created_at).time}</span>
-            </p>
-            {ticket.description && <p className="mt-2 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-fg">{ticket.description}</p>}
-            <RequestPhotosDisclosure requestId={ticket.id} />
-            {showAssignee && (
-              <p className="mt-2 flex items-center gap-2 text-sm text-fg-muted">
-                {assignee ? (
-                  <>
-                    <Avatar src={avatarSrc({ username: member?.username ?? ticket.assigned_to?.username, staffId: ticket.assigned_staff_id })} name={assignee} className="size-6 text-xs" /> {assignee}
-                  </>
-                ) : (
-                  "Personne ne l’a encore prise"
-                )}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {me.staffId !== null && (
-            <Button
-              variant={step === "take" ? "primary" : "secondary"}
-              size="touch"
-              className="flex-1 justify-center"
-              disabled={isPending}
-              onClick={() => act(ticket, step)}
-              leftIcon={step === "take" ? <Hand className="size-4" aria-hidden /> : <CheckCircle2 className="size-4" aria-hidden />}
-            >
-              {step === "take" ? "Prendre en charge" : "Marquer résolue"}
-            </Button>
-          )}
-          {me.lead && (
-            <Button variant="outline" size="touch" className="flex-1 justify-center" disabled={isPending} onClick={() => setChoosing({ ticket, step })} leftIcon={<UserRoundCheck className="size-4" aria-hidden />}>
-              {step === "take" ? "Confier à…" : "Résolue par…"}
-            </Button>
-          )}
-        </div>
-      </li>
+      <Button
+        variant={step === "take" ? "primary" : "success"}
+        size="lg"
+        className="w-full justify-center"
+        disabled={isPending}
+        onClick={() => {
+          if (step === "take") act(ticket);
+          else setResolving({ ticket });
+          after?.();
+        }}
+        leftIcon={step === "take" ? <Hand className="size-4" aria-hidden /> : <Check className="size-4" aria-hidden />}
+      >
+        {step === "take" ? "Prendre en charge" : "Marquer comme résolue"}
+      </Button>
     );
   };
 
-  const list = (items: Reclamation[], showAssignee: boolean, empty: { title: string; description: string }) =>
-    items.length ? <ul className="flex flex-col gap-3">{items.map((t) => card(t, showAssignee))}</ul> : <EmptyState icon={<Inbox />} title={empty.title} description={empty.description} />;
+  const group = (label: string, items: Reclamation[], empty?: string) =>
+    (items.length > 0 || empty) && (
+      <Section title={label} count={items.length || undefined}>
+        {items.length ? (
+          <CardGrid>
+            {items.map((ticket) => (
+              <RequestCard
+                key={ticket.id}
+                ticket={ticket}
+                onOpen={(t) => setDetailId(t.id)}
+                person={ticket.assigned_staff_id && ticket.assigned_staff_id !== me.staffId ? nameOf(ticket) : undefined}
+                footer={me.staffId !== null && mainButton(ticket)}
+              />
+            ))}
+          </CardGrid>
+        ) : (
+          <p className="text-sm text-fg-muted">{empty}</p>
+        )}
+      </Section>
+    );
 
-  const tabs = [
-    ...(me.staffId !== null ? [{ id: "mine", label: "Les miennes", icon: <ClipboardList aria-hidden />, badge: mine.length || undefined }] : []),
-    { id: "open", label: "À prendre", icon: <Hand aria-hidden />, badge: unassigned.length || undefined },
-    ...(me.lead ? [{ id: "team", label: "Équipe", icon: <UsersRound aria-hidden />, badge: open.length || undefined }] : []),
-    ...(withRooms ? [{ id: "rooms", label: "Chambres", icon: <BedDouble aria-hidden />, badge: rooms.length || undefined }] : []),
+  const sections: { id: SectionId; label: string; badge?: number }[] = [
+    { id: "requests", label: words.plural, badge: open.length },
+    ...(canReport ? [{ id: "sent" as const, label: "Interventions", badge: sent.filter((t) => t.status !== "RESOLVED").length }] : []),
+    { id: "rooms", label: "Chambres", badge: allRooms.length },
   ];
+  const detail = tickets.find((t) => t.id === detailId);
 
   return (
     <PageStack>
-      <Panel
-        title={title}
-        description={`${plural(open.length, "demande ouverte", "demandes ouvertes")} dans le service · ${plural(doneToday, "résolue", "résolues")} depuis hier`}
-        icon={<ClipboardList />}
-        actions={
-          // a team lead: who works when in the service
-          me.lead && (
-            <ButtonLink href="/planning" variant="outline" size="touch" leftIcon={<CalendarRange className="size-4" aria-hidden />}>
-              Emploi du temps de l’équipe
-            </ButtonLink>
+      <SummaryLine
+        action={
+          canReport && (
+            <Button variant="outline" size="touch" className={cn(!hasFab && "max-md:hidden")} onClick={() => setReporting("")} leftIcon={<Wrench className="size-4" aria-hidden />}>
+              Nouvelle intervention
+            </Button>
           )
         }
       >
-        {/* Equal columns, icon over label: up to four tabs fit a phone without scrolling sideways. */}
-        <div role="tablist" aria-label={title} className="mb-4 grid gap-1 rounded-xl bg-surface-hover p-1" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id as TabId)}
-              className={cn(
-                "focus-ring relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs font-medium transition-colors [&>svg]:size-5",
-                tab === t.id ? "bg-surface text-fg shadow-card" : "text-fg-muted hover:text-fg"
-              )}
-            >
-              {t.icon}
-              <span className="max-w-full truncate">{t.label}</span>
-              {t.badge ? (
-                <span className="absolute right-1.5 top-1 grid min-w-5 place-items-center rounded-full bg-danger-solid px-1 text-xs font-semibold leading-5 text-white" aria-label={`${t.badge} à traiter`}>
-                  {t.badge}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-        {tab === "mine" && list(mine, false, { title: "Rien pour vous en ce moment", description: "Les demandes que vous prenez en charge, ou qu’on vous confie, apparaissent ici." })}
-        {tab === "open" && list(unassigned, false, { title: "Aucune demande à prendre", description: "Toutes les demandes du service ont quelqu’un." })}
-        {tab === "team" && list(open, true, { title: "Aucune demande ouverte", description: "Le service est à jour." })}
-        {tab === "rooms" &&
+        {plural(open.length, "ouverte")}
+        {late > 0 && <span className="text-danger"> · {late} en retard</span>}
+        {chef && ` · Chef : ${chef.id === me.staffId ? "vous" : chef.full_name}`}
+      </SummaryLine>
+      {withRooms && <TabBar label={title} tabs={sections} value={section} onChange={setSection} />}
+      <div>
+        {section === "requests" && (
+          <div className="flex flex-col gap-6">
+            {open.length === 0 && <EmptyState title={`Aucune ${words.one} ouverte`} description="Le service est à jour." />}
+            {open.length > 0 && me.staffId !== null && group(`Mes ${words.many}`, mine, "Rien pour vous en ce moment.")}
+            {open.length > 0 && group("À prendre", unassigned, "Rien à prendre.")}
+            {me.lead && group("Reste de l’équipe", others)}
+          </div>
+        )}
+        {section === "sent" && <SentInterventions tickets={sent} />}
+        {section === "rooms" && can(rights, "rooms.service") && outOfService.length > 0 && (
+          <div className="mb-6">
+            <OutOfServiceRooms rooms={outOfService} underRepair={repairing} pending={isPending} onReturn={returnToService} />
+          </div>
+        )}
+        {section === "rooms" &&
           (rooms.length ? (
             <ul className="flex flex-col gap-3">
               {rooms.map((room) => {
                 const next = NEXT_CLEANING[room.cleaning_status] ?? "DIRTY";
                 return (
-                  <li key={room.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border bg-surface p-4 shadow-card transition-colors", picked.has(room.id) ? "border-brand" : "border-border")}>
+                  <li key={room.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border bg-surface p-3 shadow-card transition-colors sm:p-4", picked.has(room.id) ? "border-brand" : "border-border")}>
                     <label className="-m-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-surface-hover">
                       <input type="checkbox" checked={picked.has(room.id)} onChange={() => togglePick(room.id)} aria-label={`Sélectionner la chambre ${room.room_number}`} className="size-5 accent-[var(--color-brand)]" />
                     </label>
@@ -292,17 +315,24 @@ export function WorkspaceView({
                         {roomLocation(room, blocks.label)} · {room.is_occupied ? "Occupée" : "Libre"}
                       </p>
                     </div>
-                    <Button variant={next === "CLEAN" ? "primary" : "secondary"} size="touch" className="w-full justify-center sm:w-auto" disabled={isPending} onClick={() => advanceRoom(room)}>
-                      Passer à : {CLEANING_LABEL[next]}
-                    </Button>
+                    <div className="flex w-full gap-2 sm:w-auto">
+                      <Button variant={next === "CLEAN" ? "primary" : "secondary"} size="touch" className="flex-1 justify-center sm:flex-none" disabled={isPending} onClick={() => advanceRoom(room)}>
+                        Passer à : {CLEANING_LABEL[next]}
+                      </Button>
+                      {canReport && (
+                        <Button variant="outline" size="touch" className="justify-center" aria-label={`Nouvelle intervention, chambre ${room.room_number}`} onClick={() => setReporting(room.room_number)}>
+                          Intervention
+                        </Button>
+                      )}
+                    </div>
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <EmptyState icon={<BedDouble />} title="Toutes les chambres sont propres" description="Une chambre apparaît ici dès qu’elle est à nettoyer." />
+            <EmptyState title="Toutes les chambres sont propres" description="Une chambre apparaît ici dès qu’elle est à nettoyer." />
           ))}
-        {tab === "rooms" && (
+        {section === "rooms" && (
           <SelectionBar count={rooms.filter((r) => picked.has(r.id)).length} noun={["chambre", "chambres"]} onClear={() => setPicked(new Set())}>
             <Button size="sm" variant="secondary" disabled={isPending} onClick={() => setPickedRooms("CLEANING")}>
               {CLEANING_LABEL.CLEANING}
@@ -315,15 +345,80 @@ export function WorkspaceView({
             </Button>
           </SelectionBar>
         )}
-      </Panel>
+      </div>
+
+      {/* phone: within the thumb's reach, above the tab bar; it leaves its place to the ticked rooms' bar */}
+      {canReport && !hasFab && !(section === "rooms" && picked.size > 0) && (
+        <div data-fab className="fixed inset-x-0 bottom-[calc(4rem+var(--safe-bottom))] z-30 border-t border-border bg-bg/90 px-page py-2.5 backdrop-blur-md md:hidden print:hidden">
+          <Button variant="outline" size="lg" className="w-full justify-center bg-surface" onClick={() => setReporting("")} leftIcon={<Wrench className="size-4" aria-hidden />}>
+            Nouvelle intervention
+          </Button>
+        </div>
+      )}
+
+      <ResponsiveSheet open={detail !== undefined} onOpenChange={(isOpen) => !isOpen && setDetailId(null)} title={detail ? roomNameOf(detail) : ""} description={detail && catalog.label(detail)}>
+        {detail && (
+          <div className="flex flex-col gap-4">
+            <p className="flex flex-wrap items-center gap-2">
+              <PriorityBadge priority={detail.priority} />
+              <TicketStatusBadge status={detail.status} />
+              <DeadlineBadge ticket={detail} />
+            </p>
+            {detail.description && <p className="whitespace-pre-line text-sm">{detail.description}</p>}
+            <p className="text-sm text-fg-muted">
+              Signalée {formatIncidentDate(detail.created_at).relative.toLowerCase()}, {formatIncidentDate(detail.created_at).time}
+              {nameOf(detail) && ` · ${nameOf(detail)}`}
+            </p>
+            <RequestPhotos requestId={detail.id} />
+            {detail.status !== "RESOLVED" && (
+              <div className="flex flex-col gap-2">
+                {me.staffId !== null && mainButton(detail, () => setDetailId(null))}
+                {me.lead && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="w-full justify-center"
+                    disabled={isPending}
+                    onClick={() => {
+                      setDetailId(null);
+                      setChoosing({ ticket: detail, step: stepOf(detail) });
+                    }}
+                  >
+                    {stepOf(detail) === "take" ? "Confier à…" : "Résolue par…"}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </ResponsiveSheet>
+
+      {canReport && <ReportFaultSheet open={reporting !== null} onOpenChange={(isOpen) => !isOpen && setReporting(null)} room={reporting || undefined} />}
+
+      <ResponsiveSheet
+        open={resolving !== null}
+        onOpenChange={(isOpen) => !isOpen && setResolving(null)}
+        title="Marquer comme résolue"
+        description={resolving ? [roomNameOf(resolving.ticket), catalog.label(resolving.ticket), resolving.forMember && `par ${resolving.forMember.full_name}`].filter(Boolean).join(" · ") : undefined}
+      >
+        {resolving && (
+          <ResolveForm
+            department={department}
+            pending={isPending}
+            onResolve={async (note) => {
+              if (await act(resolving.ticket, resolving.forMember, note)) setResolving(null);
+            }}
+          />
+        )}
+      </ResponsiveSheet>
 
       <ResponsiveSheet
         open={choosing !== null}
         onOpenChange={(isOpen) => !isOpen && setChoosing(null)}
-        title={choosing?.step === "take" ? "Confier la demande" : "Résolue par qui ?"}
+        title={choosing?.step === "take" ? `Confier ${words.the}` : "Résolue par qui ?"}
         description={
           choosing
-            ? `Chambre ${choosing.ticket.room?.room_number ?? ""} · ${catalog.label(choosing.ticket)}. Votre nom reste enregistré comme la personne qui a fait l’action.`
+            ? `${roomNameOf(choosing.ticket)} · ${catalog.label(choosing.ticket)}. Votre nom reste enregistré comme la personne qui a fait l’action.`
             : undefined
         }
       >
@@ -335,16 +430,21 @@ export function WorkspaceView({
                 disabled={isPending}
                 onClick={() => {
                   if (!choosing) return;
-                  act(choosing.ticket, choosing.step, member.id === me.staffId ? undefined : member);
+                  const forMember = member.id === me.staffId ? undefined : member;
+                  if (choosing.step === "take") act(choosing.ticket, forMember);
+                  else setResolving({ ticket: choosing.ticket, forMember });
                   setChoosing(null);
                 }}
                 className="focus-ring flex min-h-14 w-full items-center gap-3 rounded-lg px-3 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"
               >
                 <Avatar src={avatarSrc({ username: member.username, staffId: member.id })} name={member.full_name} size="md" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-fg">
-                    {member.full_name}
-                    {member.id === me.staffId && " (vous)"}
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-fg">
+                    <span className="truncate">
+                      {member.full_name}
+                      {member.id === me.staffId && " (vous)"}
+                    </span>
+                    {member.is_supervisor && <ChefBadge />}
                   </span>
                   <span className="block truncate text-xs text-fg-muted">
                     {jobs.label(member.role)} · {member.is_present ? "présent" : "absent"}

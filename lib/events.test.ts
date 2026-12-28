@@ -176,6 +176,9 @@ describe("events", () => {
     expect(eventShown({ ...shoot, departments: [] }, ["mine", "hotel", "service"], reception)).toBe(false);
     expect(eventShown({ ...shoot, departments: [], people: [{ id: 9, full_name: "Ahmed" }] }, ["mine"], reception)).toBe(true);
     expect(eventShown({ layer: "hotel", people: [], departments: [] }, ["hotel"], reception)).toBe(true);
+    // a planned meeting reaches only its conversation's members (row rules): always theirs
+    expect(eventShown({ layer: "meeting", conversation_id: 15, people: [], departments: [] }, ["mine"], reception)).toBe(true);
+    expect(eventShown({ layer: "meeting", conversation_id: 15, people: [], departments: [] }, ["hotel", "service"], reception)).toBe(false);
   });
 
   it("refuses unknown service codes and too many services", () => {

@@ -4,13 +4,14 @@
  * scripts/refresh_demo_data.mjs (existing data) and by scripts/seed_demo_data.mjs
  * (right after generating), so both end in the same state: every employee with an
  * account, a phone, skills and a usual week; every request with its people and its
- * times in order; guests who have not already left; something in the calendar and in
- * the messaging.
+ * times in order; a couple of recent requests in each person's hands, older ones resolved; a few recent requests waiting to be taken in each team service; guests
+ * who have not already left; something in the calendar and in the messaging.
  *
  * Demo data only: it invents phone numbers, picks who took a request, and moves
  * guests' departure dates. Never run it on a hotel's real data.
  */
 import { createAccount, giveSignIn, jobAccess, proposeUsername } from "./accounts_lib.mjs";
+import { ISSUES } from "./demo_issues_data.mjs";
 import { scheduleRows, startingWeek, writeSchedule } from "./schedule_lib.mjs";
 import { FIRST_NAMES, LAST_NAMES } from "./tunisian_names_data.mjs";
 
@@ -18,6 +19,10 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 /** The services whose own members take and resolve their requests (lib/workspaces.ts). */
 const TEAM_SERVICES = ["TECHNICAL", "HOUSEKEEPING"];
+/** Requests nobody has taken yet that each team service keeps, so « À prendre » has work in it. */
+const WAITING_PER_SERVICE = 3;
+/** Requests in hand that each person keeps; older ones left open are resolved. */
+const IN_HAND_PER_PERSON = 2;
 
 const SKILLS = {
   manager: ["operations", "guest relations"],
@@ -28,7 +33,7 @@ const SKILLS = {
 };
 /** Who leads a service, by job, most senior first. */
 const SENIOR_JOBS = ["manager", "governance", "chef", "hr_specialist", "it_manager", "accountant", "concierge", "receptionist"];
-/** The job given to the first employee of a service that has none. */
+/** The job preferred for the first employee of a service that has none, when the service has it. */
 const FIRST_JOB = { FINANCE_AND_ACCOUNTING: "accountant", HUMAN_RESOURCES: "hr_specialist" };
 
 async function must(label, promise) {
@@ -83,13 +88,21 @@ export async function refreshDemoData(db, log = console.log) {
 
   /* ───────────── services ───────────── */
   const services = await must("read services", db.from("departments").select("id, code, name, head_of_department"));
+  const jobs = await must("read jobs", db.from("list_items").select("department, code, position").eq("list", "job").is("archived_at", null).order("position"));
   for (const service of services) {
     let members = staff.filter((s) => s.department === service.code);
     if (members.length === 0) {
       // a service with a head named but nobody in it: the head becomes its first employee
       const name = service.head_of_department && !staff.some((s) => s.full_name === service.head_of_department) ? service.head_of_department : null;
       if (!name) continue;
-      const result = await createAccount(db, { role: await jobAccess(db, FIRST_JOB[service.code] ?? "manager"), displayName: name, job: FIRST_JOB[service.code] ?? "manager", department: service.code });
+      // only a job of the service itself (Configuration); a service with none stays empty
+      const own = jobs.filter((j) => j.department === service.code).map((j) => j.code);
+      const job = own.includes(FIRST_JOB[service.code]) ? FIRST_JOB[service.code] : own[0];
+      if (!job) {
+        count("services left empty (no job of theirs in Configuration)");
+        continue;
+      }
+      const result = await createAccount(db, { role: await jobAccess(db, job), displayName: name, job, department: service.code });
       if (!result.created) throw new Error(`first employee of ${service.code}: ${result.reason}`);
       count("services given their first employee");
       staff = await all(db, "staff", STAFF_COLUMNS);
@@ -116,6 +129,32 @@ export async function refreshDemoData(db, log = console.log) {
   const guestsByRoom = new Map();
   for (const guest of guests) guestsByRoom.set(guest.room_id, [...(guestsByRoom.get(guest.room_id) ?? []), guest]);
   const now = Date.now();
+
+  // work in hand: each person keeps their newest few, from today; what was left open before is done
+  {
+    const stale = await must(
+      "read requests in hand",
+      db.from("reclamations").select("id, room_id, assigned_staff_id, created_at").neq("status", "RESOLVED").not("assigned_staff_id", "is", null).lt("created_at", iso(now - DAY)).order("created_at", { ascending: false }).order("id", { ascending: false }),
+    );
+    const recentIn = await must("read recent requests in hand", db.from("reclamations").select("assigned_staff_id").neq("status", "RESOLVED").not("assigned_staff_id", "is", null).gte("created_at", iso(now - DAY)));
+    const kept = new Map();
+    for (const r of recentIn) kept.set(r.assigned_staff_id, (kept.get(r.assigned_staff_id) ?? 0) + 1);
+    for (const r of stale) {
+      const n = kept.get(r.assigned_staff_id) ?? 0;
+      if (n < IN_HAND_PER_PERSON) {
+        kept.set(r.assigned_staff_id, n + 1);
+        const created = now - (90 + n * 70 + (stable(r.id, 19) % 30)) * MINUTE;
+        const guest = guests.find((g) => g.room_id === r.room_id && g.status === "ACTIVE");
+        // (taken is set again below, after the new creation time)
+        await must(`request ${r.id}`, db.from("reclamations").update({ created_at: iso(created), sla_deadline: iso(created + 30 * MINUTE), acknowledged_at: null, resident_id: guest?.id ?? null }).eq("id", r.id));
+        count("requests in hand: brought to today");
+      } else {
+        const created = Date.parse(r.created_at);
+        await must(`request ${r.id}`, db.from("reclamations").update({ status: "RESOLVED", resolved_at: iso(Math.min(created + (20 + (stable(r.id, 3) % 70)) * MINUTE, now - MINUTE)) }).eq("id", r.id));
+        count("requests in hand: old ones resolved");
+      }
+    }
+  }
 
   const requests = await all(db, "reclamations", "id, room_id, resident_id, created_by_staff_id, assigned_staff_id, acknowledged_by_staff_id, resolved_by_staff_id, department, status, created_at, acknowledged_at, resolved_at, sla_deadline");
   for (const r of requests) {
@@ -253,6 +292,55 @@ export async function refreshDemoData(db, log = console.log) {
   for (const guest of guests.filter((g) => g.status === "ACTIVE" && g.check_out_date && Date.parse(g.check_out_date) < now)) {
     await must(`guest ${guest.id}`, db.from("residents").update({ check_out_date: iso(todayAtEleven + (1 + (stable(guest.id, 5) % 6)) * DAY) }).eq("id", guest.id));
     count("guests: departure moved to the coming days");
+  }
+
+  /* ───────────── requests waiting to be taken: each team service has a few recent ones ───────────── */
+  {
+    const problems = await must("read problems", db.from("list_items").select("department, code").eq("list", "problem").is("archived_at", null));
+    const staying = guests.filter((g) => g.status === "ACTIVE");
+    const waiting = await must(
+      "read waiting requests",
+      db.from("reclamations").select("id, department, created_at").eq("status", "OPEN").is("assigned_staff_id", null).in("department", TEAM_SERVICES).order("id"),
+    );
+    // created in the last few hours, spread out, the newest first in line
+    const recent = (n, id) => now - (25 + n * 55 + (stable(id, 14) % 20)) * MINUTE;
+    for (const department of TEAM_SERVICES) {
+      const mine = waiting.filter((r) => r.department === department);
+      // waiting since an earlier demonstration: it came in a few hours ago
+      for (const [n, r] of mine.entries()) {
+        if (Date.parse(r.created_at) >= now - DAY) continue;
+        const created = recent(n, r.id);
+        await must(`request ${r.id}`, db.from("reclamations").update({ created_at: iso(created), sla_deadline: iso(created + 30 * MINUTE) }).eq("id", r.id));
+        count("requests waiting: brought to today");
+      }
+      const issues = (ISSUES[department] ?? []).filter(([code]) => problems.some((p) => p.department === department && p.code === code));
+      if (!issues.length || !staying.length) continue;
+      for (let n = mine.length; n < WAITING_PER_SERVICE; n++) {
+        const seed = Math.floor(now / DAY) * 10 + n + (department === "TECHNICAL" ? 0 : 5);
+        // a different problem for each one, rotating from day to day
+        const [category, details] = issues[(Math.floor(now / DAY) + n) % issues.length];
+        const guest = pickStable(staying, seed, 16);
+        const created = recent(n, seed);
+        await must(
+          `add waiting request (${department})`,
+          db.from("reclamations").insert({
+            room_id: guest.room_id,
+            resident_id: guest.id,
+            created_by_staff_id: frontDesk.length ? pickStable(frontDesk, seed, 17).id : null,
+            assigned_staff_id: null,
+            department,
+            category,
+            description: pickStable(details, seed, 18),
+            priority: n === 0 ? "HIGH" : "STANDARD",
+            status: "OPEN",
+            created_at: iso(created),
+            is_confidential: false,
+            sla_deadline: iso(created + 30 * MINUTE),
+          }),
+        );
+        count("requests waiting: added");
+      }
+    }
   }
 
   /* ───────────── calendar: a few absences and worked hours to look at ───────────── */

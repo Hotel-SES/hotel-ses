@@ -1,18 +1,20 @@
 "use client";
 
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
-import { DoorOpen, ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import type { HotelRoom } from "@/utils/roomsData";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { DataTable, DataTableActions, ROW_ICON_BUTTON, type DataTableColumn } from "@/components/ui/data-table";
-import { FilterBar, SearchInput, SelectField } from "@/components/features/Filters";
-import { EmptyState, Panel } from "@/components/features/Panel";
-import { ToneBadge } from "@/components/features/StatusBadges";
-import { blockOptions, CLEANING_LABEL, CLEANING_TONE, floorLabel, floorOptions, roomParity } from "@/lib/rooms";
+import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { useBlocks, useHotel } from "@/components/app/HotelLists";
-import { plural } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { OriginDropdown } from "@/components/ui/origin-dropdown";
+import { Switch } from "@/components/ui/switch";
+import { SearchAndFilters, SearchInput, SelectField } from "@/components/features/Filters";
+import { Line, Lines, MenuItem, Section, ShowMore } from "@/components/features/PageParts";
+import { blockOptions, floorOptions, roomLocation } from "@/lib/rooms";
+
+/** Rooms shown at first, and added by « Afficher plus ». */
+const PAGE = 40;
 
 /** In the URL (/admin/config?tab=rooms&q=…&floor=…&block=…): kept on refresh, Back and shared links. */
 const INVENTORY_FILTERS = { q: "", floor: "ALL", block: "ALL" };
@@ -47,110 +49,86 @@ export const RoomInventoryView = memo(function RoomInventoryView({
   const byParity = useHotel().room_sides_by_parity;
   const blocks = useMemo(() => blockOptions(rooms, blockList.label, blockList.order), [rooms, blockList]);
   const rows = useMemo(
-    () => rooms.filter((r) => (!search.trim() || r.room_number.includes(search.trim())) && (floor === "ALL" || r.floor === floor) && (block === "ALL" || r.block === block)),
+    () => rooms.filter((r) => (!search.trim() || r.room_number.includes(search.trim())) && (floor === "ALL" || r.floor === floor) && (block === "ALL" || r.block === block)).sort((a, b) => a.room_number.localeCompare(b.room_number, undefined, { numeric: true })),
     [rooms, search, floor, block]
   );
 
-  const columns = useMemo<DataTableColumn<HotelRoom>[]>(
-    () => [
-      {
-        key: "room_number",
-        header: "Chambre",
-        primary: true,
-        minWidth: 7,
-        accessor: (r) => r.room_number,
-        cell: (r) => <span className="font-semibold tabular-nums">{r.room_number}</span>,
-      },
-      { key: "floor", header: "Étage", minWidth: 7, accessor: (r) => r.floor, cell: (r) => <span className="text-fg-secondary">{floorLabel(r.floor)}</span> },
-      { key: "block", header: "Bloc", minWidth: 5.5, accessor: (r) => blockList.label(r.block), cell: (r) => <span className="text-fg-secondary">{blockList.label(r.block)}</span> },
-      ...(byParity
-        ? [
-            {
-              key: "side",
-              header: "Côté",
-              minWidth: 8,
-              priority: 3,
-              accessor: (r: HotelRoom) => roomParity(r.room_number),
-              cell: (r: HotelRoom) => <span className="text-fg-secondary">{roomParity(r.room_number) === "odd" ? "Gauche (impairs)" : "Droit (pairs)"}</span>,
-            },
-          ]
-        : []),
-      {
-        key: "state",
-        header: "État",
-        minWidth: 8.5,
-        priority: 2,
-        accessor: (r) => (r.is_occupied ? "Occupée" : CLEANING_LABEL[r.cleaning_status]),
-        cell: (r) => <ToneBadge tone={r.is_occupied ? "info" : CLEANING_TONE[r.cleaning_status]}>{r.is_occupied ? "Occupée" : CLEANING_LABEL[r.cleaning_status]}</ToneBadge>,
-      },
-      {
-        key: "actions",
-        header: "Actions",
-        sortable: false,
-        align: "right",
-        minWidth: 6.5,
-        grow: 0.6,
-        fullWidthOnMobile: true,
-        mobileLabel: "",
-        accessor: () => "",
-        cell: (r) => (
-          <DataTableActions>
-            <Button variant="ghost" size={ROW_ICON_BUTTON} className="flex-none" title={`Modifier la chambre ${r.room_number}`} aria-label={`Modifier la chambre ${r.room_number}`} onClick={() => onEdit(r)} disabled={pending}>
-              <Pencil className="size-3.5" aria-hidden />
-            </Button>
-            <Button variant="ghost" size={ROW_ICON_BUTTON} className="flex-none" title={`Supprimer la chambre ${r.room_number}`} aria-label={`Supprimer la chambre ${r.room_number}`} onClick={() => onRemove(r)} disabled={pending}>
-              <Trash2 className="size-3.5 text-danger" aria-hidden />
-            </Button>
-          </DataTableActions>
-        ),
-      },
-    ],
-    [pending, onEdit, onRemove, blockList, byParity]
-  );
+  const [limit, setLimit] = useState(PAGE);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const opened = rooms.find((r) => r.id === openId);
+  const act = (action: (room: HotelRoom) => void) => () => {
+    if (!opened) return;
+    setOpenId(null);
+    action(opened);
+  };
 
   return (
-    <Panel
-      title="Parc des chambres"
-      description={`${rows.length} sur ${plural(rooms.length, "chambre")}`}
-      icon={<DoorOpen />}
-      actions={
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="touch" onClick={onAddRange} leftIcon={<ListPlus className="size-4" aria-hidden />}>
-            Ajouter une série
+    <>
+      <Section
+        title="Chambres"
+        count={rows.length}
+        action={
+          <OriginDropdown
+            align="end"
+            panelLabel="Ajouter"
+            panelClassName="p-1.5"
+            trigger={({ open, toggle, panelId }) => (
+              <Button variant="outline" size="touch" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-controls={panelId} leftIcon={<Plus className="size-4" aria-hidden />}>
+                Ajouter
+              </Button>
+            )}
+          >
+            {({ close }) => (
+              <>
+                <MenuItem icon={<Plus className="size-4" aria-hidden />} onClick={() => (close(), onAdd())}>
+                  Une chambre
+                </MenuItem>
+                <MenuItem icon={<ListPlus className="size-4" aria-hidden />} onClick={() => (close(), onAddRange())}>
+                  Une série
+                </MenuItem>
+              </>
+            )}
+          </OriginDropdown>
+        }
+      >
+        <SearchAndFilters
+          active={(floor === "ALL" ? 0 : 1) + (block === "ALL" ? 0 : 1)}
+          search={<SearchInput label="Rechercher une chambre" placeholder="Numéro de chambre" value={search} onChange={setSearch} />}
+        >
+          <SelectField label="Étage" value={floor} onChange={setFloor} options={floors} />
+          <SelectField label="Bloc" value={block} onChange={setBlock} options={blocks} />
+        </SearchAndFilters>
+        {rows.length ? (
+          <>
+            <Lines className="mt-2 lg:grid lg:grid-cols-2 lg:gap-x-8">
+              {rows.slice(0, limit).map((r) => (
+                <Line key={r.id} title={`Chambre ${r.room_number}`} detail={roomLocation(r, blockList.label)} onClick={() => setOpenId(r.id)} chevron />
+              ))}
+            </Lines>
+            <ShowMore left={rows.length - limit} onClick={() => setLimit((n) => n + PAGE)} />
+          </>
+        ) : (
+          <p className="mt-4 text-sm text-fg-muted">Aucune chambre à afficher.</p>
+        )}
+      </Section>
+
+      <Section title="Plan des couloirs">
+        <label className="flex min-h-14 items-center justify-between gap-3 text-sm font-medium">
+          Impairs d’un côté, pairs de l’autre
+          <Switch checked={byParity} onCheckedChange={onSidesByParity} disabled={pending} />
+        </label>
+      </Section>
+
+      <ResponsiveSheet open={opened !== undefined} onOpenChange={(open) => !open && setOpenId(null)} title={opened ? `Chambre ${opened.room_number}` : ""} description={opened && roomLocation(opened, blockList.label)}>
+        <div className="flex flex-col gap-2">
+          <Button variant="outline" size="lg" className="w-full justify-center" disabled={pending} onClick={act(onEdit)} leftIcon={<Pencil className="size-4" aria-hidden />}>
+            Modifier
           </Button>
-          <Button variant="primary" size="touch" onClick={onAdd} leftIcon={<Plus className="size-4" aria-hidden />}>
-            Ajouter une chambre
+          <Button variant="ghost" size="lg" className="w-full justify-center" disabled={pending} onClick={act(onRemove)} leftIcon={<Trash2 className="size-4 text-danger" aria-hidden />}>
+            Supprimer
           </Button>
         </div>
-      }
-    >
-      <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface-raised px-3 py-1">
-        <div className="min-w-0">
-          <p id="room-parity-label" className="text-sm font-medium">
-            Couloirs : impairs d’un côté, pairs de l’autre
-          </p>
-          <p className="text-xs text-fg-muted">Le plan des chambres sépare chaque couloir en deux rangées. Désactivé : une seule rangée.</p>
-        </div>
-        <Switch checked={byParity} onCheckedChange={onSidesByParity} disabled={pending} aria-labelledby="room-parity-label" />
-      </div>
-      <FilterBar className="mb-4">
-        <SearchInput label="Rechercher une chambre" placeholder="Numéro de chambre" value={search} onChange={setSearch} />
-        <SelectField label="Étage" value={floor} onChange={setFloor} options={floors} />
-        <SelectField label="Bloc" value={block} onChange={setBlock} options={blocks} />
-      </FilterBar>
-      <DataTable<HotelRoom>
-        rows={rows}
-        columns={columns}
-        getRowLabel={(r) => `Chambre ${r.room_number}`}
-        selectable={false}
-        searchable={false}
-        maxHeight={null}
-        defaultSort={{ key: "room_number", dir: "asc" }}
-        pageSize={50}
-        density="compact"
-        emptyState={<EmptyState icon={<DoorOpen />} title="Aucune chambre" description="Aucune chambre ne correspond à ces filtres." />}
-        ariaLabel="Parc des chambres"
-      />
-    </Panel>
+      </ResponsiveSheet>
+    </>
   );
 });
