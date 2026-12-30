@@ -1,5 +1,7 @@
 # MAHO
 
+**Managed Assistant for Hotel Operations**
+
 Operations app for Hôtel Méditerranée Thalasso Golf Hammamet (340 rooms). Front desk, HR, management, the technical and housekeeping teams, the IT manager and the administrator track rooms, guest requests and staff in real time, from a phone or a desktop. The interface is in French.
 
 The product's name and the description live in `lib/brand.ts`: change them there and nowhere else. The installed app carries the hotel's name, not the product's: the manifest (`app/manifest.ts`) names it after the hotel, with the name minus « Hôtel » under the home-screen icon (« Méditerranée », `hotelShortName` in `lib/hotel.ts`), and the iOS launch screen shows the logo alone (the logo already carries the name; Android draws its own from the manifest's icon and name). The app's icons, favicon and iOS launch screens have no files of their own: `app/brand/[file]/route.tsx` draws them from the hotel's logo (Paramètres › « Hôtel »), and their addresses carry the logo's version (`lib/app-icons.ts`; a launch screen's also its drawing, `SPLASH_DRAWING`), so a new logo replaces them everywhere at once.
