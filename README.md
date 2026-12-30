@@ -310,8 +310,8 @@ erDiagram
 Requirements: Node.js 20.9 or newer (Next.js 16) and a Supabase project.
 
 ```bash
-git clone https://github.com/Hotel-SES/hotel-ses.git
-cd hotel-ses
+git clone https://github.com/maho-software/maho.git
+cd maho
 npm install
 cp .env.example .env.local   # then fill in the values
 npm run dev                  # http://localhost:3000
