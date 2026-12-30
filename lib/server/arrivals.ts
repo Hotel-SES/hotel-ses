@@ -4,7 +4,7 @@ import type { GuestCheckin } from "@/lib/checkin";
 import { createClient } from "@/utils/supabase/server";
 
 const GUEST_SELECT =
-  "id, party_id, is_lead, code, status, source, language, last_name, first_name, birth_date, nationality, document_type, document_number, phone, home_address, signature, departure_date, child_count, created_at, checked_in_at, room:rooms(room_number)";
+  "id, party_id, is_lead, code, status, source, language, last_name, first_name, birth_date, nationality, document_type, document_number, phone, home_address, departure_date, child_count, created_at, checked_in_at, room:rooms(room_number)";
 const PAGE = 1000;
 const DOCUMENTS_AT_ONCE = 100;
 

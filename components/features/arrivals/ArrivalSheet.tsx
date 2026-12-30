@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
-import { checkInGuests, correctGuest, dismissGuests } from "@/app/arrival-actions";
+import { useEffect, useId, useState } from "react";
+import { checkInGuests, correctGuest, dismissGuests, guestSignature } from "@/app/arrival-actions";
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Field, TextInput } from "@/components/features/Forms";
 import { ToneBadge } from "@/components/features/StatusBadges";
@@ -17,6 +17,25 @@ import { GuestFields } from "./GuestFields";
 
 const FR = CHECKIN_TEXT.fr;
 const dayText = (day: string) => `${day.slice(8)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
+
+function Signature({ guestId }: { guestId: number }) {
+  const [path, setPath] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let left = false;
+    guestSignature(guestId)
+      .then((res) => !left && setPath(res.success ? res.data.signature : null))
+      .catch(() => !left && setPath(null));
+    return () => {
+      left = true;
+    };
+  }, [guestId]);
+  if (path === null) return <span className="text-fg-muted">Non disponible</span>;
+  return (
+    <svg viewBox={`0 0 ${SIGNATURE_WIDTH} ${SIGNATURE_HEIGHT}`} role="img" aria-label={path ? "Signature du client" : "Chargement de la signature"} className="h-20 max-w-full rounded-lg border border-border">
+      {path && <path d={path} fill="none" stroke="currentColor" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />}
+    </svg>
+  );
+}
 
 export function ArrivalSheet({ party, rooms, visits, onClose }: { party: GuestParty | null; rooms: HotelRoom[]; visits: ReadonlyMap<string, GuestCheckin>; onClose: () => void }) {
   const { run, refused, flash, isPending } = useActions();
@@ -182,11 +201,9 @@ export function ArrivalSheet({ party, rooms, visits, onClose }: { party: GuestPa
                 </Detail>
               )}
               {lead.source === "guest" && <Detail label="Langue">{CHECKIN_TEXT[lead.language].name}</Detail>}
-              {lead.signature && (
+              {lead.source === "guest" && (
                 <Detail label="Signature">
-                  <svg viewBox={`0 0 ${SIGNATURE_WIDTH} ${SIGNATURE_HEIGHT}`} role="img" aria-label="Signature du client" className="h-20 max-w-full rounded-lg border border-border">
-                    <path d={lead.signature} fill="none" stroke="currentColor" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <Signature key={lead.id} guestId={lead.id} />
                 </Detail>
               )}
             </dl>

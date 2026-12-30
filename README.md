@@ -35,7 +35,7 @@ Everyone has a personal account, with messages and a calendar. The administrator
 
 ## Data model
 
-34 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `guest_checkins` holds the forms guests fill in on their phone from the QR code at reception: identity, signature and a short code, one row per adult. Reception checks the ID and confirms before a room changes, and a form is erased six months after departure, or after two days if never confirmed. `reclamations` holds complaints, repairs and housekeeping requests alike.
+35 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `guest_checkins` holds the forms guests fill in on their phone from the QR code at reception: identity, signature and a short code, one row per adult. Reception checks the ID and confirms before a room changes, and a form is erased six months after departure, or after two days if never confirmed. `reclamations` holds complaints, repairs and housekeeping requests alike.
 
 ### Rooms and requests
 
@@ -267,6 +267,7 @@ erDiagram
 | Area | Tables |
 | --- | --- |
 | The hotel and access | `hotels`: the hotel's name, logo and deadlines; the main tables all carry its `hotel_id`<br>`role_capabilities`: what each role may do<br>`activity_log`: who did what, and when; lines are never changed |
+| Guest forms | `guest_checkin_senders`: connections that sent a form in the last minutes, as codes, to stop floods |
 | Alerts | `notifications`: the bell in the app<br>`push_subscriptions`: the devices that receive alerts<br>`push_outbox`: alerts waiting to be sent |
 | Messages | `message_reactions`: emoji reactions<br>`message_revisions`: earlier versions of edited and deleted messages<br>`conversation_viewers`: who has a conversation open now |
 | Meetings | `meeting_people`: who joined<br>`meeting_rings`: planned meetings that have rung |

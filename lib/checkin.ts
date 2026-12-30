@@ -38,7 +38,6 @@ export interface GuestCheckin extends GuestForm {
   party_id: string;
   is_lead: boolean;
   code: string | null;
-  signature: string | null;
   language: CheckinLanguage;
   created_at: string;
   checked_in_at: string | null;

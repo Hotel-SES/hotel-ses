@@ -29,6 +29,15 @@ export async function addGuest(draft: GuestDraft) {
   return ok({ id: data.id as number });
 }
 
+export async function guestSignature(id: number) {
+  const denied = await deny("guests.checkin");
+  if (denied) return denied;
+  if (!Number.isSafeInteger(id)) return refuse("Fiche introuvable.");
+  const { data, error } = await (await db()).from("guest_checkins").select("signature").eq("id", id).maybeSingle();
+  if (error) return failed("read a guest's signature", error);
+  return ok({ signature: (data?.signature as string | null | undefined) ?? null });
+}
+
 export async function correctGuest(id: number, draft: GuestDraft, seen: GuestForm) {
   const denied = await deny("guests.checkin");
   if (denied) return denied;

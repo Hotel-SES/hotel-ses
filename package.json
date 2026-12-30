@@ -19,6 +19,7 @@
     "@livekit/components-styles": "^1.2.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.1",
+    "botid": "^1.5.17",
     "cn": "^0.5.2",
     "framer-motion": "^13.5.1",
     "livekit-client": "^2.26.3",

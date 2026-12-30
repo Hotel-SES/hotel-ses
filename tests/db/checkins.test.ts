@@ -58,6 +58,29 @@ describe("the public form", () => {
     expect(await submit()).toEqual({ state: "busy" });
   });
 
+  it("takes 20 parties in 10 minutes from one connection, without holding back the others", async () => {
+    const from = (sender: string) => server(() => value<{ state: string }>("select public.submit_guest_checkin($1, $2, 'de', $3, 1, $4)", [CODE, JSON.stringify([person()]), SIGNATURE, sender.repeat(64)]));
+    for (let i = 0; i < 20; i++) expect((await from("a")).state).toBe("received");
+    expect(await from("a")).toEqual({ state: "busy" });
+    expect((await from("b")).state).toBe("received");
+    await rows("update public.guest_checkin_senders set sent_at = now() - interval '11 minutes'");
+    expect((await from("a")).state).toBe("received");
+    expect(await value("select count(*)::int from public.guest_checkin_senders")).toBe(1);
+  });
+
+  it("stays open until 2,000 parties wait", async () => {
+    await submit();
+    const copy = (n: number) =>
+      rows(
+        `insert into public.guest_checkins (code, last_name, first_name, birth_date, nationality, document_type, document_number, home_address, signature, consent_version, created_at)
+         select 'AAAA', 'A', 'B', '1990-01-01', 'TN', 'PASSPORT', 'X1234', 'Tunis', $1, 1, now() - interval '1 hour' from generate_series(1, $2::int)`,
+        [SIGNATURE, n]
+      );
+    await copy(1998);
+    expect((await submit()).state).toBe("received");
+    expect(await submit()).toEqual({ state: "busy" });
+  });
+
   it("changes nothing about the rooms", async () => {
     const before = await rows("select id, is_occupied from public.rooms order by id");
     await submit();

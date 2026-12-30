@@ -111,7 +111,7 @@ export default async function PrivacyPolicyPage() {
               règle appliquée par la base de données elle-même. Le détail figure dans les <Link href="/tos">conditions d’utilisation</Link>.
             </li>
             <li>
-              <strong>Nos prestataires techniques</strong>, pour le compte de l’hôtel : Supabase (base de données et authentification) et Vercel (hébergement de l’application).
+              <strong>Nos prestataires techniques</strong>, pour le compte de l’hôtel : Supabase (base de données et authentification) et Vercel (hébergement de l’application, et contrôle automatique que le formulaire d’arrivée est envoyé par une personne et non par un robot). Pour limiter les envois en masse, l’adresse internet du client est gardée moins de deux heures, sous forme de code.
             </li>
           </ul>
           <p>Les fiches d’arrivée ne sont visibles que de la réception et de l’administrateur, sauf si celui-ci en donne le droit à un autre rôle.</p>

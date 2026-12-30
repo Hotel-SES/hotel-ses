@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 import type { ActivityAction } from "@/lib/activity";
 import { isRole, type Role } from "@/lib/roles";
-import { getSession } from "./session";
+import { getOwnStaff, getSession } from "./session";
+import { createAdminClient } from "@/utils/supabase/admin";
 
 export async function db() {
   return createClient(await cookies());
@@ -23,17 +24,21 @@ export function failed(what: string, error: { message: string }) {
 
 export const refuse = (error: string) => ({ success: false as const, error });
 
+async function actor() {
+  const [session, staff] = await Promise.all([getSession(), getOwnStaff()]);
+  return session && staff ? { actor_user_id: session.userId, actor_staff_id: staff.id, actor_name: staff.fullName } : null;
+}
+
 export async function record(
   action: ActivityAction,
   entityId?: number | string | null,
   details: Record<string, unknown> = {},
   onBehalfOf?: { id: number; name: string } | null
 ) {
-  const session = await getSession();
-  if (!session) return;
-  const supabase = await db();
-  const { error } = await supabase.from("activity_log").insert({
-    actor_name: session.displayName || session.username,
+  const who = await actor();
+  if (!who) return;
+  const { error } = await createAdminClient().from("activity_log").insert({
+    ...who,
     action,
     entity: action.slice(0, action.indexOf(".")),
     entity_id: entityId === null || entityId === undefined ? null : String(entityId),
@@ -46,14 +51,12 @@ export async function record(
 
 export async function recordMany(action: ActivityAction, lines: readonly { entityId: number | string; details?: Record<string, unknown> }[]) {
   if (!lines.length) return;
-  const session = await getSession();
-  if (!session) return;
-  const supabase = await db();
-  const actor_name = session.displayName || session.username;
+  const who = await actor();
+  if (!who) return;
   const entity = action.slice(0, action.indexOf("."));
-  const { error } = await supabase
+  const { error } = await createAdminClient()
     .from("activity_log")
-    .insert(lines.map((l) => ({ actor_name, action, entity, entity_id: String(l.entityId), details: l.details ?? {} })));
+    .insert(lines.map((l) => ({ ...who, action, entity, entity_id: String(l.entityId), details: l.details ?? {} })));
   if (error) console.error(`Failed to record activity ${action} (${lines.length} lines):`, error);
 }
 

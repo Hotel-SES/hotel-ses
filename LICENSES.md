@@ -17,6 +17,7 @@ MAHO utilizes open-source libraries and typography licensed for commercial and e
 * **Next.js**: Copyright © 2026 Vercel, Inc. — **MIT License**
 * **React & React DOM**: Copyright © Meta Platforms, Inc. — **MIT License**
 * **Supabase JS Clients** (`@supabase/supabase-js`, `@supabase/ssr`): Copyright © Supabase, Inc. — **MIT License**
+* **Vercel BotID** (`botid`): Copyright © Vercel, Inc. — **proprietary, for use with Vercel BotID only**
 * **TypeScript**: Copyright © Microsoft Corporation — **Apache License 2.0**
 
 ---

@@ -26,6 +26,10 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Les deux personnes sont prévenues** : celle qui reçoit la requête, et celle qui ne l’a plus. C’est aussi le cas quand la réception ou la direction change la personne.
 - **Le journal d’activité** indique qui l’a déplacée, de qui et à qui.
 
+### Sécurité
+- **Journal d’activité** : seul le serveur y écrit, avec le nom de la fiche de l’employé. Personne ne peut y ajouter une ligne à la place d’un autre.
+- **Formulaire d’arrivée** : un contrôle invisible arrête les robots, sans rien demander au client. Une même connexion envoie au plus 20 fiches en 10 minutes, et le formulaire reste ouvert jusqu’à 2 000 fiches en attente.
+
 ### Comptes
 - **La fiche d’un administrateur** ne peut être modifiée ou supprimée que par un administrateur, y compris hors de l’application. Les RH peuvent toujours le noter présent ou absent.
 - **Mot de passe** : 6 caractères suffisent, lettres ou chiffres au choix.
