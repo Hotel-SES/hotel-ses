@@ -3,6 +3,7 @@ import "./globals.css";
 import { PwaProvider } from "@/components/app/pwa";
 import InstallBannerAndroid from "@/app/components/InstallBannerAndroid";
 import InstallBannerIOS from "@/app/components/InstallBannerIOS";
+import { StaffOnly } from "@/components/app/StaffOnly";
 import { ThemeProvider } from "@/app/components/ThemeProvider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
 import { Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
@@ -90,8 +91,10 @@ export default async function RootLayout({
           <PwaProvider>{children}</PwaProvider>
         </ThemeProvider>
 
-        <InstallBannerAndroid appName={hotel.name} />
-        <InstallBannerIOS appName={hotel.name} />
+        <StaffOnly>
+          <InstallBannerAndroid appName={hotel.name} />
+          <InstallBannerIOS appName={hotel.name} />
+        </StaffOnly>
       </body>
     </html>
   );

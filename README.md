@@ -22,7 +22,7 @@ MAHO brings a hotel's daily work into one app: rooms, guest requests, staff, sch
 
 | Team | What they get by default |
 | --- | --- |
-| Reception | Arrivals and departures, the room plan, requests, reports |
+| Reception | Guest check-in forms, arrivals and departures, the room plan, requests, reports |
 | Housekeeping | Rooms to clean, their requests, faults to report, rooms to take out of service |
 | Technical team | Repairs to take on and close |
 | Other services | Their own requests, if the service receives any |
@@ -35,7 +35,7 @@ Everyone has a personal account, with messages and a calendar. The administrator
 
 ## Data model
 
-33 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `reclamations` holds complaints, repairs and housekeeping requests alike.
+34 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `guest_checkins` holds the forms guests fill in on their phone from the QR code at reception: identity, signature and a short code, one row per adult. Reception checks the ID and confirms before a room changes, and a form is erased six months after departure, or after two days if never confirmed. `reclamations` holds complaints, repairs and housekeeping requests alike.
 
 ### Rooms and requests
 
@@ -43,6 +43,8 @@ Everyone has a personal account, with messages and a calendar. The administrator
 erDiagram
   rooms ||--o{ residents : "hosts"
   rooms |o--o{ reclamations : "has"
+  residents |o--o{ guest_checkins : "identified by"
+  rooms |o--o{ guest_checkins : "given to"
   residents |o--o{ reclamations : "reports"
   staff |o--o{ reclamations : "creates, handles"
   departments ||..o{ reclamations : "receives"
@@ -70,6 +72,18 @@ erDiagram
     timestamptz check_in_date
     timestamptz check_out_date
     text status
+  }
+
+  guest_checkins {
+    bigint id PK
+    uuid party_id
+    text code
+    text status
+    text last_name
+    text first_name
+    text document_number
+    bigint room_id FK
+    bigint resident_id FK
   }
 
   reclamations {

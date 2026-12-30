@@ -14,6 +14,8 @@ const CAPABILITY_LABEL: Record<Capability, string> = {
   "rooms.service": "Mettre une chambre hors service, puis la remettre en service",
   "rooms.inventory": "Ajouter, renuméroter ou supprimer une chambre ; les blocs ; régler le plan",
 
+  "guests.checkin": "Voir les fiches des clients (identité, pièce, signature) et enregistrer leur arrivée",
+
   "requests.view": "Voir les réclamations, les interventions et les demandes",
   "requests.create": "Créer une requête",
   "requests.dispatch": "Créer une requête depuis n’importe quelle page",
@@ -59,7 +61,7 @@ export interface AccessSection {
 
 export const SECTIONS: readonly AccessSection[] = [
   { id: "dashboard", label: "Tableau de bord", capabilities: ["dashboard.view"] },
-  { id: "rooms", label: "Chambres", capabilities: ["rooms.view", "rooms.stay", "rooms.headcount", "rooms.cleaning", "rooms.service", "rooms.inventory"] },
+  { id: "rooms", label: "Chambres", capabilities: ["rooms.view", "rooms.stay", "rooms.headcount", "rooms.cleaning", "rooms.service", "rooms.inventory", "guests.checkin"] },
   {
     id: "requests",
     label: "Requêtes",
@@ -84,6 +86,7 @@ export const REQUIRES: Partial<Record<Capability, readonly Capability[]>> = {
   "rooms.stay": ["rooms.view"],
   "rooms.headcount": ["rooms.view"],
   "rooms.inventory": ["rooms.view", "lists.manage"],
+  "guests.checkin": ["rooms.stay"],
   "requests.create": ["requests.view"],
   "requests.dispatch": ["requests.create"],
   "requests.acknowledge": ["requests.view"],

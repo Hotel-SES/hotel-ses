@@ -10,6 +10,13 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Nom
 - **L’application s’écrit désormais MAHO**, en majuscules partout : onglets du navigateur, alertes, pages légales, fiche de mot de passe et rapports.
 
+### Arrivées sans papier
+- **Enregistrement des clients sans papier** : le client scanne le QR code de la réception et remplit sa fiche sur son téléphone, en français, anglais, arabe, allemand, italien ou russe. Il ajoute les adultes qui l’accompagnent, compte les enfants et signe. Son téléphone affiche un code de 4 caractères.
+- **« Arrivées » dans le menu de la réception** : les fiches s’affichent aussitôt. On retrouve un client par son code, une partie de son nom, sa pièce ou sa chambre. La réception vérifie chaque pièce d’identité, corrige si besoin, donne la chambre et confirme. Rien ne change dans les chambres avant cela.
+- **Client déjà venu** : reconnu par sa nationalité et sa pièce d’identité, jamais par son nom seul.
+- **Client sans téléphone** : « Ajouter » permet à la réception de remplir sa fiche.
+- **L’administrateur ouvre et ferme le formulaire**, et peut changer le QR code, dans Arrivées › QR code. Seuls la réception et l’administrateur voient les fiches, effacées 6 mois après le départ.
+
 ### Taux d’occupation réel
 - **« Arrivée » et « Départ » enregistrent les dates du séjour**. Le taux d’occupation dans Analyses est calculé à partir de ces dates.
 

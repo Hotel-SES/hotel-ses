@@ -2,7 +2,7 @@ import { can, type Capability, type Rights } from "./permissions";
 import type { RequestKind } from "./request-kinds";
 import type { Role } from "./roles";
 
-export type NavIcon = "dashboard" | "rooms" | RequestKind | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists" | "editorial" | "history";
+export type NavIcon = "dashboard" | "rooms" | RequestKind | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists" | "editorial" | "history" | "arrivals";
 
 export type NavGroup = "marketing" | "work" | "team" | "insight" | "admin";
 const NAV_GROUPS: readonly { id: NavGroup; title: string }[] = [
@@ -19,7 +19,7 @@ export interface AppRoute {
   capability: Capability;
   orCan?: readonly Capability[];
   home?: false;
-  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | RequestKind | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability; role?: Role; forChef?: true };
+  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "arrivals" | RequestKind | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability; role?: Role; forChef?: true };
   title?: string;
   orChef?: true;
   ownService?: true;
@@ -28,6 +28,7 @@ export interface AppRoute {
 export const ROUTES: AppRoute[] = [
   { path: "/dashboard", capability: "dashboard.view", nav: { label: "Tableau de bord", shortLabel: "Accueil", icon: "dashboard" } },
   { path: "/rooms", capability: "rooms.view", nav: { label: "Chambres", icon: "rooms", badge: "attention" } },
+  { path: "/arrivals", capability: "guests.checkin", home: false, nav: { label: "Arrivées", icon: "arrivals", badge: "arrivals" } },
   { path: "/reclamations", capability: "requests.view", nav: { label: "Réclamations", icon: "complaint", badge: "complaint" } },
   { path: "/interventions", capability: "requests.view", nav: { label: "Interventions", icon: "intervention", badge: "intervention" } },
   { path: "/demandes", capability: "requests.view", nav: { label: "Demandes", icon: "demand", badge: "demand" } },

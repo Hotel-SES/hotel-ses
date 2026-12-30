@@ -5,7 +5,7 @@ import { NoticeProvider } from "@/components/app/notice";
 import { PushAuto } from "@/components/app/PushAuto";
 import { HotelListsProvider } from "@/components/app/HotelLists";
 import { QuickDispatchProvider } from "@/components/app/QuickDispatch";
-import { RealtimeRefresh } from "@/components/app/RealtimeRefresh";
+import { ArrivalsRefresh, RealtimeRefresh } from "@/components/app/RealtimeRefresh";
 import { LiveBadgesProvider } from "@/components/app/LiveBadges";
 import { getOwnStaff, requireSession } from "@/lib/server/session";
 import { RightsProvider } from "@/components/app/RightsProvider";
@@ -13,6 +13,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { NOTIFICATIONS_SHOWN, type NotificationLine } from "@/lib/notifications";
 import { loadLiveCounts } from "@/lib/server/badges";
 import { loadBlocks, loadJobs, loadProblems, loadServices, orEmpty } from "@/lib/server/lists";
+import { countWaitingArrivals } from "@/lib/server/arrivals";
 import { loadHotel } from "@/lib/server/hotel";
 import { NO_HOTEL } from "@/lib/hotel";
 import { createClient } from "@/utils/supabase/server";
@@ -31,7 +32,7 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children, modal }: { children: ReactNode; modal: ReactNode }) {
   const session = await requireSession();
 
-  const [{ rooms, reclamationsList, isLiveSupabase }, me, notifications, live, problems, jobs, blocks, services, hotel] = await Promise.all([
+  const [{ rooms, reclamationsList, isLiveSupabase }, me, notifications, live, problems, jobs, blocks, services, arrivals, hotel] = await Promise.all([
     loadHotelData({ rooms: true, tickets: true }),
     getOwnStaff(),
     createClient(await cookies()).from("notifications").select("id, kind, title, body, link, created_at, read_at").order("created_at", { ascending: false }).limit(NOTIFICATIONS_SHOWN),
@@ -40,6 +41,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
     orEmpty(loadJobs()),
     orEmpty(loadBlocks()),
     orEmpty(loadServices()),
+    can(session.rights, "guests.checkin") ? countWaitingArrivals() : null,
     loadHotel().catch((error) => {
       console.error(error);
       return NO_HOTEL;
@@ -48,7 +50,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const staffId = me?.id ?? null;
   if (notifications.error) console.error("Failed to load notifications:", notifications.error);
   const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
-  const badges = { attention: countRoomsNeedingAttention(rooms, reclamationsList), ...countOpenByKind(reclamationsList) };
+  const badges = { arrivals: arrivals ?? 0, attention: countRoomsNeedingAttention(rooms, reclamationsList), ...countOpenByKind(reclamationsList) };
 
   const page = (
     <NotificationsProvider staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]}>
@@ -72,6 +74,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
           {can(session.rights, "requests.dispatch") ? <QuickDispatchProvider rooms={rooms}>{page}</QuickDispatchProvider> : page}
         </HotelListsProvider>
         <RealtimeRefresh enabled={isLiveSupabase} />
+        <ArrivalsRefresh enabled={isLiveSupabase && arrivals !== null} />
         <PushAuto />
       </NoticeProvider>
     </RightsProvider>

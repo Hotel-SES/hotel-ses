@@ -4,6 +4,7 @@ import { LegalLayout } from "@/components/app/LegalLayout";
 import { hotelPlace } from "@/lib/hotel";
 import { loadHotelIdentity } from "@/lib/server/hotel";
 import { APP_NAME } from "@/lib/brand";
+import { KEPT_MONTHS, WAITING_DAYS } from "@/lib/checkin";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
@@ -15,7 +16,7 @@ export default async function PrivacyPolicyPage() {
   const place = hotelPlace(hotel);
   return (
     <LegalLayout>
-      <p className="legal-meta">En vigueur depuis le 30 novembre 2026 • Version 2.2</p>
+      <p className="legal-meta">En vigueur depuis le 30 décembre 2026 • Version 2.3</p>
 
       <header>
         <p className="legal-eyebrow">Protection des données personnelles</p>
@@ -59,6 +60,11 @@ export default async function PrivacyPolicyPage() {
               <strong>Clients :</strong> nom, téléphone, chambre, dates d’arrivée et de départ, nombre d’adultes et d’enfants dans la chambre.
             </li>
             <li>
+              <strong>Fiches d’arrivée :</strong> remplies par le client sur son téléphone ou par la réception, pour chaque adulte : nom, prénom, date de naissance, nationalité, type et numéro
+              de la pièce d’identité ; pour le groupe : adresse, téléphone, date de départ, nombre d’enfants et signature dessinée. Aucune photo de la pièce n’est prise, et seul le nombre
+              d’enfants est demandé. La nationalité et la pièce d’identité permettent à la réception de reconnaître un client déjà venu.
+            </li>
+            <li>
               <strong>Requêtes :</strong> chambre, service concerné, problème, détails saisis, priorité, statut, auteur, personne assignée, employé qui l’a prise en charge, employé qui l’a
               résolue, heures de création, de prise en charge et de résolution.
             </li>
@@ -82,13 +88,14 @@ export default async function PrivacyPolicyPage() {
               <strong>Avatars :</strong> les initiales de l’employé sur un fond de couleur, générées par l’application à partir de son identifiant. Ce n’est pas une photo.
             </li>
           </ul>
-          <p>{APP_NAME} n’enregistre ni donnée bancaire, ni pièce d’identité, ni localisation.</p>
+          <p>{APP_NAME} n’enregistre ni donnée bancaire, ni copie de pièce d’identité, ni localisation.</p>
         </section>
 
         <section>
           <h2>3. Finalités</h2>
           <ul>
             <li>traiter les requêtes des clients et les transmettre au bon service ;</li>
+            <li>enregistrer l’arrivée des clients et tenir leur registre ;</li>
             <li>suivre l’occupation et l’entretien des chambres ;</li>
             <li>organiser le personnel (annuaire, horaires, services) ;</li>
             <li>mesurer la qualité du service (délais de traitement, requêtes par service et par chambre) ;</li>
@@ -107,6 +114,7 @@ export default async function PrivacyPolicyPage() {
               <strong>Nos prestataires techniques</strong>, pour le compte de l’hôtel : Supabase (base de données et authentification) et Vercel (hébergement de l’application).
             </li>
           </ul>
+          <p>Les fiches d’arrivée ne sont visibles que de la réception et de l’administrateur, sauf si celui-ci en donne le droit à un autre rôle.</p>
           <p>Aucune donnée n’est vendue ni utilisée à des fins publicitaires.</p>
         </section>
 
@@ -164,6 +172,9 @@ export default async function PrivacyPolicyPage() {
             </li>
             <li>
               <strong>Personnel :</strong> jusqu’à la suppression de l’employé par les ressources humaines.
+            </li>
+            <li>
+              <strong>Fiches d’arrivée :</strong> effacées automatiquement {KEPT_MONTHS} mois après le départ, ou au bout de {WAITING_DAYS} jours si la réception ne les a pas confirmées.
             </li>
             <li>
               <strong>Clients et requêtes :</strong> conservés pour l’historique des chambres et les analyses. {APP_NAME} ne les supprime pas automatiquement : une requête se supprime depuis

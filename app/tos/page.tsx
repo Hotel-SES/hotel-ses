@@ -53,7 +53,7 @@ export default async function TermsOfServicePage() {
           </p>
           <ul>
             <li>
-              <strong>Réception :</strong> tableau de bord de la réception, plan des chambres, arrivées, départs et nombre de clients, cycle de ménage, création des requêtes et des incidents
+              <strong>Réception :</strong> tableau de bord de la réception, plan des chambres, fiches des clients, arrivées, départs et nombre de clients, cycle de ménage, création des requêtes et des incidents
               passés, prise en charge, résolution, modification et suppression des requêtes, analyses des chambres et des requêtes.
             </li>
             <li>

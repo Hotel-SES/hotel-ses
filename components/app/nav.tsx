@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardCheck, ConciergeBell, DoorOpen, ExternalLink, LayoutDashboard, ListChecks, ListTodo, Megaphone, MessageSquareText, MessageSquareWarning, ScrollText, ShieldCheck, Star, Users, UsersRound, Wrench } from "lucide-react";
+import { BedDouble, BrushCleaning, CalendarDays, CalendarRange, ChartColumn, ClipboardCheck, ConciergeBell, DoorOpen, ExternalLink, KeyRound, LayoutDashboard, ListChecks, ListTodo, Megaphone, MessageSquareText, MessageSquareWarning, ScrollText, ShieldCheck, Star, Users, UsersRound, Wrench } from "lucide-react";
 import { barFor, linksFor, navFor, navSections, routeFor, type AppRoute, type NavGroup, type NavIcon } from "@/lib/routes";
 import type { RequestKind } from "@/lib/request-kinds";
 import type { Rights } from "@/lib/permissions";
@@ -40,12 +40,13 @@ const ICONS: Record<NavIcon, ReactNode> = {
   planning: <CalendarRange aria-hidden />,
   messages: <MessageSquareText aria-hidden />,
   editorial: <Megaphone aria-hidden />,
+  arrivals: <KeyRound aria-hidden />,
   history: <ClipboardCheck aria-hidden />,
 };
 
 const REVIEWS_PATH = "/marketing/reviews";
 
-export type NavBadges = { attention: number; messages: number; calendar: number } & Record<RequestKind, number>;
+export type NavBadges = { attention: number; arrivals: number; messages: number; calendar: number } & Record<RequestKind, number>;
 
 export function useAppNav(rights: Rights, chef: boolean, badges: NavBadges) {
   const pathname = usePathname();

@@ -13,6 +13,8 @@ const RULES = {
   "rooms.service": ["housekeeping", "gm"],
   "rooms.inventory": [],
 
+  "guests.checkin": ["reception"],
+
   "hotel.manage": [],
 
   "requests.view": ["reception", "rh", "gm"],

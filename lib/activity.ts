@@ -11,6 +11,7 @@ export const ACTIVITY_PHRASE = {
   "request.report": "a envoyé à la maintenance la requête %s",
 
   "room.stay": "a enregistré une arrivée ou un départ, chambre %s",
+  "room.checkin": "a enregistré l’arrivée de clients avec leur fiche, chambre %s",
   "room.cleaning": "a changé l’état de ménage de la chambre %s",
   "room.out": "a mis hors service la chambre %s",
   "room.back": "a remis en service la chambre %s",
@@ -82,6 +83,7 @@ export const ACTIVITY_PHRASE = {
   "report.send": "a envoyé le rapport d’analyse à %s",
 
   "hotel.edit": "a modifié la fiche de l’hôtel",
+  "hotel.checkin": "a changé le formulaire d’arrivée des clients",
   "hotel.logo": "a changé le logo de l’hôtel",
 } as const;
 

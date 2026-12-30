@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { GUEST_PATH } from "@/lib/checkin";
 import { SerwistProvider, useSerwist } from "@serwist/turbopack/react";
 
 export function PwaProvider({ children }: { children: ReactNode }) {
+  const guest = usePathname().startsWith(GUEST_PATH);
   return (
     <SerwistProvider
       swUrl="/serwist/sw.js"
-      disable={process.env.NODE_ENV !== "production"}
+      disable={process.env.NODE_ENV !== "production" || guest}
       cacheOnNavigation={false}
       reloadOnOnline={false}
       options={{ scope: "/", type: "classic", updateViaCache: "none" }}

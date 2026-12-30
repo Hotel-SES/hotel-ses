@@ -219,7 +219,7 @@ describe("editable rights", () => {
     const without = withoutRight(reception, "requests.view");
     for (const gone of ["requests.view", "requests.create", "requests.dispatch", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete", "dashboard.view", "analytics.view"] as Capability[])
       expect(without).not.toContain(gone);
-    expect(without).toEqual(["rooms.view", "rooms.stay", "rooms.headcount", "rooms.cleaning", "calendar.view", "messages.use"]);
+    expect(without).toEqual(["rooms.view", "rooms.stay", "rooms.headcount", "rooms.cleaning", "guests.checkin", "calendar.view", "messages.use"]);
     expect(withoutRight(["calendar.view", "events.manage"], "events.manage")).toEqual(["calendar.view"]);
   });
 
@@ -233,7 +233,8 @@ describe("editable rights", () => {
     const report = readFileSync(new URL("../supabase/migrations/20261211100000_report_fault.sql", import.meta.url), "utf8");
     const work = readFileSync(new URL("../supabase/migrations/20261222210000_one_chef_service_work.sql", import.meta.url), "utf8");
     const rh = readFileSync(new URL("../supabase/migrations/20261226100000_rh_room_analytics.sql", import.meta.url), "utf8");
-    const service = [...`${work}\n${rh}`.matchAll(/^select h\.id, '([a-z]+)', '([a-z.]+)' from public\.hotels h$/gm)].map(([, role, capability]) => `${role} ${capability}`);
+    const checkins = readFileSync(new URL("../supabase/migrations/20261230110000_guest_checkins.sql", import.meta.url), "utf8");
+    const service = [...`${work}\n${rh}\n${checkins}`.matchAll(/^select h\.id, '([a-z]+)', '([a-z.]+)' from public\.hotels h$/gm)].map(([, role, capability]) => `${role} ${capability}`);
     const latest = readFileSync(new URL("../supabase/migrations/20261225160000_out_of_service_reviews_approval.sql", import.meta.url), "utf8");
     const pairs = [...latest.match(/^from public\.hotels h, \(values (.+)\) as v \(role, capability\)$/m)![1].matchAll(/\('([a-z]+)', '([a-z.]+)'\)/g)].map(([, role, capability]) => `${role} ${capability}`);
     const given = [groups.match(grant), history.match(grant), report.match(grant)];
@@ -262,7 +263,7 @@ describe("navSections", () => {
   const sections = (role: Role, chef = false) => navSections(navFor(defaultRights(role), chef).map((r) => ({ path: r.path, group: r.nav!.group }))).map((s) => [s.title ?? "", s.items.map((i) => i.path)]);
   it("titles the sections of a long menu, the home page's first and untitled", () => {
     expect(sections("admin")).toEqual([
-      ["", ["/dashboard", "/rooms", "/reclamations", "/interventions", "/demandes", "/maintenance", "/housekeeping"]],
+      ["", ["/dashboard", "/rooms", "/arrivals", "/reclamations", "/interventions", "/demandes", "/maintenance", "/housekeeping"]],
       ["Équipe", ["/staff", "/planning"]],
       ["Pilotage", ["/analytics", "/historique"]],
       ["Administration", ["/admin/accounts", "/admin/config", "/admin/access", "/admin/activity"]],

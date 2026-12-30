@@ -1,10 +1,16 @@
 "use client";
 
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
+import { useTableRefresh } from "@/hooks/useTableRefresh";
 
 const TABLES = ["rooms", "reclamations", "staff", "departments", "reminders", "calendar_events", "calendar_event_exceptions", "work_schedule", "shift_entries", "absences"] as const;
 
 export function RealtimeRefresh({ enabled }: { enabled: boolean }) {
   useRealtimeRefresh("realtime-app", TABLES, enabled);
+  return null;
+}
+
+export function ArrivalsRefresh({ enabled }: { enabled: boolean }) {
+  useTableRefresh("guest_checkins", enabled);
   return null;
 }

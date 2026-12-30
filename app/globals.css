@@ -346,6 +346,11 @@ body:has([data-fab]) #main {
   .print-slip__mono { font-family: ui-monospace, monospace; font-size: 14pt; font-weight: 700; letter-spacing: 0.05em; }
   .print-slip ol { list-style: decimal; padding-left: 0.6cm; }
   .print-slip li { margin-bottom: 0.2cm; }
+  .checkin-poster { text-align: center; }
+  .checkin-poster__hotel { font-size: 26pt; font-weight: 700; margin-bottom: 0.4cm; }
+  .checkin-poster svg { width: 11cm; height: 11cm; margin: 0 auto; }
+  .checkin-poster ul { font-size: 16pt; font-weight: 600; }
+  .checkin-poster li { margin: 0.25cm 0; }
   .print-slip__note { margin-top: 0.6cm; font-size: 10pt; color: #444; }
 }
 
