@@ -8,105 +8,284 @@ MAHO brings a hotel's daily work into one app: rooms, guest requests, staff, sch
 
 ## What it does
 
-- **Rooms**: see at a glance which rooms are occupied, clean, being cleaned or out of service.
-- **Guest requests**: a complaint, a repair or a housekeeping request goes to the right service, with a deadline, photos and a record of what was done. Late requests alert management.
-- **Team workspaces**: each service sees what is waiting, who is on it and what comes next.
-- **Schedules**: working hours, days off and absences for every service.
-- **Calendar**: hotel events, service events, marketing publications and personal reminders.
-- **Messages and meetings**: direct messages, a group for each service and video meetings.
-- **Reports**: the most reported problems, response times and room occupancy, ready to export as PDF or Excel.
+- **Rooms**: which rooms are occupied, to clean, being cleaned, to inspect, ready or out of service, floor by floor.
+- **Requests**: guest complaints, repairs and housekeeping requests go to the right service, with a priority, a deadline and photos. A late request alerts the head of the service, then management.
+- **Team workspaces**: each service that receives requests sees what is waiting, takes it on and notes what was done.
+- **Schedules**: the usual week, changes on a given day, hours worked and absences, for every service.
+- **Calendar**: events for the hotel or one service, marketing publications and personal reminders.
+- **Messages and meetings**: direct messages, groups (one per service is kept up to date automatically) and video meetings.
+- **Alerts**: in the app, and on the phone once allowed.
+- **Reports**: the most reported problems, response times and room occupancy, exported as PDF or Excel.
 - **Activity log**: who did what, and when.
 
 ## Who uses it
 
-| Team | What they get |
+| Team | What they get by default |
 | --- | --- |
-| Reception | Arrivals and departures, the room plan, guest requests |
-| Housekeeping | Rooms to clean, requests to handle, faults to report |
+| Reception | Arrivals and departures, the room plan, requests, reports |
+| Housekeeping | Rooms to clean, their requests, faults to report, rooms to take out of service |
 | Technical team | Repairs to take on and close |
-| Human resources | Staff, schedules and absences |
-| Management | An overview of the hotel, and its reports |
+| Other services | Their own requests, if the service receives any |
+| Human resources | Staff, schedules, absences, reports |
+| Management | The dashboard, rooms, requests, reports and the activity log |
 | Marketing | The publication calendar, and problems found in guest reviews |
-| IT manager | Accounts and the app's settings |
+| IT manager | Accounts, settings and the activity log |
 
-Everyone has a personal account and sees only what their job needs. The administrator decides who can do what.
+Everyone has a personal account, with messages and a calendar. The administrator has access to everything and decides what each role can do.
 
 ## Data model
 
-The main tables and how they connect:
+33 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` are the guests, and `reclamations` holds complaints, repairs and housekeeping requests alike.
+
+### Rooms and requests
 
 ```mermaid
 erDiagram
-  rooms ||--o{ residents : hosts
-  rooms |o--o{ reclamations : has
-  departments ||..o{ staff : groups
-  departments ||..o{ reclamations : receives
+  rooms ||--o{ residents : "hosts"
+  rooms |o--o{ reclamations : "has"
+  residents |o--o{ reclamations : "reports"
   staff |o--o{ reclamations : "creates, handles"
-  staff ||--o{ work_schedule : works
-  staff ||--o{ absences : takes
-  conversations ||--o{ messages : contains
-  staff |o--o{ messages : sends
+  departments ||..o{ reclamations : "receives"
+  list_items |o..o{ reclamations : "names the problem"
+  reclamations ||--o{ reclamation_photos : "shows"
 
   rooms {
+    bigint id PK
     text room_number
     int floor
     text block
     bool is_occupied
     text cleaning_status
+    int adult_count
+    int child_count
+    timestamptz out_of_service_at
   }
+
   residents {
+    bigint id PK
+    bigint room_id FK
     text first_name
     text last_name
+    text phone_number
+    timestamptz check_in_date
+    timestamptz check_out_date
   }
+
   reclamations {
+    bigint id PK
+    bigint room_id FK
+    bigint resident_id FK
     text department
     text category
+    text description
     text priority
     text status
+    bigint created_by_staff_id FK
+    bigint assigned_staff_id FK
+    bigint resolved_by_staff_id FK
     timestamptz created_at
+    timestamptz sla_deadline
     timestamptz resolved_at
+    text resolution_note
   }
+
+  reclamation_photos {
+    bigint id PK
+    bigint reclamation_id FK
+    text path
+  }
+
   departments {
+    bigint id PK
     text code
     text name
+    bool receives_requests
   }
+
+  list_items {
+    bigint id PK
+    text list
+    text department
+    text code
+    text label
+    int resolve_minutes
+  }
+
   staff {
+    bigint id PK
+    text full_name
+  }
+```
+
+### Staff and schedules
+
+```mermaid
+erDiagram
+  departments ||..o{ staff : "groups"
+  staff ||--o{ work_schedule : "usual week"
+  staff ||--o{ shift_entries : "dated days"
+  staff ||--o{ absences : "takes"
+
+  staff {
+    bigint id PK
     text full_name
     text role
     text department
+    text phone_number
+    text username
     text app_role
+    bool is_supervisor
+    bool is_active
   }
+
+  departments {
+    bigint id PK
+    text code
+    text name
+  }
+
   work_schedule {
+    bigint staff_id FK
     int weekday
     time start_time
     time end_time
   }
+
+  shift_entries {
+    bigint id PK
+    bigint staff_id FK
+    date work_date
+    bool is_day_off
+    time planned_start
+    time planned_end
+    time actual_start
+    time actual_end
+  }
+
   absences {
+    bigint id PK
+    bigint staff_id FK
     date starts_on
     date ends_on
     text kind
   }
+```
+
+### Messages, meetings and calendar
+
+```mermaid
+erDiagram
+  staff ||--o{ conversation_members : "joins"
+  conversations ||--o{ conversation_members : "has"
+  conversations ||--o{ messages : "contains"
+  staff |o--o{ messages : "sends"
+  messages ||--o{ message_attachments : "carries"
+  conversations ||--o{ meetings : "holds"
+  calendar_events |o--o{ meetings : "plans"
+  staff |o--o{ calendar_events : "creates"
+  staff ||--o{ reminders : "gets"
+  calendar_events |o--o{ reminders : "recalls"
+
+  staff {
+    bigint id PK
+    text full_name
+  }
+
   conversations {
+    bigint id PK
     text kind
     text name
+    text department
   }
+
+  conversation_members {
+    bigint conversation_id FK
+    bigint staff_id FK
+    timestamptz last_read_at
+    bool muted
+  }
+
   messages {
+    bigint id PK
+    bigint conversation_id FK
+    bigint sender_staff_id FK
     text body
     timestamptz created_at
   }
+
+  message_attachments {
+    bigint id PK
+    bigint message_id FK
+    text name
+    text mime_type
+  }
+
+  meetings {
+    bigint id PK
+    bigint conversation_id FK
+    bigint event_id FK
+    timestamptz started_at
+    timestamptz ended_at
+  }
+
+  calendar_events {
+    bigint id PK
+    text layer
+    text department
+    text title
+    timestamptz starts_at
+    timestamptz ends_at
+    jsonb recurrence
+  }
+
+  reminders {
+    bigint id PK
+    bigint staff_id FK
+    bigint event_id FK
+    text title
+    timestamptz remind_at
+  }
 ```
 
-`residents` are the guests, and `reclamations` holds every guest request, repair and housekeeping request.
+### The other tables
+
+| Area | Tables |
+| --- | --- |
+| The hotel and access | `hotels`: the hotel's name, logo and deadlines; the main tables all carry its `hotel_id`<br>`role_capabilities`: what each role may do<br>`activity_log`: who did what, and when; lines are never changed |
+| Alerts | `notifications`: the bell in the app<br>`push_subscriptions`: the devices that receive alerts<br>`push_outbox`: alerts waiting to be sent |
+| Messages | `message_reactions`: emoji reactions<br>`message_revisions`: earlier versions of edited and deleted messages<br>`conversation_viewers`: who has a conversation open now |
+| Meetings | `meeting_people`: who joined<br>`meeting_rings`: planned meetings that have rung |
+| Calendar | `calendar_event_people`: people concerned<br>`calendar_event_departments`: services concerned<br>`calendar_event_rappels`: when to remind them<br>`calendar_rappel_sends`: reminders already sent<br>`calendar_event_exceptions`: dates removed from a repeated event |
 
 ## Getting started
 
-Built with Next.js, React, TypeScript and Supabase. You need Node.js 20.9 or newer and a Supabase project.
+Built with Next.js, React, TypeScript and Supabase. You need Node.js 20.9 or newer, a Supabase project and the Supabase CLI.
 
 ```bash
 git clone https://github.com/maho-software/maho.git
 cd maho
 npm install
 cp .env.example .env.local   # then fill in the values
+```
+
+For a new database, run these files in the Supabase SQL editor, in this order:
+
+1. `supabase/hotel_rooms.sql`
+2. `supabase/migrations_roles_upgrade.sql`
+3. `supabase/migrations_department_crud.sql`
+4. `supabase/migrations_expand_departments.sql`
+5. `supabase/migrations_accounts.sql`
+6. `supabase/migrations_realtime.sql`
+
+Then link the project and apply the rest. Run `supabase/defaults.sql` in the SQL editor before creating the first administrator.
+
+```bash
+supabase link --project-ref <ref>
+supabase db push
+```
+
+```bash
+npm run account:create -- --role admin --name "Prénom Nom"
 npm run dev                  # http://localhost:3000
 ```
 
