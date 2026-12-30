@@ -242,13 +242,13 @@ export async function deleteRoom(id: number, seen: RoomSeen) {
   if (denied) return denied;
   if (!isRoomSeen(seen)) return refuse("Chambre non valide.");
   const supabase = await db();
-  const [{ count: requests }, { count: guests }] = await Promise.all([
+  const [{ count: requests }, { count: stays }] = await Promise.all([
     supabase.from("reclamations").select("id", { count: "exact", head: true }).eq("room_id", id),
     supabase.from("residents").select("id", { count: "exact", head: true }).eq("room_id", id),
   ]);
-  if (requests || guests)
+  if (requests || stays)
     return refuse(
-      `Cette chambre a ${[requests ? `${requests} requête${requests > 1 ? "s" : ""}` : "", guests ? `${guests} client${guests > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")} : suppression impossible.`
+      `Cette chambre a ${[requests ? `${requests} requête${requests > 1 ? "s" : ""}` : "", stays ? `${stays} séjour${stays > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")} : suppression impossible.`
     );
   const { data: deleted, error } = await stillAs(supabase.from("rooms").delete().eq("id", id), seen).select("id");
   if (error) return failed("delete room", error);

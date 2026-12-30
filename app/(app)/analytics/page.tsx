@@ -37,9 +37,19 @@ export default async function AnalyticsPage() {
   );
 }
 
+const STAYS_PER_READ = 1000;
+
 async function loadStays(): Promise<StayFacts[]> {
   const supabase = createClient(await cookies());
-  const { data, error } = await supabase.from("residents").select("room_id, check_in_date, check_out_date");
-  if (error) throw new Error(`Could not load stays: ${error.message}`);
-  return (data ?? []) as StayFacts[];
+  const stays: StayFacts[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from("residents")
+      .select("room_id, check_in_date, check_out_date, status")
+      .order("id")
+      .range(stays.length, stays.length + STAYS_PER_READ - 1);
+    if (error) throw new Error(`Could not load stays: ${error.message}`);
+    stays.push(...(data as StayFacts[]));
+    if (data.length < STAYS_PER_READ) return stays;
+  }
 }

@@ -145,11 +145,12 @@ export interface StayFacts {
   room_id: number;
   check_in_date: string;
   check_out_date?: string | null;
+  status?: "ACTIVE" | "CHECKED_OUT";
 }
 
 export function occupancyByDay(stays: readonly StayFacts[], totalRooms: number, days: readonly string[]): number[] {
   if (totalRooms <= 0) return days.map(() => 0);
-  const spans = stays.map((s) => ({ room: s.room_id, in: hotelDay(s.check_in_date), out: s.check_out_date ? hotelDay(s.check_out_date) : null }));
+  const spans = stays.map((s) => ({ room: s.room_id, in: hotelDay(s.check_in_date), out: s.status !== "ACTIVE" && s.check_out_date ? hotelDay(s.check_out_date) : null }));
   return days.map((day) => {
     const rooms = new Set<number>();
     for (const s of spans) if (s.in <= day && (s.out === null || s.out > day)) rooms.add(s.room);

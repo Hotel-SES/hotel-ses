@@ -18,8 +18,8 @@ export interface HotelRoom {
 export interface Resident {
   id: number;
   room_id: number;
-  first_name: string;
-  last_name: string;
+  first_name: string | null;
+  last_name: string | null;
   phone_number?: string;
   check_in_date: string;
   check_out_date?: string;
@@ -85,7 +85,7 @@ export interface Reclamation {
   complaint_id?: number | null;
   source?: "review" | null;
   room?: { room_number: string };
-  resident?: { first_name: string; last_name: string };
+  resident?: { first_name: string | null; last_name: string | null };
   created_by?: { full_name: string; role: string; username?: string | null };
   assigned_to?: { full_name: string; role: string; username?: string | null };
   acknowledged_by?: { full_name: string; username?: string | null } | null;

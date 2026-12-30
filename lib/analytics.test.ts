@@ -90,6 +90,13 @@ describe("occupancy", () => {
     expect(occupancyByDay(stays, 4, ["2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30"])).toEqual([0, 0.25, 0.5, 0.25]);
     expect(occupancyByDay(stays, 0, ["2026-11-28"])).toEqual([0]);
   });
+
+  it("keeps a room occupied past the planned departure until the guest leaves", () => {
+    const planned = { room_id: 1, check_in_date: "2026-11-28T13:00:00Z", check_out_date: "2026-11-29T10:00:00Z" };
+    const days = ["2026-11-28", "2026-11-29", "2026-11-30"];
+    expect(occupancyByDay([{ ...planned, status: "ACTIVE" }], 1, days)).toEqual([1, 1, 1]);
+    expect(occupancyByDay([{ ...planned, status: "CHECKED_OUT" }], 1, days)).toEqual([1, 0, 0]);
+  });
 });
 
 describe("durations", () => {

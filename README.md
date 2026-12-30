@@ -35,7 +35,7 @@ Everyone has a personal account, with messages and a calendar. The administrator
 
 ## Data model
 
-33 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` are the guests, and `reclamations` holds complaints, repairs and housekeeping requests alike.
+33 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `reclamations` holds complaints, repairs and housekeeping requests alike.
 
 ### Rooms and requests
 
@@ -69,6 +69,7 @@ erDiagram
     text phone_number
     timestamptz check_in_date
     timestamptz check_out_date
+    text status
   }
 
   reclamations {
