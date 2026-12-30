@@ -34,7 +34,7 @@ export function PasswordForm({ hotel, temporary, username }: { hotel: HotelIdent
           autoComplete="new-password"
           required
           disabled={pending}
-          hint={`Au moins ${PASSWORD_MIN_LENGTH} caractères, avec des lettres et des chiffres.`}
+          hint={`Au moins ${PASSWORD_MIN_LENGTH} caractères, lettres ou chiffres au choix.`}
           invalid={Boolean(error)}
           describedBy={error ? "password-error" : undefined}
         />

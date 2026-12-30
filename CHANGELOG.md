@@ -26,6 +26,10 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Les deux personnes sont prévenues** : celle qui reçoit la requête, et celle qui ne l’a plus. C’est aussi le cas quand la réception ou la direction change la personne.
 - **Le journal d’activité** indique qui l’a déplacée, de qui et à qui.
 
+### Comptes
+- **La fiche d’un administrateur** ne peut être modifiée ou supprimée que par un administrateur, y compris hors de l’application. Les RH peuvent toujours le noter présent ou absent.
+- **Mot de passe** : 6 caractères suffisent, lettres ou chiffres au choix.
+
 ### Délais réglables
 - **Configuration › Délais** (administrateur et responsable informatique) : le temps pour résoudre une requête Urgente, Haute ou Normale, et le moment où la direction est alertée d’un retard.
 - **Un problème peut avoir son propre délai**, par exemple 20 min pour des serviettes. Il remplace le délai « Normale ».

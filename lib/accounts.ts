@@ -39,6 +39,5 @@ export const authEmail = (username: string) => `${normalizeUsername(username)}@$
 
 export function passwordProblem(password: string): string | null {
   if (password.length < PASSWORD_MIN_LENGTH) return `Au moins ${PASSWORD_MIN_LENGTH} caractères.`;
-  if (!/[a-zA-Z]/.test(password) || !/\d/.test(password)) return "Mélangez des lettres et des chiffres.";
   return null;
 }

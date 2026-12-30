@@ -55,11 +55,10 @@ describe("usernames and passwords", () => {
     expect(authEmail("S.Trabelsi")).toBe("s.trabelsi@staff.hotel-ses.local");
   });
 
-  it("asks for six characters with letters and digits", () => {
+  it("asks for six characters of any kind", () => {
     expect(passwordProblem("cour1")).not.toBeNull();
     expect(passwordProblem("court1")).toBeNull();
-    expect(passwordProblem("seulementdeslettres")).not.toBeNull();
-    expect(passwordProblem("1234567890")).not.toBeNull();
+    for (const password of ["abcdef", "ABCDEF", "123456"]) expect(passwordProblem(password)).toBeNull();
     expect(passwordProblem("motdepasse2026")).toBeNull();
   });
 });

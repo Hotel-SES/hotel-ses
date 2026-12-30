@@ -75,6 +75,27 @@ describe("the activity log", () => {
   });
 });
 
+describe("an administrator's record", () => {
+  const change = (who: Person, set: string, target: Person = "admin") => as(who, () => rows(`update public.staff set ${set} where id = $1 returning id`, [ids[target]]));
+  const remove = (who: Person, target: Person) => as(who, () => rows("delete from public.staff where id = $1 returning id", [ids[target]]));
+
+  it("is changed or removed by an administrator alone", async () => {
+    await refused(() => remove("rh", "admin"), /Seul un administrateur/);
+    for (const set of ["full_name = 'Autre'", "phone_number = '0'", "department = 'RECEPTION', role = 'receptionist'"]) await refused(() => change("rh", set), /Seul un administrateur/);
+    expect(await change("admin", "full_name = 'Autre'")).toHaveLength(1);
+    expect(await server(() => rows("delete from public.staff where id = $1 returning id", [ids.admin]))).toHaveLength(1);
+  });
+
+  it("still lets RH mark them present or absent", async () => {
+    expect(await change("rh", "shift_status = 'OFF_SHIFT', is_present = false, last_clock_in = now()")).toHaveLength(1);
+  });
+
+  it("leaves RH in charge of everyone else", async () => {
+    expect(await change("rh", "full_name = 'Autre'", "waiter")).toHaveLength(1);
+    expect(await remove("rh", "waiter")).toHaveLength(1);
+  });
+});
+
 describe("chefs", () => {
   const chefs = () => rows<{ id: number }>("select id from public.staff where department = 'TECHNICAL' and is_supervisor");
 
