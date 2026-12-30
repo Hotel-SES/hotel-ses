@@ -65,7 +65,7 @@ export default async function PrivacyPolicyPage() {
               d’enfants est demandé. La nationalité et la pièce d’identité permettent à la réception de reconnaître un client déjà venu.
             </li>
             <li>
-              <strong>Requêtes :</strong> chambre, service concerné, problème, détails saisis, priorité, statut, auteur, personne assignée, employé qui l’a prise en charge, employé qui l’a
+              <strong>Requêtes :</strong> chambre, service concerné, problème, détails saisis, priorité, statut, auteur, personne affectée, employé qui l’a prise en charge, employé qui l’a
               résolue, heures de création, de prise en charge et de résolution.
             </li>
             <li>
@@ -81,7 +81,7 @@ export default async function PrivacyPolicyPage() {
               peuvent la lire : aucun rôle, administrateur et responsable informatique compris, n’a accès aux conversations des autres dans l’application.
             </li>
             <li>
-              <strong>Notifications :</strong> les messages que l’application adresse à un employé (une requête qui lui est confiée, un changement de ses horaires) et, s’il a activé les
+              <strong>Notifications :</strong> les messages que l’application adresse à un employé (une requête qui lui est affectée, un changement de ses horaires) et, s’il a activé les
               alertes sur un appareil, l’adresse technique que son navigateur fournit pour les recevoir. Il les désactive quand il veut dans Paramètres.
             </li>
             <li>

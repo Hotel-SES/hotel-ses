@@ -20,6 +20,12 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Taux d’occupation réel
 - **« Arrivée » et « Départ » enregistrent les dates du séjour**. Le taux d’occupation dans Analyses est calculé à partir de ces dates.
 
+### Affecter une requête
+- **« Affecter à… »** remplace « Confier à… » sur les pages Maintenance, Gouvernance et « Mon service ».
+- **Le chef peut changer la personne jusqu’à la résolution**, dans son équipe, avec « Affecter à quelqu’un d’autre ». Le délai ne repart pas de zéro.
+- **Les deux personnes sont prévenues** : celle qui reçoit la requête, et celle qui ne l’a plus. C’est aussi le cas quand la réception ou la direction change la personne.
+- **Le journal d’activité** indique qui l’a déplacée, de qui et à qui.
+
 ### Délais réglables
 - **Configuration › Délais** (administrateur et responsable informatique) : le temps pour résoudre une requête Urgente, Haute ou Normale, et le moment où la direction est alertée d’un retard.
 - **Un problème peut avoir son propre délai**, par exemple 20 min pour des serviettes. Il remplace le délai « Normale ».

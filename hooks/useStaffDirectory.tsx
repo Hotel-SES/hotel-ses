@@ -91,7 +91,7 @@ export function useStaffDirectory(
     (member: Staff) =>
       ask({
         title: "Retirer l’employé",
-        description: `Retirer ${member.full_name} du personnel ? Son compte est supprimé avec sa fiche et ses requêtes deviennent non assignées. Cette action est irréversible.`,
+        description: `Retirer ${member.full_name} du personnel ? Son compte est supprimé avec sa fiche et ses requêtes deviennent non affectées. Cette action est irréversible.`,
         confirmLabel: "Retirer",
         pendingLabel: "Retrait en cours",
         tone: "danger",

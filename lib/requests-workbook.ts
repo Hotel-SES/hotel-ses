@@ -90,7 +90,7 @@ export function requestsWorkbook({
     { header: "Délai de résolution (h)", width: 24, value: (t) => hours(resolutionMs(t)), format: HOURS_FORMAT },
     { header: "Prise en charge → résolution (h)", width: 34, value: (t) => hours(handlingMs(t)), format: HOURS_FORMAT },
     { header: "Signalée par", width: 24, value: (t) => t.created_by?.full_name },
-    { header: "Confiée à", width: 24, value: (t) => t.assigned_to?.full_name },
+    { header: "Affectée à", width: 24, value: (t) => t.assigned_to?.full_name },
     { header: "Résolue par", width: 24, value: (t) => t.resolved_by?.full_name },
   ];
 

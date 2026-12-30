@@ -90,7 +90,19 @@ export async function notifyRequestAssigned(requestId: number, staffId: number |
   if (!staffId) return;
   const request = await requestRow(requestId);
   if (!request) return;
-  await notify([staffId], { kind: "request.assigned", title: `Une ${kindWords(request.department).one} vous est confiée`, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
+  await notify([staffId], { kind: "request.assigned", title: `Une ${kindWords(request.department).one} vous est affectée`, body: await requestText(request), link: requestLinkForAssignee(request.department, request.id) });
+}
+
+export async function notifyRequestMoved(requestId: number, fromStaffId: number | null | undefined, toStaffId: number | null | undefined) {
+  if ((fromStaffId ?? null) === (toStaffId ?? null)) return;
+  await Promise.all([notifyRequestReleased(requestId, fromStaffId), notifyRequestAssigned(requestId, toStaffId)]);
+}
+
+async function notifyRequestReleased(requestId: number, staffId: number | null | undefined) {
+  if (!staffId) return;
+  const request = await requestRow(requestId);
+  if (!request) return;
+  await notify([staffId], { kind: "request.released", title: `Une ${kindWords(request.department).one} ne vous est plus affectée`, body: await requestText(request) });
 }
 
 const resolvedTag = (requestId: number) => `request-${requestId}-resolved`;

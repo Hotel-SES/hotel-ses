@@ -116,7 +116,7 @@ export default async function TermsOfServicePage() {
           <h2>5. Traçabilité</h2>
           <p>{APP_NAME} conserve, pour le suivi du service :</p>
           <ul>
-            <li>l’auteur de chaque requête, la personne assignée, qui l’a prise en charge et qui l’a résolue, avec les heures ;</li>
+            <li>l’auteur de chaque requête, la personne affectée, qui l’a prise en charge et qui l’a résolue, avec les heures ;</li>
             <li>
               un journal d’activité : chaque action faite dans l’application (requêtes, chambres, personnel, services, comptes), avec la personne qui l’a faite et l’heure. Une ligne du
               journal ne peut être ni modifiée ni supprimée. Le responsable informatique, la direction et l’administrateur peuvent le consulter ;

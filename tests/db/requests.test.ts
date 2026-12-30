@@ -155,6 +155,13 @@ describe("who works on a request", () => {
     await refused(() => as("tech", () => value("update public.reclamations set priority = 'STANDARD', room_id = $2 where id = $1 returning id", [id, 2])), /only take, hand over and resolve/);
   });
 
+  it("lets the chef give a taken request to someone else, without restarting its deadline", async () => {
+    const id = await newRequest({ minutesAgo: 30 });
+    await as("tech", () => value("update public.reclamations set status = 'IN_PROGRESS', acknowledged_at = now(), assigned_staff_id = $2 where id = $1 returning id", [id, ids.tech]));
+    await as("techChef", () => value("update public.reclamations set assigned_staff_id = $2 where id = $1 returning id", [id, ids.tech2]));
+    expect(await state(id)).toMatchObject({ status: "IN_PROGRESS", assigned: ids.tech2, due: 210 });
+  });
+
   it("shows each team its own requests only", async () => {
     await newRequest();
     await newRequest({ department: "HOUSEKEEPING", category: "Towels" });

@@ -1,9 +1,9 @@
 "use server";
 
-import { db, failed, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
+import { db, failed, ok, record, refuse, revalidateApp, type Db } from "@/lib/server/actions-kit";
 import { historyScope } from "@/lib/server/history";
 import { getOwnStaff, getSession, NOT_ALLOWED } from "@/lib/server/session";
-import { notifyRequestAssigned, notifyRequestResolved } from "@/lib/server/notify";
+import { notifyRequestMoved, notifyRequestResolved } from "@/lib/server/notify";
 import { can } from "@/lib/permissions";
 import { isTeamMember, workspaceForDepartment } from "@/lib/workspaces";
 import { HISTORY_PAGE, REQUEST_STATUS_COLUMNS, NOTE_NEEDED, cleanResolutionNote, type RequestStatusFields } from "@/lib/tickets";
@@ -29,11 +29,12 @@ async function open(reclamationId: number, forStaffId: number | undefined) {
   const me = await getOwnStaff();
   const self: Person | null = me && isTeamMember(me, workspace) ? { id: me.id, name: me.fullName } : null;
 
+  const lead = session.role === "admin" || Boolean(me?.isSupervisor && self);
   let doneFor: Person;
   let onBehalfOf: Person | null = null;
   if (forStaffId !== undefined && forStaffId !== me?.id) {
-    if (!(me?.isSupervisor && self) && session.role !== "admin") return { ready: false as const, refusal: refuse("Seul le chef de service peut agir pour le compte d’un collègue.") };
-    const { data: member } = await supabase.from("staff").select("id, full_name, department").eq("id", forStaffId).maybeSingle();
+    if (!lead) return { ready: false as const, refusal: refuse("Seul le chef de service peut agir pour le compte d’un collègue.") };
+    const { data: member } = await supabase.from("staff").select("id, full_name, department").eq("id", forStaffId).eq("is_active", true).maybeSingle();
     if (!member || !isTeamMember(member, workspace)) return { ready: false as const, refusal: refuse("Cette personne ne fait pas partie de l’équipe.") };
     doneFor = { id: member.id, name: member.full_name };
     onBehalfOf = doneFor;
@@ -41,7 +42,12 @@ async function open(reclamationId: number, forStaffId: number | undefined) {
     if (!self) return { ready: false as const, refusal: refuse("Votre fiche d’employé n’est pas dans ce service : choisissez le membre de l’équipe concerné.") };
     doneFor = self;
   }
-  return { ready: true as const, supabase, ticket, me, doneFor, onBehalfOf };
+  return { ready: true as const, supabase, ticket, me, lead, doneFor, onBehalfOf };
+}
+
+async function recordAssigned(supabase: Db, reclamationId: number, fromStaffId: number | null, to: Person) {
+  const { data: from } = fromStaffId === null || fromStaffId === to.id ? { data: null } : await supabase.from("staff").select("full_name").eq("id", fromStaffId).maybeSingle();
+  await record("request.assign", reclamationId, { assigned_staff_id: to.id, to: to.name, ...(from ? { previous_staff_id: fromStaffId, from: from.full_name } : {}) });
 }
 
 export async function takeRequest(reclamationId: number, forStaffId?: number) {
@@ -59,10 +65,32 @@ export async function takeRequest(reclamationId: number, forStaffId?: number) {
   if (error) return failed("take request", error);
   if (!taken?.length) return requestClash(supabase, reclamationId);
 
-  if (onBehalfOf) await notifyRequestAssigned(reclamationId, onBehalfOf.id);
-  await record("request.acknowledge", reclamationId, { assigned_staff_id: doneFor.id }, onBehalfOf);
+  await notifyRequestMoved(reclamationId, ticket.assigned_staff_id, doneFor.id);
+  if (onBehalfOf) await recordAssigned(supabase, reclamationId, ticket.assigned_staff_id, doneFor);
+  else await record("request.acknowledge", reclamationId, { assigned_staff_id: doneFor.id });
   revalidateApp();
   return ok({ assignedTo: doneFor, before: statusOf(ticket) });
+}
+
+export async function reassignRequest(reclamationId: number, toStaffId: number, seenStaffId: number | null) {
+  const ctx = await open(reclamationId, toStaffId);
+  if (!ctx.ready) return ctx.refusal;
+  const { supabase, ticket, lead, doneFor } = ctx;
+  if (!lead) return refuse("Seul le chef de service peut affecter une requête à quelqu’un d’autre.");
+  if (ticket.status === "OPEN" || ticket.status === "RESOLVED" || ticket.assigned_staff_id !== seenStaffId) return requestClash(supabase, reclamationId);
+  if (doneFor.id === seenStaffId) return refuse(`Elle est déjà affectée à ${doneFor.name}.`);
+
+  const { data: moved, error } = await stillAs(supabase.from("reclamations").update({ assigned_staff_id: doneFor.id }).eq("id", reclamationId), {
+    status: ticket.status,
+    assigned_staff_id: seenStaffId,
+  }).select("id");
+  if (error) return failed("reassign request", error);
+  if (!moved?.length) return requestClash(supabase, reclamationId);
+
+  await notifyRequestMoved(reclamationId, seenStaffId, doneFor.id);
+  await recordAssigned(supabase, reclamationId, seenStaffId, doneFor);
+  revalidateApp();
+  return ok({ assignedTo: doneFor });
 }
 
 export async function resolveRequest(reclamationId: number, note: string, forStaffId?: number) {

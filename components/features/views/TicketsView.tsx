@@ -112,7 +112,7 @@ export const TicketsView = memo(function TicketsView({
         <TabBar label={ALL_KINDS} tabs={kindTabs} value={kind} onChange={(k) => router.push(REQUEST_KINDS[k].path)} />
         <SearchAndFilters
           active={[department, status, range].filter((f) => f !== "ALL").length}
-          search={<SearchInput label="Rechercher par chambre, problème ou personne assignée" placeholder="Chambre, problème, personne" value={query} onChange={setQuery} />}
+          search={<SearchInput label="Rechercher par chambre, problème ou personne affectée" placeholder="Chambre, problème, personne" value={query} onChange={setQuery} />}
         >
           {(!kind || kind === "complaint") && <SelectField label="Service" value={department} onChange={setDepartment} options={departmentOptions} />}
           <SelectField label="Statut" value={status} onChange={setStatus} options={TICKET_STATUS_OPTIONS} />

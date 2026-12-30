@@ -2,9 +2,9 @@
 
 import type { HotelRoom } from "@/utils/roomsData";
 import { db, failed, ok, record, recordMany, refuse, revalidateApp } from "@/lib/server/actions-kit";
-import { stale } from "@/lib/server/clash";
+import { stale, stillAs } from "@/lib/server/clash";
 import { deny, getOwnStaffId, getSession, NOT_ALLOWED } from "@/lib/server/session";
-import { notifyRequestResolved, withdrawRequestResolved } from "@/lib/server/notify";
+import { notifyRequestMoved, notifyRequestResolved, withdrawRequestResolved } from "@/lib/server/notify";
 import { BULK_MAX, NOTE_NEEDED, ROOMS_BULK_MAX, REQUEST_STATUS_COLUMNS, cleanResolutionNote, undoRefusal, type RequestStatusFields } from "@/lib/tickets";
 import { CLEANING_LABEL, skippedRoomsNote } from "@/lib/rooms";
 
@@ -59,7 +59,7 @@ export async function resolveRequests(ids: number[], note: string) {
   return ok({ before: changed });
 }
 
-export async function undoRequestStatus(before: RequestStatusFields[]) {
+export async function undoRequestStatus(before: RequestStatusFields[], assignedSince?: number) {
   const session = await getSession();
   if (!session || session.mustChangePassword) return NOT_ALLOWED;
   const me = await getOwnStaffId();
@@ -75,27 +75,30 @@ export async function undoRequestStatus(before: RequestStatusFields[]) {
     const row = current.get(b.id);
     const refusal = row ? undoRefusal(b, row, me, at) : "Requête introuvable.";
     if (refusal) return refuse(refusal);
+    if (assignedSince !== undefined && row?.assigned_staff_id !== assignedSince) return stale("Elle a été affectée à quelqu’un d’autre entre-temps : ce changement ne peut plus être annulé.");
   }
   for (const b of before) {
-    const { data: undone, error } = await supabase
-      .from("reclamations")
-      .update({
-        status: b.status,
-        acknowledged_at: b.acknowledged_at,
-        acknowledged_by_staff_id: b.acknowledged_by_staff_id ?? null,
-        assigned_staff_id: b.assigned_staff_id ?? null,
-        resolved_at: b.resolved_at,
-        resolved_by_staff_id: b.resolved_by_staff_id ?? null,
-        resolution_note: null,
-      })
-      .eq("id", b.id)
-      .eq("status", current.get(b.id)!.status)
-      .select("id");
+    const was = current.get(b.id)!;
+    const { data: undone, error } = await stillAs(
+      supabase
+        .from("reclamations")
+        .update({
+          status: b.status,
+          acknowledged_at: b.acknowledged_at,
+          acknowledged_by_staff_id: b.acknowledged_by_staff_id ?? null,
+          assigned_staff_id: b.assigned_staff_id ?? null,
+          resolved_at: b.resolved_at,
+          resolved_by_staff_id: b.resolved_by_staff_id ?? null,
+          resolution_note: null,
+        })
+        .eq("id", b.id),
+      { status: was.status, assigned_staff_id: was.assigned_staff_id }
+    ).select("id");
     if (error) return failed("undo request status", error);
     if (!undone?.length) return stale("Cette requête a été modifiée entre-temps : ce changement ne peut plus être annulé.");
     await record("request.undo", b.id, { status: b.status });
-    const was = current.get(b.id);
-    if (was?.status === "RESOLVED" && b.status !== "RESOLVED") await withdrawRequestResolved(b.id);
+    if (was.status === "RESOLVED") await withdrawRequestResolved(b.id);
+    else await notifyRequestMoved(b.id, was.assigned_staff_id, b.assigned_staff_id);
   }
   revalidateApp();
   return ok();

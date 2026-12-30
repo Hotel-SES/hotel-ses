@@ -2,6 +2,7 @@ import { workspaceForDepartment } from "./workspaces";
 
 export type NotificationKind =
   | "request.assigned"
+  | "request.released"
   | "request.waiting"
   | "request.resolved"
   | "request.overdue"

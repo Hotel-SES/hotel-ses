@@ -33,6 +33,13 @@ describe("activityDetail", () => {
     expect(activityDetail({ action: "request.create", details: { department: "SECURITY", category: "Other", other_problem: "Fenêtre forcée" } }, problems)).toBe("Sécurité · Autre · Fenêtre forcée");
   });
 
+  it("says who a request moved from and to", () => {
+    expect(activityPhrase("request.assign", "508")).toBe("a affecté la requête 508");
+    expect(activityDetail({ action: "request.assign", details: { from: "Karim", to: "Sami" } })).toBe("de Karim à Sami");
+    expect(activityDetail({ action: "request.assign", details: { to: "Sami" } })).toBe("à Sami");
+    expect(activityDetail({ action: "request.assign", details: {} })).toBe("");
+  });
+
   it("names arrivals, departures and cleaning states", () => {
     expect(activityDetail({ action: "room.stay", details: { state: "OCCUPIED" } })).toBe("Arrivée");
     expect(activityDetail({ action: "room.stay", details: { state: "VACANT_DIRTY" } })).toBe("Départ");

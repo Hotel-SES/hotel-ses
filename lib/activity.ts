@@ -2,6 +2,7 @@ export const ACTIVITY_PHRASE = {
   "request.create": "a créé la requête %s",
   "request.create_past": "a enregistré un incident passé, la requête %s",
   "request.acknowledge": "a pris en charge la requête %s",
+  "request.assign": "a affecté la requête %s",
   "request.resolve": "a résolu la requête %s",
   "request.edit": "a modifié la requête %s",
   "request.delete": "a supprimé la requête %s",

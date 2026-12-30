@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Check, Hand, Wrench } from "lucide-react";
+import { Check, Hand, UserRoundPlus, Wrench } from "lucide-react";
 import { ResolveForm } from "@/components/features/ResolveForm";
 import { SentInterventions } from "@/components/features/work/SentInterventions";
 import { OutOfServiceRooms } from "@/components/features/work/OutOfServiceRooms";
@@ -30,7 +30,7 @@ import { kindWords } from "@/lib/request-kinds";
 import { byUrgency, minutesLate, roomNameOf } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
 import { cycleRoomCleaning, returnRoomToService } from "@/app/actions";
-import { resolveRequest, takeRequest } from "@/app/work-actions";
+import { reassignRequest, resolveRequest, takeRequest } from "@/app/work-actions";
 import { setRoomsCleaning, undoRequestStatus, undoRoomsCleaning } from "@/app/bulk-actions";
 import { TabBar } from "@/components/ui/tab-bar";
 import { SelectionBar } from "@/components/ui/selection-bar";
@@ -38,6 +38,7 @@ import { RequestPhotos } from "@/components/features/RequestPhotos";
 
 type SectionId = "requests" | "sent" | "rooms";
 type Step = "take" | "resolve";
+type Choice = "assign" | "resolve";
 const NO_ROOMS: readonly number[] = [];
 
 export function WorkspaceView({
@@ -85,7 +86,7 @@ export function WorkspaceView({
   const words = kindWords(department);
   const [section, setSection] = useState<SectionId>("requests");
   const [detailId, setDetailId] = useState<number | null>(null);
-  const [choosing, setChoosing] = useState<{ ticket: Reclamation; step: Step } | null>(null);
+  const [choosing, setChoosing] = useState<{ ticket: Reclamation; choice: Choice } | null>(null);
 
   const open = useMemo(() => tickets.filter((t) => t.status !== "RESOLVED").sort(byUrgency), [tickets]);
   const mine = useMemo(() => open.filter((t) => me.staffId !== null && t.assigned_staff_id === me.staffId), [open, me.staffId]);
@@ -120,11 +121,11 @@ export function WorkspaceView({
       );
       const who = forMember ? ` pour ${forMember.full_name}` : "";
       const before = res.data.before;
-      flash("success", step === "take" ? `${roomNameOf(ticket)} : prise en charge${who}.` : `${roomNameOf(ticket)} : résolue${who}.`, {
+      flash("success", step === "take" ? `${roomNameOf(ticket)} : ${forMember ? `affectée à ${forMember.full_name}` : "prise en charge"}.` : `${roomNameOf(ticket)} : résolue${who}.`, {
         label: "Annuler",
         onClick: () =>
           run(async () => {
-            const undone = await undoRequestStatus([before]);
+            const undone = await undoRequestStatus([before], step === "take" ? assigned.id : undefined);
             if (!undone.success) return refused(undone, undone.error || "Impossible d’annuler.");
             setTickets((prev) => prev.map((t) => (t.id === ticket.id ? ticket : t)));
             flash("success", `Annulé : ${words.the} est revenue à son état d’avant.`);
@@ -132,6 +133,30 @@ export function WorkspaceView({
       });
       return true;
     });
+
+  const reassign = (ticket: Reclamation, member: TeamMember) =>
+    run(async () => {
+      const from = ticket.assigned_staff_id ?? null;
+      const res = await reassignRequest(ticket.id, member.id, from);
+      if (!res.success) return refused(res, res.error || "Impossible d’affecter.");
+      setTickets((prev) => prev.map((t) => (t.id === ticket.id ? { ...t, assigned_staff_id: member.id, assigned_to: { full_name: member.full_name, role: member.role } } : t)));
+      const previous = teamById.get(from ?? 0);
+      flash("success", `${roomNameOf(ticket)} : affectée à ${member.id === me.staffId ? "vous" : member.full_name}.`, previous && {
+        label: "Annuler",
+        onClick: () =>
+          run(async () => {
+            const undone = await reassignRequest(ticket.id, previous.id, member.id);
+            if (!undone.success) return refused(undone, undone.error || "Impossible d’annuler.");
+            setTickets((prev) => prev.map((t) => (t.id === ticket.id ? ticket : t)));
+            flash("success", `Annulé : ${words.the} revient à ${previous.id === me.staffId ? "vous" : previous.full_name}.`);
+          }),
+      });
+    });
+
+  const choose = (ticket: Reclamation, choice: Choice) => {
+    setDetailId(null);
+    setChoosing({ ticket, choice });
+  };
 
   const advanceRoom = (room: HotelRoom) =>
     run(async () => {
@@ -194,6 +219,8 @@ export function WorkspaceView({
 
   const nameOf = (ticket: Reclamation) => teamById.get(ticket.assigned_staff_id ?? 0)?.full_name ?? ticket.assigned_to?.full_name;
   const stepOf = (ticket: Reclamation): Step => (ticket.status === "OPEN" ? "take" : "resolve");
+
+  const candidates = choosing?.choice === "assign" ? team.filter((m) => m.id !== choosing.ticket.assigned_staff_id) : team;
 
   const mainButton = (ticket: Reclamation, after?: () => void) => {
     const step = stepOf(ticket);
@@ -351,17 +378,13 @@ export function WorkspaceView({
               <div className="flex flex-col gap-2">
                 {me.staffId !== null && mainButton(detail, () => setDetailId(null))}
                 {me.lead && (
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    className="w-full justify-center"
-                    disabled={isPending}
-                    onClick={() => {
-                      setDetailId(null);
-                      setChoosing({ ticket: detail, step: stepOf(detail) });
-                    }}
-                  >
-                    {stepOf(detail) === "take" ? "Confier à…" : "Résolue par…"}
+                  <Button variant="outline" size="lg" className="w-full justify-center" disabled={isPending} onClick={() => choose(detail, "assign")} leftIcon={<UserRoundPlus className="size-4" aria-hidden />}>
+                    {detail.assigned_staff_id ? "Affecter à quelqu’un d’autre" : "Affecter à…"}
+                  </Button>
+                )}
+                {me.lead && stepOf(detail) === "resolve" && (
+                  <Button variant="outline" size="lg" className="w-full justify-center" disabled={isPending} onClick={() => choose(detail, "resolve")}>
+                    Résolue par…
                   </Button>
                 )}
               </div>
@@ -392,7 +415,7 @@ export function WorkspaceView({
       <ResponsiveSheet
         open={choosing !== null}
         onOpenChange={(isOpen) => !isOpen && setChoosing(null)}
-        title={choosing?.step === "take" ? `Confier ${words.the}` : "Résolue par qui ?"}
+        title={choosing?.choice === "resolve" ? "Résolue par qui ?" : `Affecter ${words.the} à…`}
         description={
           choosing
             ? `${roomNameOf(choosing.ticket)} · ${catalog.label(choosing.ticket)}. Votre nom reste enregistré comme la personne qui a fait l’action.`
@@ -400,7 +423,7 @@ export function WorkspaceView({
         }
       >
         <ul className="flex flex-col gap-1">
-          {team.map((member) => (
+          {candidates.map((member) => (
             <li key={member.id}>
               <button
                 type="button"
@@ -408,8 +431,10 @@ export function WorkspaceView({
                 onClick={() => {
                   if (!choosing) return;
                   const forMember = member.id === me.staffId ? undefined : member;
-                  if (choosing.step === "take") act(choosing.ticket, forMember);
-                  else setResolving({ ticket: choosing.ticket, forMember });
+                  if (choosing.choice === "assign") {
+                    if (stepOf(choosing.ticket) === "take") act(choosing.ticket, forMember);
+                    else reassign(choosing.ticket, member);
+                  } else setResolving({ ticket: choosing.ticket, forMember });
                   setChoosing(null);
                 }}
                 className="focus-ring flex min-h-14 w-full items-center gap-3 rounded-lg px-3 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"

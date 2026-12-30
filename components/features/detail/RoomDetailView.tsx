@@ -193,7 +193,7 @@ function OpenProblem({ ticket, pending, onOpen, onTake, onResolve }: { ticket: R
       </span>
       {ticket.description && <span className="mt-0.5 line-clamp-2 text-sm text-fg-muted">{ticket.description}</span>}
       <span className="mt-0.5 block text-sm text-fg-muted">
-        {serviceName(ticket.department)} · {ticket.assigned_to?.full_name ?? "Non assignée"}
+        {serviceName(ticket.department)} · {ticket.assigned_to?.full_name ?? "Non affectée"}
       </span>
     </Card>
   );

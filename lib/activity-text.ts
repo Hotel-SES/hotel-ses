@@ -42,6 +42,9 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       if (d.category) parts.push(problems.label({ category: text(d.category), other_problem: text(d.other_problem) || null }));
       if (d.priority && d.priority !== "STANDARD") parts.push(TICKET_PRIORITY[d.priority as keyof typeof TICKET_PRIORITY]?.label ?? text(d.priority));
       break;
+    case "request.assign":
+      parts.push(d.from ? `de ${text(d.from)} à ${text(d.to)}` : d.to ? `à ${text(d.to)}` : "");
+      break;
     case "room.stay":
       parts.push(STAY[text(d.state)] ?? text(d.state));
       break;
@@ -92,8 +95,8 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       parts.push(d.from === d.to ? day(d.from) : `du ${day(d.from)} au ${day(d.to)}`);
       break;
     case "staff.absent":
-      if (Number(d.moved_requests) > 0) parts.push(`${d.moved_requests} requête(s) confiée(s) à un collègue`);
-      if (Number(d.left_assigned) > 0) parts.push(`${d.left_assigned} requête(s) restée(s) assignée(s)`);
+      if (Number(d.moved_requests) > 0) parts.push(`${d.moved_requests} requête(s) affectée(s) à un collègue`);
+      if (Number(d.left_assigned) > 0) parts.push(`${d.left_assigned} requête(s) restée(s) affectée(s)`);
       break;
     case "staff.edit":
       if (Array.isArray(d.fields) && d.fields.length) parts.push((d.fields as unknown[]).map((f) => FIELDS[text(f)] ?? text(f)).join(", "));

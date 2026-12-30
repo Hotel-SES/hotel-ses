@@ -21,7 +21,7 @@ export function RequestForm({ id, ticket, staff, onSave }: { id: string; ticket:
       .filter((s) => staffDepartment(s) === subject.department)
       .sort((a, b) => Number(b.shift_status === "ON_SHIFT") - Number(a.shift_status === "ON_SHIFT") || a.full_name.localeCompare(b.full_name, "fr"));
     const options = [
-      { value: "", label: "Non assignée" },
+      { value: "", label: "Non affectée" },
       ...inDept.map((s) => ({ value: String(s.id), label: s.shift_status === "ON_SHIFT" ? `${s.full_name} · en service` : s.full_name })),
     ];
     if (assigneeId && !options.some((o) => o.value === assigneeId)) {
@@ -43,7 +43,7 @@ export function RequestForm({ id, ticket, staff, onSave }: { id: string; ticket:
     >
       <DepartmentIssueFields id={id} subject={subject} />
       <Segmented label="Priorité" value={priority} onChange={setPriority} options={PRIORITIES} />
-      <Field label="Assignée à" htmlFor={`${id}-assignee`}>
+      <Field label="Affectée à" htmlFor={`${id}-assignee`}>
         <Select id={`${id}-assignee`} value={assigneeId} options={assigneeOptions} onChange={setAssigneeId} />
       </Field>
       <Field label="Détails" htmlFor={`${id}-desc`}>

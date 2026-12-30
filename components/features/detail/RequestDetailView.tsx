@@ -231,9 +231,9 @@ function RequestFacts({ ticket, staff }: { ticket: Reclamation; staff: readonly 
     <Section title="Détails">
       <Lines>
         {person ? (
-          <Line lead={<Avatar src={avatarSrc(person)} name={person.full_name} size="md" />} title={person.full_name} detail={`Assignée à${onShift ? " · en service" : ""}`} />
+          <Line lead={<Avatar src={avatarSrc(person)} name={person.full_name} size="md" />} title={person.full_name} detail={`Affectée à${onShift ? " · en service" : ""}`} />
         ) : (
-          <Line title="Non assignée" detail="Personne ne l’a encore prise" />
+          <Line title="Non affectée" detail="Personne ne l’a encore prise" />
         )}
         <Line title={services.name(ticket.department)} detail="Service" />
         <Line title={TICKET_PRIORITY[ticket.priority]?.label ?? ticket.priority} detail={`Priorité${deadline}`} />

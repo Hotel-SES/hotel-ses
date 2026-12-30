@@ -12,7 +12,7 @@ import { clash, requestClash, roomClash, stale, stillAs } from "@/lib/server/cla
 import type { HotelRoom } from "@/utils/roomsData";
 import { nextStay } from "@/lib/rooms";
 import { approvePerson, createPerson, otherActiveAdmins, removalProblem, removeSignIn, setAppMetadata } from "@/lib/server/people";
-import { notify, notifyRequestAssigned, notifyRequestReopened, notifyRequestResolved, notifyRequestsReleased, notifyRequestWaiting, notifyRoomService, staffWithRole } from "@/lib/server/notify";
+import { notify, notifyRequestAssigned, notifyRequestMoved, notifyRequestReopened, notifyRequestResolved, notifyRequestsReleased, notifyRequestWaiting, notifyRoomService, staffWithRole } from "@/lib/server/notify";
 import { OTHER_PROBLEM, labelProblem, tidyLabel } from "@/lib/problems";
 import type { Role } from "@/lib/roles";
 import { loadProblemCatalog } from "@/lib/server/lists";
@@ -410,7 +410,7 @@ export async function updateReclamation(
   if (error) return failed("update reclamation", error);
   if (!saved?.length) return requestClash(supabase, reclamationId);
 
-  if (data.assignedStaffId !== seen.assigned_staff_id) await notifyRequestAssigned(reclamationId, data.assignedStaffId);
+  await notifyRequestMoved(reclamationId, seen.assigned_staff_id, data.assignedStaffId);
   await record("request.edit", reclamationId, { department: data.department, category: problem.category, other_problem: problem.other_problem, priority: data.priority, assigned_staff_id: data.assignedStaffId });
   revalidateApp();
   return ok();
