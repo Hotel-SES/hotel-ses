@@ -4,7 +4,7 @@ import { CHECKIN_TEXT } from "./checkin-text";
 
 const TODAY = "2026-12-30";
 const anna: GuestDraft = { ...EMPTY_GUEST, last_name: " Müller ", first_name: "Anna", birth_date: "1985-04-02", nationality: "DE", document_number: "c01x 00t-47", home_address: "Hauptstr. 1, Berlin", departure_date: "2027-01-06", child_count: 2 };
-const guest = (more: Partial<GuestCheckin> = {}): GuestCheckin => ({ ...(checkGuest(anna, TODAY) as { form: GuestCheckin }).form, id: 1, party_id: "a", is_lead: true, code: "K7PM", status: "WAITING", source: "guest", signature: null, language: "de", created_at: "", checked_in_at: null, ...more });
+const guest = (more: Partial<GuestCheckin> = {}): GuestCheckin => ({ ...(checkGuest(anna, TODAY) as { form: GuestCheckin }).form, id: 1, party_id: "a", is_lead: true, code: "K7PM", status: "WAITING", source: "guest", language: "de", created_at: "", checked_in_at: null, ...more });
 
 describe("a guest's form", () => {
   it("is tidied, with one spelling for a document number", () => {
