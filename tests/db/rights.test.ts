@@ -69,9 +69,9 @@ describe("the activity log", () => {
     await refused(() => server(() => rows("delete from public.activity_log")), /insert-only|permission denied/);
   });
 
-  it("takes no line in someone else's name", async () => {
-    await as("reception", () => add("reception"));
-    await refused(() => as("reception", () => add("rh")), /row-level security/);
+  it("takes lines from the server alone", async () => {
+    for (const who of ["waiter", "reception", "admin"] as const) for (const name of [who, "rh"] as const) await refused(() => as(who, () => add(name)), /permission denied/);
+    await server(() => add("reception"));
   });
 });
 

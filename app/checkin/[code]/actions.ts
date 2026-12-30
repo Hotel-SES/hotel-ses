@@ -1,8 +1,10 @@
 "use server";
 
+import { headers } from "next/headers";
 import { checkBotId } from "botid/server";
 import { CONSENT_VERSION, checkParty, isCheckinCode, isCheckinLanguage, isSignature, type GuestDraft, type GuestProblems } from "@/lib/checkin";
 import { toHotelDateTimeValue } from "@/lib/datetime";
+import { senderKey } from "@/lib/sender";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 export type SubmitResult = { state: "closed" | "busy" | "failed" } | { state: "received"; code: string } | { state: "problems"; problems: GuestProblems[] };
@@ -29,6 +31,7 @@ export async function submitGuestForm(code: string, language: string, people: Gu
     p_language: language,
     p_signature: signature,
     p_consent_version: CONSENT_VERSION,
+    p_sender: senderKey((await headers()).get("x-forwarded-for"), process.env.SUPABASE_SECRET_KEY ?? ""),
   });
   if (error) {
     console.error("Failed to save a guest form:", error.code);

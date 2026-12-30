@@ -266,7 +266,7 @@ erDiagram
 
 | Area | Tables |
 | --- | --- |
-| The hotel and access | `hotels`: the hotel's name, logo and deadlines; the main tables all carry its `hotel_id`<br>`role_capabilities`: what each role may do<br>`activity_log`: who did what, and when; lines are never changed |
+| The hotel and access | `hotels`: the hotel's name, logo and deadlines; the main tables all carry its `hotel_id`<br>`role_capabilities`: what each role may do<br>`activity_log`: who did what, and when; written by the server alone, never changed |
 | Guest forms | `guest_checkin_senders`: connections that sent a form in the last minutes, as codes, to stop floods |
 | Alerts | `notifications`: the bell in the app<br>`push_subscriptions`: the devices that receive alerts<br>`push_outbox`: alerts waiting to be sent |
 | Messages | `message_reactions`: emoji reactions<br>`message_revisions`: earlier versions of edited and deleted messages<br>`conversation_viewers`: who has a conversation open now |
