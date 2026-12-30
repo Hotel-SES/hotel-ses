@@ -31,6 +31,85 @@ MAHO brings a hotel's daily work into one app: rooms, guest requests, staff, sch
 
 Everyone has a personal account and sees only what their job needs. The administrator decides who can do what.
 
+## Data model
+
+The main tables and how they connect:
+
+```mermaid
+erDiagram
+  rooms ||--o{ residents : hosts
+  rooms |o--o{ reclamations : has
+  departments ||..o{ staff : groups
+  departments ||..o{ reclamations : receives
+  staff |o--o{ reclamations : "creates, handles"
+  staff ||--o{ work_schedule : works
+  staff ||--o{ absences : takes
+  conversations ||--o{ messages : contains
+  staff |o--o{ messages : sends
+
+  rooms {
+    text room_number
+    int floor
+    text block
+    bool is_occupied
+    text cleaning_status
+  }
+  residents {
+    text first_name
+    text last_name
+  }
+  reclamations {
+    text department
+    text category
+    text priority
+    text status
+    timestamptz created_at
+    timestamptz resolved_at
+  }
+  departments {
+    text code
+    text name
+  }
+  staff {
+    text full_name
+    text role
+    text department
+    text app_role
+  }
+  work_schedule {
+    int weekday
+    time start_time
+    time end_time
+  }
+  absences {
+    date starts_on
+    date ends_on
+    text kind
+  }
+  conversations {
+    text kind
+    text name
+  }
+  messages {
+    text body
+    timestamptz created_at
+  }
+```
+
+`residents` are the guests, and `reclamations` holds every guest request, repair and housekeeping request.
+
+## Getting started
+
+Built with Next.js, React, TypeScript and Supabase. You need Node.js 20.9 or newer and a Supabase project.
+
+```bash
+git clone https://github.com/maho-software/maho.git
+cd maho
+npm install
+cp .env.example .env.local   # then fill in the values
+npm run dev                  # http://localhost:3000
+```
+
 ## License
 
 Proprietary software, © MAHO. Third-party licenses are listed in [LICENSES.md](LICENSES.md), and the changes in each version in the [changelog](CHANGELOG.md).
