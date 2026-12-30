@@ -69,7 +69,7 @@ describe("a tag", () => {
   });
 });
 
-describe("the groups Maho keeps", () => {
+describe("the groups MAHO keeps", () => {
   it("cannot be deleted or left", async () => {
     const group = await team();
     await refused(() => rows("delete from public.conversations where id = $1", [group]), /ne se supprime pas/);

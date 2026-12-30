@@ -7,6 +7,9 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 
 ## Non publié
 
+### Nom
+- **L’application s’écrit désormais MAHO**, en majuscules partout : onglets du navigateur, alertes, pages légales, fiche de mot de passe et rapports.
+
 ### Délais réglables
 - **Configuration › Délais** (administrateur et responsable informatique) : le temps pour résoudre une requête Urgente, Haute ou Normale, et le moment où la direction est alertée d’un retard.
 - **Un problème peut avoir son propre délai**, par exemple 20 min pour des serviettes. Il remplace le délai « Normale ».

@@ -12,7 +12,7 @@ async function get(path) {
 }
 
 async function main() {
-  console.log(`Maho compliance checks against ${BASE}\n`);
+  console.log(`MAHO compliance checks against ${BASE}\n`);
 
   console.log("Security headers (/login)");
   const login = await get("/login");

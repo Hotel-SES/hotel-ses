@@ -17,9 +17,7 @@ export function AuthLayout({ hotel, title, description, children }: { hotel: Hot
         <header className="mb-8 flex flex-col items-center text-center">
           <HotelLogo hotel={hotel} className="mb-4 size-16 rounded-2xl text-2xl shadow-float" />
           <h1 className="text-2xl font-semibold tracking-tight">{hotel.name}</h1>
-          <p className="mt-1 text-sm text-fg-muted">
-            Propulsé par <span className="uppercase">{APP_NAME}</span>
-          </p>
+          <p className="mt-1 text-sm text-fg-muted">Propulsé par {APP_NAME}</p>
         </header>
 
         <section className="rounded-2xl border border-border bg-surface p-5 shadow-float sm:p-6">

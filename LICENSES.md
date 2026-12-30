@@ -1,6 +1,6 @@
 # Open Source Software & Asset Licensing Attributions
 
-Maho utilizes open-source libraries and typography licensed for commercial and enterprise production use:
+MAHO utilizes open-source libraries and typography licensed for commercial and enterprise production use:
 
 ---
 
@@ -27,5 +27,5 @@ Maho utilizes open-source libraries and typography licensed for commercial and e
 
 ---
 
-## 4. Maho Proprietary Assets
-* **Property Architecture, Data Models & Business Logic**: Copyright © Grand Palace Hotel Management S.A.S. All rights reserved.
+## 4. MAHO Proprietary Assets
+* **Property Architecture, Data Models & Business Logic**: Copyright © MAHO. All rights reserved.
