@@ -36,12 +36,13 @@ import type { BlockItem, ChannelItem, GuestServiceItem, JobItem, Service } from 
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import type { HotelRoom } from "@/utils/roomsData";
 import { OTHER_PROBLEM_LABEL, PROBLEM_LABEL_MAX, PROBLEM_LABEL_MIN, byPosition, type OtherSuggestion, type ProblemItem } from "@/lib/problems";
+import { RoomTypesView } from "@/components/features/admin/RoomTypesView";
 import { InventoryClient } from "./InventoryClient";
 
 type Result = { success: boolean; error?: string; stale?: true; data?: unknown };
 type Change = (send: () => Promise<Result>, done: string | ((res: Result) => string), after?: () => void) => void;
 
-type TabId = "problems" | "deadlines" | "services" | "jobs" | "rooms" | "blocks" | "guestservices" | "channels";
+type TabId = "problems" | "deadlines" | "services" | "jobs" | "rooms" | "roomtypes" | "blocks" | "guestservices" | "channels";
 
 const CONFIG_FILTERS = { tab: "problems" };
 
@@ -80,7 +81,7 @@ export function ConfigClient({
     { id: "deadlines", label: "Délais" },
     { id: "services", label: "Services" },
     { id: "jobs", label: "Fonctions" },
-    ...(rooms ? [{ id: "rooms" as const, label: "Chambres" }, { id: "blocks" as const, label: "Blocs" }] : []),
+    ...(rooms ? [{ id: "rooms" as const, label: "Chambres" }, { id: "roomtypes" as const, label: "Types de chambres" }, { id: "blocks" as const, label: "Blocs" }] : []),
     { id: "guestservices", label: "Services clients" },
     { id: "channels", label: "Canaux" },
   ];
@@ -107,6 +108,8 @@ export function ConfigClient({
 
       {tab === "rooms" && rooms ? (
         <InventoryClient rooms={rooms} />
+      ) : tab === "roomtypes" && rooms ? (
+        <RoomTypesView rooms={rooms} />
       ) : tab === "deadlines" ? (
         <DeadlineLists deadlines={deadlines} problems={problems} services={receiving} pending={pending} change={change} />
       ) : tab === "blocks" ? (

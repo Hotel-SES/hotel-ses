@@ -22,7 +22,7 @@ create temp table setup on commit drop as
 alter table public.activity_log disable trigger activity_log_no_truncate;
 alter table public.message_revisions disable trigger message_revisions_no_truncate;
 truncate public.absences, public.activity_log, public.calendar_event_departments, public.calendar_event_exceptions, public.calendar_event_people,
-  public.calendar_event_rappels, public.calendar_events, public.calendar_rappel_sends, public.conversation_viewers, public.guest_checkins, public.guest_checkin_senders, public.guest_service_photos, public.guest_services, public.meeting_people,
+  public.calendar_event_rappels, public.calendar_events, public.calendar_rappel_sends, public.conversation_viewers, public.guest_checkins, public.guest_checkin_senders, public.floor_reports, public.lost_items, public.shower_turns, public.guest_service_photos, public.guest_services, public.meeting_people,
   public.meeting_rings, public.meetings, public.message_attachments, public.message_reactions, public.message_revisions, public.messages,
   public.notifications, public.push_outbox, public.reclamation_photos, public.reclamations, public.reminders, public.residents,
   public.shift_entries, public.work_schedule restart identity;

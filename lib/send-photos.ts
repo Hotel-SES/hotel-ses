@@ -1,4 +1,5 @@
 import { addServicePhoto, prepareServicePhoto } from "@/app/guest-service-actions";
+import { prepareLostPhoto, setLostPhoto } from "@/app/lost-item-actions";
 import { addPhoto, preparePhoto } from "@/app/photo-actions";
 import { PHOTOS_BUCKET, photoProblem, type PhotoKind } from "@/lib/photos";
 import { shrinkImage } from "@/lib/image-shrink";
@@ -38,6 +39,13 @@ export const sendServicePhoto = (serviceId: number, file: File) =>
     file,
     (f) => prepareServicePhoto(serviceId, f),
     (photo) => addServicePhoto(serviceId, photo)
+  );
+
+export const sendLostPhoto = (itemId: number, file: File) =>
+  upload(
+    file,
+    (f) => prepareLostPhoto(itemId, f),
+    (photo) => setLostPhoto(itemId, photo)
   );
 
 export async function sendPhotos(requestId: number, kind: PhotoKind, files: readonly File[]): Promise<string | null> {

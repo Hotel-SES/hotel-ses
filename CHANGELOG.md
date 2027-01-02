@@ -31,6 +31,17 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Un client délogé garde ses services** : ceux qui restent à préparer passent dans sa nouvelle chambre.
 - **Configuration › Services clients** : l’administrateur et le responsable informatique ajoutent, renomment, classent et archivent les services proposés.
 
+### Rapport étages
+- **« Rapport étages » dans le menu de la gouvernance** : la feuille papier devient un formulaire. Chambres prêtes par type, chambres tardives avec leur heure, day use, chambres douche (chambre du client, chambre prêtée, de quelle heure à quelle heure), carte rouge, refus de service, passes, offices et objets trouvés. Le brouillon s’enregistre tout seul.
+- **Seules les chambres libres et propres sont proposées** comme prêtes. Leur état est vérifié une seconde fois à la signature.
+- **« Signer et envoyer »** verrouille le rapport et prévient la réception, qui le lit à l’écran. Une correction crée une nouvelle version ; les anciennes restent lisibles.
+- **« Imprimer »** sort une feuille A4 avec l’en-tête de l’hôtel. Les cases vides restent imprimées, pour finir au stylo.
+- **« Rapports passés »** retrouve le rapport signé de chaque jour.
+- **Chambre douche** : à la fin de l’heure, la chambre prêtée passe « À nettoyer ».
+- **« Objets trouvés »** : où l’objet a été trouvé, où il a été laissé, une photo. Il reste « À rendre » jusqu’à ce qu’on note à qui il a été remis.
+- **Configuration › Types de chambres** : double, triple ou quadruple, chambre par chambre ou par côté de couloir.
+- **Paramètres › Référence du rapport étages** : identification, révision et date d’application imprimées en haut de la feuille.
+
 ### Taux d’occupation réel
 - **« Arrivée » et « Départ » enregistrent les dates du séjour**. Le taux d’occupation dans Analyses est calculé à partir de ces dates.
 

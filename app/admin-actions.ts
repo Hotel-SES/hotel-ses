@@ -1,5 +1,6 @@
 "use server";
 
+import { isRoomType, ROOM_TYPE_ORDER, type RoomType } from "@/lib/room-types";
 import { createHash } from "node:crypto";
 import { authEmail, isValidUsername, normalizeUsername } from "@/lib/accounts";
 import { isRole, type Role } from "@/lib/roles";
@@ -127,6 +128,9 @@ export async function setAccountActive(id: string, active: boolean) {
   return ok();
 }
 
+const ROOM_TYPES_AT_ONCE = 2000;
+const ROOMS_PER_UPDATE = 300;
+
 export type RoomInput = { room_number: string; floor: number; block: string };
 
 const roomQrCode = (number: string, block: string) =>
@@ -235,6 +239,32 @@ export async function setRoomSidesByParity(on: boolean) {
   await record("room.layout", hotel.id, { sides_by_parity: on });
   revalidateApp();
   return ok();
+}
+
+const isTypeChange = (v: unknown): v is { id: number; type: RoomType | null } => {
+  if (typeof v !== "object" || v === null) return false;
+  const { id, type } = v as Record<string, unknown>;
+  return Number.isSafeInteger(id) && (type === null || isRoomType(type));
+};
+
+export async function setRoomTypes(changes: { id: number; type: RoomType | null }[]) {
+  const denied = await deny("rooms.inventory");
+  if (denied) return denied;
+  if (!Array.isArray(changes) || !changes.length || changes.length > ROOM_TYPES_AT_ONCE || !changes.every(isTypeChange)) return refuse("Types de chambres non valides.");
+  const supabase = await db();
+  let changed = 0;
+  for (const type of [...ROOM_TYPE_ORDER, null]) {
+    const ids = changes.filter((c) => c.type === type).map((c) => c.id);
+    for (let at = 0; at < ids.length; at += ROOMS_PER_UPDATE) {
+      const { data, error } = await supabase.from("rooms").update({ room_type: type }).in("id", ids.slice(at, at + ROOMS_PER_UPDATE)).select("id");
+      if (error) return failed("set the room types", error);
+      changed += data?.length ?? 0;
+    }
+  }
+  if (!changed) return refuse("Ces chambres n’existent plus.");
+  await record("room.types", null, { changed });
+  revalidateApp();
+  return ok({ changed });
 }
 
 export async function deleteRoom(id: number, seen: RoomSeen) {

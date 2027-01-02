@@ -64,6 +64,12 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
       parts.push(text(d.label));
       if (isGuestLevel(d.level) && d.level !== "STANDARD") parts.push(GUEST_LEVELS[d.level].label);
       break;
+    case "floor_report.sign":
+      if (Number(d.version) > 1) parts.push(`correction, version ${text(d.version)}`);
+      break;
+    case "room.types":
+      parts.push(`${text(d.changed)} chambre(s)`);
+      break;
     case "hotel.checkin":
       parts.push(d.open === true ? "ouvert, nouveau QR code" : "fermé");
       break;

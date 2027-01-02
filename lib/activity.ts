@@ -23,12 +23,20 @@ export const ACTIVITY_PHRASE = {
   "room.delete": "a supprimé la chambre %s",
   "room.create_range": "a ajouté des chambres",
   "room.layout": "a changé le plan des chambres",
+  "room.types": "a changé le type de chambres",
 
   "guest_service.create": "a demandé un service client, chambre %s",
   "guest_service.edit": "a modifié un service client, chambre %s",
   "guest_service.cancel": "a annulé un service client, chambre %s",
   "guest_service.ready": "a terminé un service client, chambre %s",
   "guest_service.reopen": "a remis à préparer un service client, chambre %s",
+
+  "floor_report.sign": "a signé le rapport étages du %s",
+  "lost_item.create": "a enregistré un objet trouvé : %s",
+  "lost_item.edit": "a modifié un objet trouvé : %s",
+  "lost_item.delete": "a supprimé un objet trouvé : %s",
+  "lost_item.return": "a remis un objet trouvé : %s",
+  "lost_item.keep": "a repris un objet trouvé : %s",
 
   "staff.create": "a ajouté %s au personnel",
   "staff.approve": "a validé le compte de %s",
@@ -97,12 +105,14 @@ export const ACTIVITY_PHRASE = {
 
 export type ActivityAction = keyof typeof ACTIVITY_PHRASE;
 
-export type ActivityEntity = "request" | "room" | "guest_service" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group" | "meeting" | "report";
+export type ActivityEntity = "request" | "room" | "guest_service" | "floor_report" | "lost_item" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group" | "meeting" | "report";
 
 export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   request: "Requêtes",
   room: "Chambres",
   guest_service: "Services clients",
+  floor_report: "Rapports étages",
+  lost_item: "Objets trouvés",
   staff: "Personnel",
   service: "Services",
   account: "Comptes",

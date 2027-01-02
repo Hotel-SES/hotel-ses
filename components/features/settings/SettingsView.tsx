@@ -10,7 +10,7 @@ import { Line, Lines, MenuItem, Section } from "@/components/features/PageParts"
 import { PushLine } from "./PushLine";
 import { HotelSettings } from "./HotelSettings";
 import { InstallLine } from "./InstallLine";
-import type { HotelIdentity } from "@/lib/hotel";
+import type { Hotel } from "@/lib/hotel";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
 import { signOutToLogin } from "@/lib/session";
 import { setThemePreference, THEME_OPTIONS, useThemePreference, type ThemePreference } from "@/lib/theme";
@@ -35,7 +35,7 @@ export function SettingsView({
   username: string;
   displayName: string;
   avatar: string | null;
-  hotel: HotelIdentity | null;
+  hotel: Hotel | null;
 }) {
   return (
     <div className="min-h-dvh">

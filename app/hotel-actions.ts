@@ -12,7 +12,7 @@ const IDENTITY_CHANGED = "L’identité de l’hôtel a été modifiée entre-te
 const LOGO_CHANGED = "Le logo de l’hôtel a été changé entre-temps. Rien n’a été enregistré : voici le logo à jour.";
 
 const isIdentity = (v: unknown): v is HotelIdentityInput =>
-  typeof v === "object" && v !== null && (["name", "description", "city", "country"] as const).every((k) => typeof (v as Record<string, unknown>)[k] === "string") && Object.keys(v).length === 4;
+  typeof v === "object" && v !== null && (["name", "description", "city", "country", "floor_report_reference"] as const).every((k) => typeof (v as Record<string, unknown>)[k] === "string") && Object.keys(v).length === 5;
 
 export async function updateHotelIdentity(input: HotelIdentityInput, seen: HotelIdentityInput) {
   const denied = await deny("hotel.manage");
@@ -22,7 +22,7 @@ export async function updateHotelIdentity(input: HotelIdentityInput, seen: Hotel
   if ("problem" in checked) return refuse(checked.problem);
   const hotel = await loadHotel();
   const supabase = await db();
-  const { data, error } = await stillAs(supabase.from("hotels").update(checked.identity).eq("id", hotel.id), { name: seen.name, description: seen.description, city: seen.city, country: seen.country }).select("id");
+  const { data, error } = await stillAs(supabase.from("hotels").update(checked.identity).eq("id", hotel.id), { name: seen.name, description: seen.description, city: seen.city, country: seen.country, floor_report_reference: seen.floor_report_reference }).select("id");
   if (error) return failed("update the hotel", error);
   if (!data?.length) return stale(IDENTITY_CHANGED);
   const changed = (Object.keys(checked.identity) as (keyof HotelIdentityInput)[]).filter((k) => checked.identity[k] !== seen[k]);

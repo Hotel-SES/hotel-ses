@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkHotelIdentity, hotelInitial, hotelLogoUrl, hotelPlace, hotelShortName, logoPathPattern, logoProblem, LOGO_MAX_BYTES } from "./hotel";
 
 describe("hotel identity", () => {
-  const valid = { name: "  Hôtel   Méditerranée ", description: " Face à la mer. ", city: " Hammamet ", country: "Tunisie" };
+  const valid = { name: "  Hôtel   Méditerranée ", description: " Face à la mer. ", city: " Hammamet ", country: "Tunisie", floor_report_reference: " ENG\r\nRévision 01 " };
 
   it("tidies spaces before saving", () => {
-    expect(checkHotelIdentity(valid)).toEqual({ identity: { name: "Hôtel Méditerranée", description: "Face à la mer.", city: "Hammamet", country: "Tunisie" } });
+    expect(checkHotelIdentity(valid)).toEqual({ identity: { name: "Hôtel Méditerranée", description: "Face à la mer.", city: "Hammamet", country: "Tunisie", floor_report_reference: "ENG\nRévision 01" } });
   });
 
   it("refuses a missing name or country, and text too long", () => {
@@ -13,6 +13,7 @@ describe("hotel identity", () => {
     expect(checkHotelIdentity({ ...valid, country: "" })).toHaveProperty("problem");
     expect(checkHotelIdentity({ ...valid, description: "x".repeat(501) })).toHaveProperty("problem");
     expect(checkHotelIdentity({ ...valid, city: "x".repeat(81) })).toHaveProperty("problem");
+    expect(checkHotelIdentity({ ...valid, floor_report_reference: "x".repeat(201) })).toHaveProperty("problem");
     expect(checkHotelIdentity({ ...valid, city: "" })).toHaveProperty("identity");
   });
 

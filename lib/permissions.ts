@@ -19,6 +19,10 @@ const RULES = {
   "services.create": ["reception"],
   "services.prepare": ["housekeeping"],
 
+  "floor_reports.view": ["reception", "gm", "housekeeping"],
+  "floor_reports.write": ["housekeeping"],
+  "lost_items.return": ["reception", "housekeeping"],
+
   "hotel.manage": [],
 
   "requests.view": ["reception", "rh", "gm"],

@@ -53,7 +53,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const staffId = me?.id ?? null;
   if (notifications.error) console.error("Failed to load notifications:", notifications.error);
   const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
-  const badges = { arrivals: arrivals ?? 0, guestServices, attention: countRoomsNeedingAttention(rooms, reclamationsList), ...countOpenByKind(reclamationsList) };
+  const badges = { arrivals: arrivals ?? 0, guestServices, floorReport: ((notifications.data ?? []) as NotificationLine[]).some((n) => n.kind === "floor_report.signed" && !n.read_at) ? 1 : 0, attention: countRoomsNeedingAttention(rooms, reclamationsList), ...countOpenByKind(reclamationsList) };
 
   const content = (
     <NotificationsProvider staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]}>

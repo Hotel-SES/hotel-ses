@@ -77,6 +77,10 @@ export default async function PrivacyPolicyPage() {
               résultat, gardées dans le même espace privé.
             </li>
             <li>
+              <strong>Rapports étages et objets trouvés :</strong> numéros de chambres et horaires du rapport, nom de l’employé qui l’a signé et heure de signature ; pour un objet, sa
+              description, le lieu où il a été trouvé et laissé, une photo gardée dans le même espace privé, et le nom de la personne à qui il a été remis.
+            </li>
+            <li>
               <strong>Journal d’activité :</strong> pour chaque action faite dans l’application, l’employé qui l’a faite, le collègue pour le compte duquel elle a été faite s’il y en a un, l’heure, l’action et ce
               qu’elle concerne (une requête, une chambre, un employé, un service, un compte ou les droits d’un accès).
             </li>

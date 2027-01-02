@@ -1,5 +1,6 @@
 import type { RequestNote } from "@/lib/notes";
 import type { PhotoMark } from "@/lib/photos";
+import type { RoomType } from "@/lib/room-types";
 import type { ShiftType } from "@/lib/constants";
 
 export interface HotelRoom {
@@ -7,6 +8,7 @@ export interface HotelRoom {
   room_number: string;
   floor: number;
   block: string;
+  room_type?: RoomType | null;
   is_occupied: boolean;
   cleaning_status: "DIRTY" | "CLEANING" | "INSPECTING" | "CLEAN";
   out_of_service_at?: string | null;

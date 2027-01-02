@@ -16,12 +16,12 @@ type Sending = { key: string; preview: string };
 
 const isImage = (file: File) => file.type.startsWith("image/");
 
-function usePhotoChoice(already: number) {
+function usePhotoChoice(already: number, max = PHOTOS_PER_REQUEST) {
   const flash = useFlash();
-  const room = Math.max(0, PHOTOS_PER_REQUEST - already);
+  const room = Math.max(0, max - already);
   const choose = (files: File[]) => {
     const chosen = files.filter(isImage).slice(0, room);
-    if (files.length > chosen.length) flash("danger", files.every(isImage) ? `${PHOTOS_PER_REQUEST} photos au plus par requête.` : "Seules les photos sont acceptées.");
+    if (files.length > chosen.length) flash("danger", files.every(isImage) ? (max === 1 ? "Une seule photo." : `${max} photos au plus.`) : "Seules les photos sont acceptées.");
     return chosen;
   };
   return { room, choose };
@@ -148,8 +148,8 @@ export function RemoveButton({ label, onClick }: { label: string; onClick: () =>
   );
 }
 
-export function PhotoPicker({ files, onChange, title = "Photo du problème", required = false, already = 0 }: { files: readonly File[]; onChange: (files: File[]) => void; title?: string; required?: boolean; already?: number }) {
-  const { room, choose } = usePhotoChoice(already + files.length);
+export function PhotoPicker({ files, onChange, title = "Photo du problème", required = false, already = 0, max }: { files: readonly File[]; onChange: (files: File[]) => void; title?: string; required?: boolean; already?: number; max?: number }) {
+  const { room, choose } = usePhotoChoice(already + files.length, max);
   const [previews, setPreviews] = useState<string[]>([]);
   useEffect(() => {
     const urls = files.map((file) => URL.createObjectURL(file));

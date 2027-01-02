@@ -11,6 +11,7 @@ export type NotificationKind =
   | "room.moved"
   | "guest_service.todo"
   | "guest_service.ready"
+  | "floor_report.signed"
   | "report.sent"
   | "hours.changed"
   | "account.pending"

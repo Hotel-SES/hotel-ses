@@ -20,6 +20,10 @@ const CAPABILITY_LABEL: Record<Capability, string> = {
   "services.create": "Demander un service pour un client, le modifier ou l’annuler",
   "services.prepare": "Préparer les services clients et envoyer la photo du résultat",
 
+  "floor_reports.view": "Lire et imprimer les rapports étages signés, et voir les objets trouvés",
+  "floor_reports.write": "Remplir et signer le rapport étages, et enregistrer les objets trouvés",
+  "lost_items.return": "Remettre un objet trouvé à son propriétaire",
+
   "requests.view": "Voir les réclamations, les interventions et les demandes",
   "requests.create": "Créer une requête",
   "requests.dispatch": "Créer une requête depuis n’importe quelle page",
@@ -72,6 +76,7 @@ export const SECTIONS: readonly AccessSection[] = [
     capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.report", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete", "reviews.report"],
   },
   { id: "guest-services", label: "Services clients", capabilities: ["services.view", "services.create", "services.prepare"] },
+  { id: "floor-reports", label: "Rapport étages et objets trouvés", capabilities: ["floor_reports.view", "floor_reports.write", "lost_items.return"] },
   { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work", "service.work"] },
   { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign", "events.manage", "marketing.view"] },
   { id: "planning", label: "Emploi du temps", capabilities: ["planning.view", "planning.edit"] },
@@ -94,6 +99,8 @@ export const REQUIRES: Partial<Record<Capability, readonly Capability[]>> = {
   "guests.checkin": ["rooms.stay"],
   "services.create": ["services.view", "rooms.view"],
   "services.prepare": ["services.view"],
+  "floor_reports.write": ["floor_reports.view"],
+  "lost_items.return": ["floor_reports.view"],
   "requests.create": ["requests.view"],
   "requests.dispatch": ["requests.create"],
   "requests.acknowledge": ["requests.view"],

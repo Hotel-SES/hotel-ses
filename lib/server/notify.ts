@@ -7,6 +7,8 @@ import { kindWords } from "@/lib/request-kinds";
 import { UNDO_WINDOW_MS } from "@/lib/tickets";
 import { FAULT_SERVICE, ROOMS_TAB_LINK, WORKSPACES, workspaceForDepartment } from "@/lib/workspaces";
 import { GUEST_LEVELS, GUEST_SERVICES_PATH, READY_TAB_LINK, type GuestLevel } from "@/lib/guest-services";
+import { FLOOR_REPORT_PATH } from "@/lib/floor-report";
+import { formatLongDay } from "@/lib/calendar";
 import { formatDate, formatTime } from "@/lib/datetime";
 import { orEmpty, readProblems } from "./lists";
 import { getOwnStaffId } from "./session";
@@ -181,6 +183,16 @@ export async function notifyGuestServicesMoved(roomId: number) {
   const { data, error } = await createAdminClient().from("guest_services").select("id, resident:residents!inner(status)").eq("room_id", roomId).eq("status", "OPEN").eq("resident.status", "ACTIVE");
   if (error) console.error(`Failed to read the guest services of room ${roomId}:`, error);
   await Promise.all((data ?? []).map((s) => notifyGuestServiceToPrepare(s.id as number, "moved")));
+}
+
+export async function notifyFloorReportSigned(day: string, version: number) {
+  await notify(await onDuty("RECEPTION"), {
+    kind: "floor_report.signed",
+    title: version > 1 ? "Rapport étages corrigé" : "Rapport étages signé",
+    body: formatLongDay(day),
+    link: `${FLOOR_REPORT_PATH}?jour=${day}`,
+    tag: `floor-report-${day}`,
+  });
 }
 
 export async function notifyGuestServiceReady(serviceId: number) {

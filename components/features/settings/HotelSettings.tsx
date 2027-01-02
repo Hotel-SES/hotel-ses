@@ -11,10 +11,10 @@ import { HotelLogo } from "@/components/app/HotelLogo";
 import { prepareHotelLogo, removeHotelLogo, setHotelLogo, updateHotelIdentity } from "@/app/hotel-actions";
 import { useActions } from "@/hooks/useActions";
 import { isOffline, OFFLINE_MESSAGE } from "@/lib/connection";
-import { HOTEL_BUCKET, HOTEL_DESCRIPTION_MAX, HOTEL_NAME_MAX, HOTEL_PLACE_MAX, LOGO_TYPES, logoProblem, type HotelIdentity } from "@/lib/hotel";
+import { HOTEL_BUCKET, HOTEL_DESCRIPTION_MAX, HOTEL_NAME_MAX, HOTEL_PLACE_MAX, LOGO_TYPES, logoProblem, REPORT_REFERENCE_MAX, type Hotel } from "@/lib/hotel";
 import { createClient } from "@/utils/supabase/client";
 
-export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
+export function HotelSettings({ hotel }: { hotel: Hotel }) {
   const id = useId();
   const router = useRouter();
   const { run, runForResult, refused, flash, isPending } = useActions();
@@ -23,15 +23,16 @@ export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
   const [description, setDescription] = useState(hotel.description);
   const [city, setCity] = useState(hotel.city);
   const [country, setCountry] = useState(hotel.country);
+  const [reference, setReference] = useState(hotel.floor_report_reference);
   const file = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const changed = name !== hotel.name || description !== hotel.description || city !== hotel.city || country !== hotel.country;
+  const changed = name !== hotel.name || description !== hotel.description || city !== hotel.city || country !== hotel.country || reference !== hotel.floor_report_reference;
   const busy = isPending || uploading;
   const logo = hotel.logo_path;
 
   const save = () =>
     runForResult(async () => {
-      const res = await updateHotelIdentity({ name, description, city, country }, { name: hotel.name, description: hotel.description, city: hotel.city, country: hotel.country });
+      const res = await updateHotelIdentity({ name, description, city, country, floor_report_reference: reference }, { name: hotel.name, description: hotel.description, city: hotel.city, country: hotel.country, floor_report_reference: hotel.floor_report_reference });
       if (!res.success) {
         refused(res, res.error || "La fiche de l’hôtel n’a pas été enregistrée.");
         return false;
@@ -129,6 +130,9 @@ export function HotelSettings({ hotel }: { hotel: HotelIdentity }) {
               <TextInput id={`${id}-country`} required minLength={2} maxLength={HOTEL_PLACE_MAX} autoComplete="country-name" value={country} onChange={(e) => setCountry(e.target.value)} />
             </Field>
           </div>
+          <Field label="Référence du rapport étages" htmlFor={`${id}-reference`} hint="Facultatif. Imprimée en haut à droite de la feuille : identification, révision, date d’application.">
+            <TextArea id={`${id}-reference`} maxLength={REPORT_REFERENCE_MAX} value={reference} onChange={(e) => setReference(e.target.value)} />
+          </Field>
           <div className="flex justify-end">
             <Button type="submit" variant="primary" size="touch" isLoading={isPending && !uploading} loadingText="Enregistrement" disabled={!changed || busy} leftIcon={<Save className="size-4" aria-hidden />}>
               Enregistrer

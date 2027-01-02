@@ -1,6 +1,7 @@
 import type { HotelRoom, Reclamation } from "@/utils/roomsData";
 import { isOpenTicket } from "@/lib/tickets";
 import { plural } from "@/lib/format";
+import { ROOM_TYPES } from "@/lib/room-types";
 
 export type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "special";
 
@@ -198,7 +199,7 @@ export function roomLayout(rooms: readonly HotelRoom[], { blockName, blockOrder,
     });
 }
 
-export const roomLocation = (room: Pick<HotelRoom, "floor" | "block">, blockName: BlockName) => `${floorLabel(room.floor)} · ${blockName(room.block)}`;
+export const roomLocation = (room: Pick<HotelRoom, "floor" | "block" | "room_type">, blockName: BlockName) => [floorLabel(room.floor), blockName(room.block), room.room_type && ROOM_TYPES[room.room_type].label].filter(Boolean).join(" · ");
 
 export const isTicketForRoom = (t: Pick<Reclamation, "room_id"> & { room?: { room_number?: string | null } | null }, room: Pick<HotelRoom, "id" | "room_number">) =>
   t.room_id === room.id || t.room?.room_number === room.room_number;

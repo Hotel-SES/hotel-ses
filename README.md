@@ -17,6 +17,8 @@ MAHO brings a hotel's daily work into one app: rooms, guest requests, staff, sch
 - **Messages and meetings**: direct messages, groups (one per service is kept up to date automatically) and video meetings.
 - **Alerts**: in the app, and on the phone once allowed.
 - **Reports**: the most reported problems, response times and room occupancy, exported as PDF or Excel.
+- **Floor report**: housekeeping fills in the daily report for reception on screen, signs it, and prints it on one A4 page.
+- **Lost property**: where each item was found, where it is kept, and who took it back.
 - **Activity log**: who did what, and when.
 
 ## Who uses it
@@ -36,7 +38,7 @@ Everyone has a personal account, with messages and a calendar. The administrator
 
 ## Data model
 
-38 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `room_moves` records each time a guest changes room during a stay: the two rooms, the cause, and whether the room left behind was used and so needs cleaning. `guest_checkins` holds the forms guests fill in on their phone from the QR code at reception: identity, signature and a short code, one row per adult. Reception checks the ID and confirms before a room changes, and a form is erased six months after departure, or after two days if never confirmed. `reclamations` holds complaints, repairs and housekeeping requests alike. `guest_services` holds what guests ask to have prepared in a room, with the time it is due and whether the guest is a VIP. It is ready only once it has a photo, and it follows the guests if they change room.
+41 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `room_moves` records each time a guest changes room during a stay: the two rooms, the cause, and whether the room left behind was used and so needs cleaning. `guest_checkins` holds the forms guests fill in on their phone from the QR code at reception: identity, signature and a short code, one row per adult. Reception checks the ID and confirms before a room changes, and a form is erased six months after departure, or after two days if never confirmed. `reclamations` holds complaints, repairs and housekeeping requests alike. `guest_services` holds what guests ask to have prepared in a room, with the time it is due and whether the guest is a VIP. It is ready only once it has a photo, and it follows the guests if they change room. `floor_reports` holds the report housekeeping signs for reception each day. A signed version never changes: a correction adds a version. `shower_turns` lends a clean room to a guest who has already left theirs, and sends it back to cleaning when the time is over. `lost_items` keeps found property until someone notes who took it back.
 
 ### Rooms and requests
 
@@ -59,6 +61,10 @@ erDiagram
   staff |o--o{ guest_services : "asks, prepares"
   list_items |o..o{ guest_services : "names the service"
   guest_services ||--o{ guest_service_photos : "proved by"
+  staff |o--o{ floor_reports : "signs"
+  floor_reports ||..o{ shower_turns : "lends a shower"
+  rooms ||--o{ shower_turns : "is lent"
+  staff |o--o{ lost_items : "finds, returns"
 
   rooms {
     bigint id PK
@@ -148,6 +154,32 @@ erDiagram
     bigint id PK
     bigint service_id FK
     text path
+  }
+
+  floor_reports {
+    bigint id PK
+    date day
+    int version
+    text status
+    jsonb content
+    timestamptz signed_at
+  }
+
+  shower_turns {
+    bigint room_id PK
+    timestamptz ends_at PK
+    date day
+    timestamptz closed_at
+  }
+
+  lost_items {
+    bigint id PK
+    text object
+    text found_where
+    text left_where
+    date reported_on
+    timestamptz returned_at
+    text returned_to
   }
 
   request_notes {
