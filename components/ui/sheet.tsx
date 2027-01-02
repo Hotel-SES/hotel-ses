@@ -78,6 +78,19 @@ const SIDES = {
   },
 } as const;
 
+const SETTLED = { x: 0, y: 0, scale: 1, opacity: 1 };
+const PLACEHOLDER = "data-sheet-placeholder";
+
+function takenOver() {
+  if (typeof document === "undefined") return null;
+  const panel = document.querySelector<HTMLElement>(`[${PLACEHOLDER}]`);
+  if (!panel) return null;
+  const { transform, opacity } = getComputedStyle(panel);
+  const at = new DOMMatrix(transform === "none" ? undefined : transform);
+  const shade = panel.previousElementSibling;
+  return { panel: { x: at.m41, y: at.m42, scale: at.a, opacity: Number(opacity) }, shade: shade ? Number(getComputedStyle(shade).opacity) : 1 };
+}
+
 const modalTransition = { duration: 0.18, ease: [0.23, 1, 0.32, 1] } as const;
 
 interface SheetCtx {
@@ -149,12 +162,14 @@ export function SheetClose({ onClick, ...props }: React.ComponentProps<"button">
 export function SheetContent({
   side = "right",
   showClose = true,
+  placeholder = false,
   initialFocus,
   className,
   children,
 }: {
   side?: SheetSide;
   showClose?: boolean;
+  placeholder?: boolean;
   initialFocus?: React.RefObject<HTMLElement | null>;
   className?: string;
   children: React.ReactNode;
@@ -165,7 +180,8 @@ export function SheetContent({
   const panelRef = React.useRef<HTMLDivElement>(null);
   const returnTo = React.useRef<HTMLElement | null>(null);
   const controls = useDragControls();
-  const [mounted, setMounted] = React.useState(false);
+  const [before] = React.useState(takenOver);
+  const [mounted, setMounted] = React.useState(before !== null);
 
   React.useEffect(() => {
     setMounted(true);
@@ -232,7 +248,7 @@ export function SheetContent({
           <motion.div
             aria-hidden
             className="absolute inset-0 bg-neutral-950/30 backdrop-blur-[2px] dark:bg-black/60"
-            initial={{ opacity: 0 }}
+            initial={{ opacity: before?.shade ?? 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
@@ -240,6 +256,7 @@ export function SheetContent({
           />
           <motion.div
             ref={panelRef}
+            {...{ [PLACEHOLDER]: placeholder || undefined }}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -250,8 +267,8 @@ export function SheetContent({
               cfg.pos,
               className
             )}
-            initial={cfg.from}
-            animate={cfg.to}
+            initial={before?.panel ?? cfg.from}
+            animate={before ? SETTLED : cfg.to}
             exit={cfg.from}
             transition={side === "center" ? modalTransition : spring}
             drag={cfg.axis}

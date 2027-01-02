@@ -20,7 +20,7 @@ export function Kpi({
   onClick,
   className,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   hint?: ReactNode;
   icon?: ReactNode;

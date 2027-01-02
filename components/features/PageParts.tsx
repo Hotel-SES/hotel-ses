@@ -17,9 +17,9 @@ export function SummaryLine({ children, action }: { children: ReactNode; action?
   );
 }
 
-export function Section({ title, count, action, className, children }: { title: string; count?: number; action?: ReactNode; className?: string; children: ReactNode }) {
+export function Section({ title, count, action, className, children }: { title: ReactNode; count?: number; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className={cn("min-w-0", className)}>
+    <section aria-label={typeof title === "string" ? title : undefined} className={cn("min-w-0", className)}>
       <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
         <h2 className="min-w-0 text-base font-semibold tracking-tight">
           {title} {count !== undefined && <span className="font-normal text-fg-muted tabular-nums">({count})</span>}
@@ -128,7 +128,7 @@ export function Figures({ children }: { children: ReactNode }) {
   return <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">{children}</ul>;
 }
 
-export function Figure({ value, label, hint, tone = "neutral", href }: { value: ReactNode; label: string; hint?: ReactNode; tone?: Tone; href?: string }) {
+export function Figure({ value, label, hint, tone = "neutral", href }: { value: ReactNode; label: ReactNode; hint?: ReactNode; tone?: Tone; href?: string }) {
   const body = (
     <>
       <span className={cn("block text-3xl font-semibold leading-none tabular-nums tracking-tight", FIGURE_TONE[tone])}>{value}</span>

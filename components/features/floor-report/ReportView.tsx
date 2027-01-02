@@ -122,9 +122,9 @@ export function ReportView({ versions, items, mayReturn, onCorrect, onPast }: { 
   );
 }
 
-function Box({ title, children }: { title: string; children: ReactNode }) {
+export function Box({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className="min-w-0 rounded-xl border border-border bg-surface px-4 py-3.5 shadow-card">
+    <section aria-label={typeof title === "string" ? title : undefined} className="min-w-0 rounded-xl border border-border bg-surface px-4 py-3.5 shadow-card">
       <h3 className="mb-2 text-sm font-semibold">{title}</h3>
       {children}
     </section>

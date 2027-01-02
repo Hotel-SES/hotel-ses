@@ -405,7 +405,7 @@ export function WorkspaceView({
               {nameOf(detail) && ` · ${nameOf(detail)}`}
             </p>
             <RequestNotes key={detail.id} requestId={detail.id} notes={detail.notes} mayWrite={me.lead} />
-            <RequestPhotos requestId={detail.id} kinds={photoKindsFor(detail.status)} />
+            <RequestPhotos requestId={detail.id} known={detail.photos} kinds={photoKindsFor(detail.status)} />
             {detail.status !== "RESOLVED" && (
               <div className="flex flex-col gap-2">
                 {me.staffId !== null && mainButton(detail, () => setDetailId(null))}

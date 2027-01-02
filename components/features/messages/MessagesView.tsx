@@ -39,6 +39,9 @@ import {
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { BubblesSkeleton, FoundMessagesSkeleton, MeetingRowsSkeleton } from "@/components/features/messages/MessagesSkeleton";
+import { SkeletonRegion } from "@/components/features/skeletons/shapes";
+import { SkeletonText } from "@/components/ui/skeleton";
 import { AnchoredPopover } from "@/components/ui/anchored-popover";
 import { TabBar } from "@/components/ui/tab-bar";
 import { Button } from "@/components/ui/button";
@@ -350,10 +353,9 @@ function MeetingsPane({ byConversation, inbox, onOpen }: { byConversation: Map<n
 
   if (items === null && !error) {
     return (
-      <div className="flex flex-1 items-center justify-center text-fg-muted" role="status">
-        <LoaderCircle className="size-5 animate-spin" aria-hidden />
-        <span className="sr-only">Chargement…</span>
-      </div>
+      <SkeletonRegion label="Chargement des réunions…" className="min-h-0 flex-1 overflow-hidden px-2 pb-2">
+        <MeetingRowsSkeleton />
+      </SkeletonRegion>
     );
   }
   if (error) return <p className="px-6 py-12 text-center text-sm text-danger">{error}</p>;
@@ -509,18 +511,15 @@ function useMessageSearch(query: string, conversationId?: number) {
 function FoundMessages({ found, meId, titleOf, onOpen }: { found: ReturnType<typeof useMessageSearch>; meId: number; titleOf?: (hit: MessageHit) => string; onOpen: (hit: MessageHit) => void }) {
   const hits = found.hits ?? [];
   if (found.failed) return <li className="px-3 py-2 text-sm text-danger">La recherche n’a pas abouti. Réessayez.</li>;
-  if (hits.length === 0)
+  if (hits.length === 0 && found.loading)
     return (
-      <li className="flex items-center gap-2 px-3 py-2 text-sm text-fg-muted">
-        {found.loading ? (
-          <>
-            <LoaderCircle className="size-4 animate-spin" aria-hidden /> Recherche…
-          </>
-        ) : (
-          "Aucun message avec ces mots."
-        )}
+      <li>
+        <SkeletonRegion label="Recherche…">
+          <FoundMessagesSkeleton />
+        </SkeletonRegion>
       </li>
     );
+  if (hits.length === 0) return <li className="px-3 py-2 text-sm text-fg-muted">Aucun message avec ces mots.</li>;
   return (
     <>
       {hits.map((hit) => {
@@ -1141,9 +1140,11 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
       <div ref={older.scroller} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]" role="log" aria-live="polite">
         <div className="flex flex-col px-3 py-3 md:px-[5%]">
           {older.more ? (
-            <p ref={older.top} className="flex justify-center py-2 text-fg-muted" role="status">
-              <LoaderCircle className="size-4 animate-spin" aria-label="Chargement des messages précédents" />
-            </p>
+            <div ref={older.top}>
+              <SkeletonRegion label="Chargement des messages précédents…" className="flex flex-col gap-3 pb-3">
+                <BubblesSkeleton count={3} />
+              </SkeletonRegion>
+            </div>
           ) : (
             shown.length > 0 && <p className="mb-1 self-center px-3 py-1 text-xs text-fg-muted">Début de la discussion</p>
           )}
@@ -1428,9 +1429,18 @@ function HistoryPopover({ open, onClose, anchorRef, align, message }: { open: bo
       {error ? (
         <p className="px-3 py-2 text-sm text-danger">{error}</p>
       ) : revisions === null ? (
-        <p className="flex items-center gap-2 px-3 py-2 text-sm text-fg-muted">
-          <LoaderCircle className="size-4 animate-spin" aria-hidden /> Chargement…
-        </p>
+        <SkeletonRegion label="Chargement de l’historique…">
+          {["w-3/5", "w-4/5"].map((width) => (
+            <div key={width} className="border-b border-border px-3 py-2 last:border-b-0">
+              <p className="text-xs">
+                <SkeletonText className="w-44" />
+              </p>
+              <p className="mt-0.5 text-sm">
+                <SkeletonText className={width} />
+              </p>
+            </div>
+          ))}
+        </SkeletonRegion>
       ) : (
         <ol className="max-h-80 overflow-y-auto">
           {revisions.map((r) => (
@@ -1478,7 +1488,7 @@ function useThreadMessages(conversationId: number, page: Message[], pageMore: bo
   const lastTypingSent = useRef(0);
   const sought = useRef<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const top = useRef<HTMLParagraphElement>(null);
+  const top = useRef<HTMLDivElement>(null);
   const fromBottom = useRef<number | null>(null);
   const previousPage = useRef(page);
 

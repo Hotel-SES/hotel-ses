@@ -21,6 +21,7 @@ export interface RequestPhoto {
 }
 
 export type PhotoMark = Pick<RequestPhoto, "id" | "created_at">;
+export type RequestPhotoMark = PhotoMark & Pick<RequestPhoto, "kind">;
 
 export const requestPhotoUrl = (id: number) => `/request-photos/${id}`;
 

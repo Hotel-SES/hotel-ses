@@ -5,7 +5,9 @@ import { checkInGuests, correctGuest, dismissGuests, guestSignature } from "@/ap
 import { ResponsiveSheet, SheetActions } from "@/components/app/ResponsiveSheet";
 import { Field, TextInput } from "@/components/features/Forms";
 import { ToneBadge } from "@/components/features/StatusBadges";
+import { SkeletonRegion } from "@/components/features/skeletons/shapes";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useActions } from "@/hooks/useActions";
 import { SIGNATURE_HEIGHT, SIGNATURE_WIDTH, countryName, documentKey, guestDraft, guestForm, type GuestCheckin, type GuestDraft, type GuestParty, type GuestProblems } from "@/lib/checkin";
 import { CHECKIN_TEXT } from "@/lib/checkin-text";
@@ -30,9 +32,15 @@ function Signature({ guestId }: { guestId: number }) {
     };
   }, [guestId]);
   if (path === null) return <span className="text-fg-muted">Non disponible</span>;
+  if (path === undefined)
+    return (
+      <SkeletonRegion label="Chargement de la signature…">
+        <Skeleton className="h-20 max-w-full rounded-lg" style={{ aspectRatio: `${SIGNATURE_WIDTH} / ${SIGNATURE_HEIGHT}` }} />
+      </SkeletonRegion>
+    );
   return (
-    <svg viewBox={`0 0 ${SIGNATURE_WIDTH} ${SIGNATURE_HEIGHT}`} role="img" aria-label={path ? "Signature du client" : "Chargement de la signature"} className="h-20 max-w-full rounded-lg border border-border">
-      {path && <path d={path} fill="none" stroke="currentColor" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />}
+    <svg viewBox={`0 0 ${SIGNATURE_WIDTH} ${SIGNATURE_HEIGHT}`} role="img" aria-label="Signature du client" className="h-20 max-w-full rounded-lg border border-border">
+      <path d={path} fill="none" stroke="currentColor" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

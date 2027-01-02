@@ -65,6 +65,15 @@ export function routeFor(pathname: string): AppRoute | undefined {
   return ROUTES.filter((r) => under(pathname, r.path)).sort((a, b) => b.path.length - a.path.length)[0];
 }
 
+export function pageOf(pathname: string, pages: readonly string[]): string | undefined {
+  const parts = pathname.split("/");
+  const fits = (page: string) => {
+    const names = page.split("/");
+    return names.length === parts.length && names.every((name, i) => name === parts[i] || (name.startsWith("[") && parts[i] !== ""));
+  };
+  return pages.find((page) => page === pathname) ?? pages.find(fits);
+}
+
 const opens = (rights: Rights, route: AppRoute, chef: boolean) =>
   !(route.ownService && rights.role === "admin") && (can(rights, route.capability) || route.orCan?.some((c) => can(rights, c)) === true || (route.orChef === true && chef));
 

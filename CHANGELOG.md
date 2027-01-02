@@ -45,6 +45,11 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Barres de défilement
 - **La même barre fine partout** : pages, menu, tableaux, listes, messages, choix de l’heure et zones de texte, en clair comme en sombre. Le menu la montre aussi. Les rangées qui glissent de côté, comme les onglets, n’en ont pas.
 
+### Chargements
+- **Chaque page se dessine avant d’arriver** : pendant le chargement, l’écran montre déjà la forme de ce qui vient, cartes, listes, calendriers, tableaux ou discussions, à la même place et à la même taille.
+- **Les fenêtres aussi** : une chambre ou une requête s’ouvre tout de suite, puis son contenu la remplit sans que rien ne saute.
+- **Ce qui arrive après** suit la même règle : historique, photos, réunions, anciens messages et résultats de recherche.
+
 ### Taux d’occupation réel
 - **« Arrivée » et « Départ » enregistrent les dates du séjour**. Le taux d’occupation dans Analyses est calculé à partir de ces dates.
 

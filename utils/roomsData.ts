@@ -1,5 +1,5 @@
 import type { RequestNote } from "@/lib/notes";
-import type { PhotoMark } from "@/lib/photos";
+import type { RequestPhotoMark } from "@/lib/photos";
 import type { RoomType } from "@/lib/room-types";
 import type { ShiftType } from "@/lib/constants";
 
@@ -95,6 +95,6 @@ export interface Reclamation {
   acknowledged_by?: { full_name: string; username?: string | null } | null;
   resolved_by?: { full_name: string; username?: string | null } | null;
   reopened_by?: { full_name: string; username?: string | null } | null;
-  photos?: PhotoMark[];
+  photos?: RequestPhotoMark[];
   notes?: RequestNote[];
 }

@@ -5,8 +5,10 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Camera, ImagePlus, Loader2, StickyNote, X } from "lucide-react";
 import { removePhoto, requestPhotos } from "@/app/photo-actions";
 import { useFlash } from "@/components/app/notice";
+import { SkeletonRegion, times } from "@/components/features/skeletons/shapes";
 import { Button } from "@/components/ui/button";
-import { inOrder, PHOTO_KINDS, PHOTOS_PER_REQUEST, requestPhotoUrl, type PhotoKind, type PhotoMark, type RequestPhoto } from "@/lib/photos";
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
+import { inOrder, PHOTO_KINDS, PHOTOS_PER_REQUEST, requestPhotoUrl, type PhotoKind, type PhotoMark, type RequestPhoto, type RequestPhotoMark } from "@/lib/photos";
 import { formatDate, formatDateTime, formatTime } from "@/lib/datetime";
 import { plural } from "@/lib/format";
 import { sendPhoto } from "@/lib/send-photos";
@@ -176,7 +178,7 @@ export function PhotoPicker({ files, onChange, title = "Photo du problème", req
   );
 }
 
-export function RequestPhotos({ requestId, kinds = ["problem", "proof"], only = false, className }: { requestId: number; kinds?: readonly PhotoKind[]; only?: boolean; className?: string }) {
+export function RequestPhotos({ requestId, known = [], kinds = ["problem", "proof"], only = false, className }: { requestId: number; known?: readonly RequestPhotoMark[]; kinds?: readonly PhotoKind[]; only?: boolean; className?: string }) {
   const flash = useFlash();
   const [photos, setPhotos] = useState<RequestPhoto[] | null>(null);
 
@@ -198,11 +200,11 @@ export function RequestPhotos({ requestId, kinds = ["problem", "proof"], only = 
     }
   };
 
-  const groups = (Object.keys(PHOTO_KINDS) as PhotoKind[]).filter((kind) => kinds.includes(kind) || (!only && photos?.some((p) => p.kind === kind)));
+  const groups = (Object.keys(PHOTO_KINDS) as PhotoKind[]).filter((kind) => kinds.includes(kind) || (!only && (photos ?? known).some((p) => p.kind === kind)));
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       {groups.map((kind) => (
-        <PhotoGroup key={kind} requestId={requestId} kind={kind} photos={photos?.filter((p) => p.kind === kind) ?? null} total={photos?.length ?? 0} onAdded={load} onRemove={remove} />
+        <PhotoGroup key={kind} requestId={requestId} kind={kind} photos={photos?.filter((p) => p.kind === kind) ?? null} expected={known.filter((p) => p.kind === kind).length} total={(photos ?? known).length} onAdded={load} onRemove={remove} />
       ))}
     </div>
   );
@@ -212,6 +214,7 @@ function PhotoGroup({
   requestId,
   kind,
   photos,
+  expected,
   total,
   onAdded,
   onRemove,
@@ -219,6 +222,7 @@ function PhotoGroup({
   requestId: number;
   kind: PhotoKind;
   photos: RequestPhoto[] | null;
+  expected: number;
   total: number;
   onAdded: () => Promise<void>;
   onRemove: (photo: RequestPhoto) => Promise<void>;
@@ -232,6 +236,7 @@ function PhotoGroup({
     await onAdded();
   };
   const name = PHOTO_KINDS[kind];
+  const count = photos?.length ?? expected;
   const appear = { initial: { opacity: 0, scale: reduce ? 1 : 0.9 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: reduce ? 1 : 0.9 } };
 
   return (
@@ -251,9 +256,22 @@ function PhotoGroup({
       }}
     >
       <h3 id={`${id}-title`} className="text-sm font-medium text-fg">
-        Photos · {name} <span className="font-normal text-fg-muted">{photos === null ? "Chargement…" : photos.length ? `(${photos.length})` : ""}</span>
+        Photos · {name} <span className="font-normal text-fg-muted">{count > 0 && `(${count})`}</span>
       </h3>
 
+      {photos === null && expected > 0 && (
+        <SkeletonRegion label="Chargement des photos…" className={PHOTO_GRID}>
+          {times(expected, (i) => (
+            <span key={i} className="min-w-0">
+              <Skeleton className="aspect-square rounded-lg" />
+              <span className="mt-1 block text-xs">
+                <SkeletonText className="w-4/5" />
+                <SkeletonText className="w-3/5" />
+              </span>
+            </span>
+          ))}
+        </SkeletonRegion>
+      )}
       {photos && (photos.length > 0 || sending.length > 0) && (
         <ul className={PHOTO_GRID}>
           <AnimatePresence initial={false}>
@@ -284,7 +302,7 @@ function PhotoGroup({
           </AnimatePresence>
         </ul>
       )}
-      {photos && room > 0 && <PhotoButtons about={name} onFiles={(files) => void add(files)} />}
+      {room > 0 && <PhotoButtons about={name} onFiles={(files) => void add(files)} />}
       <p className="sr-only" aria-live="polite">
         {sending.length ? `Envoi de ${plural(sending.length, "photo")}…` : ""}
       </p>
@@ -292,7 +310,7 @@ function PhotoGroup({
   );
 }
 
-export function RequestPhotosDisclosure({ requestId, photos }: { requestId: number; photos?: readonly PhotoMark[] }) {
+export function RequestPhotosDisclosure({ requestId, photos }: { requestId: number; photos?: readonly RequestPhotoMark[] }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="group mt-2" onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -300,7 +318,7 @@ export function RequestPhotosDisclosure({ requestId, photos }: { requestId: numb
         <Camera className="size-4" aria-hidden />
         Photos{photos?.length ? ` (${photos.length})` : ""}
       </summary>
-      {open && <RequestPhotos requestId={requestId} className="mt-1" />}
+      {open && <RequestPhotos requestId={requestId} known={photos} className="mt-1" />}
     </details>
   );
 }

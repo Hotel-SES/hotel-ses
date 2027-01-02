@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 interface ResponsiveSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: string;
-  description?: string;
+  title: ReactNode;
+  description?: ReactNode;
   footer?: ReactNode;
+  placeholder?: boolean;
   size?: "md" | "lg" | "xl";
   className?: string;
   children: ReactNode;
@@ -29,6 +30,7 @@ export function ResponsiveSheet({
   title,
   description,
   footer,
+  placeholder = false,
   size = "md",
   className,
   children,
@@ -38,6 +40,7 @@ export function ResponsiveSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side={desktop ? "center" : "bottom"}
+        placeholder={placeholder}
         className={cn(
           "border-border bg-surface text-fg",
           desktop ? DESKTOP_WIDTH[size] : "max-h-[92dvh] max-w-none pb-[var(--safe-bottom)]",

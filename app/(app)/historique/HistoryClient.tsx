@@ -9,6 +9,7 @@ import { Line, Lines, Section, ShowMore } from "@/components/features/PageParts"
 import { EmptyState, PageStack } from "@/components/features/Panel";
 import { RequestNotes } from "@/components/features/RequestNotes";
 import { PhotoThumbs, RequestPhotos } from "@/components/features/RequestPhotos";
+import { HistoryListSkeleton, SkeletonRegion } from "@/components/features/skeletons/shapes";
 import { Button } from "@/components/ui/button";
 import { TabBar } from "@/components/ui/tab-bar";
 import { useActions } from "@/hooks/useActions";
@@ -131,12 +132,9 @@ export function HistoryClient({ services, people, mayReopen }: { services: reado
       )}
 
       {loaded === null ? (
-        <div role="status" aria-busy="true" className="flex flex-col gap-3">
-          <span className="sr-only">Chargement</span>
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i} className="h-14 animate-pulse rounded-lg bg-surface-hover" />
-          ))}
-        </div>
+        <SkeletonRegion label="Chargement de l’historique…" className="contents">
+          <HistoryListSkeleton />
+        </SkeletonRegion>
       ) : loaded === "failed" ? (
         <div className="flex flex-col items-center">
           <EmptyState title="Impossible d’afficher l’historique" />
@@ -179,7 +177,7 @@ export function HistoryClient({ services, people, mayReopen }: { services: reado
             {opened.description && <p className="whitespace-pre-line text-sm">{opened.description}</p>}
             <TicketTrail ticket={opened} />
             <RequestNotes requestId={opened.id} notes={opened.notes} mayWrite={false} />
-            <RequestPhotos requestId={opened.id} />
+            <RequestPhotos requestId={opened.id} known={opened.photos} />
             {mayReopen && reopenable(opened) && (
               <Button
                 variant={confirming ? "primary" : "outline"}

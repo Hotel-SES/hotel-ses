@@ -6,7 +6,7 @@ import { loadMoveInto } from "@/lib/server/room-moves";
 import { can, type Rights } from "@/lib/permissions";
 
 export const TICKET_SELECT =
-  "*, room:rooms(room_number), resident:residents(first_name, last_name), created_by:staff!created_by_staff_id(full_name, role, username), assigned_to:staff!assigned_staff_id(full_name, role, username), acknowledged_by:staff!acknowledged_by_staff_id(full_name, username), resolved_by:staff!resolved_by_staff_id(full_name, username), reopened_by:staff!reopened_by_staff_id(full_name, username), photos:reclamation_photos(id, created_at), notes:request_notes(id, body, created_at, edited_at, created_by:staff(full_name))";
+  "*, room:rooms(room_number), resident:residents(first_name, last_name), created_by:staff!created_by_staff_id(full_name, role, username), assigned_to:staff!assigned_staff_id(full_name, role, username), acknowledged_by:staff!acknowledged_by_staff_id(full_name, username), resolved_by:staff!resolved_by_staff_id(full_name, username), reopened_by:staff!reopened_by_staff_id(full_name, username), photos:reclamation_photos(id, kind, created_at), notes:request_notes(id, body, created_at, edited_at, created_by:staff(full_name))";
 
 type Result<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
@@ -90,7 +90,7 @@ export async function loadRequestDetail(rights: Rights, rawId: string) {
 }
 
 async function loadLinked(ticket: Reclamation): Promise<LinkedRequest[]> {
-  const linked = createClient(await cookies()).from("reclamations").select("id, department, category, other_problem, status, photos:reclamation_photos(id, created_at)");
+  const linked = createClient(await cookies()).from("reclamations").select("id, department, category, other_problem, status, photos:reclamation_photos(id, kind, created_at)");
   const { data, error } = await (ticket.complaint_id ? linked.eq("id", ticket.complaint_id) : linked.eq("complaint_id", ticket.id)).order("id");
   if (error) throw new Error(`Could not load the requests linked to ${ticket.id}: ${error.message}`);
   return data as LinkedRequest[];

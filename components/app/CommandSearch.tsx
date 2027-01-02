@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BedDouble, ClipboardList, CornerDownLeft, Loader2, Map as MapIcon, Search, Settings, UserRound } from "lucide-react";
+import { BedDouble, ClipboardList, CornerDownLeft, Map as MapIcon, Search, Settings, UserRound } from "lucide-react";
+import { SkeletonRegion, times } from "@/components/features/skeletons/shapes";
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { MD_UP, useMediaQuery } from "@/hooks/useMediaQuery";
 import { searchApp } from "@/app/search-actions";
@@ -180,7 +182,7 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
     >
       <SheetTitle className="sr-only">Rechercher</SheetTitle>
       <div className="flex items-center gap-2.5 border-b border-border px-4">
-        {waiting ? <Loader2 className="size-4 shrink-0 animate-spin text-fg-muted" aria-hidden /> : <Search className="size-4 shrink-0 text-fg-muted" aria-hidden />}
+        <Search className="size-4 shrink-0 text-fg-muted" aria-hidden />
         <input
           ref={input}
           type="search"
@@ -237,6 +239,24 @@ function SearchPanel({ pages, tour, close }: { pages: NavTabItem[]; tour: boolea
             </div>
           );
         })}
+        {waiting && !hits.some((hit) => hit.group !== "Pages") && (
+          <SkeletonRegion label="Recherche…">
+            <div className="px-2.5 pb-1 pt-2.5 text-xs">
+              <SkeletonText className="w-20" />
+            </div>
+            {times(3, (i) => (
+              <div key={i} className="flex min-h-11 items-center gap-3 px-2.5 py-2 text-sm">
+                <Skeleton className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <SkeletonText className={i % 2 ? "w-48" : "w-36"} />
+                  <span className="block text-xs">
+                    <SkeletonText className={i % 2 ? "w-36" : "w-52"} />
+                  </span>
+                </span>
+              </div>
+            ))}
+          </SkeletonRegion>
+        )}
         {q && !waiting && hits.length === 0 && <p className="px-3 py-8 text-center text-sm text-fg-muted">Rien ne correspond à « {q} ».</p>}
       </div>
 

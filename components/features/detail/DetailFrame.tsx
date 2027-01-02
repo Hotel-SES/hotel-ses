@@ -14,15 +14,17 @@ export function DetailFrame({
   title,
   description,
   wide = false,
+  placeholder = false,
   footer,
   onClose,
   children,
 }: {
   frame: DetailFrameKind;
   view: string;
-  title: string;
-  description?: string;
+  title: ReactNode;
+  description?: ReactNode;
   wide?: boolean;
+  placeholder?: boolean;
   footer?: ReactNode;
   onClose: () => void;
   children: ReactNode;
@@ -45,7 +47,7 @@ export function DetailFrame({
 
   if (frame === "page")
     return (
-      <section className={cn("mx-auto flex w-full flex-col gap-4", wide ? "max-w-4xl" : "max-w-2xl")} aria-label={title}>
+      <section className={cn("mx-auto flex w-full flex-col gap-4", wide ? "max-w-4xl" : "max-w-2xl")} aria-label={typeof title === "string" ? title : undefined}>
         <header>
           <Button variant="ghost" size="touch" className="-ml-2 px-2" onClick={onClose} leftIcon={<ChevronLeft className="size-4" aria-hidden />}>
             Retour à la liste
@@ -59,7 +61,7 @@ export function DetailFrame({
     );
 
   return (
-    <ResponsiveSheet open onOpenChange={(open) => !open && onClose()} size={wide ? "xl" : "md"} title={title} description={description} footer={buttons}>
+    <ResponsiveSheet open onOpenChange={(open) => !open && onClose()} size={wide ? "xl" : "md"} title={title} description={description} footer={buttons} placeholder={placeholder}>
       {body}
     </ResponsiveSheet>
   );

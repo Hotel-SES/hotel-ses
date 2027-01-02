@@ -249,7 +249,7 @@ function RequestFacts({ ticket, staff }: { ticket: Reclamation; staff: readonly 
           </li>
         )}
         <li className="px-1 py-2.5">
-          <RequestPhotos requestId={ticket.id} kinds={photoKindsFor(ticket.status)} />
+          <RequestPhotos requestId={ticket.id} known={ticket.photos} kinds={photoKindsFor(ticket.status)} />
         </li>
       </Lines>
     </Section>

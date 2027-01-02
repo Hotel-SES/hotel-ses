@@ -394,6 +394,17 @@ body:has([data-fab]) #main {
   --link: var(--chat-read);
 }
 
+@keyframes skeleton-sweep {
+  0% { transform: translateX(-100%); }
+  90%, 100% { transform: translateX(100%); }
+}
+
+.skeleton-sweep {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 65%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: skeleton-sweep 1.8s ease-in-out infinite;
+}
+
 @keyframes loading-bar {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
