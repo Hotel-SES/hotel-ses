@@ -42,6 +42,9 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Configuration › Types de chambres** : double, triple ou quadruple, chambre par chambre ou par côté de couloir.
 - **Paramètres › Référence du rapport étages** : identification, révision et date d’application imprimées en haut de la feuille.
 
+### Barres de défilement
+- **La même barre fine partout** : pages, menu, tableaux, listes, messages, choix de l’heure et zones de texte, en clair comme en sombre. Le menu, les onglets et le choix de l’heure, où elle était cachée, la montrent aussi.
+
 ### Taux d’occupation réel
 - **« Arrivée » et « Départ » enregistrent les dates du séjour**. Le taux d’occupation dans Analyses est calculé à partir de ces dates.
 

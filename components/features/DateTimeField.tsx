@@ -270,7 +270,7 @@ function TimeList({
         role="listbox"
         aria-labelledby={labelId}
         onKeyDown={move}
-        className="relative flex gap-1 overflow-x-auto overscroll-x-contain sm:overscroll-y-contain [scrollbar-width:none] [mask-image:linear-gradient(to_right,transparent,#000_1.25rem,#000_calc(100%-1.25rem),transparent)] px-4 sm:[mask-image:none] sm:min-h-0 sm:flex-1 sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden sm:p-1"
+        className="relative flex gap-1 overflow-x-auto overscroll-x-contain sm:overscroll-y-contain [mask-image:linear-gradient(to_right,transparent,#000_1.25rem,#000_calc(100%-1.25rem),transparent)] px-4 sm:[mask-image:none] sm:min-h-0 sm:flex-1 sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden sm:p-1"
       >
         {options.map((o, i) => {
           const isSelected = i === selected;

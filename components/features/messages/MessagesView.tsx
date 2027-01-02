@@ -247,7 +247,7 @@ export function MessengerShell({
             {filter === "meetings" ? (
               <MeetingsPane byConversation={byConversation} inbox={inbox} onOpen={openConversation} />
             ) : (
-              <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+              <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
                 {found.hits === null && shown.length === 0 && (
                   <li className="px-6 py-12 text-center">
                     <MessageSquareText className="mx-auto size-8 text-fg-subtle" aria-hidden />
@@ -359,7 +359,7 @@ function MeetingsPane({ byConversation, inbox, onOpen }: { byConversation: Map<n
   if (error) return <p className="px-6 py-12 text-center text-sm text-danger">{error}</p>;
   if (shown.length === 0) {
     return (
-      <div className="chat-scroll flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pb-6 pt-12 text-center">
+      <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pb-6 pt-12 text-center">
         <span className="grid size-16 place-items-center rounded-full bg-surface-hover text-fg-muted [&>svg]:size-7">
           <Video aria-hidden />
         </span>
@@ -369,7 +369,7 @@ function MeetingsPane({ byConversation, inbox, onOpen }: { byConversation: Map<n
     );
   }
   return (
-    <ul className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+    <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
       {sections.map(
         (section) =>
           section.rows.length > 0 && (
@@ -1114,7 +1114,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
             </button>
           </div>
           {inThread.hits !== null && !picked && (
-            <ul className="chat-scroll absolute inset-x-0 top-full max-h-[min(24rem,55vh)] overflow-y-auto border-b border-border bg-surface-raised px-2 py-1 shadow-lg">
+            <ul className="absolute inset-x-0 top-full max-h-[min(24rem,55vh)] overflow-y-auto border-b border-border bg-surface-raised px-2 py-1 shadow-lg">
               <FoundMessages
                 found={inThread}
                 meId={me.staffId}
@@ -1138,7 +1138,7 @@ function ThreadPane({ me, thread, usernames, people, groupRights }: { me: Me; th
         </p>
       )}
 
-      <div ref={older.scroller} className="chat-scroll min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]" role="log" aria-live="polite">
+      <div ref={older.scroller} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]" role="log" aria-live="polite">
         <div className="flex flex-col px-3 py-3 md:px-[5%]">
           {older.more ? (
             <p ref={older.top} className="flex justify-center py-2 text-fg-muted" role="status">

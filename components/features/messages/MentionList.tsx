@@ -19,7 +19,7 @@ export function MentionList({ id, choices, active, onPick }: { id: string; choic
     list.current?.children[active]?.scrollIntoView({ block: "nearest" });
   }, [active]);
   return (
-    <ul ref={list} id={id} role="listbox" aria-label="Mentionner" className="chat-scroll absolute inset-x-2 bottom-full z-10 mb-1 max-h-60 overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-lg md:inset-x-4 md:max-w-sm">
+    <ul ref={list} id={id} role="listbox" aria-label="Mentionner" className="absolute inset-x-2 bottom-full z-10 mb-1 max-h-60 overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-lg md:inset-x-4 md:max-w-sm">
       {choices.map((c, i) => (
         <li
           key={c.key}

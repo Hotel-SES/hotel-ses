@@ -202,6 +202,8 @@
 @layer base {
   * {
     border-color: var(--border);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-hover) transparent;
   }
   html,
   body {
@@ -385,10 +387,6 @@ body:has([data-fab]) #main {
   --chat-meta: var(--text-muted);
   --chat-quote: var(--surface-hover);
   --link: var(--chat-read);
-}
-.chat-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-hover) transparent;
 }
 
 @keyframes loading-bar {

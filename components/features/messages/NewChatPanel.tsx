@@ -100,7 +100,7 @@ export function NewChatPanel({
         <SearchField label="Rechercher une personne" autoFocus value={search} onChange={setSearch} placeholder="Rechercher un nom, une fonction ou un service" inputClassName="h-10" />
       </div>
 
-      <div className="chat-scroll min-h-0 flex-1 overflow-y-auto pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-3">
         {step === "start" && (
           <>
             {!search && canCreateGroups(groupRights) && (

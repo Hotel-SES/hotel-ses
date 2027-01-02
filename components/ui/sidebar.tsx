@@ -385,7 +385,7 @@ function Panel({
             setHovering(false);
             setTip(null);
           }}
-          className="relative flex-1 space-y-1 overflow-y-auto overflow-x-hidden p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="relative flex-1 space-y-1 overflow-y-auto overflow-x-hidden p-2"
         >
           {hoverBox && (
             <motion.span
