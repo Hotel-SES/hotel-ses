@@ -3,11 +3,11 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { PROBLEM_COLUMNS, problemCatalog, type ProblemCatalog, type ProblemItem } from "@/lib/problems";
-import { JOB_COLUMNS, SERVICE_COLUMNS, type BlockItem, type ChannelItem, type JobItem, type Service } from "@/lib/lists";
+import { JOB_COLUMNS, SERVICE_COLUMNS, type BlockItem, type ChannelItem, type GuestServiceItem, type JobItem, type Service } from "@/lib/lists";
 import type { Deadlines } from "@/lib/deadlines";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-async function listItems(supabase: SupabaseClient, list: "problem" | "block" | "channel"): Promise<ProblemItem[]> {
+async function listItems(supabase: SupabaseClient, list: "problem" | "block" | "channel" | "guest_service"): Promise<ProblemItem[]> {
   const { data, error } = await supabase.from("list_items").select(PROBLEM_COLUMNS).eq("list", list);
   if (error) throw new Error(`Could not load the list ${list}: ${error.message}`);
   return (data ?? []) as ProblemItem[];
@@ -28,6 +28,8 @@ export const loadJobs = cache(async (): Promise<JobItem[]> => {
 export const loadBlocks = cache(async (): Promise<BlockItem[]> => listItems(createClient(await cookies()), "block"));
 
 export const loadChannels = cache(async (): Promise<ChannelItem[]> => listItems(createClient(await cookies()), "channel"));
+
+export const loadGuestServiceTypes = cache(async (): Promise<GuestServiceItem[]> => listItems(createClient(await cookies()), "guest_service"));
 
 export const loadServices = cache(async (): Promise<Service[]> => {
   const { data, error } = await createClient(await cookies()).from("departments").select(SERVICE_COLUMNS).order("id", { ascending: true });

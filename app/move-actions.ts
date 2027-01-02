@@ -3,7 +3,7 @@
 import { MOVE_REFUSED, causeProblem, tidyCause } from "@/lib/room-moves";
 import { db, failed, ok, record, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { stale } from "@/lib/server/clash";
-import { notifyRoomVacated } from "@/lib/server/notify";
+import { notifyGuestServicesMoved, notifyRoomVacated } from "@/lib/server/notify";
 import { deny } from "@/lib/server/session";
 
 export async function moveGuests(input: { from: number; to: number; cause: string; used: boolean }) {
@@ -19,6 +19,7 @@ export async function moveGuests(input: { from: number; to: number; cause: strin
   if (data !== "done") return stale(MOVE_REFUSED[String(data)] ?? "Le délogement n’a pas été enregistré.");
   const { data: room } = await supabase.from("rooms").select("room_number").eq("id", to).maybeSingle();
   await record("room.move", from, { to: room?.room_number ?? null, used });
+  await notifyGuestServicesMoved(to);
   if (used) await notifyRoomVacated(from, tidyCause(cause));
   revalidateApp();
   return ok();

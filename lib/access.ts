@@ -16,6 +16,10 @@ const CAPABILITY_LABEL: Record<Capability, string> = {
 
   "guests.checkin": "Voir les fiches des clients (identité, pièce, signature) et enregistrer leur arrivée",
 
+  "services.view": "Voir les services demandés par les clients, et les photos du résultat",
+  "services.create": "Demander un service pour un client, le modifier ou l’annuler",
+  "services.prepare": "Préparer les services clients et envoyer la photo du résultat",
+
   "requests.view": "Voir les réclamations, les interventions et les demandes",
   "requests.create": "Créer une requête",
   "requests.dispatch": "Créer une requête depuis n’importe quelle page",
@@ -49,7 +53,7 @@ const CAPABILITY_LABEL: Record<Capability, string> = {
   "access.view": "Voir les droits d’accès",
   "access.manage": "Modifier les droits d’accès (l’administrateur seul)",
   "audit.view": "Voir le journal d’activité",
-  "lists.manage": "Configurer les services, les fonctions (et l’accès que chacune donne), les problèmes et les canaux",
+  "lists.manage": "Configurer les services, les fonctions (et l’accès que chacune donne), les problèmes, les services clients et les canaux",
   "hotel.manage": "Modifier la fiche de l’hôtel (nom, description, lieu, logo)",
 };
 
@@ -67,6 +71,7 @@ export const SECTIONS: readonly AccessSection[] = [
     label: "Requêtes",
     capabilities: ["requests.view", "requests.create", "requests.dispatch", "requests.report", "requests.acknowledge", "requests.resolve", "requests.edit", "requests.delete", "reviews.report"],
   },
+  { id: "guest-services", label: "Services clients", capabilities: ["services.view", "services.create", "services.prepare"] },
   { id: "work", label: "Espaces d’équipe", capabilities: ["maintenance.work", "housekeeping.work", "service.work"] },
   { id: "calendar", label: "Calendrier", capabilities: ["calendar.view", "reminders.assign", "events.manage", "marketing.view"] },
   { id: "planning", label: "Emploi du temps", capabilities: ["planning.view", "planning.edit"] },
@@ -87,6 +92,8 @@ export const REQUIRES: Partial<Record<Capability, readonly Capability[]>> = {
   "rooms.headcount": ["rooms.view"],
   "rooms.inventory": ["rooms.view", "lists.manage"],
   "guests.checkin": ["rooms.stay"],
+  "services.create": ["services.view", "rooms.view"],
+  "services.prepare": ["services.view"],
   "requests.create": ["requests.view"],
   "requests.dispatch": ["requests.create"],
   "requests.acknowledge": ["requests.view"],

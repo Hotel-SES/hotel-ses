@@ -10,6 +10,7 @@ MAHO brings a hotel's daily work into one app: rooms, guest requests, staff, sch
 
 - **Rooms**: which rooms are occupied, to clean, being cleaned, to inspect, ready or out of service, floor by floor.
 - **Requests**: guest complaints, repairs and housekeeping requests go to the right service, with a priority, a deadline and photos. A late request alerts the head of the service, then management.
+- **Guest services**: a cake, flowers, a VIP welcome. Reception asks with a time and a note, housekeeping prepares it and answers with a photo, and management sees the result.
 - **Team workspaces**: each service that receives requests sees what is waiting, takes it on and notes what was done.
 - **Schedules**: the usual week, changes on a given day, hours worked and absences, for every service.
 - **Calendar**: events for the hotel or one service, marketing publications and personal reminders.
@@ -35,7 +36,7 @@ Everyone has a personal account, with messages and a calendar. The administrator
 
 ## Data model
 
-36 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `room_moves` records each time a guest changes room during a stay: the two rooms, the cause, and whether the room left behind was used and so needs cleaning. `guest_checkins` holds the forms guests fill in on their phone from the QR code at reception: identity, signature and a short code, one row per adult. Reception checks the ID and confirms before a room changes, and a form is erased six months after departure, or after two days if never confirmed. `reclamations` holds complaints, repairs and housekeeping requests alike.
+38 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `room_moves` records each time a guest changes room during a stay: the two rooms, the cause, and whether the room left behind was used and so needs cleaning. `guest_checkins` holds the forms guests fill in on their phone from the QR code at reception: identity, signature and a short code, one row per adult. Reception checks the ID and confirms before a room changes, and a form is erased six months after departure, or after two days if never confirmed. `reclamations` holds complaints, repairs and housekeeping requests alike. `guest_services` holds what guests ask to have prepared in a room, with the time it is due and whether the guest is a VIP. It is ready only once it has a photo, and it follows the guests if they change room.
 
 ### Rooms and requests
 
@@ -53,6 +54,11 @@ erDiagram
   list_items |o..o{ reclamations : "names the problem"
   reclamations ||--o{ reclamation_photos : "shows"
   reclamations ||--o{ request_notes : "explains"
+  rooms ||--o{ guest_services : "prepared in"
+  residents |o--o{ guest_services : "asks for"
+  staff |o--o{ guest_services : "asks, prepares"
+  list_items |o..o{ guest_services : "names the service"
+  guest_services ||--o{ guest_service_photos : "proved by"
 
   rooms {
     bigint id PK
@@ -122,6 +128,25 @@ erDiagram
     bigint id PK
     bigint reclamation_id FK
     text kind
+    text path
+  }
+
+  guest_services {
+    bigint id PK
+    bigint room_id FK
+    bigint resident_id FK
+    text type
+    text guest_level
+    text note
+    timestamptz due_at
+    text status
+    timestamptz closed_at
+    text done_note
+  }
+
+  guest_service_photos {
+    bigint id PK
+    bigint service_id FK
     text path
   }
 

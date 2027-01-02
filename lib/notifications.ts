@@ -9,6 +9,8 @@ export type NotificationKind =
   | "request.reopened"
   | "room.service"
   | "room.moved"
+  | "guest_service.todo"
+  | "guest_service.ready"
   | "report.sent"
   | "hours.changed"
   | "account.pending"

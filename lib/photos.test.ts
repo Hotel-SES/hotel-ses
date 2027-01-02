@@ -12,9 +12,9 @@ describe("photos", () => {
 
   it("keeps a photo inside its request's folder", () => {
     const ok = "12/0b6f5c1e-8a9d-4f2b-9c3e-1d2e3f4a5b6c.jpg";
-    expect(photoPathPattern(12).test(ok)).toBe(true);
-    expect(photoPathPattern(1).test(ok)).toBe(false);
-    expect(photoPathPattern(12).test("12/../13/x.jpg")).toBe(false);
+    expect(photoPathPattern("12").test(ok)).toBe(true);
+    expect(photoPathPattern("1").test(ok)).toBe(false);
+    expect(photoPathPattern("12").test("12/../13/x.jpg")).toBe(false);
   });
 
   it("shows photos from the first taken to the last", () => {

@@ -6,6 +6,8 @@ import { problemCatalog } from "@/lib/problems";
 import { kindWords } from "@/lib/request-kinds";
 import { UNDO_WINDOW_MS } from "@/lib/tickets";
 import { FAULT_SERVICE, ROOMS_TAB_LINK, WORKSPACES, workspaceForDepartment } from "@/lib/workspaces";
+import { GUEST_LEVELS, GUEST_SERVICES_PATH, READY_TAB_LINK, type GuestLevel } from "@/lib/guest-services";
+import { formatDate, formatTime } from "@/lib/datetime";
 import { orEmpty, readProblems } from "./lists";
 import { getOwnStaffId } from "./session";
 
@@ -148,6 +150,49 @@ export async function notifyRoomVacated(roomId: number, cause: string) {
   if (error) console.error(`Failed to read room ${roomId} for a notification:`, error);
   if (!room) return;
   await notify(await onDuty(WORKSPACES.housekeeping.department), { kind: "room.moved", title: `Chambre ${room.room_number} délogée, à nettoyer`, body: cause, link: ROOMS_TAB_LINK, tag: `room-${roomId}-moved` });
+}
+
+export async function guestServiceText(serviceId: number) {
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("guest_services").select("type, guest_level, due_at, created_by_staff_id, room:rooms(room_number)").eq("id", serviceId).maybeSingle();
+  if (error) console.error(`Failed to read guest service ${serviceId}:`, error);
+  const service = data as unknown as { type: string; guest_level: GuestLevel; due_at: string; created_by_staff_id: number | null; room: { room_number: string } } | null;
+  if (!service) return null;
+  const { data: item } = await admin.from("list_items").select("label").eq("list", "guest_service").eq("code", service.type).maybeSingle();
+  return { room: service.room.room_number, label: (item?.label as string | undefined) ?? service.type, level: service.guest_level, due: service.due_at, by: service.created_by_staff_id };
+}
+
+const TO_PREPARE = { new: "Service client à préparer", edited: "Service client modifié", cancelled: "Service client annulé", reopened: "Service client à refaire", moved: "Service client : nouvelle chambre" };
+
+export async function notifyGuestServiceToPrepare(serviceId: number, what: keyof typeof TO_PREPARE) {
+  const service = await guestServiceText(serviceId);
+  if (!service) return;
+  const level = service.level === "STANDARD" ? "" : ` · ${GUEST_LEVELS[service.level].label}`;
+  await notify(await onDuty(WORKSPACES.housekeeping.department), {
+    kind: "guest_service.todo",
+    title: `${TO_PREPARE[what]}${level}`,
+    body: `Chambre ${service.room} · ${service.label} · ${formatDate(service.due).slice(0, 5)} à ${formatTime(service.due)}`,
+    link: GUEST_SERVICES_PATH,
+    tag: `guest-service-${serviceId}`,
+  });
+}
+
+export async function notifyGuestServicesMoved(roomId: number) {
+  const { data, error } = await createAdminClient().from("guest_services").select("id, resident:residents!inner(status)").eq("room_id", roomId).eq("status", "OPEN").eq("resident.status", "ACTIVE");
+  if (error) console.error(`Failed to read the guest services of room ${roomId}:`, error);
+  await Promise.all((data ?? []).map((s) => notifyGuestServiceToPrepare(s.id as number, "moved")));
+}
+
+export async function notifyGuestServiceReady(serviceId: number) {
+  const [service, reception, direction, admins] = await Promise.all([guestServiceText(serviceId), onDuty("RECEPTION"), staffWithRole("gm"), staffWithRole("admin")]);
+  if (!service) return;
+  await notify([service.by, ...reception, ...direction, ...admins], {
+    kind: "guest_service.ready",
+    title: `Chambre ${service.room} : service prêt`,
+    body: `${service.label} · photo à voir`,
+    link: READY_TAB_LINK,
+    tag: `guest-service-${serviceId}`,
+  });
 }
 
 type Told = { staffId: number; link: string; title: string; undone: string };

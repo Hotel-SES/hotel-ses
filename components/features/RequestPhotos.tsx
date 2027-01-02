@@ -137,10 +137,10 @@ export function PhotoThumbs({ photos, max = PHOTOS_PER_REQUEST, className }: { p
   );
 }
 
-const TILE = "relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-hover";
-const GRID = "grid grid-cols-3 gap-2 sm:grid-cols-4";
+export const PHOTO_TILE = "relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-hover";
+export const PHOTO_GRID = "grid grid-cols-3 gap-2 sm:grid-cols-4";
 
-function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-label={label} className="focus-ring absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80">
       <X className="size-4" aria-hidden />
@@ -148,8 +148,8 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
   );
 }
 
-export function PhotoPicker({ files, onChange }: { files: readonly File[]; onChange: (files: File[]) => void }) {
-  const { room, choose } = usePhotoChoice(files.length);
+export function PhotoPicker({ files, onChange, title = "Photo du problème", required = false, already = 0 }: { files: readonly File[]; onChange: (files: File[]) => void; title?: string; required?: boolean; already?: number }) {
+  const { room, choose } = usePhotoChoice(already + files.length);
   const [previews, setPreviews] = useState<string[]>([]);
   useEffect(() => {
     const urls = files.map((file) => URL.createObjectURL(file));
@@ -159,12 +159,12 @@ export function PhotoPicker({ files, onChange }: { files: readonly File[]; onCha
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="mb-1.5 text-sm font-medium text-fg-secondary">
-        Photo du problème <span className="font-normal text-fg-muted">(facultatif)</span>
+        {title} <span className="font-normal text-fg-muted">({required ? "obligatoire" : "facultatif"})</span>
       </legend>
       {previews.length > 0 && (
-        <ul className={GRID}>
+        <ul className={PHOTO_GRID}>
           {previews.map((url, i) => (
-            <li key={url} className={TILE}>
+            <li key={url} className={PHOTO_TILE}>
               <img src={url} alt={`Photo ${i + 1}`} className="size-full object-cover" />
               <RemoveButton label={`Retirer la photo ${i + 1}`} onClick={() => onChange(files.filter((_, n) => n !== i))} />
             </li>
@@ -255,11 +255,11 @@ function PhotoGroup({
       </h3>
 
       {photos && (photos.length > 0 || sending.length > 0) && (
-        <ul className={GRID}>
+        <ul className={PHOTO_GRID}>
           <AnimatePresence initial={false}>
             {photos.map((photo, i) => (
               <motion.li key={photo.id} layout={!reduce} {...appear} className="min-w-0">
-                <div className={TILE}>
+                <div className={PHOTO_TILE}>
                   <a href={requestPhotoUrl(photo.id)} target="_blank" rel="noopener noreferrer" className="focus-ring block size-full" aria-label={`${name} : ouvrir la photo ${i + 1} en grand`}>
                     <img src={requestPhotoUrl(photo.id)} alt="" loading="lazy" className="size-full object-cover" />
                   </a>
@@ -274,7 +274,7 @@ function PhotoGroup({
               </motion.li>
             ))}
             {sending.map((s) => (
-              <motion.li key={s.key} layout={!reduce} {...appear} className={TILE} aria-label="Photo en cours d’envoi">
+              <motion.li key={s.key} layout={!reduce} {...appear} className={PHOTO_TILE} aria-label="Photo en cours d’envoi">
                 <img src={s.preview} alt="" className="size-full object-cover opacity-50" />
                 <span className="absolute inset-0 grid place-items-center">
                   <Loader2 className="size-6 animate-spin text-fg" aria-hidden />

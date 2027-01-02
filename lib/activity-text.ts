@@ -1,4 +1,5 @@
 import { delayLabel } from "./deadlines";
+import { GUEST_LEVELS, isGuestLevel } from "./guest-services";
 import { departmentLabel } from "./format";
 import { problemCatalog, type ProblemCatalog } from "./problems";
 import { ROLE_LABEL, isRole } from "./roles";
@@ -27,7 +28,7 @@ const FIELDS: Record<string, string> = {
 const NO_PROBLEMS = problemCatalog([]);
 
 const listOf = (d: Record<string, unknown>, serviceName: (code: string) => string) =>
-  d.list === "job" ? "Fonctions" : d.list === "block" ? "Blocs" : d.list === "channel" ? "Canaux" : d.department ? serviceName(text(d.department)) : "";
+  d.list === "job" ? "Fonctions" : d.list === "block" ? "Blocs" : d.list === "channel" ? "Canaux" : d.list === "guest_service" ? "Services clients" : d.department ? serviceName(text(d.department)) : "";
 
 export function activityDetail(line: Pick<ActivityLine, "action" | "details">, problems: ProblemCatalog = NO_PROBLEMS, serviceName: (code: string) => string = departmentLabel): string {
   const d = line.details ?? {};
@@ -54,6 +55,14 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
     case "room.move":
       if (d.to) parts.push(`vers la ${text(d.to)}`);
       parts.push(d.used === true ? "utilisée" : "non utilisée");
+      break;
+    case "guest_service.create":
+    case "guest_service.edit":
+    case "guest_service.cancel":
+    case "guest_service.ready":
+    case "guest_service.reopen":
+      parts.push(text(d.label));
+      if (isGuestLevel(d.level) && d.level !== "STANDARD") parts.push(GUEST_LEVELS[d.level].label);
       break;
     case "hotel.checkin":
       parts.push(d.open === true ? "ouvert, nouveau QR code" : "fermé");

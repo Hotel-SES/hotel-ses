@@ -11,10 +11,10 @@ import { deny } from "@/lib/server/session";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { stripAccents } from "@/lib/search";
 
-type List = "problem" | "job" | "block" | "channel";
+type List = "problem" | "job" | "block" | "channel" | "guest_service";
 type Item = ProblemItem & { list: List; locked?: boolean };
 
-const CAPABILITY: Record<List, Capability> = { problem: "lists.manage", job: "lists.manage", block: "rooms.inventory", channel: "lists.manage" };
+const CAPABILITY: Record<List, Capability> = { problem: "lists.manage", job: "lists.manage", block: "rooms.inventory", channel: "lists.manage", guest_service: "lists.manage" };
 const LOCKED = "« Administrateur » est protégé : seul son ordre peut changer.";
 
 const STEP = 10;
@@ -23,6 +23,7 @@ const NOUN: Record<List, { already: string; archived: string; fallback: string }
   job: { already: "Cette fonction est déjà dans la liste.", archived: "Cette fonction existe déjà, archivée : rétablissez-la.", fallback: "fonction" },
   block: { already: "Ce bloc est déjà dans la liste.", archived: "Ce bloc existe déjà, archivé : rétablissez-le.", fallback: "bloc" },
   channel: { already: "Ce canal est déjà dans la liste.", archived: "Ce canal existe déjà, archivé : rétablissez-le.", fallback: "canal" },
+  guest_service: { already: "Ce service client est déjà dans la liste.", archived: "Ce service client existe déjà, archivé : rétablissez-le.", fallback: "service-client" },
 };
 
 const NAMED: Record<List, { the: string; feminine: boolean }> = {
@@ -30,6 +31,7 @@ const NAMED: Record<List, { the: string; feminine: boolean }> = {
   job: { the: "La fonction", feminine: true },
   block: { the: "Le bloc", feminine: false },
   channel: { the: "Le canal", feminine: false },
+  guest_service: { the: "Le service client", feminine: false },
 };
 
 const itemChanged = (supabase: Db, list: List, id: number, label: string) => changedSince(supabase, "list_items", { id }, `${NAMED[list].the} « ${label} »`, NAMED[list].feminine);
@@ -50,7 +52,7 @@ async function managedList(supabase: Db, id: number): Promise<{ list: List } | {
 
 async function listOfItem(supabase: Db, id: number): Promise<List | null> {
   const { data } = await supabase.from("list_items").select("list").eq("id", id).maybeSingle();
-  return data?.list === "problem" || data?.list === "job" || data?.list === "block" || data?.list === "channel" ? data.list : null;
+  return typeof data?.list === "string" && Object.hasOwn(CAPABILITY, data.list) ? (data.list as List) : null;
 }
 
 const sameLabel = (a: string, b: string) => tidyLabel(a).localeCompare(tidyLabel(b), "fr", { sensitivity: "base" }) === 0;
@@ -202,6 +204,20 @@ export async function addChannel(label: string) {
   return added;
 }
 
+export async function addGuestServiceType(label: string) {
+  const denied = await deny("lists.manage");
+  if (denied) return denied;
+  const words = tidyLabel(label);
+  const problem = labelProblem(words);
+  if (problem) return refuse(problem);
+
+  const added = await insertItem(await db(), "guest_service", null, words);
+  if (!added.success) return added;
+  await record("list.create", added.data.id, { list: "guest_service", code: added.data.code, label: words });
+  revalidateApp();
+  return added;
+}
+
 export async function renameListItem(id: number, label: string, seen: string) {
   if (!isSeenText(seen)) return refuse("Élément introuvable.");
   const supabase = await db();
@@ -258,6 +274,7 @@ export async function setListItemArchived(id: number, archived: boolean) {
   if (!archived && list === "job" && item.department && !(await openService(supabase, item.department))) return refuse("Son service est archivé : rétablissez d’abord le service, ou changez la fonction de service.");
   if (archived && list === "job" && items.filter((i) => !i.archived_at).length === 1) return refuse("Il faut au moins une fonction.");
   if (archived && list === "block" && items.filter((i) => !i.archived_at).length === 1) return refuse("Il faut au moins un bloc.");
+  if (archived && list === "guest_service" && items.filter((i) => !i.archived_at).length === 1) return refuse("Il faut au moins un service client.");
 
   const last = Math.max(0, ...items.filter((i) => i.department === item.department && !i.archived_at).map((i) => i.position));
   const change = archived ? { archived_at: new Date().toISOString() } : { archived_at: null, position: last + STEP };

@@ -12,6 +12,7 @@ import { Field, Select, TextInput } from "@/components/features/Forms";
 import {
   addBlock,
   addChannel,
+  addGuestServiceType,
   addJob,
   addProblem,
   addService,
@@ -31,7 +32,7 @@ import { useActions } from "@/hooks/useActions";
 import { useUrlFilters } from "@/hooks/useUrlFilters";
 import { DEADLINE_PRIORITY, deadlineChoices, deadlineName, delayLabel, type DeadlineKey, type Deadlines } from "@/lib/deadlines";
 import { plural } from "@/lib/format";
-import type { BlockItem, ChannelItem, JobItem, Service } from "@/lib/lists";
+import type { BlockItem, ChannelItem, GuestServiceItem, JobItem, Service } from "@/lib/lists";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import type { HotelRoom } from "@/utils/roomsData";
 import { OTHER_PROBLEM_LABEL, PROBLEM_LABEL_MAX, PROBLEM_LABEL_MIN, byPosition, type OtherSuggestion, type ProblemItem } from "@/lib/problems";
@@ -40,7 +41,7 @@ import { InventoryClient } from "./InventoryClient";
 type Result = { success: boolean; error?: string; stale?: true; data?: unknown };
 type Change = (send: () => Promise<Result>, done: string | ((res: Result) => string), after?: () => void) => void;
 
-type TabId = "problems" | "deadlines" | "services" | "jobs" | "rooms" | "blocks" | "channels";
+type TabId = "problems" | "deadlines" | "services" | "jobs" | "rooms" | "blocks" | "guestservices" | "channels";
 
 const CONFIG_FILTERS = { tab: "problems" };
 
@@ -54,6 +55,7 @@ export function ConfigClient({
   jobs,
   blocks,
   channels,
+  guestServices,
   services,
   deadlines,
   suggestions,
@@ -65,6 +67,7 @@ export function ConfigClient({
   jobs: JobItem[];
   blocks: BlockItem[];
   channels: ChannelItem[];
+  guestServices: GuestServiceItem[];
   services: Service[];
   deadlines: Deadlines;
   suggestions: OtherSuggestion[];
@@ -78,6 +81,7 @@ export function ConfigClient({
     { id: "services", label: "Services" },
     { id: "jobs", label: "Fonctions" },
     ...(rooms ? [{ id: "rooms" as const, label: "Chambres" }, { id: "blocks" as const, label: "Blocs" }] : []),
+    { id: "guestservices", label: "Services clients" },
     { id: "channels", label: "Canaux" },
   ];
   const [filters, setFilters] = useUrlFilters(CONFIG_FILTERS);
@@ -109,6 +113,8 @@ export function ConfigClient({
         <ItemList title="Blocs" items={blocks} noun="bloc" add={addBlock} pending={pending} change={change} />
       ) : tab === "channels" ? (
         <ItemList title="Canaux marketing" items={channels} noun="canal" add={addChannel} pending={pending} change={change} />
+      ) : tab === "guestservices" ? (
+        <ItemList title="Services clients" items={guestServices} noun="service client" add={addGuestServiceType} pending={pending} change={change} />
       ) : tab === "services" ? (
         <ServiceList services={services} jobs={jobs} pending={pending} change={change} />
       ) : tab === "jobs" ? (

@@ -15,6 +15,7 @@ import { NOTIFICATIONS_SHOWN, type NotificationLine } from "@/lib/notifications"
 import { loadLiveCounts } from "@/lib/server/badges";
 import { loadBlocks, loadJobs, loadProblems, loadServices, orEmpty } from "@/lib/server/lists";
 import { countWaitingArrivals } from "@/lib/server/arrivals";
+import { countOpenGuestServices } from "@/lib/server/guest-services";
 import { loadHotel } from "@/lib/server/hotel";
 import { NO_HOTEL } from "@/lib/hotel";
 import { createClient } from "@/utils/supabase/server";
@@ -33,7 +34,7 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children, modal }: { children: ReactNode; modal: ReactNode }) {
   const session = await requireSession();
 
-  const [{ rooms, reclamationsList, isLiveSupabase }, me, notifications, live, problems, jobs, blocks, services, arrivals, hotel] = await Promise.all([
+  const [{ rooms, reclamationsList, isLiveSupabase }, me, notifications, live, problems, jobs, blocks, services, arrivals, guestServices, hotel] = await Promise.all([
     loadHotelData({ rooms: true, tickets: true }),
     getOwnStaff(),
     createClient(await cookies()).from("notifications").select("id, kind, title, body, link, created_at, read_at").order("created_at", { ascending: false }).limit(NOTIFICATIONS_SHOWN),
@@ -43,6 +44,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
     orEmpty(loadBlocks()),
     orEmpty(loadServices()),
     can(session.rights, "guests.checkin") ? countWaitingArrivals() : null,
+    can(session.rights, "services.view") ? countOpenGuestServices() : 0,
     loadHotel().catch((error) => {
       console.error(error);
       return NO_HOTEL;
@@ -51,7 +53,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const staffId = me?.id ?? null;
   if (notifications.error) console.error("Failed to load notifications:", notifications.error);
   const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
-  const badges = { arrivals: arrivals ?? 0, attention: countRoomsNeedingAttention(rooms, reclamationsList), ...countOpenByKind(reclamationsList) };
+  const badges = { arrivals: arrivals ?? 0, guestServices, attention: countRoomsNeedingAttention(rooms, reclamationsList), ...countOpenByKind(reclamationsList) };
 
   const content = (
     <NotificationsProvider staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]}>

@@ -73,6 +73,10 @@ export default async function PrivacyPolicyPage() {
               dans un espace privé : seuls ceux qui peuvent lire la requête les voient, par des liens valables 10 minutes.
             </li>
             <li>
+              <strong>Services clients :</strong> chambre, service demandé, type de client (Standard, VIP, Top VIP), note, heure prévue, employés qui l’ont demandé et préparé, et jusqu’à 6 photos du
+              résultat, gardées dans le même espace privé.
+            </li>
+            <li>
               <strong>Journal d’activité :</strong> pour chaque action faite dans l’application, l’employé qui l’a faite, le collègue pour le compte duquel elle a été faite s’il y en a un, l’heure, l’action et ce
               qu’elle concerne (une requête, une chambre, un employé, un service, un compte ou les droits d’un accès).
             </li>

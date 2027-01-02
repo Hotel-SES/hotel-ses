@@ -23,6 +23,14 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **« Chambres délogées » dans Gouvernance › Chambres** : l’ancienne et la nouvelle chambre, la cause et qui a délogé le client, jusqu’à ce que la chambre soit propre.
 - **« Délogements du jour » sur l’accueil de la réception**, et l’origine du client sur la page de sa nouvelle chambre.
 
+### Services clients
+- **« Services clients » dans le menu** de la réception, de la gouvernance et de la direction : ce qu’un client demande de préparer dans sa chambre, décoration florale, anniversaire de mariage, lune de miel, gâteau, accueil bébé…
+- **La réception demande** : la chambre, le service, le client (Standard, VIP ou Top VIP), la date et l’heure, et une note qui précise le besoin. Elle peut modifier ou annuler le service tant qu’il n’est pas prêt. La gouvernance est prévenue à chaque fois.
+- **La gouvernance répond avec une photo** : « C’est prêt » ouvre l’appareil photo ou les images du téléphone. Sans photo, le service reste à préparer. La réception, la direction et l’administrateur sont prévenus et voient la photo sous « Prêts ».
+- **Les retards en premier, puis jour par jour**, les clients Top VIP en tête de chaque jour.
+- **Un client délogé garde ses services** : ceux qui restent à préparer passent dans sa nouvelle chambre.
+- **Configuration › Services clients** : l’administrateur et le responsable informatique ajoutent, renomment, classent et archivent les services proposés.
+
 ### Taux d’occupation réel
 - **« Arrivée » et « Départ » enregistrent les dates du séjour**. Le taux d’occupation dans Analyses est calculé à partir de ces dates.
 

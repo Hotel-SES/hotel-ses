@@ -2,7 +2,7 @@ import { can, type Capability, type Rights } from "./permissions";
 import type { RequestKind } from "./request-kinds";
 import type { Role } from "./roles";
 
-export type NavIcon = "dashboard" | "rooms" | RequestKind | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists" | "editorial" | "history" | "arrivals";
+export type NavIcon = "dashboard" | "rooms" | RequestKind | "staff" | "analytics" | "accounts" | "inventory" | "access" | "activity" | "maintenance" | "housekeeping" | "service" | "calendar" | "messages" | "planning" | "lists" | "editorial" | "history" | "arrivals" | "guestServices";
 
 export type NavGroup = "marketing" | "work" | "team" | "insight" | "admin";
 const NAV_GROUPS: readonly { id: NavGroup; title: string }[] = [
@@ -19,7 +19,7 @@ export interface AppRoute {
   capability: Capability;
   orCan?: readonly Capability[];
   home?: false;
-  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "arrivals" | RequestKind | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability; role?: Role; forChef?: true };
+  nav?: { label: string; shortLabel?: string; icon: NavIcon; badge?: "attention" | "arrivals" | "guestServices" | RequestKind | "messages" | "calendar"; group?: NavGroup; bar?: true; listedFor?: Capability; role?: Role; forChef?: true };
   title?: string;
   orChef?: true;
   ownService?: true;
@@ -32,6 +32,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/reclamations", capability: "requests.view", nav: { label: "Réclamations", icon: "complaint", badge: "complaint" } },
   { path: "/interventions", capability: "requests.view", nav: { label: "Interventions", icon: "intervention", badge: "intervention" } },
   { path: "/demandes", capability: "requests.view", nav: { label: "Demandes", icon: "demand", badge: "demand" } },
+  { path: "/services-clients", capability: "services.view", home: false, nav: { label: "Services clients", shortLabel: "Services", icon: "guestServices", badge: "guestServices" } },
   { path: "/requests", capability: "requests.view", title: "À suivre" },
   { path: "/maintenance", capability: "maintenance.work", nav: { label: "Maintenance", icon: "maintenance" } },
   { path: "/housekeeping", capability: "housekeeping.work", nav: { label: "Gouvernance", icon: "housekeeping" } },

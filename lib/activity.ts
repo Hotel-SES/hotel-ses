@@ -24,6 +24,12 @@ export const ACTIVITY_PHRASE = {
   "room.create_range": "a ajouté des chambres",
   "room.layout": "a changé le plan des chambres",
 
+  "guest_service.create": "a demandé un service client, chambre %s",
+  "guest_service.edit": "a modifié un service client, chambre %s",
+  "guest_service.cancel": "a annulé un service client, chambre %s",
+  "guest_service.ready": "a terminé un service client, chambre %s",
+  "guest_service.reopen": "a remis à préparer un service client, chambre %s",
+
   "staff.create": "a ajouté %s au personnel",
   "staff.approve": "a validé le compte de %s",
   "staff.refuse": "a refusé le compte de %s",
@@ -91,11 +97,12 @@ export const ACTIVITY_PHRASE = {
 
 export type ActivityAction = keyof typeof ACTIVITY_PHRASE;
 
-export type ActivityEntity = "request" | "room" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group" | "meeting" | "report";
+export type ActivityEntity = "request" | "room" | "guest_service" | "staff" | "service" | "account" | "list" | "event" | "hotel" | "access" | "message" | "group" | "meeting" | "report";
 
 export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   request: "Requêtes",
   room: "Chambres",
+  guest_service: "Services clients",
   staff: "Personnel",
   service: "Services",
   account: "Comptes",

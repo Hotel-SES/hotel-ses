@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { requireRoute } from "@/lib/server/session";
-import { loadBlocks, loadChannels, loadDeadlines, loadJobs, loadProblems, loadServices } from "@/lib/server/lists";
+import { loadBlocks, loadChannels, loadDeadlines, loadGuestServiceTypes, loadJobs, loadProblems, loadServices } from "@/lib/server/lists";
 import { can } from "@/lib/permissions";
 import { suggestOtherProblems, type OtherName } from "@/lib/problems";
 import { createClient } from "@/utils/supabase/server";
@@ -16,11 +16,12 @@ const SUGGEST_MIN = 3;
 export default async function ConfigPage() {
   const session = await requireRoute("/admin/config");
   const rooms = can(session.rights, "rooms.inventory");
-  const [problems, jobs, blocks, channels, services, deadlines, names, hotel] = await Promise.all([
+  const [problems, jobs, blocks, channels, guestServices, services, deadlines, names, hotel] = await Promise.all([
     loadProblems(),
     loadJobs(),
     loadBlocks(),
     loadChannels(),
+    loadGuestServiceTypes(),
     loadServices(),
     loadDeadlines(),
     createClient(await cookies()).rpc("other_problem_names", { p_days: SUGGEST_DAYS }),
@@ -35,6 +36,7 @@ export default async function ConfigPage() {
       jobs={jobs}
       blocks={blocks}
       channels={channels}
+      guestServices={guestServices}
       services={services}
       deadlines={deadlines}
       suggestions={suggestions}

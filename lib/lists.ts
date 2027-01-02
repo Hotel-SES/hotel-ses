@@ -52,6 +52,8 @@ export type BlockItem = ProblemItem;
 
 export type ChannelItem = ProblemItem;
 
+export type GuestServiceItem = ProblemItem;
+
 export interface ItemCatalog {
   items: readonly ProblemItem[];
   label: (code: string) => string;
@@ -112,3 +114,5 @@ function itemCatalog(items: readonly ProblemItem[]): ItemCatalog {
 }
 
 export const blockCatalog = itemCatalog;
+
+export const guestServiceCatalog = itemCatalog;

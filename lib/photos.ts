@@ -32,4 +32,4 @@ export function photoProblem(type: string, bytes: number): string | null {
   return null;
 }
 
-export const photoPathPattern = (requestId: number) => new RegExp(`^${requestId}/[0-9a-f-]{36}\\.(jpg|png|webp)$`);
+export const photoPathPattern = (folder: string) => new RegExp(`^${folder}/[0-9a-f-]{36}\\.(jpg|png|webp)$`);
