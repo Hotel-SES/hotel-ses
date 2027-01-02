@@ -43,7 +43,7 @@ export function ReportPaper({ day, content, objects, signed }: { day: string; co
           <Table heads={["Chambre", "De", "À"]} rows={padded(content.dayUse.map((d) => [d.room, d.from, d.to]), 3, 3)} bold={1} />
         </Block>
       </div>
-      <Block title="Chambres douche (dépannage)">
+      <Block title="Chambres douche">
         <Table heads={["Chambre du client", "Chambre douche", "De", "À"]} rows={padded(content.showers.map((s) => [s.guest, s.shower, s.from, s.to]), 4, 3)} bold={2} />
       </Block>
       <dl>
