@@ -26,7 +26,7 @@ export function TabBar<T extends string>({
     if (row && open && row.scrollWidth > row.clientWidth) row.scrollLeft = open.offsetLeft - (row.clientWidth - open.offsetWidth) / 2;
   }, [value]);
   return (
-    <div ref={bar} role="tablist" aria-label={label} className={cn("relative flex gap-0.5 rounded-xl bg-surface-hover p-1 sm:gap-1", scrolls && "overflow-x-auto", className)}>
+    <div ref={bar} role="tablist" aria-label={label} className={cn("relative flex gap-0.5 rounded-xl bg-surface-hover p-1 sm:gap-1", scrolls && "swipe-row", className)}>
       {tabs.map((t) => (
         <button
           key={t.id}

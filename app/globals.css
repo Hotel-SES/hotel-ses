@@ -235,6 +235,11 @@
   }
 }
 
+@utility swipe-row {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
 @layer components {
   .legal-prose { color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.7; }
   .legal-prose header { border-bottom: 1px solid var(--border); padding-bottom: 1.5rem; margin-bottom: 2rem; }

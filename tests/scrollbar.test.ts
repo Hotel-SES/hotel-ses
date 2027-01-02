@@ -13,7 +13,13 @@ describe("scrollbar", () => {
   it("is styled once, for every element", () => {
     const css = readFileSync(SHARED, "utf8");
     expect(css).toMatch(/\* \{[^}]*scrollbar-width: thin;[^}]*scrollbar-color: var\(--border-hover\) transparent;/);
-    expect(css.match(/scrollbar-(width|color):/g)).toHaveLength(2);
+    expect(css.match(/scrollbar-color:/g)).toHaveLength(1);
+    expect(css.match(/scrollbar-width:/g)).toHaveLength(2);
+  });
+
+  it("is hidden only on rows that are swiped sideways, such as tabs", () => {
+    expect(readFileSync(SHARED, "utf8")).toMatch(/@utility swipe-row \{\s*overflow-x: auto;\s*scrollbar-width: none;\s*\}/);
+    expect(readFileSync(join("components", "ui", "tab-bar.tsx"), "utf8")).toContain('"swipe-row"');
   });
 
   it("is not restyled or hidden by a screen or a component", () => {

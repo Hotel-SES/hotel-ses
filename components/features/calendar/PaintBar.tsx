@@ -71,7 +71,7 @@ export function PaintBar({
   return (
     <div className={cn("rounded-xl border bg-surface p-3 shadow-card", paint ? "border-brand" : "border-border")}>
       <p className="mb-2 text-sm text-fg-muted">Choisissez, touchez les jours, puis appliquez.</p>
-      <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Valeur à mettre">
+      <div className="-mx-3 max-sm:swipe-row flex gap-1.5 px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Valeur à mettre">
         {chips.map((c) => {
           const on = choice === c.id;
           return (
