@@ -5,9 +5,11 @@ import { CircleCheck, Send } from "lucide-react";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { MoreFields, ProblemTiles, RoomNumberField, submitThenReset, useTicketSubject } from "@/components/features/Forms";
-import { RequestPhotos } from "@/components/features/RequestPhotos";
+import { PhotoPicker, RequestPhotos } from "@/components/features/RequestPhotos";
 import { useRights } from "@/components/app/RightsProvider";
 import { Switch } from "@/components/ui/switch";
+import { useFlash } from "@/components/app/notice";
+import { sendPhotos } from "@/lib/send-photos";
 import { can } from "@/lib/permissions";
 import { useActions } from "@/hooks/useActions";
 import { reportFault } from "@/app/actions";
@@ -33,7 +35,7 @@ export function ReportFaultSheet({ open, onOpenChange, room }: { open: boolean; 
             <CircleCheck className="size-4 shrink-0 text-success" aria-hidden />
             Une photo aide le technicien à venir avec ce qu’il faut.
           </p>
-          <RequestPhotos requestId={sent.id} />
+          <RequestPhotos requestId={sent.id} kinds={["problem"]} />
           <Button variant="primary" size="lg" className="w-full justify-center" onClick={() => close(false)}>
             Terminé
           </Button>
@@ -48,13 +50,18 @@ export function ReportFaultSheet({ open, onOpenChange, room }: { open: boolean; 
 function FaultForm({ room: initialRoom, onSent }: { room?: string; onSent: (sent: { id: number; roomNumber: string; outOfService: boolean }) => void }) {
   const id = useId();
   const [room, setRoom] = useState(initialRoom ?? "");
+  const flash = useFlash();
   const mayTakeOut = can(useRights(), "rooms.service");
   return (
     <InterventionForm
       outOfService={mayTakeOut ? "ask" : undefined}
-      send={async (input) => {
+      send={async (input, photos) => {
         const res = await reportFault({ roomNumber: room, ...input });
-        if (res.success) onSent(res.data);
+        if (res.success) {
+          const unsent = await sendPhotos(res.data.id, "problem", photos);
+          if (unsent) flash("danger", unsent);
+          onSent(res.data);
+        }
         return res;
       }}
     >
@@ -71,7 +78,7 @@ export function InterventionForm({
   outOfService,
   children,
 }: {
-  send: (input: InterventionInput) => Promise<{ success: boolean; error?: string; stale?: true }>;
+  send: (input: InterventionInput, photos: File[]) => Promise<{ success: boolean; error?: string; stale?: true }>;
   from?: Pick<Reclamation, "description" | "priority">;
   outOfService?: "ask" | "always";
   children?: ReactNode;
@@ -83,13 +90,14 @@ export function InterventionForm({
   const [missing, setMissing] = useState(false);
   const [priority, setPriority] = useState<Reclamation["priority"]>(from?.priority ?? "STANDARD");
   const [description, setDescription] = useState(from?.description ?? "");
+  const [photos, setPhotos] = useState<File[]>([]);
 
   const send = () => {
     setMissing(!subject.category);
     if (!subject.category) return false;
     return runForResult(async () => {
       const { category, otherProblem } = subject.choice();
-      const res = await submit({ category, otherProblem, description: description.trim(), priority, outOfService: takeOut });
+      const res = await submit({ category, otherProblem, description: description.trim(), priority, outOfService: takeOut }, photos);
       if (!res.success) refused(res, res.error || "Impossible d’envoyer l’intervention.");
       return res.success;
     });
@@ -100,6 +108,7 @@ export function InterventionForm({
       className="flex flex-col gap-4"
       onSubmit={submitThenReset(send, () => {
         setDescription("");
+        setPhotos([]);
         subject.reset();
       })}
     >
@@ -114,6 +123,7 @@ export function InterventionForm({
           <Switch checked={takeOut} onCheckedChange={setTakeOut} aria-labelledby={`${id}-out`} />
         </div>
       )}
+      <PhotoPicker files={photos} onChange={setPhotos} />
       <MoreFields id={id} priority={priority} setPriority={setPriority} description={description} setDescription={setDescription} placeholder="ex. le robinet de la salle de bain fuit" />
       <Button type="submit" variant="primary" size="lg" isLoading={isPending} loadingText="Envoi" leftIcon={<Send className="size-4" aria-hidden />} className="w-full justify-center">
         {outOfService === "always" ? "Mettre hors service" : "Envoyer à la maintenance"}

@@ -69,6 +69,7 @@ export function RequestsClient({ kind, tickets, departments }: { kind?: RequestK
         {resolving && first && (
           <ResolveForm
             department={first.department}
+            requestId={resolving.ids.length === 1 ? first.id : undefined}
             count={resolving.ids.length}
             pending={pending}
             onResolve={(note) => {

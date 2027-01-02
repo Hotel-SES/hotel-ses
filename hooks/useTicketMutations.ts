@@ -15,6 +15,7 @@ import {
 } from "@/app/actions";
 import { acknowledgeRequests, resolveRequests, undoRequestStatus } from "@/app/bulk-actions";
 import { requestSeen, type RequestStatusFields } from "@/lib/tickets";
+import { sendPhotos } from "@/lib/send-photos";
 import { kindWords } from "@/lib/request-kinds";
 import type { HotelState } from "./useHotelState";
 
@@ -174,8 +175,10 @@ export function useTicketMutations(p: HotelState) {
           priority: input.priority,
           isConfidential: false,
         });
+        const photos = input.photos ?? [];
+        const unsent = res.success ? await sendPhotos(res.data.id, "problem", photos) : null;
         if (res.success && res.data) addTicket(room, res.data);
-        flash(res.success ? "success" : "danger", res.success ? `${kindWords(input.department).label} créée pour la chambre ${room.room_number}.` : res.error || "Impossible de créer.", res.success ? { label: "Ajouter une photo", onClick: () => router.push(`/requests/${res.data.id}`) } : undefined);
+        flash(res.success && !unsent ? "success" : "danger", res.success ? `${kindWords(input.department).label} créée pour la chambre ${room.room_number}.${unsent ? ` ${unsent}` : ""}` : res.error || "Impossible de créer.", res.success && (unsent || !photos.length) ? { label: "Ajouter une photo", onClick: () => router.push(`/requests/${res.data.id}`) } : undefined);
         return Boolean(res.success);
       }),
     [runForResult, addTicket, flash, router]

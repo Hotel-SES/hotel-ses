@@ -5,12 +5,26 @@ export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 export const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
 export type PhotoType = keyof typeof PHOTO_TYPES;
 
+export const PHOTO_KINDS = { problem: "Problème", proof: "Preuve" } as const;
+export type PhotoKind = keyof typeof PHOTO_KINDS;
+export const isPhotoKind = (kind: unknown): kind is PhotoKind => typeof kind === "string" && Object.hasOwn(PHOTO_KINDS, kind);
+
+export const photoKindFor = (status: string): PhotoKind => (status === "OPEN" ? "problem" : "proof");
+export const photoKindsFor = (status: string): PhotoKind[] => (status === "OPEN" ? ["problem"] : ["problem", "proof"]);
+
 export interface RequestPhoto {
   id: number;
+  kind: PhotoKind;
   created_at: string;
   removable: boolean;
-  url: string;
+  by: string | null;
 }
+
+export type PhotoMark = Pick<RequestPhoto, "id" | "created_at">;
+
+export const requestPhotoUrl = (id: number) => `/request-photos/${id}`;
+
+export const inOrder = <T extends PhotoMark>(photos: readonly T[]): T[] => [...photos].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
 
 export function photoProblem(type: string, bytes: number): string | null {
   if (!(type in PHOTO_TYPES)) return "Seules les photos (JPEG, PNG, WebP) sont acceptées.";

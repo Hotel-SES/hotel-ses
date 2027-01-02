@@ -52,6 +52,7 @@ erDiagram
   departments ||..o{ reclamations : "receives"
   list_items |o..o{ reclamations : "names the problem"
   reclamations ||--o{ reclamation_photos : "shows"
+  reclamations ||--o{ request_notes : "explains"
 
   rooms {
     bigint id PK
@@ -120,7 +121,15 @@ erDiagram
   reclamation_photos {
     bigint id PK
     bigint reclamation_id FK
+    text kind
     text path
+  }
+
+  request_notes {
+    bigint id PK
+    bigint reclamation_id FK
+    text body
+    timestamptz edited_at
   }
 
   departments {

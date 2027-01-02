@@ -11,6 +11,7 @@ import { TicketTrail } from "@/components/features/detail/TicketTrail";
 import { DeadlineBadge } from "@/components/features/DeadlineBadge";
 import { Line, Lines, Section } from "@/components/features/PageParts";
 import { EmptyState } from "@/components/features/Panel";
+import { RequestNotes } from "@/components/features/RequestNotes";
 import { RequestPhotos } from "@/components/features/RequestPhotos";
 import { PriorityBadge } from "@/components/features/StatusBadges";
 import { ResolveForm } from "@/components/features/ResolveForm";
@@ -26,7 +27,9 @@ import { useTicketMutations } from "@/hooks/useTicketMutations";
 import { avatarSrc } from "@/lib/avatar";
 import { formatIncidentDate } from "@/lib/format";
 import { can } from "@/lib/permissions";
+import { photoKindsFor } from "@/lib/photos";
 import { kindWords, requestKind } from "@/lib/request-kinds";
+import { sendPhotos } from "@/lib/send-photos";
 import { REOPEN_DAYS, TICKET_PRIORITY, TICKET_STATUS, deadlineBy, deadlineState, reopenable, roomNameOf, roomNumberOf } from "@/lib/tickets";
 import { FAULT_SERVICE } from "@/lib/workspaces";
 
@@ -77,11 +80,12 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
       >
         <InterventionForm
           from={ticket}
-          send={async (input) => {
+          send={async (input, photos) => {
             const res = await createRapidReclamation({ roomId, department: FAULT_SERVICE, complaintId: ticket.id, ...input });
             if (res.success) {
+              const unsent = await sendPhotos(res.data.id, "problem", photos);
               setCreating(false);
-              p.flash("success", "Intervention envoyée à la maintenance.");
+              p.flash(unsent ? "danger" : "success", `Intervention envoyée à la maintenance.${unsent ? ` ${unsent}` : ""}`);
             }
             return res;
           }}
@@ -103,7 +107,7 @@ export function RequestDetailView({ ticket, staff, linked, frame }: { ticket: Re
           </Button>
         }
       >
-        <ResolveForm department={ticket.department} pending={p.isPending} onResolve={(note) => andClose(() => resolve(ticket.id, note))()} />
+        <ResolveForm department={ticket.department} requestId={ticket.id} pending={p.isPending} onResolve={(note) => andClose(() => resolve(ticket.id, note))()} />
       </DetailFrame>
     );
 
@@ -224,6 +228,7 @@ function RequestHead({ ticket, room }: { ticket: Reclamation; room: string }) {
 function RequestFacts({ ticket, staff }: { ticket: Reclamation; staff: readonly Staff[] }) {
   const now = useNow();
   const services = useServices();
+  const mayWrite = useRights().role === "admin" && ticket.status !== "RESOLVED";
   const person = ticket.assigned_to;
   const onShift = staff.find((s) => s.id === ticket.assigned_staff_id)?.shift_status === "ON_SHIFT";
   const deadline = deadlineState(ticket, now) && ticket.sla_deadline ? ` · à résoudre ${deadlineBy(ticket.sla_deadline, now)}` : "";
@@ -238,8 +243,13 @@ function RequestFacts({ ticket, staff }: { ticket: Reclamation; staff: readonly 
         <Line title={services.name(ticket.department)} detail="Service" />
         <Line title={TICKET_PRIORITY[ticket.priority]?.label ?? ticket.priority} detail={`Priorité${deadline}`} />
         {ticket.source === "review" && <Line title="Avis client" detail="Source" />}
+        {(mayWrite || Boolean(ticket.notes?.length)) && (
+          <li className="px-1 py-2.5">
+            <RequestNotes requestId={ticket.id} notes={ticket.notes} mayWrite={mayWrite} />
+          </li>
+        )}
         <li className="px-1 py-2.5">
-          <RequestPhotos requestId={ticket.id} />
+          <RequestPhotos requestId={ticket.id} kinds={photoKindsFor(ticket.status)} />
         </li>
       </Lines>
     </Section>

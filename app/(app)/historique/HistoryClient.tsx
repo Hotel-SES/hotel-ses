@@ -7,7 +7,8 @@ import { TicketTrail } from "@/components/features/detail/TicketTrail";
 import { FilterBar, SearchAndFilters, SearchInput, SelectField } from "@/components/features/Filters";
 import { Line, Lines, Section, ShowMore } from "@/components/features/PageParts";
 import { EmptyState, PageStack } from "@/components/features/Panel";
-import { RequestPhotos } from "@/components/features/RequestPhotos";
+import { RequestNotes } from "@/components/features/RequestNotes";
+import { PhotoThumbs, RequestPhotos } from "@/components/features/RequestPhotos";
 import { Button } from "@/components/ui/button";
 import { TabBar } from "@/components/ui/tab-bar";
 import { useActions } from "@/hooks/useActions";
@@ -155,6 +156,7 @@ export function HistoryClient({ services, people, mayReopen }: { services: reado
                     key={ticket.id}
                     onClick={() => open(ticket)}
                     chevron
+                    trailing={<PhotoThumbs photos={ticket.photos} max={2} />}
                     title={`${roomNumberOf(ticket)} · ${catalog.label(ticket)}`}
                     detail={
                       <>
@@ -176,6 +178,7 @@ export function HistoryClient({ services, people, mayReopen }: { services: reado
           <div className="flex flex-col gap-5">
             {opened.description && <p className="whitespace-pre-line text-sm">{opened.description}</p>}
             <TicketTrail ticket={opened} />
+            <RequestNotes requestId={opened.id} notes={opened.notes} mayWrite={false} />
             <RequestPhotos requestId={opened.id} />
             {mayReopen && reopenable(opened) && (
               <Button

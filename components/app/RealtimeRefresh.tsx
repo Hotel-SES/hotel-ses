@@ -3,7 +3,7 @@
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import { useTableRefresh } from "@/hooks/useTableRefresh";
 
-const TABLES = ["rooms", "reclamations", "staff", "departments", "reminders", "calendar_events", "calendar_event_exceptions", "work_schedule", "shift_entries", "absences"] as const;
+const TABLES = ["rooms", "reclamations", "request_notes", "reclamation_photos", "staff", "departments", "reminders", "calendar_events", "calendar_event_exceptions", "work_schedule", "shift_entries", "absences"] as const;
 
 export function RealtimeRefresh({ enabled }: { enabled: boolean }) {
   useRealtimeRefresh("realtime-app", TABLES, enabled);

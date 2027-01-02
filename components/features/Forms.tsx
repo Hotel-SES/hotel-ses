@@ -6,6 +6,7 @@ import { Ellipsis, History, Search, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SpringSelect, type SpringSelectProps } from "@/components/ui/spring-select";
 import { OTHER_PROBLEM, PROBLEM_LABEL_MAX, PROBLEM_LABEL_MIN, tidyLabel } from "@/lib/problems";
+import { PhotoPicker } from "@/components/features/RequestPhotos";
 import { useProblems, useServices } from "@/components/app/HotelLists";
 import { cn } from "@/lib/utils";
 import { categoryIcon } from "@/lib/icons";
@@ -117,6 +118,7 @@ export interface NewTicketInput extends ProblemChoice {
   description: string;
   priority: Priority;
   room?: string;
+  photos?: File[];
 }
 
 export const PRIORITIES = (["STANDARD", "HIGH", "EMERGENCY"] as const).map((value) => {
@@ -307,6 +309,7 @@ export function NewTicketForm({
   const [room, setRoom] = useState(initialRoom);
   const [priority, setPriority] = useState<Priority>("STANDARD");
   const [description, setDescription] = useState("");
+  const [photos, setPhotos] = useState<File[]>([]);
 
   return (
     <form
@@ -314,10 +317,11 @@ export function NewTicketForm({
       onSubmit={submitThenReset(
         () => {
           setMissing(!subject.category);
-          return subject.category !== "" && onSubmit({ ...subject.choice(), description: description.trim(), priority, room: room.trim() || undefined });
+          return subject.category !== "" && onSubmit({ ...subject.choice(), description: description.trim(), priority, room: room.trim() || undefined, photos });
         },
         () => {
           setDescription("");
+          setPhotos([]);
           setRoom("");
           subject.reset();
         }
@@ -331,6 +335,7 @@ export function NewTicketForm({
         </Field>
       )}
       <ProblemTiles key={subject.department} id={id} subject={subject} missing={missing} />
+      <PhotoPicker files={photos} onChange={setPhotos} />
       <MoreFields id={id} priority={priority} setPriority={setPriority} description={description} setDescription={setDescription} placeholder="Qu’a signalé le client ?" />
       <Button type="submit" variant="primary" size="lg" isLoading={pending} loadingText="Envoi" leftIcon={<Send className="size-4" aria-hidden />} className="w-full justify-center">
         Envoyer

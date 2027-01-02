@@ -28,6 +28,7 @@ import { formatIncidentDate, plural } from "@/lib/format";
 import { useBlocks, useJobs, useProblems } from "@/components/app/HotelLists";
 import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, isOutOfService, roomLocation, skippedRoomsNote } from "@/lib/rooms";
 import { openMovesByRoom, type RoomMove } from "@/lib/room-moves";
+import { photoKindFor, photoKindsFor } from "@/lib/photos";
 import { kindWords } from "@/lib/request-kinds";
 import { byUrgency, minutesLate, roomNameOf } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,8 @@ import { reassignRequest, resolveRequest, takeRequest } from "@/app/work-actions
 import { setRoomsCleaning, undoRequestStatus, undoRoomsCleaning } from "@/app/bulk-actions";
 import { TabBar } from "@/components/ui/tab-bar";
 import { SelectionBar } from "@/components/ui/selection-bar";
-import { RequestPhotos } from "@/components/features/RequestPhotos";
+import { RequestNotes } from "@/components/features/RequestNotes";
+import { AddPhotos, RequestPhotos } from "@/components/features/RequestPhotos";
 
 type SectionId = "requests" | "sent" | "rooms";
 type Step = "take" | "resolve";
@@ -95,6 +97,7 @@ export function WorkspaceView({
     });
   const words = kindWords(department);
   const [section, setSection] = useState<SectionId>(startOnRooms ? "rooms" : "requests");
+  const [notingId, setNotingId] = useState<number | null>(null);
   const [detailId, setDetailId] = useState<number | null>(null);
   const [choosing, setChoosing] = useState<{ ticket: Reclamation; choice: Choice } | null>(null);
 
@@ -263,7 +266,14 @@ export function WorkspaceView({
                 ticket={ticket}
                 onOpen={(t) => setDetailId(t.id)}
                 person={ticket.assigned_staff_id && ticket.assigned_staff_id !== me.staffId ? nameOf(ticket) : undefined}
-                footer={me.staffId !== null && mainButton(ticket)}
+                footer={
+                  me.staffId !== null && (
+                    <div className="flex flex-col gap-2">
+                      <AddPhotos requestId={ticket.id} kind={photoKindFor(ticket.status)} already={ticket.photos?.length ?? 0} about={roomNameOf(ticket)} onNote={me.lead ? () => setNotingId(ticket.id) : undefined} />
+                      {mainButton(ticket)}
+                    </div>
+                  )
+                }
               />
             ))}
           </CardGrid>
@@ -279,6 +289,7 @@ export function WorkspaceView({
     { id: "rooms", label: "Chambres", badge: allRooms.length },
   ];
   const detail = tickets.find((t) => t.id === detailId);
+  const noting = tickets.find((t) => t.id === notingId);
 
   return (
     <PageStack>
@@ -393,7 +404,8 @@ export function WorkspaceView({
               Signalée {formatIncidentDate(detail.created_at).relative.toLowerCase()}, {formatIncidentDate(detail.created_at).time}
               {nameOf(detail) && ` · ${nameOf(detail)}`}
             </p>
-            <RequestPhotos requestId={detail.id} />
+            <RequestNotes key={detail.id} requestId={detail.id} notes={detail.notes} mayWrite={me.lead} />
+            <RequestPhotos requestId={detail.id} kinds={photoKindsFor(detail.status)} />
             {detail.status !== "RESOLVED" && (
               <div className="flex flex-col gap-2">
                 {me.staffId !== null && mainButton(detail, () => setDetailId(null))}
@@ -413,6 +425,10 @@ export function WorkspaceView({
         )}
       </ResponsiveSheet>
 
+      <ResponsiveSheet open={noting !== undefined} onOpenChange={(isOpen) => !isOpen && setNotingId(null)} title="Notes" description={noting && `${roomNameOf(noting)} · ${catalog.label(noting)}. Toute l’équipe les lit sur la carte.`}>
+        {noting && <RequestNotes key={noting.id} requestId={noting.id} notes={noting.notes} mayWrite={me.lead} writing={!noting.notes?.length} />}
+      </ResponsiveSheet>
+
       {canReport && <ReportFaultSheet open={reporting !== null} onOpenChange={(isOpen) => !isOpen && setReporting(null)} room={reporting || undefined} />}
 
       <ResponsiveSheet
@@ -424,6 +440,7 @@ export function WorkspaceView({
         {resolving && (
           <ResolveForm
             department={department}
+            requestId={resolving.ticket.id}
             pending={isPending}
             onResolve={async (note) => {
               if (await act(resolving.ticket, resolving.forMember, note)) setResolving(null);

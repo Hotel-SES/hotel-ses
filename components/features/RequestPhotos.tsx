@@ -1,65 +1,193 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Camera, Loader2, X } from "lucide-react";
-import { addPhoto, preparePhoto, removePhoto, requestPhotos } from "@/app/photo-actions";
+import { Camera, ImagePlus, Loader2, StickyNote, X } from "lucide-react";
+import { removePhoto, requestPhotos } from "@/app/photo-actions";
 import { useFlash } from "@/components/app/notice";
 import { Button } from "@/components/ui/button";
-import { PHOTOS_BUCKET, PHOTOS_PER_REQUEST, photoProblem, type RequestPhoto } from "@/lib/photos";
+import { inOrder, PHOTO_KINDS, PHOTOS_PER_REQUEST, requestPhotoUrl, type PhotoKind, type PhotoMark, type RequestPhoto } from "@/lib/photos";
+import { formatDate, formatDateTime, formatTime } from "@/lib/datetime";
 import { plural } from "@/lib/format";
-import { shrinkImage } from "@/lib/image-shrink";
+import { sendPhoto } from "@/lib/send-photos";
 import { cn } from "@/lib/utils";
-import { createClient } from "@/utils/supabase/client";
 
 type Sending = { key: string; preview: string };
 
-export function RequestPhotos({ requestId, className }: { requestId: number; className?: string }) {
+const isImage = (file: File) => file.type.startsWith("image/");
+
+function usePhotoChoice(already: number) {
   const flash = useFlash();
-  const reduce = useReducedMotion();
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const [photos, setPhotos] = useState<RequestPhoto[] | null>(null);
+  const room = Math.max(0, PHOTOS_PER_REQUEST - already);
+  const choose = (files: File[]) => {
+    const chosen = files.filter(isImage).slice(0, room);
+    if (files.length > chosen.length) flash("danger", files.every(isImage) ? `${PHOTOS_PER_REQUEST} photos au plus par requête.` : "Seules les photos sont acceptées.");
+    return chosen;
+  };
+  return { room, choose };
+}
+
+function useSendPhotos(requestId: number, kind: PhotoKind, already: number) {
+  const flash = useFlash();
   const [sending, setSending] = useState<Sending[]>([]);
-  const [dragging, setDragging] = useState(false);
+  const { room, choose } = usePhotoChoice(already + sending.length);
+
+  const send = async (files: File[]) => {
+    const sent = await Promise.all(
+      choose(files).map(async (file) => {
+        const item = { key: `${file.name}-${file.size}-${Math.random()}`, preview: URL.createObjectURL(file) };
+        setSending((prev) => [...prev, item]);
+        const problem = await sendPhoto(requestId, kind, file);
+        URL.revokeObjectURL(item.preview);
+        setSending((prev) => prev.filter((s) => s.key !== item.key));
+        if (problem) flash("danger", problem);
+        return problem === null;
+      })
+    );
+    return sent.filter(Boolean).length;
+  };
+
+  return { sending, room, send };
+}
+
+function PhotoInput({ camera, onFiles, children }: { camera?: boolean; onFiles: (files: File[]) => void; children: (open: () => void) => ReactNode }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      {children(() => input.current?.click())}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        {...(camera ? { capture: "environment" as const } : { multiple: true })}
+        hidden
+        onChange={(e) => {
+          onFiles([...(e.target.files ?? [])]);
+          e.target.value = "";
+        }}
+      />
+    </>
+  );
+}
+
+function PhotoButtons({ busy, about, onNote, full, onFiles }: { busy?: boolean; about?: string; onNote?: () => void; full?: boolean; onFiles: (files: File[]) => void }) {
+  const named = (text: string) => (about ? `${text}, ${about}` : text);
+  return (
+    <div className="flex gap-2">
+      {!full && (
+        <PhotoInput camera onFiles={onFiles}>
+          {(open) => (
+            <Button variant="outline" size="touch" className="min-w-0 flex-1 px-2 pointer-fine:hidden" disabled={busy} onClick={open} aria-label={named("Prendre une photo")} leftIcon={<Camera className="size-4" aria-hidden />}>
+              {onNote ? "Photo" : "Prendre une photo"}
+            </Button>
+          )}
+        </PhotoInput>
+      )}
+      {!full && (
+        <PhotoInput onFiles={onFiles}>
+          {(open) => (
+            <Button variant="outline" size="touch" className="min-w-0 flex-1 px-2" isLoading={busy} loadingText="Envoi…" onClick={open} aria-label={named("Ajouter une image")} leftIcon={<ImagePlus className="size-4" aria-hidden />}>
+              {onNote ? "Image" : "Ajouter une image"}
+            </Button>
+          )}
+        </PhotoInput>
+      )}
+      {onNote && (
+        <Button variant="outline" size="touch" className="min-w-0 flex-1 px-2" onClick={onNote} aria-label={named("Notes")} leftIcon={<StickyNote className="size-4" aria-hidden />}>
+          Note
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function AddPhotos({ requestId, kind, already, about, onNote }: { requestId: number; kind: PhotoKind; already: number; about: string; onNote?: () => void }) {
+  const flash = useFlash();
+  const { sending, room, send } = useSendPhotos(requestId, kind, already);
+  const full = room <= 0 && !sending.length;
+  if (full && !onNote) return null;
+  return (
+    <PhotoButtons
+      busy={sending.length > 0}
+      about={about}
+      onNote={onNote}
+      full={full}
+      onFiles={async (files) => {
+        const sent = await send(files);
+        if (sent) flash("success", `${about} : ${plural(sent, "photo")} ajoutée${sent > 1 ? "s" : ""}.`);
+      }}
+    />
+  );
+}
+
+export function PhotoThumbs({ photos, max = PHOTOS_PER_REQUEST, className }: { photos?: readonly PhotoMark[]; max?: number; className?: string }) {
+  if (!photos?.length) return null;
+  const ordered = inOrder(photos);
+  const shown = ordered.slice(-max);
+  const left = ordered.length - shown.length;
+  return (
+    <span role="img" aria-label={plural(ordered.length, "photo")} className={cn("flex shrink-0 gap-1.5", className)}>
+      {shown.map((photo, i) => (
+        <span key={photo.id} className="relative size-11 overflow-hidden rounded-lg border border-border bg-surface-hover">
+          <img src={requestPhotoUrl(photo.id)} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+          {left > 0 && i === shown.length - 1 && <span className="absolute inset-0 grid place-items-center bg-black/55 text-xs font-semibold text-white">+{left}</span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const TILE = "relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-hover";
+const GRID = "grid grid-cols-3 gap-2 sm:grid-cols-4";
+
+function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className="focus-ring absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80">
+      <X className="size-4" aria-hidden />
+    </button>
+  );
+}
+
+export function PhotoPicker({ files, onChange }: { files: readonly File[]; onChange: (files: File[]) => void }) {
+  const { room, choose } = usePhotoChoice(files.length);
+  const [previews, setPreviews] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = files.map((file) => URL.createObjectURL(file));
+    setPreviews(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [files]);
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-2">
+      <legend className="mb-1.5 text-sm font-medium text-fg-secondary">
+        Photo du problème <span className="font-normal text-fg-muted">(facultatif)</span>
+      </legend>
+      {previews.length > 0 && (
+        <ul className={GRID}>
+          {previews.map((url, i) => (
+            <li key={url} className={TILE}>
+              <img src={url} alt={`Photo ${i + 1}`} className="size-full object-cover" />
+              <RemoveButton label={`Retirer la photo ${i + 1}`} onClick={() => onChange(files.filter((_, n) => n !== i))} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {room > 0 && <PhotoButtons onFiles={(more) => onChange([...files, ...choose(more)])} />}
+    </fieldset>
+  );
+}
+
+export function RequestPhotos({ requestId, kinds = ["problem", "proof"], only = false, className }: { requestId: number; kinds?: readonly PhotoKind[]; only?: boolean; className?: string }) {
+  const flash = useFlash();
+  const [photos, setPhotos] = useState<RequestPhoto[] | null>(null);
 
   const load = useCallback(async () => {
     const res = await requestPhotos(requestId);
-    if (res.success) setPhotos(res.data.photos);
-    else setPhotos([]);
+    setPhotos(res.success ? res.data.photos : []);
   }, [requestId]);
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  const room = PHOTOS_PER_REQUEST - (photos?.length ?? 0) - sending.length;
-
-  const send = async (files: File[]) => {
-    const chosen = files.filter((f) => f.type.startsWith("image/")).slice(0, Math.max(0, room));
-    if (files.length > chosen.length) flash("danger", room <= 0 ? `${PHOTOS_PER_REQUEST} photos au plus.` : "Seules les photos sont acceptées, six au plus.");
-    await Promise.all(
-      chosen.map(async (file) => {
-        const item = { key: `${file.name}-${file.size}-${Math.random()}`, preview: URL.createObjectURL(file) };
-        setSending((prev) => [...prev, item]);
-        try {
-          const blob = await shrinkImage(file);
-          const problem = photoProblem(blob.type, blob.size);
-          if (problem) return flash("danger", problem);
-          const ticket = await preparePhoto(requestId, { type: blob.type, size: blob.size });
-          if (!ticket.success) return flash("danger", ticket.error || "Impossible d’envoyer la photo.");
-          const { error } = await createClient().storage.from(PHOTOS_BUCKET).uploadToSignedUrl(ticket.data.path, ticket.data.token, blob, { contentType: blob.type });
-          if (error) return flash("danger", "La photo n’a pas pu être envoyée. Vérifiez la connexion.");
-          const added = await addPhoto(requestId, { path: ticket.data.path, type: blob.type, size: blob.size });
-          if (!added.success) return flash("danger", added.error || "Impossible d’ajouter la photo.");
-        } finally {
-          URL.revokeObjectURL(item.preview);
-          setSending((prev) => prev.filter((s) => s.key !== item.key));
-        }
-      })
-    );
-    await load();
-  };
 
   const remove = async (photo: RequestPhoto) => {
     setPhotos((prev) => prev?.filter((p) => p.id !== photo.id) ?? null);
@@ -70,13 +198,46 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
     }
   };
 
-  const tile = "relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-hover";
+  const groups = (Object.keys(PHOTO_KINDS) as PhotoKind[]).filter((kind) => kinds.includes(kind) || (!only && photos?.some((p) => p.kind === kind)));
+  return (
+    <div className={cn("flex flex-col gap-4", className)}>
+      {groups.map((kind) => (
+        <PhotoGroup key={kind} requestId={requestId} kind={kind} photos={photos?.filter((p) => p.kind === kind) ?? null} total={photos?.length ?? 0} onAdded={load} onRemove={remove} />
+      ))}
+    </div>
+  );
+}
+
+function PhotoGroup({
+  requestId,
+  kind,
+  photos,
+  total,
+  onAdded,
+  onRemove,
+}: {
+  requestId: number;
+  kind: PhotoKind;
+  photos: RequestPhoto[] | null;
+  total: number;
+  onAdded: () => Promise<void>;
+  onRemove: (photo: RequestPhoto) => Promise<void>;
+}) {
+  const reduce = useReducedMotion();
+  const id = useId();
+  const [dragging, setDragging] = useState(false);
+  const { sending, room, send } = useSendPhotos(requestId, kind, total);
+  const add = async (files: File[]) => {
+    await send(files);
+    await onAdded();
+  };
+  const name = PHOTO_KINDS[kind];
   const appear = { initial: { opacity: 0, scale: reduce ? 1 : 0.9 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: reduce ? 1 : 0.9 } };
 
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className={cn("flex flex-col gap-2 rounded-xl transition-colors", dragging && "bg-brand-subtle outline-2 outline-dashed outline-brand", className)}
+      className={cn("flex flex-col gap-2 rounded-xl transition-colors", dragging && "bg-brand-subtle outline-2 outline-dashed outline-brand")}
       onDragOver={(e) => {
         if (room <= 0 || !e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
@@ -86,56 +247,34 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        void send([...e.dataTransfer.files]);
+        void add([...e.dataTransfer.files]);
       }}
     >
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h3 id={`${id}-title`} className="text-sm font-medium text-fg">
-            Photos
-          </h3>
-          <p className="text-sm text-fg-muted">{photos === null ? "Chargement…" : photos.length ? plural(photos.length, "photo") : "Aucune"}</p>
-        </div>
-        {room > 0 && (
-          <Button variant="outline" size="touch" onClick={() => input.current?.click()} aria-label="Ajouter une photo" leftIcon={<Camera className="size-4" aria-hidden />}>
-            Ajouter
-          </Button>
-        )}
-        <input
-          ref={input}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(e) => {
-            void send([...(e.target.files ?? [])]);
-            e.target.value = "";
-          }}
-        />
-      </div>
+      <h3 id={`${id}-title`} className="text-sm font-medium text-fg">
+        Photos · {name} <span className="font-normal text-fg-muted">{photos === null ? "Chargement…" : photos.length ? `(${photos.length})` : ""}</span>
+      </h3>
 
       {photos && (photos.length > 0 || sending.length > 0) && (
-        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        <ul className={GRID}>
           <AnimatePresence initial={false}>
             {photos.map((photo, i) => (
-              <motion.li key={photo.id} layout={!reduce} {...appear} className={tile}>
-                <a href={photo.url} target="_blank" rel="noopener noreferrer" className="focus-ring block size-full" aria-label={`Ouvrir la photo ${i + 1} en grand`}>
-                  <img src={photo.url} alt="" loading="lazy" className="size-full object-cover" />
-                </a>
-                {photo.removable && (
-                  <button
-                    type="button"
-                    onClick={() => void remove(photo)}
-                    aria-label={`Retirer la photo ${i + 1}`}
-                    className="focus-ring absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
-                  >
-                    <X className="size-4" aria-hidden />
-                  </button>
-                )}
+              <motion.li key={photo.id} layout={!reduce} {...appear} className="min-w-0">
+                <div className={TILE}>
+                  <a href={requestPhotoUrl(photo.id)} target="_blank" rel="noopener noreferrer" className="focus-ring block size-full" aria-label={`${name} : ouvrir la photo ${i + 1} en grand`}>
+                    <img src={requestPhotoUrl(photo.id)} alt="" loading="lazy" className="size-full object-cover" />
+                  </a>
+                  {photo.removable && <RemoveButton label={`${name} : retirer la photo ${i + 1}`} onClick={() => void onRemove(photo)} />}
+                </div>
+                <p className="mt-1 text-xs text-fg-muted">
+                  {photo.by && <span className="block truncate text-fg-secondary">{photo.by}</span>}
+                  <time dateTime={photo.created_at} title={formatDateTime(photo.created_at)} className="tabular-nums">
+                    {formatDate(photo.created_at).slice(0, 5)} · {formatTime(photo.created_at)}
+                  </time>
+                </p>
               </motion.li>
             ))}
             {sending.map((s) => (
-              <motion.li key={s.key} layout={!reduce} {...appear} className={tile} aria-label="Photo en cours d’envoi">
+              <motion.li key={s.key} layout={!reduce} {...appear} className={TILE} aria-label="Photo en cours d’envoi">
                 <img src={s.preview} alt="" className="size-full object-cover opacity-50" />
                 <span className="absolute inset-0 grid place-items-center">
                   <Loader2 className="size-6 animate-spin text-fg" aria-hidden />
@@ -145,20 +284,21 @@ export function RequestPhotos({ requestId, className }: { requestId: number; cla
           </AnimatePresence>
         </ul>
       )}
+      {photos && room > 0 && <PhotoButtons about={name} onFiles={(files) => void add(files)} />}
       <p className="sr-only" aria-live="polite">
-        {sending.length ? `Envoi de ${sending.length} photo${sending.length > 1 ? "s" : ""}…` : ""}
+        {sending.length ? `Envoi de ${plural(sending.length, "photo")}…` : ""}
       </p>
     </section>
   );
 }
 
-export function RequestPhotosDisclosure({ requestId }: { requestId: number }) {
+export function RequestPhotosDisclosure({ requestId, photos }: { requestId: number; photos?: readonly PhotoMark[] }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="group mt-2" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="focus-ring inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-fg-secondary hover:text-fg [&::-webkit-details-marker]:hidden">
         <Camera className="size-4" aria-hidden />
-        Photos
+        Photos{photos?.length ? ` (${photos.length})` : ""}
       </summary>
       {open && <RequestPhotos requestId={requestId} className="mt-1" />}
     </details>

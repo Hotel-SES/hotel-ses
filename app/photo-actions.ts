@@ -1,9 +1,9 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { db, failed, ok, refuse } from "@/lib/server/actions-kit";
+import { db, failed, ok, refuse, revalidateApp } from "@/lib/server/actions-kit";
 import { getOwnStaffId, getSession, NOT_ALLOWED } from "@/lib/server/session";
-import { PHOTOS_BUCKET, PHOTOS_PER_REQUEST, PHOTO_MAX_BYTES, PHOTO_TYPES, photoPathPattern, photoProblem, type PhotoType, type RequestPhoto } from "@/lib/photos";
+import { inOrder, isPhotoKind, PHOTOS_BUCKET, PHOTOS_PER_REQUEST, PHOTO_MAX_BYTES, PHOTO_TYPES, photoPathPattern, photoProblem, type PhotoKind, type PhotoType, type RequestPhoto } from "@/lib/photos";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 async function who() {
@@ -25,15 +25,16 @@ export async function requestPhotos(requestId: number) {
   if (!me) return NOT_ALLOWED;
   const supabase = await visibleRequest(requestId);
   if (!supabase) return refuse("Requête introuvable.");
-  const { data, error } = await supabase.from("reclamation_photos").select("id, path, created_by_staff_id, created_at").eq("reclamation_id", requestId).order("created_at");
+  const { data, error } = await supabase.from("reclamation_photos").select("id, kind, created_by_staff_id, created_at, created_by:staff(full_name)").eq("reclamation_id", requestId);
   if (error) return failed("read request photos", error);
-  if (!data.length) return ok({ photos: [] as RequestPhoto[] });
-  const { data: links, error: linkError } = await createAdminClient().storage.from(PHOTOS_BUCKET).createSignedUrls(data.map((p) => p.path as string), 600);
-  if (linkError || !links) return failed("sign request photos", linkError ?? { message: "No links" });
-  const url = new Map(links.map((l) => [l.path, l.signedUrl]));
-  const photos: RequestPhoto[] = data.flatMap((p) =>
-    url.get(p.path) ? [{ id: p.id, created_at: p.created_at, url: url.get(p.path)!, removable: p.created_by_staff_id === me.staffId || me.session.role === "admin" }] : []
-  );
+  const rows = data as unknown as { id: number; kind: PhotoKind; created_by_staff_id: number | null; created_at: string; created_by: { full_name: string } | null }[];
+  const photos: RequestPhoto[] = inOrder(rows).map((p) => ({
+    id: p.id,
+    kind: p.kind,
+    created_at: p.created_at,
+    removable: p.created_by_staff_id === me.staffId || me.session.role === "admin",
+    by: p.created_by?.full_name ?? null,
+  }));
   return ok({ photos });
 }
 
@@ -56,11 +57,12 @@ export async function preparePhoto(requestId: number, file: { type: string; size
   return ok({ path, token: data.token });
 }
 
-export async function addPhoto(requestId: number, photo: { path: string; type: string; size: number }) {
+export async function addPhoto(requestId: number, photo: { path: string; type: string; size: number; kind: PhotoKind }) {
   const me = await who();
   if (!me) return NOT_ALLOWED;
   const problem = photoProblem(photo.type, photo.size);
   if (problem) return refuse(problem);
+  if (!isPhotoKind(photo.kind)) return refuse("Photo introuvable.");
   if (!photoPathPattern(requestId).test(photo.path)) return refuse("Photo introuvable.");
   const admin = createAdminClient();
   const [folder, name] = photo.path.split("/");
@@ -68,11 +70,12 @@ export async function addPhoto(requestId: number, photo: { path: string; type: s
   if (!files?.some((f) => f.name === name)) return refuse("La photo n’a pas été envoyée.");
 
   const supabase = await db();
-  const { error } = await supabase.from("reclamation_photos").insert({ reclamation_id: requestId, path: photo.path, mime_type: photo.type, size_bytes: photo.size, created_by_staff_id: me.staffId });
+  const { error } = await supabase.from("reclamation_photos").insert({ reclamation_id: requestId, path: photo.path, mime_type: photo.type, size_bytes: photo.size, kind: photo.kind, created_by_staff_id: me.staffId });
   if (error) {
     await admin.storage.from(PHOTOS_BUCKET).remove([photo.path]);
     return /Six photos/.test(error.message) ? refuse(`${PHOTOS_PER_REQUEST} photos au plus par requête.`) : failed("add request photo", error);
   }
+  revalidateApp();
   return ok();
 }
 
@@ -83,5 +86,6 @@ export async function removePhoto(photoId: number) {
   if (error) return failed("remove request photo", error);
   if (!data.length) return refuse("Vous ne pouvez retirer que vos propres photos.");
   await createAdminClient().storage.from(PHOTOS_BUCKET).remove(data.map((p) => p.path as string));
+  revalidateApp();
   return ok();
 }

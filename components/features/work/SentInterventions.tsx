@@ -3,7 +3,8 @@
 import type { Reclamation } from "@/utils/roomsData";
 import { EmptyState } from "@/components/features/Panel";
 import { TicketStatusBadge } from "@/components/features/StatusBadges";
-import { RequestPhotosDisclosure } from "@/components/features/RequestPhotos";
+import { NotesPreview } from "@/components/features/RequestNotes";
+import { PhotoThumbs, RequestPhotosDisclosure } from "@/components/features/RequestPhotos";
 import { useProblems } from "@/components/app/HotelLists";
 import { formatIncidentDate } from "@/lib/format";
 
@@ -30,7 +31,9 @@ export function SentInterventions({ tickets }: { tickets: readonly Reclamation[]
                 {ticket.status === "RESOLVED" ? "Résolue" : "Envoyée"} {at.relative.toLowerCase()}, {at.time}
                 {by ? ` · ${by}` : ""}
               </p>
-              <RequestPhotosDisclosure requestId={ticket.id} />
+              <NotesPreview notes={ticket.notes} className="mt-2" />
+              <PhotoThumbs photos={ticket.photos} className="mt-2" />
+              <RequestPhotosDisclosure requestId={ticket.id} photos={ticket.photos} />
             </div>
           </li>
         );

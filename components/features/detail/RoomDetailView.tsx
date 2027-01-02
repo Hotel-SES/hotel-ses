@@ -12,9 +12,12 @@ import { TicketStatusBadge } from "@/components/features/StatusBadges";
 import { RoomLogForms } from "@/components/features/room/RoomLogForms";
 import { useDelogement } from "@/components/features/room/Delogement";
 import { RoomStay } from "@/components/features/room/RoomStay";
+import { NotesPreview } from "@/components/features/RequestNotes";
+import { PhotoThumbs } from "@/components/features/RequestPhotos";
 import { ResolveForm } from "@/components/features/ResolveForm";
 import { InterventionForm } from "@/components/features/work/ReportFault";
 import { createRapidReclamation } from "@/app/actions";
+import { sendPhotos } from "@/lib/send-photos";
 import { FAULT_SERVICE } from "@/lib/workspaces";
 import { useBlocks, useProblems, useServices } from "@/components/app/HotelLists";
 import { useRights } from "@/components/app/RightsProvider";
@@ -87,6 +90,7 @@ export function RoomDetailView({ room: loaded, tickets, movedFrom, frame }: { ro
       >
         <ResolveForm
           department={resolving.department}
+          requestId={resolving.id}
           pending={p.isPending}
           onResolve={(note) => {
             mutations.resolve(resolving.id, note);
@@ -112,11 +116,12 @@ export function RoomDetailView({ room: loaded, tickets, movedFrom, frame }: { ro
       >
         <InterventionForm
           outOfService="always"
-          send={async (input) => {
+          send={async (input, photos) => {
             const res = await createRapidReclamation({ roomId: room.id, department: FAULT_SERVICE, ...input });
             if (res.success) {
+              const unsent = await sendPhotos(res.data.id, "problem", photos);
               setTakingOut(false);
-              p.flash("success", `Chambre ${room.room_number} hors service.`);
+              p.flash(unsent ? "danger" : "success", `Chambre ${room.room_number} hors service.${unsent ? ` ${unsent}` : ""}`);
             }
             return res;
           }}
@@ -198,6 +203,8 @@ function OpenProblem({ ticket, pending, onOpen, onTake, onResolve }: { ticket: R
       <span className="mt-0.5 block text-sm text-fg-muted">
         {serviceName(ticket.department)} · {ticket.assigned_to?.full_name ?? "Non affectée"}
       </span>
+      <NotesPreview notes={ticket.notes} className="mt-2" />
+      <PhotoThumbs photos={ticket.photos} className="mt-2" />
     </Card>
   );
 }
@@ -229,7 +236,7 @@ function RoomHistory({ room, tickets, linked }: { room: HotelRoom; tickets: Recl
                   </span>
                 </>
               }
-              trailing={<TicketStatusBadge status={t.status} />}
+              trailing={<><PhotoThumbs photos={t.photos} max={2} /><TicketStatusBadge status={t.status} /></>}
             />
           ))}
           {resolved.length > shown && (

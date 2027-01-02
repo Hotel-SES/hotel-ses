@@ -26,6 +26,15 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 ### Taux d’occupation réel
 - **« Arrivée » et « Départ » enregistrent les dates du séjour**. Le taux d’occupation dans Analyses est calculé à partir de ces dates.
 
+### Photos comme preuve
+- **À la création** d’une réclamation, d’une intervention ou d’une demande, une photo montre le problème à la personne qui la prendra.
+- **« Prendre une photo » et « Ajouter une image »** sur chaque carte de Gouvernance, Maintenance et « Mon service ». Avant la prise en charge, la photo est rangée sous « Problème » ; ensuite, sous « Preuve ». Sur un téléphone, le premier bouton ouvre l’appareil photo.
+- **« Marquer comme résolue »** propose aussi d’ajouter une photo du travail fait.
+- **Les photos se voient partout où la requête apparaît** : sur les cartes, dans l’historique, sur la chambre et sur la réclamation liée. Chaque photo porte le nom de la personne, la date et l’heure.
+
+### Notes du chef
+- **« Note » sur chaque carte** : le chef de service laisse une ou plusieurs notes sur une requête, les modifie ou les supprime. L’équipe les lit directement sur la carte, dans les détails et dans l’historique.
+
 ### Affecter une requête
 - **« Affecter à… »** remplace « Confier à… » sur les pages Maintenance, Gouvernance et « Mon service ».
 - **Le chef peut changer la personne jusqu’à la résolution**, dans son équipe, avec « Affecter à quelqu’un d’autre ». Le délai ne repart pas de zéro.

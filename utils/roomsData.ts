@@ -1,3 +1,5 @@
+import type { RequestNote } from "@/lib/notes";
+import type { PhotoMark } from "@/lib/photos";
 import type { ShiftType } from "@/lib/constants";
 
 export interface HotelRoom {
@@ -58,7 +60,7 @@ export interface Department {
   updated_at?: string;
 }
 
-export type LinkedRequest = Pick<Reclamation, "id" | "department" | "category" | "other_problem" | "status">;
+export type LinkedRequest = Pick<Reclamation, "id" | "department" | "category" | "other_problem" | "status" | "photos">;
 
 export interface Reclamation {
   id: number;
@@ -91,4 +93,6 @@ export interface Reclamation {
   acknowledged_by?: { full_name: string; username?: string | null } | null;
   resolved_by?: { full_name: string; username?: string | null } | null;
   reopened_by?: { full_name: string; username?: string | null } | null;
+  photos?: PhotoMark[];
+  notes?: RequestNote[];
 }
