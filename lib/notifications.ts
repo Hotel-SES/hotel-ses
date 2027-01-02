@@ -8,6 +8,7 @@ export type NotificationKind =
   | "request.overdue"
   | "request.reopened"
   | "room.service"
+  | "room.moved"
   | "report.sent"
   | "hours.changed"
   | "account.pending"

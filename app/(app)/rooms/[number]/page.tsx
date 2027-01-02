@@ -13,5 +13,5 @@ export default async function RoomPage({ params }: PageProps<"/rooms/[number]">)
   await requireRoute("/rooms");
   const detail = await loadRoomDetail((await params).number);
   if (!detail) notFound();
-  return <RoomDetailView room={detail.room} tickets={detail.tickets} frame="page" />;
+  return <RoomDetailView room={detail.room} tickets={detail.tickets} movedFrom={detail.movedFrom} frame="page" />;
 }

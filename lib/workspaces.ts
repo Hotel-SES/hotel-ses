@@ -18,6 +18,8 @@ export const WORKSPACES: Record<Exclude<WorkspaceId, "service">, Workspace> = {
   housekeeping: { id: "housekeeping", path: "/housekeeping", department: "HOUSEKEEPING", capability: "housekeeping.work", title: "Gouvernance", rooms: true },
 };
 
+export const ROOMS_TAB_LINK = `${WORKSPACES.housekeeping.path}?onglet=chambres`;
+
 export const FAULT_SERVICE = "TECHNICAL";
 
 export function workspaceForDepartment(department: string): Workspace | undefined {

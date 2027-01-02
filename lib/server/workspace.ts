@@ -8,6 +8,7 @@ import { isOutOfService } from "@/lib/rooms";
 import { DAY_MS } from "@/lib/datetime";
 import { can } from "@/lib/permissions";
 import { FAULT_SERVICE, teamAccountRole, type Workspace } from "@/lib/workspaces";
+import { loadOpenMoves } from "./room-moves";
 import { getOwnStaff, requireRoute } from "./session";
 
 const SENT_DAYS = 7;
@@ -35,13 +36,14 @@ export async function loadWorkspace(workspace: Workspace) {
   const supabase = createClient(await cookies());
   const me = await getOwnStaff();
   const sentSince = new Date(Date.now() - SENT_DAYS * DAY_MS).toISOString();
-  const [tickets, team, rooms, sent] = await Promise.all([
+  const [tickets, team, rooms, sent, moves] = await Promise.all([
     supabase.from("reclamations").select(TICKET_SELECT).eq("department", workspace.department).neq("status", "RESOLVED").order("created_at", { ascending: true }),
     supabase.from("staff").select("id, full_name, role, is_present, is_supervisor, username, app_role, approval_requested_at").eq("department", workspace.department).or("is_active.eq.true,approval_requested_at.not.is.null").order("is_supervisor", { ascending: false }).order("full_name"),
     workspace.rooms ? supabase.from("rooms").select("*").or("cleaning_status.neq.CLEAN,out_of_service_at.not.is.null").order("room_number") : null,
     workspace.rooms && me && can(session.rights, "requests.report")
       ? supabase.from("reclamations").select(TICKET_SELECT).eq("department", FAULT_SERVICE).eq("created_by_staff_id", me.id).or(`status.neq.RESOLVED,resolved_at.gte.${sentSince}`).order("created_at", { ascending: false })
       : null,
+    workspace.rooms ? loadOpenMoves() : [],
   ]);
   const failed = tickets.error ?? team.error ?? rooms?.error ?? sent?.error;
   if (failed) throw new Error(`Could not load the ${workspace.id} workspace: ${failed.message}`);
@@ -56,6 +58,7 @@ export async function loadWorkspace(workspace: Workspace) {
     team: people.filter((m) => !m.approval_requested_at),
     awaiting: people.filter((m) => m.approval_requested_at),
     rooms: roomRows,
+    moves,
     underRepair: await roomsUnderRepair(roomRows.filter(isOutOfService).map((r) => r.id)),
     me: {
       staffId: inTeam ? me!.id : null,

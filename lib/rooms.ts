@@ -39,6 +39,13 @@ export const CLEANING_TONE: Record<HotelRoom["cleaning_status"], Tone> = {
   INSPECTING: "info",
 };
 
+export const CLEANING_ACTION: Record<HotelRoom["cleaning_status"], string> = {
+  DIRTY: "Marquer à nettoyer",
+  CLEANING: "Passer en nettoyage",
+  INSPECTING: "Passer en contrôle",
+  CLEAN: "Marquer propre",
+};
+
 export const isOutOfService = (room: Pick<HotelRoom, "out_of_service_at">) => Boolean(room.out_of_service_at);
 
 export function roomHeadline(room: HotelRoom, stats?: RoomTicketStats): { label: string; tone: Tone } {

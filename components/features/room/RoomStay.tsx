@@ -1,23 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { LogIn, LogOut, Minus, Plus } from "lucide-react";
+import { ArrowRightLeft, LogIn, LogOut, Minus, Plus } from "lucide-react";
 import type { HotelRoom } from "@/utils/roomsData";
 import { Line, Lines, Section } from "@/components/features/PageParts";
 import { ToneBadge } from "@/components/features/StatusBadges";
 import { Button } from "@/components/ui/button";
 import type { RoomControls } from "@/hooks/useRoomControls";
-import { plural } from "@/lib/format";
-import { CLEANING_LABEL, NEXT_CLEANING, isOutOfService, nextStay } from "@/lib/rooms";
+import { formatIncidentDate, plural } from "@/lib/format";
+import type { RoomMove } from "@/lib/room-moves";
+import { CLEANING_ACTION, CLEANING_LABEL, NEXT_CLEANING, isOutOfService, nextStay } from "@/lib/rooms";
 
-const CLEANING_ACTION: Record<HotelRoom["cleaning_status"], string> = {
-  DIRTY: "Marquer à nettoyer",
-  CLEANING: "Passer en nettoyage",
-  INSPECTING: "Passer en contrôle",
-  CLEAN: "Marquer propre",
-};
-
-export function RoomStay({ room, controls, onTakeOut }: { room: HotelRoom; controls: RoomControls; onTakeOut?: () => void }) {
+export function RoomStay({ room, controls, movedFrom, onMove, onTakeOut }: { room: HotelRoom; controls: RoomControls; movedFrom?: RoomMove | null; onMove?: () => void; onTakeOut?: () => void }) {
   const { pending, onStay, onHeadcount, onClean, onReturn } = controls;
   const out = isOutOfService(room);
   const [counting, setCounting] = useState(false);
@@ -49,16 +43,23 @@ export function RoomStay({ room, controls, onTakeOut }: { room: HotelRoom; contr
           action={
             onStay &&
             (room.is_occupied || !out) && (
-              <Button
-                variant="outline"
-                size="touch"
-                disabled={pending}
-                onClick={() => onStay(room, next)}
-                aria-label={room.is_occupied ? "Enregistrer le départ" : "Enregistrer l’arrivée"}
-                leftIcon={room.is_occupied ? <LogOut className="size-4" aria-hidden /> : <LogIn className="size-4" aria-hidden />}
-              >
-                {room.is_occupied ? "Départ" : "Arrivée"}
-              </Button>
+              <span className="flex gap-1.5">
+                {room.is_occupied && onMove && (
+                  <Button variant="outline" size="touch" disabled={pending} onClick={onMove} leftIcon={<ArrowRightLeft className="size-4" aria-hidden />}>
+                    Déloger
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="touch"
+                  disabled={pending}
+                  onClick={() => onStay(room, next)}
+                  aria-label={room.is_occupied ? "Enregistrer le départ" : "Enregistrer l’arrivée"}
+                  leftIcon={room.is_occupied ? <LogOut className="size-4" aria-hidden /> : <LogIn className="size-4" aria-hidden />}
+                >
+                  {room.is_occupied ? "Départ" : "Arrivée"}
+                </Button>
+              </span>
             )
           }
         />
@@ -67,6 +68,19 @@ export function RoomStay({ room, controls, onTakeOut }: { room: HotelRoom; contr
             <GuestStepper label="Adultes" value={adults} min={1} disabled={pending} onChange={(n) => onHeadcount(room, n, children)} />
             <GuestStepper label="Enfants" value={children} min={0} disabled={pending} onChange={(n) => onHeadcount(room, adults, n)} />
           </li>
+        )}
+        {room.is_occupied && movedFrom && (
+          <Line
+            href={`/rooms/${movedFrom.from.room_number}`}
+            chevron
+            title={`Vient de la ${movedFrom.from.room_number}`}
+            detail={
+              <>
+                <span className="block break-words">{movedFrom.cause}</span>
+                <span className="block">{[`${formatIncidentDate(movedFrom.moved_at).formatted}, ${formatIncidentDate(movedFrom.moved_at).time}`, movedFrom.moved_by?.full_name].filter(Boolean).join(" · ")}</span>
+              </>
+            }
+          />
         )}
         <Line
           title={CLEANING_LABEL[room.cleaning_status]}

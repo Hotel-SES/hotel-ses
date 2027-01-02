@@ -291,18 +291,20 @@ export function NewTicketForm({
   onSubmit,
   pending,
   withRoom = false,
+  room: initialRoom = "",
   kind,
 }: {
   onSubmit: (input: NewTicketInput) => Promise<boolean> | boolean;
   pending?: boolean;
   withRoom?: boolean;
+  room?: string;
   kind?: RequestKind;
 }) {
   const id = useId();
   const services = useServices();
   const subject = useTicketSubject(kind && firstServiceOf(kind, services.options()), undefined, { blank: true });
   const [missing, setMissing] = useState(false);
-  const [room, setRoom] = useState("");
+  const [room, setRoom] = useState(initialRoom);
   const [priority, setPriority] = useState<Priority>("STANDARD");
   const [description, setDescription] = useState("");
 

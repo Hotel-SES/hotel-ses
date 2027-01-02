@@ -5,7 +5,7 @@ import { requestLabel, requestLinkForAssignee, type NotificationKind } from "@/l
 import { problemCatalog } from "@/lib/problems";
 import { kindWords } from "@/lib/request-kinds";
 import { UNDO_WINDOW_MS } from "@/lib/tickets";
-import { FAULT_SERVICE, WORKSPACES, workspaceForDepartment } from "@/lib/workspaces";
+import { FAULT_SERVICE, ROOMS_TAB_LINK, WORKSPACES, workspaceForDepartment } from "@/lib/workspaces";
 import { orEmpty, readProblems } from "./lists";
 import { getOwnStaffId } from "./session";
 
@@ -141,6 +141,13 @@ export async function notifyRoomService(roomId: number, reason: string | null) {
   if (!room) return;
   const title = `Chambre ${room.room_number} ${reason ? "hors service" : "de nouveau en service"}`;
   await notify(await onDuty("RECEPTION"), { kind: "room.service", title, body: reason ?? undefined, link: `/rooms/${room.room_number}`, tag: `room-${roomId}-service` });
+}
+
+export async function notifyRoomVacated(roomId: number, cause: string) {
+  const { data: room, error } = await createAdminClient().from("rooms").select("room_number").eq("id", roomId).maybeSingle();
+  if (error) console.error(`Failed to read room ${roomId} for a notification:`, error);
+  if (!room) return;
+  await notify(await onDuty(WORKSPACES.housekeeping.department), { kind: "room.moved", title: `Chambre ${room.room_number} délogée, à nettoyer`, body: cause, link: ROOMS_TAB_LINK, tag: `room-${roomId}-moved` });
 }
 
 type Told = { staffId: number; link: string; title: string; undone: string };

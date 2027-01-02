@@ -51,6 +51,10 @@ export function activityDetail(line: Pick<ActivityLine, "action" | "details">, p
     case "room.checkin":
       if (Number(d.guests) > 0) parts.push(`${d.guests} fiche(s)`);
       break;
+    case "room.move":
+      if (d.to) parts.push(`vers la ${text(d.to)}`);
+      parts.push(d.used === true ? "utilisée" : "non utilisée");
+      break;
     case "hotel.checkin":
       parts.push(d.open === true ? "ouvert, nouveau QR code" : "fermé");
       break;

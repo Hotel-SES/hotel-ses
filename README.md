@@ -35,13 +35,15 @@ Everyone has a personal account, with messages and a calendar. The administrator
 
 ## Data model
 
-35 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `guest_checkins` holds the forms guests fill in on their phone from the QR code at reception: identity, signature and a short code, one row per adult. Reception checks the ID and confirms before a room changes, and a form is erased six months after departure, or after two days if never confirmed. `reclamations` holds complaints, repairs and housekeeping requests alike.
+36 tables. Solid lines are links the database enforces; dotted lines match by code. Only the main columns are shown. `residents` holds the stays: an arrival opens one, a departure closes it, and room occupancy is counted from them. Name and phone are optional. `room_moves` records each time a guest changes room during a stay: the two rooms, the cause, and whether the room left behind was used and so needs cleaning. `guest_checkins` holds the forms guests fill in on their phone from the QR code at reception: identity, signature and a short code, one row per adult. Reception checks the ID and confirms before a room changes, and a form is erased six months after departure, or after two days if never confirmed. `reclamations` holds complaints, repairs and housekeeping requests alike.
 
 ### Rooms and requests
 
 ```mermaid
 erDiagram
   rooms ||--o{ residents : "hosts"
+  rooms ||--o{ room_moves : "left, joined"
+  residents |o--o{ room_moves : "moved by"
   rooms |o--o{ reclamations : "has"
   residents |o--o{ guest_checkins : "identified by"
   rooms |o--o{ guest_checkins : "given to"
@@ -72,6 +74,17 @@ erDiagram
     timestamptz check_in_date
     timestamptz check_out_date
     text status
+  }
+
+  room_moves {
+    bigint id PK
+    bigint from_room_id FK
+    bigint to_room_id FK
+    bigint resident_id FK
+    text cause
+    bool was_used
+    timestamptz moved_at
+    timestamptz closed_at
   }
 
   guest_checkins {

@@ -10,6 +10,7 @@ import { Card, Line, Lines, Section, ShowMore } from "@/components/features/Page
 import { ProblemBars } from "@/components/features/ProblemBars";
 import { TicketStatusBadge } from "@/components/features/StatusBadges";
 import { RoomLogForms } from "@/components/features/room/RoomLogForms";
+import { useDelogement } from "@/components/features/room/Delogement";
 import { RoomStay } from "@/components/features/room/RoomStay";
 import { ResolveForm } from "@/components/features/ResolveForm";
 import { InterventionForm } from "@/components/features/work/ReportFault";
@@ -25,13 +26,14 @@ import { formatDuration } from "@/lib/analytics";
 import { formatIncidentDate, plural } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { OTHER_PROBLEM, OTHER_PROBLEM_LABEL, countProblems } from "@/lib/problems";
+import type { RoomMove } from "@/lib/room-moves";
 import { isTicketForRoom, roomLocation } from "@/lib/rooms";
 import { isOpenTicket } from "@/lib/tickets";
 import { computeRoomAnalytics } from "@/utils/roomAnalytics";
 
 const HISTORY = 5;
 
-export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRoom; tickets: Reclamation[]; frame: DetailFrameKind }) {
+export function RoomDetailView({ room: loaded, tickets, movedFrom, frame }: { room: HotelRoom; tickets: Reclamation[]; movedFrom: RoomMove | null; frame: DetailFrameKind }) {
   const rights = useRights();
   const router = useRouter();
   const blocks = useBlocks();
@@ -39,6 +41,7 @@ export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRo
   const room = p.selectedRoom ?? loaded;
   const mutations = useTicketMutations(p);
   const controls = useRoomControls(p, { stay: can(rights, "rooms.stay"), cleaning: can(rights, "rooms.cleaning"), service: can(rights, "rooms.service") });
+  const openMove = useDelogement();
   const [takingOut, setTakingOut] = useState(false);
   const mayTakeOut = can(rights, "rooms.service") && can(rights, "requests.create");
   const [logging, setLogging] = useState(false);
@@ -157,7 +160,7 @@ export function RoomDetailView({ room: loaded, tickets, frame }: { room: HotelRo
           )}
         </Section>
         <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-          <RoomStay room={room} controls={controls} onTakeOut={mayTakeOut ? () => setTakingOut(true) : undefined} />
+          <RoomStay room={room} controls={controls} movedFrom={movedFrom} onMove={openMove ? () => openMove(room.room_number) : undefined} onTakeOut={mayTakeOut ? () => setTakingOut(true) : undefined} />
           <RoomHistory room={room} tickets={own} linked={mayOpen} />
         </div>
       </div>

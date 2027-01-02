@@ -8,6 +8,7 @@ import { QuickDispatchProvider } from "@/components/app/QuickDispatch";
 import { ArrivalsRefresh, RealtimeRefresh } from "@/components/app/RealtimeRefresh";
 import { LiveBadgesProvider } from "@/components/app/LiveBadges";
 import { getOwnStaff, requireSession } from "@/lib/server/session";
+import { DelogementProvider } from "@/components/features/room/Delogement";
 import { RightsProvider } from "@/components/app/RightsProvider";
 import { avatarSrc } from "@/lib/avatar";
 import { NOTIFICATIONS_SHOWN, type NotificationLine } from "@/lib/notifications";
@@ -52,7 +53,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   const user = { name: session.displayName || session.username, avatar: avatarSrc({ username: session.username, staffId }) };
   const badges = { arrivals: arrivals ?? 0, attention: countRoomsNeedingAttention(rooms, reclamationsList), ...countOpenByKind(reclamationsList) };
 
-  const page = (
+  const content = (
     <NotificationsProvider staffId={staffId} notifications={(notifications.data ?? []) as NotificationLine[]}>
       <LiveBadgesProvider staffId={staffId} messages={live.messages} calendar={live.calendar}>
         <CallProvider>
@@ -66,6 +67,7 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
       </LiveBadgesProvider>
     </NotificationsProvider>
   );
+  const page = can(session.rights, "rooms.stay") ? <DelogementProvider rooms={rooms}>{content}</DelogementProvider> : content;
 
   return (
     <RightsProvider rights={session.rights}>

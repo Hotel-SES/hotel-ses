@@ -6,6 +6,7 @@ import { Check, Hand, UserRoundPlus, Wrench } from "lucide-react";
 import { ResolveForm } from "@/components/features/ResolveForm";
 import { SentInterventions } from "@/components/features/work/SentInterventions";
 import { OutOfServiceRooms } from "@/components/features/work/OutOfServiceRooms";
+import { VacatedRooms } from "@/components/features/work/VacatedRooms";
 import { ReportFaultSheet } from "@/components/features/work/ReportFault";
 import { useQuickDispatch } from "@/components/app/QuickDispatch";
 import { useRights } from "@/components/app/RightsProvider";
@@ -26,6 +27,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { formatIncidentDate, plural } from "@/lib/format";
 import { useBlocks, useJobs, useProblems } from "@/components/app/HotelLists";
 import { CLEANING_LABEL, CLEANING_TONE, NEXT_CLEANING, isOutOfService, roomLocation, skippedRoomsNote } from "@/lib/rooms";
+import { openMovesByRoom, type RoomMove } from "@/lib/room-moves";
 import { kindWords } from "@/lib/request-kinds";
 import { byUrgency, minutesLate, roomNameOf } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
@@ -40,6 +42,7 @@ type SectionId = "requests" | "sent" | "rooms";
 type Step = "take" | "resolve";
 type Choice = "assign" | "resolve";
 const NO_ROOMS: readonly number[] = [];
+const NO_MOVES: readonly RoomMove[] = [];
 
 export function WorkspaceView({
   title,
@@ -48,6 +51,8 @@ export function WorkspaceView({
   sent = [],
   rooms: serverRooms,
   underRepair = NO_ROOMS,
+  moves = NO_MOVES,
+  startOnRooms = false,
   team,
   me,
   withRooms,
@@ -58,6 +63,8 @@ export function WorkspaceView({
   sent?: Reclamation[];
   rooms: HotelRoom[];
   underRepair?: readonly number[];
+  moves?: readonly RoomMove[];
+  startOnRooms?: boolean;
   team: TeamMember[];
   me: { staffId: number | null; lead: boolean };
   withRooms: boolean;
@@ -75,6 +82,9 @@ export function WorkspaceView({
   const [allRooms, setRooms] = useSyncedState(serverRooms);
   const rooms = useMemo(() => allRooms.filter((r) => !isOutOfService(r)), [allRooms]);
   const outOfService = useMemo(() => allRooms.filter(isOutOfService), [allRooms]);
+  const movedOut = useMemo(() => openMovesByRoom(moves), [moves]);
+  const vacated = rooms.some((r) => movedOut.has(r.id));
+  const listed = vacated ? rooms.filter((r) => !movedOut.has(r.id)) : rooms;
   const repairing = useMemo(() => new Set(underRepair), [underRepair]);
   const [picked, setPicked] = useState<Set<number>>(() => new Set());
   const togglePick = (id: number) =>
@@ -84,7 +94,7 @@ export function WorkspaceView({
       return next;
     });
   const words = kindWords(department);
-  const [section, setSection] = useState<SectionId>("requests");
+  const [section, setSection] = useState<SectionId>(startOnRooms ? "rooms" : "requests");
   const [detailId, setDetailId] = useState<number | null>(null);
   const [choosing, setChoosing] = useState<{ ticket: Reclamation; choice: Choice } | null>(null);
 
@@ -296,15 +306,25 @@ export function WorkspaceView({
           </div>
         )}
         {section === "sent" && <SentInterventions tickets={sent} />}
+        {section === "rooms" && vacated && (
+          <div className="mb-6">
+            <VacatedRooms rooms={rooms} moves={movedOut} pending={isPending} onClean={advanceRoom} onReport={canReport ? (room) => setReporting(room.room_number) : undefined} />
+          </div>
+        )}
         {section === "rooms" && can(rights, "rooms.service") && outOfService.length > 0 && (
           <div className="mb-6">
             <OutOfServiceRooms rooms={outOfService} underRepair={repairing} pending={isPending} onReturn={returnToService} />
           </div>
         )}
+        {section === "rooms" && vacated && listed.length > 0 && (
+          <h2 className="mb-2 text-base font-semibold tracking-tight">
+            Autres chambres <span className="font-normal text-fg-muted tabular-nums">({listed.length})</span>
+          </h2>
+        )}
         {section === "rooms" &&
-          (rooms.length ? (
+          (listed.length ? (
             <ul className="flex flex-col gap-3">
-              {rooms.map((room) => {
+              {listed.map((room) => {
                 const next = NEXT_CLEANING[room.cleaning_status] ?? "DIRTY";
                 return (
                   <li key={room.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border bg-surface p-3 shadow-card transition-colors sm:p-4", picked.has(room.id) ? "border-brand" : "border-border")}>
@@ -334,7 +354,7 @@ export function WorkspaceView({
                 );
               })}
             </ul>
-          ) : (
+          ) : vacated ? null : (
             <EmptyState title="Toutes les chambres sont propres" description="Une chambre apparaît ici dès qu’elle est à nettoyer." />
           ))}
         {section === "rooms" && (

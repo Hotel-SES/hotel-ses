@@ -11,7 +11,7 @@ import { KIND_ORDER, REQUEST_KINDS, type RequestKind } from "@/lib/request-kinds
 import { useHotelState } from "@/hooks/useHotelState";
 import { useTicketMutations } from "@/hooks/useTicketMutations";
 
-type QuickDispatch = { openDispatch: (kind?: RequestKind) => void; openBackfill: () => void };
+type QuickDispatch = { openDispatch: (kind?: RequestKind, room?: string) => void; openBackfill: () => void };
 
 const NO_TICKETS: never[] = [];
 
@@ -25,6 +25,7 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
   const tickets = useTicketMutations(p);
   const [sheet, setSheet] = useState<"dispatch" | "backfill" | null>(null);
   const [kind, setKind] = useState<RequestKind | undefined>();
+  const [room, setRoom] = useState<string | undefined>();
   const close = useCallback(() => setSheet(null), []);
 
   const findRoom = (number?: string) => {
@@ -54,7 +55,7 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
   const pathname = usePathname();
   const pageKind = KIND_ORDER.find((k) => REQUEST_KINDS[k].path === pathname);
   const hasTiles = useRights().role === "reception" && pathname === "/dashboard";
-  const value = useMemo<QuickDispatch>(() => ({ openDispatch: (k) => { setKind(k); setSheet("dispatch"); }, openBackfill: () => setSheet("backfill") }), []);
+  const value = useMemo<QuickDispatch>(() => ({ openDispatch: (k, number) => { setKind(k); setRoom(number); setSheet("dispatch"); }, openBackfill: () => setSheet("backfill") }), []);
 
   return (
     <QuickDispatchContext.Provider value={value}>
@@ -66,7 +67,7 @@ export function QuickDispatchProvider({ rooms, children }: { rooms: HotelRoom[];
         title={kind ? REQUEST_KINDS[kind].label : "Créer"}
         description={kind ? REQUEST_KINDS[kind].hint : "Une réclamation d’un client, une intervention pour la maintenance ou une demande pour la gouvernante."}
       >
-        <NewTicketForm withRoom kind={kind} onSubmit={dispatch} pending={p.isPending} />
+        <NewTicketForm withRoom room={room} kind={kind} onSubmit={dispatch} pending={p.isPending} />
       </ResponsiveSheet>
       <ResponsiveSheet
         open={sheet === "backfill"}

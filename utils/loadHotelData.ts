@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import type { Department, HotelRoom, LinkedRequest, Reclamation, Staff } from "@/utils/roomsData";
+import { loadMoveInto } from "@/lib/server/room-moves";
 import { can, type Rights } from "@/lib/permissions";
 
 export const TICKET_SELECT =
@@ -58,9 +59,12 @@ export async function loadRoomDetail(number: string) {
   const { data: room, error } = await supabase.from("rooms").select("*").eq("room_number", number).maybeSingle();
   if (error) throw new Error(`Could not load room ${number}: ${error.message}`);
   if (!room) return null;
-  const tickets = await rows<Reclamation>("room tickets", supabase.from("reclamations").select(TICKET_SELECT).eq("room_id", room.id).order("id", { ascending: true }) as unknown as Result<Reclamation>);
+  const [tickets, movedFrom] = await Promise.all([
+    rows<Reclamation>("room tickets", supabase.from("reclamations").select(TICKET_SELECT).eq("room_id", room.id).order("id", { ascending: true }) as unknown as Result<Reclamation>),
+    room.is_occupied ? loadMoveInto(room.id) : null,
+  ]);
   if (tickets === null) throw new Error(`Could not load the requests of room ${number}.`);
-  return { room: room as HotelRoom, tickets };
+  return { room: room as HotelRoom, tickets, movedFrom };
 }
 
 export async function loadReviewRequests() {

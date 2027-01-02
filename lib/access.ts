@@ -8,7 +8,7 @@ const CAPABILITY_LABEL: Record<Capability, string> = {
   "analytics.staff": "Voir les effectifs par service",
 
   "rooms.view": "Voir les chambres",
-  "rooms.stay": "Enregistrer une arrivée ou un départ",
+  "rooms.stay": "Enregistrer une arrivée, un délogement ou un départ",
   "rooms.headcount": "Modifier le nombre d’occupants",
   "rooms.cleaning": "Changer l’état de ménage",
   "rooms.service": "Mettre une chambre hors service, puis la remettre en service",

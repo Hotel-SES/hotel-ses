@@ -17,6 +17,12 @@ Chaque version porte un numéro `X.Y.Z` (`package.json`), une étiquette git `vX
 - **Client sans téléphone** : « Ajouter » permet à la réception de remplir sa fiche.
 - **L’administrateur ouvre et ferme le formulaire**, et peut changer le QR code, dans Arrivées › QR code. Seuls la réception et l’administrateur voient les fiches, effacées 6 mois après le départ.
 
+### Délogements
+- **« Délogement » sur l’accueil de la réception**, et « Déloger » sur une chambre occupée : on choisit la nouvelle chambre et on écrit la cause, obligatoire. Le client garde le même séjour, ses fiches et son nombre d’occupants.
+- **Chambre quittée utilisée ou non** : utilisée, elle passe « À nettoyer » et la gouvernance est prévenue ; non utilisée, elle garde son état et redevient libre, avec un raccourci pour signaler un problème à la maintenance.
+- **« Chambres délogées » dans Gouvernance › Chambres** : l’ancienne et la nouvelle chambre, la cause et qui a délogé le client, jusqu’à ce que la chambre soit propre.
+- **« Délogements du jour » sur l’accueil de la réception**, et l’origine du client sur la page de sa nouvelle chambre.
+
 ### Taux d’occupation réel
 - **« Arrivée » et « Départ » enregistrent les dates du séjour**. Le taux d’occupation dans Analyses est calculé à partir de ces dates.
 

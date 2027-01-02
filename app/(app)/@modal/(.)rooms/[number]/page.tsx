@@ -7,5 +7,5 @@ export default async function RoomModal({ params }: PageProps<"/rooms/[number]">
   await requireRoute("/rooms");
   const detail = await loadRoomDetail((await params).number);
   if (!detail) notFound();
-  return <RoomDetailView room={detail.room} tickets={detail.tickets} frame="sheet" />;
+  return <RoomDetailView room={detail.room} tickets={detail.tickets} movedFrom={detail.movedFrom} frame="sheet" />;
 }

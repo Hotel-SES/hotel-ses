@@ -13,6 +13,7 @@ export const ACTIVITY_PHRASE = {
 
   "room.stay": "a enregistré une arrivée ou un départ, chambre %s",
   "room.checkin": "a enregistré l’arrivée de clients avec leur fiche, chambre %s",
+  "room.move": "a délogé les clients de la chambre %s",
   "room.cleaning": "a changé l’état de ménage de la chambre %s",
   "room.out": "a mis hors service la chambre %s",
   "room.back": "a remis en service la chambre %s",
