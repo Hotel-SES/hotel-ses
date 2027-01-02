@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Download, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { lockScroll } from "@/lib/scroll-lock";
 import { motionTransitions } from "@/lib/motion-tokens";
 
 export interface ImageViewerProps {
@@ -122,14 +123,13 @@ function Viewer({
     if (!open) return;
     const back = document.activeElement as HTMLElement | null;
     panel.current?.focus({ preventScroll: true });
-    const { overflow } = document.body.style;
-    document.body.style.overflow = "hidden";
+    const unlock = lockScroll();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = overflow;
+      unlock();
       document.removeEventListener("keydown", onKey);
       back?.focus({ preventScroll: true });
     };

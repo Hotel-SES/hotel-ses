@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useDragControls, type PanInfo } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { lockScroll } from "../../lib/scroll-lock";
 
 function useControllableState<T>(
   value: T | undefined,
@@ -192,18 +193,14 @@ export function SheetContent({
     returnTo.current = document.activeElement as HTMLElement | null;
     (initialFocus?.current ?? panelRef.current)?.focus({ preventScroll: true });
 
-    const bar = window.innerWidth - document.documentElement.clientWidth;
-    const { overflow, paddingRight } = document.body.style;
-    document.body.style.overflow = "hidden";
-    if (bar > 0) document.body.style.paddingRight = `${bar}px`;
+    const unlock = lockScroll();
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = overflow;
-      document.body.style.paddingRight = paddingRight;
+      unlock();
       document.removeEventListener("keydown", onKey);
       returnTo.current?.focus({ preventScroll: true });
     };

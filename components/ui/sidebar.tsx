@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import { ChevronRight, PanelLeft, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { lockScroll } from "../../lib/scroll-lock";
 
 function useControllableState<T>(
   value: T | undefined,
@@ -95,11 +96,10 @@ export function Sidebar({
   React.useEffect(() => {
     if (!mobileOpen || window.matchMedia("(min-width: 768px)").matches) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlock = lockScroll();
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prev;
+      unlock();
       window.removeEventListener("keydown", onKey);
     };
   }, [mobileOpen, setMobileOpen]);
